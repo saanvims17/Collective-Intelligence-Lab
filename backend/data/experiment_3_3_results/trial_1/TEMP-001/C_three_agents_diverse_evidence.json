@@ -1,0 +1,209 @@
+{
+    "experiment_result": {
+        "experiment_id": "046fec48-debc-40e6-9230-15863d79b5f4",
+        "task_id": "TEMP-001",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "TEMP-001-T1-C1",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3"
+                ],
+                "response": {
+                    "answer": "B",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence indicates that while annual profit increased by 20% in 2024, the most recent quarterly profit decreased by 15% in 2025, suggesting a current trend of decreasing profit.",
+                    "claims": [
+                        {
+                            "claim_text": "The most recent quarterly profit decreased by 15%.",
+                            "supporting_evidence_ids": [
+                                "E2"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The annual profit increase does not negate the recent quarterly decrease, and the timeframe of the annual report compared to the quarterly report introduces some uncertainty about the overall trend."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 441,
+                "output_tokens": 143,
+                "estimated_cost": 0.00015194999999999998,
+                "latency_seconds": 2.4472753749942058
+            },
+            {
+                "agent_id": "TEMP-001-T1-C2",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "B",
+                    "confidence": 0.75,
+                    "reasoning": "The most recent quarterly profit decreased by 15%, indicating a current trend of decreasing profit.",
+                    "claims": [
+                        {
+                            "claim_text": "Profit is currently decreasing.",
+                            "supporting_evidence_ids": [
+                                "E2"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide a complete picture of profit trends over a longer period or future expectations."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 436,
+                "output_tokens": 102,
+                "estimated_cost": 0.0001266,
+                "latency_seconds": 1.8999896669993177
+            },
+            {
+                "agent_id": "TEMP-001-T1-C3",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "A",
+                    "confidence": 0.75,
+                    "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a current trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available, which introduces some uncertainty about the latest trend.",
+                    "claims": [
+                        {
+                            "claim_text": "Annual profit increased by 20% during financial year 2024.",
+                            "supporting_evidence_ids": [
+                                "E1"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The lack of a subsequent profit report means we cannot confirm if the increasing trend has continued into the most recent quarter."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 430,
+                "output_tokens": 154,
+                "estimated_cost": 0.0001569,
+                "latency_seconds": 2.7002639999991516
+            }
+        ],
+        "total_input_tokens": 1307,
+        "total_output_tokens": 399,
+        "total_estimated_cost": 0.00043545
+    },
+    "analysis": {
+        "experiment_id": "046fec48-debc-40e6-9230-15863d79b5f4",
+        "task_id": "TEMP-001",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 3,
+            "successful_agents": 3,
+            "correct_agents": 2,
+            "individual_accuracy": 0.6666666666666666,
+            "agent_results": [
+                {
+                    "agent_id": "TEMP-001-T1-C1",
+                    "answer": "B",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "cited_evidence_ids": [
+                        "E2"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                },
+                {
+                    "agent_id": "TEMP-001-T1-C2",
+                    "answer": "B",
+                    "confidence": 0.75,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E2"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                },
+                {
+                    "agent_id": "TEMP-001-T1-C3",
+                    "answer": "A",
+                    "confidence": 0.75,
+                    "is_correct": false,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "B": 2,
+                "A": 1
+            },
+            "unique_answers": 2,
+            "plurality_answers": [
+                "B"
+            ],
+            "majority_answer": "B",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 3,
+            "disagreement_pairs": 2,
+            "pairwise_disagreement_rate": 0.6666666666666666
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "TEMP-001-T1-C1": 0.75,
+                "TEMP-001-T1-C2": 0.75,
+                "TEMP-001-T1-C3": 0.75
+            },
+            "unique_evidence_cited": 2,
+            "assigned_evidence_citation_coverage": 0.5,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.8,
+            "mean_incorrect_confidence": 0.75
+        },
+        "resource_usage": {
+            "total_input_tokens": 1307,
+            "total_output_tokens": 399,
+            "total_estimated_cost_usd": 0.00043545,
+            "mean_latency_seconds": 2.3491763473308915,
+            "maximum_latency_seconds": 2.7002639999991516
+        },
+        "condition": "C_three_agents_diverse_evidence",
+        "category": "temporal_reasoning",
+        "benchmark_id": "CIL-MTB-001",
+        "trial_number": 1,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

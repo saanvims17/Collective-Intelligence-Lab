@@ -1,0 +1,219 @@
+{
+    "experiment_result": {
+        "experiment_id": "a309c178-b753-4140-8a7f-d9755c2ba8b9",
+        "task_id": "FIN-001",
+        "experiment_name": "Experiment 3.0 - Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "Agent-1",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2"
+                ],
+                "response": {
+                    "answer": "A",
+                    "confidence": 0.7,
+                    "reasoning": "The company's annual revenue and net profit have both increased, indicating strong financial health.",
+                    "claims": [
+                        {
+                            "claim_text": "The company's annual revenue increased by 20% and net profit increased by 5%, suggesting strong financial performance.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide information about expenses, liabilities, or other financial metrics that could affect the overall financial health."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 396,
+                "output_tokens": 125,
+                "estimated_cost": 0.0001344,
+                "latency_seconds": 2.716520665999269
+            },
+            {
+                "agent_id": "Agent-2",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3"
+                ],
+                "response": {
+                    "answer": "C",
+                    "confidence": 0.65,
+                    "reasoning": "The company shows growth in revenue and net profit, but the significant decrease in operating cash flow indicates rising financial risk.",
+                    "claims": [
+                        {
+                            "claim_text": "The company is experiencing growth accompanied by rising financial risk.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide a complete picture of overall financial health, particularly regarding other liabilities or market conditions."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 424,
+                "output_tokens": 123,
+                "estimated_cost": 0.00013739999999999998,
+                "latency_seconds": 2.7308331669992185
+            },
+            {
+                "agent_id": "Agent-3",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E4",
+                    "E5"
+                ],
+                "response": {
+                    "answer": "C",
+                    "confidence": 0.7,
+                    "reasoning": "The company shows growth in revenue and net profit, but also significant increases in debt and short-term liabilities, indicating growth accompanied by rising financial risk.",
+                    "claims": [
+                        {
+                            "claim_text": "The company is experiencing growth but with rising financial risk due to increased debt.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E4",
+                                "E5"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide a complete picture of overall financial health, such as cash flow or asset management."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 451,
+                "output_tokens": 137,
+                "estimated_cost": 0.00014984999999999998,
+                "latency_seconds": 2.346607416999177
+            }
+        ],
+        "total_input_tokens": 1271,
+        "total_output_tokens": 385,
+        "total_estimated_cost": 0.00042165
+    },
+    "analysis": {
+        "experiment_id": "a309c178-b753-4140-8a7f-d9755c2ba8b9",
+        "task_id": "FIN-001",
+        "experiment_name": "Experiment 3.0 - Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 3,
+            "successful_agents": 3,
+            "correct_agents": 2,
+            "individual_accuracy": 0.6666666666666666,
+            "agent_results": [
+                {
+                    "agent_id": "Agent-1",
+                    "answer": "A",
+                    "confidence": 0.7,
+                    "is_correct": false,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 2
+                },
+                {
+                    "agent_id": "Agent-2",
+                    "answer": "C",
+                    "confidence": 0.65,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                },
+                {
+                    "agent_id": "Agent-3",
+                    "answer": "C",
+                    "confidence": 0.7,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E4",
+                        "E5"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E4",
+                        "E5"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "A": 1,
+                "C": 2
+            },
+            "unique_answers": 2,
+            "plurality_answers": [
+                "C"
+            ],
+            "majority_answer": "C",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 3,
+            "disagreement_pairs": 2,
+            "pairwise_disagreement_rate": 0.6666666666666666
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 5,
+            "unique_evidence_distributed": 5,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4",
+                "E5"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "Agent-1": 0.4,
+                "Agent-2": 0.6,
+                "Agent-3": 0.8
+            },
+            "unique_evidence_cited": 5,
+            "assigned_evidence_citation_coverage": 1.0,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.675,
+            "mean_incorrect_confidence": 0.7
+        },
+        "resource_usage": {
+            "total_input_tokens": 1271,
+            "total_output_tokens": 385,
+            "total_estimated_cost_usd": 0.00042165,
+            "mean_latency_seconds": 2.597987083332555,
+            "maximum_latency_seconds": 2.7308331669992185
+        },
+        "trial_number": 2,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

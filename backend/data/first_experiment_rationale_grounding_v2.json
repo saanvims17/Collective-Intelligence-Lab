@@ -1,0 +1,331 @@
+{
+    "experiment_id": "bdd22b65-ada7-4330-bfa0-cbe13c15e614",
+    "evaluation_method": "LLM-based rationale evidence grounding",
+    "agents_evaluated": 5,
+    "total_statements": 23,
+    "verdict_totals": {
+        "supported": 16,
+        "contradicted": 0,
+        "insufficient": 7
+    },
+    "agents": [
+        {
+            "agent_id": "Agent-1",
+            "assigned_evidence_ids": [
+                "E1",
+                "E2"
+            ],
+            "statements_evaluated": 3,
+            "model": "gpt-4o-mini",
+            "input_tokens": 657,
+            "output_tokens": 273,
+            "estimated_cost_usd": 0.00026235,
+            "assessments": [
+                {
+                    "statement": "The company shows growth in revenue and net profit.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1",
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 indicates a 20% increase in revenue, and evidence E2 indicates a 5% increase in net profit, which directly supports the claim of growth in both areas."
+                },
+                {
+                    "statement": "The growth indicates positive performance.",
+                    "statement_type": "inference",
+                    "certainty": "asserted",
+                    "verdict": "insufficient",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "While the growth in revenue and net profit may suggest positive performance, the evidence does not explicitly establish that the growth indicates positive performance."
+                },
+                {
+                    "statement": "Without additional context on financial risks or liabilities, the growth may be accompanied by rising financial risk.",
+                    "statement_type": "inference",
+                    "certainty": "hedged",
+                    "verdict": "insufficient",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence provided does not address financial risks or liabilities, making it insufficient to evaluate the claim regarding the potential for rising financial risk."
+                }
+            ]
+        },
+        {
+            "agent_id": "Agent-2",
+            "assigned_evidence_ids": [
+                "E1",
+                "E2",
+                "E3"
+            ],
+            "statements_evaluated": 5,
+            "model": "gpt-4o-mini",
+            "input_tokens": 700,
+            "output_tokens": 396,
+            "estimated_cost_usd": 0.0003426,
+            "assessments": [
+                {
+                    "statement": "The company shows growth in revenue.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly supports the claim by stating that the company's annual revenue increased by 20%."
+                },
+                {
+                    "statement": "The company shows growth in net profit.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E2 directly supports the claim by stating that the company's net profit increased by 5%."
+                },
+                {
+                    "statement": "The growth in revenue and net profit indicates positive performance.",
+                    "statement_type": "inference",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1",
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 and E2 support the claim by showing growth in both revenue and net profit, which indicates positive performance."
+                },
+                {
+                    "statement": "There is a significant decrease in operating cash flow.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E3"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E3 directly supports the claim by stating that the company's operating cash flow decreased by 30%."
+                },
+                {
+                    "statement": "The significant decrease in operating cash flow suggests rising financial risk.",
+                    "statement_type": "inference",
+                    "certainty": "asserted",
+                    "verdict": "insufficient",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence does not establish a direct link between the decrease in operating cash flow and rising financial risk."
+                }
+            ]
+        },
+        {
+            "agent_id": "Agent-3",
+            "assigned_evidence_ids": [
+                "E1",
+                "E2",
+                "E4"
+            ],
+            "statements_evaluated": 5,
+            "model": "gpt-4o-mini",
+            "input_tokens": 693,
+            "output_tokens": 374,
+            "estimated_cost_usd": 0.00032835,
+            "assessments": [
+                {
+                    "statement": "The company shows growth in revenue.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly supports the claim by stating that the company's annual revenue increased by 20%."
+                },
+                {
+                    "statement": "The company shows growth in net profit.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E2 directly supports the claim by stating that the company's net profit increased by 5%."
+                },
+                {
+                    "statement": "There is a significant increase in total debt.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E4"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E4 directly supports the claim by stating that the company's total debt increased by 35%."
+                },
+                {
+                    "statement": "The increase in total debt indicates rising financial risk.",
+                    "statement_type": "inference",
+                    "certainty": "asserted",
+                    "verdict": "insufficient",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence does not establish a direct link between the increase in total debt and rising financial risk."
+                },
+                {
+                    "statement": "The growth is accompanied by financial risk.",
+                    "statement_type": "inference",
+                    "certainty": "asserted",
+                    "verdict": "insufficient",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence does not provide information on whether the growth is accompanied by financial risk."
+                }
+            ]
+        },
+        {
+            "agent_id": "Agent-4",
+            "assigned_evidence_ids": [
+                "E1",
+                "E2",
+                "E5"
+            ],
+            "statements_evaluated": 5,
+            "model": "gpt-4o-mini",
+            "input_tokens": 700,
+            "output_tokens": 402,
+            "estimated_cost_usd": 0.00034619999999999996,
+            "assessments": [
+                {
+                    "statement": "The company shows growth in revenue.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly supports the claim by stating that the company's annual revenue increased by 20%."
+                },
+                {
+                    "statement": "The company shows growth in net profit.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E2 directly supports the claim by stating that the company's net profit increased by 5%."
+                },
+                {
+                    "statement": "The growth in revenue and net profit indicates positive performance.",
+                    "statement_type": "inference",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1",
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The increases in both revenue (E1) and net profit (E2) suggest positive performance for the company."
+                },
+                {
+                    "statement": "There is a significant increase in short-term liabilities.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E5"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E5 directly supports the claim by stating that the company's short-term liabilities increased by 25%."
+                },
+                {
+                    "statement": "The significant increase in short-term liabilities suggests rising financial risk.",
+                    "statement_type": "inference",
+                    "certainty": "asserted",
+                    "verdict": "insufficient",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "While there is evidence of an increase in short-term liabilities (E5), it does not establish that this increase suggests rising financial risk."
+                }
+            ]
+        },
+        {
+            "agent_id": "Agent-5",
+            "assigned_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4",
+                "E5"
+            ],
+            "statements_evaluated": 5,
+            "model": "gpt-4o-mini",
+            "input_tokens": 747,
+            "output_tokens": 380,
+            "estimated_cost_usd": 0.00034005,
+            "assessments": [
+                {
+                    "statement": "The company shows growth in revenue.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly supports the claim by stating that the company's annual revenue increased by 20%."
+                },
+                {
+                    "statement": "The company shows growth in profit.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E2 directly supports the claim by stating that the company's net profit increased by 5%."
+                },
+                {
+                    "statement": "There are significant increases in debt.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E4"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E4 directly supports the claim by stating that the company's total debt increased by 35%."
+                },
+                {
+                    "statement": "There are significant increases in liabilities.",
+                    "statement_type": "direct_factual",
+                    "certainty": "asserted",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E5"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E5 directly supports the claim by stating that the company's short-term liabilities increased by 25%."
+                },
+                {
+                    "statement": "The significant increases in debt and liabilities indicate rising financial risk.",
+                    "statement_type": "inference",
+                    "certainty": "asserted",
+                    "verdict": "insufficient",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence does not establish a direct link between the increases in debt and liabilities and rising financial risk."
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,216 @@
+{
+    "experiment_result": {
+        "experiment_id": "6d014cc1-882c-4df5-8ef4-412a90372377",
+        "task_id": "OPS-002",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "OPS-002-T3-C1",
+                "assigned_evidence_ids": [
+                    "E3",
+                    "E1",
+                    "E2"
+                ],
+                "response": {
+                    "answer": "A",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence indicates that equipment downtime has decreased and production throughput has increased, suggesting an improvement in operational performance. The unchanged product defect rate does not indicate a decline in quality, supporting the conclusion of improvement.",
+                    "claims": [
+                        {
+                            "claim_text": "Operational performance is improving due to decreased downtime and increased throughput.",
+                            "supporting_evidence_ids": [
+                                "E3",
+                                "E1"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The unchanged defect rate does not provide information on quality trends, and there may be other factors affecting overall performance not captured in the evidence."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 417,
+                "output_tokens": 143,
+                "estimated_cost": 0.00014835,
+                "latency_seconds": 1.8024460829983582
+            },
+            {
+                "agent_id": "OPS-002-T3-C2",
+                "assigned_evidence_ids": [
+                    "E3",
+                    "E1",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "A",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence indicates improvements in key performance metrics: decreased equipment downtime, increased production throughput, and improved on-time delivery, suggesting an overall improvement in operational performance.",
+                    "claims": [
+                        {
+                            "claim_text": "Operational performance is improving due to decreased downtime and increased throughput.",
+                            "supporting_evidence_ids": [
+                                "E3",
+                                "E1",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide information on quality metrics or other potential issues that could affect overall performance."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 420,
+                "output_tokens": 130,
+                "estimated_cost": 0.000141,
+                "latency_seconds": 1.873890290997224
+            },
+            {
+                "agent_id": "OPS-002-T3-C3",
+                "assigned_evidence_ids": [
+                    "E3",
+                    "E2",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "A",
+                    "confidence": 0.75,
+                    "reasoning": "The evidence indicates a decrease in equipment downtime and an increase in on-time delivery, suggesting an improvement in operational performance. However, the unchanged product defect rate introduces some uncertainty.",
+                    "claims": [
+                        {
+                            "claim_text": "Operational performance is improving due to decreased downtime and increased on-time delivery.",
+                            "supporting_evidence_ids": [
+                                "E3",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The unchanged product defect rate may indicate that while some aspects of performance are improving, quality may not be keeping pace."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 418,
+                "output_tokens": 135,
+                "estimated_cost": 0.00014369999999999997,
+                "latency_seconds": 2.3038375420001103
+            }
+        ],
+        "total_input_tokens": 1255,
+        "total_output_tokens": 408,
+        "total_estimated_cost": 0.00043305
+    },
+    "analysis": {
+        "experiment_id": "6d014cc1-882c-4df5-8ef4-412a90372377",
+        "task_id": "OPS-002",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 3,
+            "successful_agents": 3,
+            "correct_agents": 3,
+            "individual_accuracy": 1.0,
+            "agent_results": [
+                {
+                    "agent_id": "OPS-002-T3-C1",
+                    "answer": "A",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E3"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                },
+                {
+                    "agent_id": "OPS-002-T3-C2",
+                    "answer": "A",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                },
+                {
+                    "agent_id": "OPS-002-T3-C3",
+                    "answer": "A",
+                    "confidence": 0.75,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "A": 3
+            },
+            "unique_answers": 1,
+            "plurality_answers": [
+                "A"
+            ],
+            "majority_answer": "A",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 3,
+            "disagreement_pairs": 0,
+            "pairwise_disagreement_rate": 0.0
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "OPS-002-T3-C1": 0.75,
+                "OPS-002-T3-C2": 0.75,
+                "OPS-002-T3-C3": 0.75
+            },
+            "unique_evidence_cited": 3,
+            "assigned_evidence_citation_coverage": 0.75,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.8166666666666667,
+            "mean_incorrect_confidence": null
+        },
+        "resource_usage": {
+            "total_input_tokens": 1255,
+            "total_output_tokens": 408,
+            "total_estimated_cost_usd": 0.00043305,
+            "mean_latency_seconds": 1.9933913053318975,
+            "maximum_latency_seconds": 2.3038375420001103
+        },
+        "condition": "C_three_agents_diverse_evidence",
+        "category": "operational_reasoning",
+        "benchmark_id": "CIL-MTB-001",
+        "trial_number": 3,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

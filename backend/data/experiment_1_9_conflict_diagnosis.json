@@ -1,0 +1,102 @@
+{
+    "experiment": "Experiment 1.9 - Conflict Reasoning Diagnosis",
+    "case_id": "ER-011",
+    "claim": "The company's revenue increased.",
+    "expected_verdict": "insufficient",
+    "model": "gpt-4o-mini",
+    "repetitions": 3,
+    "total_input_tokens": 2157,
+    "total_output_tokens": 656,
+    "total_estimated_cost_usd": 0.00071715,
+    "results": [
+        {
+            "repetition": 1,
+            "diagnosis": {
+                "evidence_assessments": [
+                    {
+                        "evidence_id": "E1",
+                        "assertion": "The company's annual revenue increased by 20% during the financial year.",
+                        "relationship_to_claim": "supports"
+                    },
+                    {
+                        "evidence_id": "E2",
+                        "assertion": "The company's annual revenue decreased by 5% during the same financial year.",
+                        "relationship_to_claim": "contradicts"
+                    }
+                ],
+                "cross_evidence_relationship": "E1 supports the claim while E2 contradicts it, both concerning the same entity (the company) and the same metric (annual revenue) during the same time period (the financial year).",
+                "conflict_status": "present_and_unresolved",
+                "conflict_detected": true,
+                "conflict_resolvable": false,
+                "final_verdict": "insufficient",
+                "explanation": "The evidence presents conflicting assertions about the company's revenue during the same financial year, with one stating an increase and the other a decrease. This unresolved conflict prevents a reliable conclusion about the claim."
+            },
+            "model": "gpt-4o-mini",
+            "input_tokens": 719,
+            "output_tokens": 234,
+            "estimated_cost_usd": 0.00024825
+        },
+        {
+            "repetition": 2,
+            "diagnosis": {
+                "evidence_assessments": [
+                    {
+                        "evidence_id": "E1",
+                        "assertion": "The company's annual revenue increased by 20% during the financial year.",
+                        "relationship_to_claim": "supports"
+                    },
+                    {
+                        "evidence_id": "E2",
+                        "assertion": "The company's annual revenue decreased by 5% during the same financial year.",
+                        "relationship_to_claim": "contradicts"
+                    }
+                ],
+                "cross_evidence_relationship": "The evidence items make directly incompatible assertions about the company's annual revenue during the same financial year.",
+                "conflict_status": "present_and_unresolved",
+                "conflict_detected": true,
+                "conflict_resolvable": false,
+                "final_verdict": "insufficient",
+                "explanation": "The evidence presents conflicting assertions regarding the company's revenue, with one stating an increase and the other a decrease during the same period. This unresolved conflict prevents a reliable conclusion about the claim."
+            },
+            "model": "gpt-4o-mini",
+            "input_tokens": 719,
+            "output_tokens": 211,
+            "estimated_cost_usd": 0.00023444999999999998
+        },
+        {
+            "repetition": 3,
+            "diagnosis": {
+                "evidence_assessments": [
+                    {
+                        "evidence_id": "E1",
+                        "assertion": "The company's annual revenue increased by 20% during the financial year.",
+                        "relationship_to_claim": "supports"
+                    },
+                    {
+                        "evidence_id": "E2",
+                        "assertion": "The company's annual revenue decreased by 5% during the same financial year.",
+                        "relationship_to_claim": "contradicts"
+                    }
+                ],
+                "cross_evidence_relationship": "The evidence items make directly incompatible assertions about the company's annual revenue during the same financial year.",
+                "conflict_status": "present_and_unresolved",
+                "conflict_detected": true,
+                "conflict_resolvable": false,
+                "final_verdict": "insufficient",
+                "explanation": "The evidence presents conflicting assertions regarding the company's revenue, with one stating an increase and the other a decrease during the same period. This unresolved conflict prevents a reliable conclusion about the claim."
+            },
+            "model": "gpt-4o-mini",
+            "input_tokens": 719,
+            "output_tokens": 211,
+            "estimated_cost_usd": 0.00023444999999999998
+        }
+    ],
+    "diagnostic_summary": {
+        "conflict_detection_count": 3,
+        "unresolved_conflict_count": 3,
+        "expected_verdict_count": 3,
+        "final_verdict_counts": {
+            "insufficient": 3
+        }
+    }
+}

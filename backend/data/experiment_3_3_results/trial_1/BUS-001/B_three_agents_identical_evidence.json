@@ -1,0 +1,228 @@
+{
+    "experiment_result": {
+        "experiment_id": "7cc6c833-4c44-46d7-b544-0f54c94a0199",
+        "task_id": "BUS-001",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "BUS-001-T1-B1",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "C",
+                    "confidence": 0.8,
+                    "reasoning": "The evidence shows a significant increase in monthly active users (E1), but a notable decrease in the paid conversion rate (E2) and an increase in customer churn (E3), indicating that while user growth is strong, monetization is weakening. Total revenue has only slightly increased (E4), supporting the idea of user growth without corresponding revenue growth.",
+                    "claims": [
+                        {
+                            "claim_text": "User growth accompanied by weakening monetization.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide a comprehensive view of overall customer satisfaction or long-term trends in customer behavior."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 451,
+                "output_tokens": 171,
+                "estimated_cost": 0.00017025,
+                "latency_seconds": 2.8933367499994347
+            },
+            {
+                "agent_id": "BUS-001-T1-B2",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "C",
+                    "confidence": 0.8,
+                    "reasoning": "The evidence indicates a significant increase in monthly active users (E1), but this is offset by a decrease in the paid conversion rate (E2) and an increase in customer churn (E3). While total revenue has increased slightly (E4), the combination of user growth with weakening monetization suggests a concerning trend.",
+                    "claims": [
+                        {
+                            "claim_text": "User growth accompanied by weakening monetization.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide a complete picture of overall customer satisfaction or long-term revenue trends."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 451,
+                "output_tokens": 158,
+                "estimated_cost": 0.00016245,
+                "latency_seconds": 2.890216790998238
+            },
+            {
+                "agent_id": "BUS-001-T1-B3",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "C",
+                    "confidence": 0.8,
+                    "reasoning": "The evidence shows a significant increase in monthly active users (E1), but this is accompanied by a decrease in the paid conversion rate (E2) and an increase in customer churn (E3). While total revenue has increased slightly (E4), the weakening monetization indicated by the drop in conversion rate suggests that user growth is not translating effectively into revenue.",
+                    "claims": [
+                        {
+                            "claim_text": "User growth accompanied by weakening monetization.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The slight increase in total revenue does not provide a clear picture of overall financial health, and the specific reasons for the changes in conversion rate and churn are not detailed."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 451,
+                "output_tokens": 181,
+                "estimated_cost": 0.00017624999999999997,
+                "latency_seconds": 2.894618083999376
+            }
+        ],
+        "total_input_tokens": 1353,
+        "total_output_tokens": 510,
+        "total_estimated_cost": 0.00050895
+    },
+    "analysis": {
+        "experiment_id": "7cc6c833-4c44-46d7-b544-0f54c94a0199",
+        "task_id": "BUS-001",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 3,
+            "successful_agents": 3,
+            "correct_agents": 3,
+            "individual_accuracy": 1.0,
+            "agent_results": [
+                {
+                    "agent_id": "BUS-001-T1-B1",
+                    "answer": "C",
+                    "confidence": 0.8,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                },
+                {
+                    "agent_id": "BUS-001-T1-B2",
+                    "answer": "C",
+                    "confidence": 0.8,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                },
+                {
+                    "agent_id": "BUS-001-T1-B3",
+                    "answer": "C",
+                    "confidence": 0.8,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "C": 3
+            },
+            "unique_answers": 1,
+            "plurality_answers": [
+                "C"
+            ],
+            "majority_answer": "C",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 3,
+            "disagreement_pairs": 0,
+            "pairwise_disagreement_rate": 0.0
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "BUS-001-T1-B1": 1.0,
+                "BUS-001-T1-B2": 1.0,
+                "BUS-001-T1-B3": 1.0
+            },
+            "unique_evidence_cited": 4,
+            "assigned_evidence_citation_coverage": 1.0,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.8,
+            "mean_incorrect_confidence": null
+        },
+        "resource_usage": {
+            "total_input_tokens": 1353,
+            "total_output_tokens": 510,
+            "total_estimated_cost_usd": 0.00050895,
+            "mean_latency_seconds": 2.892723874999016,
+            "maximum_latency_seconds": 2.894618083999376
+        },
+        "condition": "B_three_agents_identical_evidence",
+        "category": "business_reasoning",
+        "benchmark_id": "CIL-MTB-001",
+        "trial_number": 1,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

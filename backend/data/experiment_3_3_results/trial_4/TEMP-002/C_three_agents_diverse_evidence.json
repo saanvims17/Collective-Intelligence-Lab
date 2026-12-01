@@ -1,0 +1,214 @@
+{
+    "experiment_result": {
+        "experiment_id": "e50a3f61-cea5-4884-ab51-d18c9adaed7e",
+        "task_id": "TEMP-002",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "TEMP-002-T4-C1",
+                "assigned_evidence_ids": [
+                    "E4",
+                    "E1",
+                    "E2"
+                ],
+                "response": {
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "reasoning": "There are conflicting refund periods specified in the evidence: the 2023 policy states a 30-day period, while the 2025 policy states a 14-day period. Without knowing which policy is currently applicable, the refund period cannot be determined.",
+                    "claims": [
+                        {
+                            "claim_text": "The customer refund period is uncertain due to conflicting policies.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "It is unclear which policy (2023 or 2025) is currently in effect."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 436,
+                "output_tokens": 143,
+                "estimated_cost": 0.0001512,
+                "latency_seconds": 1.9457949159987038
+            },
+            {
+                "agent_id": "TEMP-002-T4-C2",
+                "assigned_evidence_ids": [
+                    "E4",
+                    "E1",
+                    "E3"
+                ],
+                "response": {
+                    "answer": "A",
+                    "confidence": 0.75,
+                    "reasoning": "The 2023 customer policy specified a 30-day refund period, but the revised 2025 policy replaces it. The content of the 2025 policy is not provided, leading to uncertainty about whether the refund period has changed.",
+                    "claims": [
+                        {
+                            "claim_text": "The customer policy published in 2023 specified a 30-day refund period.",
+                            "supporting_evidence_ids": [
+                                "E1"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The content of the revised 2025 policy is unknown, which may affect the current refund period."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 433,
+                "output_tokens": 143,
+                "estimated_cost": 0.00015075,
+                "latency_seconds": 2.038714083006198
+            },
+            {
+                "agent_id": "TEMP-002-T4-C3",
+                "assigned_evidence_ids": [
+                    "E4",
+                    "E2",
+                    "E3"
+                ],
+                "response": {
+                    "answer": "B",
+                    "confidence": 0.9,
+                    "reasoning": "The evidence indicates that the revised customer policy published in 2025 specifies a 14-day refund period, which is supported by the fact that this policy replaces the previous one.",
+                    "claims": [
+                        {
+                            "claim_text": "The revised customer policy published in 2025 specifies a 14-day refund period.",
+                            "supporting_evidence_ids": [
+                                "E2"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "There is no evidence regarding the refund period prior to the 2025 policy or any potential exceptions."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 434,
+                "output_tokens": 132,
+                "estimated_cost": 0.00014429999999999998,
+                "latency_seconds": 4.6495281669995165
+            }
+        ],
+        "total_input_tokens": 1303,
+        "total_output_tokens": 418,
+        "total_estimated_cost": 0.00044625
+    },
+    "analysis": {
+        "experiment_id": "e50a3f61-cea5-4884-ab51-d18c9adaed7e",
+        "task_id": "TEMP-002",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 3,
+            "successful_agents": 3,
+            "correct_agents": 1,
+            "individual_accuracy": 0.3333333333333333,
+            "agent_results": [
+                {
+                    "agent_id": "TEMP-002-T4-C1",
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "is_correct": false,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                },
+                {
+                    "agent_id": "TEMP-002-T4-C2",
+                    "answer": "A",
+                    "confidence": 0.75,
+                    "is_correct": false,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                },
+                {
+                    "agent_id": "TEMP-002-T4-C3",
+                    "answer": "B",
+                    "confidence": 0.9,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E2"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "D": 1,
+                "A": 1,
+                "B": 1
+            },
+            "unique_answers": 3,
+            "plurality_answers": [
+                "D",
+                "A",
+                "B"
+            ],
+            "majority_answer": null,
+            "majority_answer_correct": null,
+            "total_agent_pairs": 3,
+            "disagreement_pairs": 3,
+            "pairwise_disagreement_rate": 1.0
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "TEMP-002-T4-C1": 0.75,
+                "TEMP-002-T4-C2": 0.75,
+                "TEMP-002-T4-C3": 0.75
+            },
+            "unique_evidence_cited": 2,
+            "assigned_evidence_citation_coverage": 0.5,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.9,
+            "mean_incorrect_confidence": 0.8
+        },
+        "resource_usage": {
+            "total_input_tokens": 1303,
+            "total_output_tokens": 418,
+            "total_estimated_cost_usd": 0.00044625,
+            "mean_latency_seconds": 2.8780123886681395,
+            "maximum_latency_seconds": 4.6495281669995165
+        },
+        "condition": "C_three_agents_diverse_evidence",
+        "category": "temporal_reasoning",
+        "benchmark_id": "CIL-MTB-001",
+        "trial_number": 4,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

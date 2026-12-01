@@ -1,0 +1,181 @@
+{
+    "experiment_id": "bdd22b65-ada7-4330-bfa0-cbe13c15e614",
+    "extraction_model": "gpt-4o-mini",
+    "agents_evaluated": 5,
+    "total_statements": 23,
+    "total_input_tokens": 1945,
+    "total_output_tokens": 852,
+    "total_estimated_cost_usd": 0.00080295,
+    "agents": [
+        {
+            "agent_id": "Agent-1",
+            "answer": "C",
+            "original_rationale": "The company shows growth in revenue and net profit, indicating positive performance. However, without additional context on financial risks or liabilities, the growth may be accompanied by rising financial risk.",
+            "extracted_statements": [
+                {
+                    "text": "The company shows growth in revenue and net profit.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The growth indicates positive performance.",
+                    "type": "inference",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "Without additional context on financial risks or liabilities, the growth may be accompanied by rising financial risk.",
+                    "type": "inference",
+                    "certainty": "hedged"
+                }
+            ],
+            "model": "gpt-4o-mini",
+            "input_tokens": 396,
+            "output_tokens": 121,
+            "estimated_cost_usd": 0.000132
+        },
+        {
+            "agent_id": "Agent-2",
+            "answer": "C",
+            "original_rationale": "The company shows growth in revenue and net profit, indicating positive performance, but the significant decrease in operating cash flow suggests rising financial risk.",
+            "extracted_statements": [
+                {
+                    "text": "The company shows growth in revenue.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The company shows growth in net profit.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The growth in revenue and net profit indicates positive performance.",
+                    "type": "inference",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "There is a significant decrease in operating cash flow.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The significant decrease in operating cash flow suggests rising financial risk.",
+                    "type": "inference",
+                    "certainty": "asserted"
+                }
+            ],
+            "model": "gpt-4o-mini",
+            "input_tokens": 388,
+            "output_tokens": 186,
+            "estimated_cost_usd": 0.00016979999999999998
+        },
+        {
+            "agent_id": "Agent-3",
+            "answer": "C",
+            "original_rationale": "The company shows growth in revenue and net profit, but the significant increase in total debt indicates rising financial risk, suggesting growth accompanied by financial risk.",
+            "extracted_statements": [
+                {
+                    "text": "The company shows growth in revenue.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The company shows growth in net profit.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "There is a significant increase in total debt.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The increase in total debt indicates rising financial risk.",
+                    "type": "inference",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The growth is accompanied by financial risk.",
+                    "type": "inference",
+                    "certainty": "asserted"
+                }
+            ],
+            "model": "gpt-4o-mini",
+            "input_tokens": 390,
+            "output_tokens": 180,
+            "estimated_cost_usd": 0.00016649999999999998
+        },
+        {
+            "agent_id": "Agent-4",
+            "answer": "C",
+            "original_rationale": "The company shows growth in revenue and net profit, indicating positive performance, but the significant increase in short-term liabilities suggests rising financial risk.",
+            "extracted_statements": [
+                {
+                    "text": "The company shows growth in revenue.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The company shows growth in net profit.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The growth in revenue and net profit indicates positive performance.",
+                    "type": "inference",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "There is a significant increase in short-term liabilities.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The significant increase in short-term liabilities suggests rising financial risk.",
+                    "type": "inference",
+                    "certainty": "asserted"
+                }
+            ],
+            "model": "gpt-4o-mini",
+            "input_tokens": 388,
+            "output_tokens": 186,
+            "estimated_cost_usd": 0.00016979999999999998
+        },
+        {
+            "agent_id": "Agent-5",
+            "answer": "C",
+            "original_rationale": "The company shows growth in revenue and profit, but the significant increases in debt and liabilities indicate rising financial risk.",
+            "extracted_statements": [
+                {
+                    "text": "The company shows growth in revenue.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The company shows growth in profit.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "There are significant increases in debt.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "There are significant increases in liabilities.",
+                    "type": "direct_factual",
+                    "certainty": "asserted"
+                },
+                {
+                    "text": "The significant increases in debt and liabilities indicate rising financial risk.",
+                    "type": "inference",
+                    "certainty": "asserted"
+                }
+            ],
+            "model": "gpt-4o-mini",
+            "input_tokens": 383,
+            "output_tokens": 179,
+            "estimated_cost_usd": 0.00016485
+        }
+    ]
+}

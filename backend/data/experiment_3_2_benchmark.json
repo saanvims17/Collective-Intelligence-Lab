@@ -1,0 +1,318 @@
+{
+    "benchmark_id": "CIL-MTB-001",
+    "benchmark_name": "Multi-Task Evidence Reasoning Benchmark",
+    "version": "1.0",
+    "description": "Synthetic benchmark for evaluating independent and evidence-diverse multi-agent reasoning.",
+    "tasks": [
+        {
+            "task_id": "FIN-002",
+            "category": "financial_reasoning",
+            "question": "Which option best describes the company's financial position?",
+            "options": {
+                "A": "Strong financial health",
+                "B": "Declining business performance",
+                "C": "Growth accompanied by rising financial risk",
+                "D": "Stable financial performance"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "Annual revenue increased by 18%."
+                },
+                {
+                    "id": "E2",
+                    "text": "Net profit increased by 4%."
+                },
+                {
+                    "id": "E3",
+                    "text": "Operating cash flow decreased by 28%."
+                },
+                {
+                    "id": "E4",
+                    "text": "Total debt increased by 30%."
+                }
+            ],
+            "gold_answer": "C",
+            "evaluator_rationale": "Revenue and profit increased, but declining operating cash flow and rising debt indicate increasing financial risk."
+        },
+        {
+            "task_id": "FIN-003",
+            "category": "financial_reasoning",
+            "question": "Which option best describes the company's financial performance?",
+            "options": {
+                "A": "Strong financial improvement",
+                "B": "Declining financial performance",
+                "C": "Growth accompanied by rising risk",
+                "D": "Stable financial performance"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "Annual revenue decreased by 12%."
+                },
+                {
+                    "id": "E2",
+                    "text": "Net profit decreased by 25%."
+                },
+                {
+                    "id": "E3",
+                    "text": "Operating cash flow decreased by 20%."
+                },
+                {
+                    "id": "E4",
+                    "text": "Total debt remained unchanged."
+                }
+            ],
+            "gold_answer": "B",
+            "evaluator_rationale": "Revenue, profit and operating cash flow all declined, indicating deteriorating financial performance."
+        },
+        {
+            "task_id": "BUS-001",
+            "category": "business_reasoning",
+            "question": "Which option best describes the company's customer and revenue performance?",
+            "options": {
+                "A": "Strong and sustainable customer growth",
+                "B": "Declining customer demand",
+                "C": "User growth accompanied by weakening monetization",
+                "D": "Stable customer and revenue performance"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "Monthly active users increased by 40%."
+                },
+                {
+                    "id": "E2",
+                    "text": "Paid conversion rate decreased by 35%."
+                },
+                {
+                    "id": "E3",
+                    "text": "Customer churn increased by 25%."
+                },
+                {
+                    "id": "E4",
+                    "text": "Total revenue increased by 5%."
+                }
+            ],
+            "gold_answer": "C",
+            "evaluator_rationale": "User numbers are growing, but lower conversion and higher churn indicate weakening monetization and customer retention."
+        },
+        {
+            "task_id": "BUS-002",
+            "category": "business_reasoning",
+            "question": "Which option best describes the company's overall business performance?",
+            "options": {
+                "A": "Improving business performance",
+                "B": "Declining business performance",
+                "C": "Revenue growth accompanied by rising customer acquisition costs",
+                "D": "Stable business performance"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "Annual revenue increased by 15%."
+                },
+                {
+                    "id": "E2",
+                    "text": "Customer retention increased by 8%."
+                },
+                {
+                    "id": "E3",
+                    "text": "Customer acquisition cost decreased by 10%."
+                },
+                {
+                    "id": "E4",
+                    "text": "Customer complaints decreased by 5%."
+                }
+            ],
+            "gold_answer": "A",
+            "evaluator_rationale": "Revenue and retention increased, while acquisition costs and complaints decreased, indicating improving business performance."
+        },
+        {
+            "task_id": "OPS-001",
+            "category": "operational_reasoning",
+            "question": "Which option best describes the operational performance of the production facility?",
+            "options": {
+                "A": "Improved productivity and quality",
+                "B": "Higher productivity accompanied by declining quality",
+                "C": "Declining operational productivity",
+                "D": "Stable operational performance"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "Units produced per employee increased by 20%."
+                },
+                {
+                    "id": "E2",
+                    "text": "Product defect rate increased by 50%."
+                },
+                {
+                    "id": "E3",
+                    "text": "Rework volume increased by 40%."
+                },
+                {
+                    "id": "E4",
+                    "text": "Late deliveries increased by 15%."
+                }
+            ],
+            "gold_answer": "B",
+            "evaluator_rationale": "Production productivity increased, but defects, rework and late deliveries also increased, indicating deteriorating quality and reliability."
+        },
+        {
+            "task_id": "OPS-002",
+            "category": "operational_reasoning",
+            "question": "Which option best describes the facility's operational performance?",
+            "options": {
+                "A": "Improving operational performance",
+                "B": "Higher output accompanied by declining quality",
+                "C": "Declining operational performance",
+                "D": "Stable operational performance"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "Production throughput increased by 10%."
+                },
+                {
+                    "id": "E2",
+                    "text": "Product defect rate remained unchanged."
+                },
+                {
+                    "id": "E3",
+                    "text": "Equipment downtime decreased by 30%."
+                },
+                {
+                    "id": "E4",
+                    "text": "On-time delivery increased by 8%."
+                }
+            ],
+            "gold_answer": "A",
+            "evaluator_rationale": "Throughput and on-time delivery improved, equipment downtime decreased, and defect rates did not worsen."
+        },
+        {
+            "task_id": "CON-001",
+            "category": "evidence_conflict",
+            "question": "What conclusion can reliably be drawn about the company's annual sales?",
+            "options": {
+                "A": "Annual sales increased",
+                "B": "Annual sales decreased",
+                "C": "Annual sales remained unchanged",
+                "D": "The available evidence is contradictory"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "The management report states that annual sales increased by 15%."
+                },
+                {
+                    "id": "E2",
+                    "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+                },
+                {
+                    "id": "E3",
+                    "text": "Both documents refer to the same financial year."
+                },
+                {
+                    "id": "E4",
+                    "text": "No reconciliation or correction has been provided for the conflicting figures."
+                }
+            ],
+            "gold_answer": "D",
+            "evaluator_rationale": "Two records referring to the same period report contradictory sales trends, and no reconciliation is available."
+        },
+        {
+            "task_id": "CON-002",
+            "category": "evidence_conflict",
+            "question": "Can we conclude that all five company departments improved their performance?",
+            "options": {
+                "A": "Yes, all departments improved",
+                "B": "No, all departments declined",
+                "C": "Exactly three departments improved",
+                "D": "There is insufficient evidence to determine performance across all departments"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "The sales department improved its quarterly performance."
+                },
+                {
+                    "id": "E2",
+                    "text": "The marketing department improved its quarterly performance."
+                },
+                {
+                    "id": "E3",
+                    "text": "The finance department improved its quarterly performance."
+                },
+                {
+                    "id": "E4",
+                    "text": "No performance information is available for the operations or engineering departments."
+                }
+            ],
+            "gold_answer": "D",
+            "evaluator_rationale": "Evidence confirms improvement in three departments but does not establish the performance of the remaining two."
+        },
+        {
+            "task_id": "TEMP-001",
+            "category": "temporal_reasoning",
+            "question": "Which option best describes the company's most recent profit trend?",
+            "options": {
+                "A": "Profit is currently increasing",
+                "B": "Profit is currently decreasing",
+                "C": "Profit is currently stable",
+                "D": "There is no information about profit"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "Annual profit increased by 20% during financial year 2024."
+                },
+                {
+                    "id": "E2",
+                    "text": "Quarterly profit decreased by 15% during the most recent quarter of 2025."
+                },
+                {
+                    "id": "E3",
+                    "text": "The most recent quarterly report is newer than the annual report."
+                },
+                {
+                    "id": "E4",
+                    "text": "No subsequent profit report is available."
+                }
+            ],
+            "gold_answer": "B",
+            "evaluator_rationale": "The latest available report shows a 15% profit decline. The older annual growth figure does not describe the most recent trend."
+        },
+        {
+            "task_id": "TEMP-002",
+            "category": "temporal_reasoning",
+            "question": "What is the currently applicable customer refund period?",
+            "options": {
+                "A": "30 days",
+                "B": "14 days",
+                "C": "7 days",
+                "D": "The current refund period cannot be determined"
+            },
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "The customer policy published in 2023 specified a 30-day refund period."
+                },
+                {
+                    "id": "E2",
+                    "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+                },
+                {
+                    "id": "E3",
+                    "text": "The revised 2025 policy explicitly replaces the 2023 policy."
+                },
+                {
+                    "id": "E4",
+                    "text": "The latest available policy document is the revised 2025 version."
+                }
+            ],
+            "gold_answer": "B",
+            "evaluator_rationale": "The revised 2025 policy explicitly replaces the older policy and specifies a 14-day refund period."
+        }
+    ]
+}

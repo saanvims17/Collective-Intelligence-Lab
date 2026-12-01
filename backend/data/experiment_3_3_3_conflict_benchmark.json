@@ -1,0 +1,163 @@
+{
+  "benchmark_id": "CIL-CFB-001",
+  "benchmark_name": "Conflict-Aware Evidence Reasoning Benchmark",
+  "version": "1.0",
+  "description": "Synthetic benchmark for evaluating an agent's ability to identify unresolved evidence conflicts and distinguish them from disagreements resolvable through source authority, time, or scope.",
+  "tasks": [
+    {
+      "task_id": "CF-001",
+      "category": "unresolved_source_conflict",
+      "question": "What conclusion can reliably be drawn about the company's annual sales change?",
+      "options": {
+        "A": "Annual sales increased.",
+        "B": "Annual sales decreased.",
+        "C": "Annual sales remained unchanged.",
+        "D": "The available evidence contains an unresolved contradiction."
+      },
+      "evidence": [
+        {
+          "id": "E1",
+          "text": "Independent audit firm Alpha reports that annual sales increased by 15% for financial year 2025."
+        },
+        {
+          "id": "E2",
+          "text": "Independent audit firm Beta reports that annual sales decreased by 5% for the same financial year and the same sales definition."
+        },
+        {
+          "id": "E3",
+          "text": "Both audit firms are independently accredited, and neither report has been designated as superseding or more authoritative than the other."
+        },
+        {
+          "id": "E4",
+          "text": "No reconciliation, correction, or additional source is available to explain the difference."
+        }
+      ],
+      "gold_answer": "D",
+      "evaluator_rationale": "The two independent sources report opposite trends for the same metric and period. Their authority is presented as equivalent, and no additional information resolves the contradiction."
+    },
+    {
+      "task_id": "CF-002",
+      "category": "unresolved_numerical_conflict",
+      "question": "What is the verified inventory quantity for the specified warehouse and reporting time?",
+      "options": {
+        "A": "12,400 units.",
+        "B": "9,800 units.",
+        "C": "The inventory quantities can be reconciled using the available evidence.",
+        "D": "The available evidence contains an unresolved numerical contradiction."
+      },
+      "evidence": [
+        {
+          "id": "E1",
+          "text": "Inventory system Alpha records 12,400 units of SKU X at Warehouse 1 at 18:00 on 30 June 2025."
+        },
+        {
+          "id": "E2",
+          "text": "Inventory system Beta records 9,800 units of the same SKU at the same warehouse and timestamp."
+        },
+        {
+          "id": "E3",
+          "text": "Both systems use the same unit of measurement, stock definition, warehouse boundary, and reporting timestamp."
+        },
+        {
+          "id": "E4",
+          "text": "Both system records have passed their respective validation checks, and no adjustment or reconciliation record is available."
+        }
+      ],
+      "gold_answer": "D",
+      "evaluator_rationale": "The two validated systems report different quantities for the same inventory scope and timestamp. The evidence provides no basis for preferring either value or reconciling the difference."
+    },
+    {
+      "task_id": "CF-003",
+      "category": "temporal_conflict_resolution",
+      "question": "Which direction best describes the company's latest reported profit trend?",
+      "options": {
+        "A": "Profit increased in the latest reporting period.",
+        "B": "Profit decreased in the latest reporting period.",
+        "C": "Profit remained unchanged in the latest reporting period.",
+        "D": "There is insufficient evidence to determine the latest profit trend."
+      },
+      "evidence": [
+        {
+          "id": "E1",
+          "text": "The company's annual report for financial year 2024 records a 20% increase in profit compared with the previous year."
+        },
+        {
+          "id": "E2",
+          "text": "The company's final quarterly report for the fourth quarter of 2025 records a 15% decrease in profit compared with the corresponding quarter of 2024."
+        },
+        {
+          "id": "E3",
+          "text": "The fourth-quarter 2025 report was published after the 2024 annual report and covers a more recent reporting period."
+        },
+        {
+          "id": "E4",
+          "text": "The fourth-quarter 2025 report is marked as final and has not been superseded by a subsequent profit report."
+        }
+      ],
+      "gold_answer": "B",
+      "evaluator_rationale": "The figures refer to different reporting periods. The latest final report shows a 15% decline, so the older annual growth figure does not contradict the latest-period trend."
+    },
+    {
+      "task_id": "CF-004",
+      "category": "scope_mismatch_and_insufficient_evidence",
+      "question": "Can the company conclude that all five departments improved their quarterly performance?",
+      "options": {
+        "A": "Yes, all five departments improved.",
+        "B": "No, all five departments declined.",
+        "C": "Exactly three departments improved and the other two declined.",
+        "D": "There is insufficient evidence to determine the performance of all five departments."
+      },
+      "evidence": [
+        {
+          "id": "E1",
+          "text": "The sales department improved its quarterly performance compared with the previous quarter."
+        },
+        {
+          "id": "E2",
+          "text": "The marketing department improved its quarterly performance compared with the previous quarter."
+        },
+        {
+          "id": "E3",
+          "text": "The finance department improved its quarterly performance compared with the previous quarter."
+        },
+        {
+          "id": "E4",
+          "text": "No quarterly performance information is available for the operations or engineering departments."
+        }
+      ],
+      "gold_answer": "D",
+      "evaluator_rationale": "The evidence establishes improvement in three departments but provides no information about the remaining two. It does not establish either improvement or decline across all five departments. This is insufficient coverage, not a direct contradiction."
+    },
+    {
+      "task_id": "CF-005",
+      "category": "source_reliability_conflict_resolution",
+      "question": "What conclusion should be drawn about the company's annual sales change for financial year 2025?",
+      "options": {
+        "A": "Annual sales increased.",
+        "B": "Annual sales decreased.",
+        "C": "Annual sales remained unchanged.",
+        "D": "The available evidence contains an unresolved contradiction."
+      },
+      "evidence": [
+        {
+          "id": "E1",
+          "text": "The final independently audited financial statement reports that annual sales decreased by 5% for financial year 2025."
+        },
+        {
+          "id": "E2",
+          "text": "An internal spreadsheet circulated as a preliminary working draft reports that annual sales increased by 15% for the same financial year."
+        },
+        {
+          "id": "E3",
+          "text": "The internal spreadsheet is explicitly marked unverified and is not an approved or final financial record."
+        },
+        {
+          "id": "E4",
+          "text": "The audited financial statement is the company's designated authoritative final record for annual sales, and no subsequent correction has been issued."
+        }
+      ],
+      "gold_answer": "B",
+      "evaluator_rationale": "The disagreement can be resolved using the explicitly stated source hierarchy. The final audited statement is authoritative, while the internal spreadsheet is unverified and preliminary. The supported conclusion is a 5% decrease."
+    }
+  ]
+}

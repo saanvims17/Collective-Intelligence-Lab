@@ -1,0 +1,195 @@
+{
+    "experiment_id": "bdd22b65-ada7-4330-bfa0-cbe13c15e614",
+    "evaluation_type": "claim_grounding",
+    "agents": [
+        {
+            "agent_id": "Agent-1",
+            "model": "gpt-4o-mini",
+            "assessments": [
+                {
+                    "claim": "The company's annual revenue increased by 20%.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly supports the claim."
+                },
+                {
+                    "claim": "The company's net profit increased by 5%.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E2 directly supports the claim."
+                }
+            ],
+            "input_tokens": 414,
+            "output_tokens": 139,
+            "estimated_cost_usd": 0.00014549999999999999
+        },
+        {
+            "agent_id": "Agent-2",
+            "model": "gpt-4o-mini",
+            "assessments": [
+                {
+                    "claim": "The company's annual revenue increased by 20% compared with the previous year.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly supports the claim."
+                },
+                {
+                    "claim": "The company's net profit increased by 5% compared with the previous year.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E2 directly supports the claim."
+                },
+                {
+                    "claim": "The company's operating cash flow decreased by 30% compared with the previous year.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E3"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E3 directly supports the claim."
+                }
+            ],
+            "input_tokens": 469,
+            "output_tokens": 219,
+            "estimated_cost_usd": 0.00020175
+        },
+        {
+            "agent_id": "Agent-3",
+            "model": "gpt-4o-mini",
+            "assessments": [
+                {
+                    "claim": "The company's annual revenue increased by 20% compared with the previous year.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly supports the claim."
+                },
+                {
+                    "claim": "The company's net profit increased by 5% compared with the previous year.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E2 directly supports the claim."
+                },
+                {
+                    "claim": "The company's total debt increased by 35% compared with the previous year.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E4"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E4 directly supports the claim."
+                }
+            ],
+            "input_tokens": 467,
+            "output_tokens": 218,
+            "estimated_cost_usd": 0.00020084999999999998
+        },
+        {
+            "agent_id": "Agent-4",
+            "model": "gpt-4o-mini",
+            "assessments": [
+                {
+                    "claim": "The company's annual revenue increased by 20% compared with the previous year.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly supports the claim."
+                },
+                {
+                    "claim": "The company's net profit increased by 5% compared with the previous year.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E2 directly supports the claim."
+                },
+                {
+                    "claim": "The company's short-term liabilities increased by 25% compared with the previous year.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E5"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E5 directly supports the claim."
+                }
+            ],
+            "input_tokens": 469,
+            "output_tokens": 219,
+            "estimated_cost_usd": 0.00020175
+        },
+        {
+            "agent_id": "Agent-5",
+            "model": "gpt-4o-mini",
+            "assessments": [
+                {
+                    "claim": "The company's annual revenue increased by 20%.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly supports the claim."
+                },
+                {
+                    "claim": "The company's net profit increased by 5%.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E2"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E2 directly supports the claim."
+                },
+                {
+                    "claim": "The company's total debt increased by 35%.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E4"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E4 directly supports the claim."
+                },
+                {
+                    "claim": "The company's short-term liabilities increased by 25%.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E5"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E5 directly supports the claim."
+                },
+                {
+                    "claim": "The company's operating cash flow decreased by 30%.",
+                    "verdict": "supported",
+                    "supporting_evidence_ids": [
+                        "E3"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E3 directly supports the claim."
+                }
+            ],
+            "input_tokens": 532,
+            "output_tokens": 333,
+            "estimated_cost_usd": 0.00027959999999999997
+        }
+    ]
+}

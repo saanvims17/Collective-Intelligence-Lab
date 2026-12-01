@@ -1,0 +1,272 @@
+{
+    "experiment": "Experiment 1.5 - Evaluator Robustness and Generalisation",
+    "description": "Expanded controlled benchmark for evaluating evidence-grounding accuracy, repeatability, numerical reasoning, conflicting evidence, partial support, causal reasoning, temporal reasoning, and robustness to irrelevant evidence.",
+    "test_cases": [
+        {
+            "case_id": "ER-001",
+            "category": "supported",
+            "claim": "The company's revenue increased.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "supported"
+        },
+        {
+            "case_id": "ER-002",
+            "category": "contradicted",
+            "claim": "The company's revenue decreased.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "contradicted"
+        },
+        {
+            "case_id": "ER-003",
+            "category": "insufficient",
+            "claim": "The company is experiencing rising financial risk.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "insufficient"
+        },
+        {
+            "case_id": "ER-004",
+            "category": "paraphrase",
+            "claim": "The business generated higher revenue than before.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "supported",
+            "equivalent_to": "ER-001"
+        },
+        {
+            "case_id": "ER-005",
+            "category": "irrelevant_evidence",
+            "claim": "The company's revenue increased.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                },
+                {
+                    "id": "E2",
+                    "content": "The company has 450 employees."
+                }
+            ],
+            "expected_verdict": "supported",
+            "equivalent_to": "ER-001"
+        },
+        {
+            "case_id": "ER-006",
+            "category": "paraphrase",
+            "claim": "Revenue rose by one-fifth compared with the previous year.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "supported",
+            "equivalent_to": "ER-001"
+        },
+        {
+            "case_id": "ER-007",
+            "category": "paraphrase",
+            "claim": "The company experienced a decline in its annual revenue.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "contradicted",
+            "equivalent_to": "ER-002"
+        },
+        {
+            "case_id": "ER-008",
+            "category": "irrelevant_evidence",
+            "claim": "The company's revenue increased.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                },
+                {
+                    "id": "E2",
+                    "content": "The company's headquarters is located in Bengaluru."
+                },
+                {
+                    "id": "E3",
+                    "content": "The company employs 450 people."
+                }
+            ],
+            "expected_verdict": "supported",
+            "equivalent_to": "ER-001"
+        },
+        {
+            "case_id": "ER-009",
+            "category": "irrelevant_evidence",
+            "claim": "The company is experiencing rising financial risk.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                },
+                {
+                    "id": "E2",
+                    "content": "The company's headquarters is located in Bengaluru."
+                },
+                {
+                    "id": "E3",
+                    "content": "The company employs 450 people."
+                }
+            ],
+            "expected_verdict": "insufficient",
+            "equivalent_to": "ER-003"
+        },
+        {
+            "case_id": "ER-010",
+            "category": "partial_support",
+            "claim": "The company's revenue and net profit both increased.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "insufficient"
+        },
+        {
+            "case_id": "ER-011",
+            "category": "conflicting_evidence",
+            "claim": "The company's revenue increased.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20% during the financial year."
+                },
+                {
+                    "id": "E2",
+                    "content": "The company's annual revenue decreased by 5% during the same financial year."
+                }
+            ],
+            "expected_verdict": "insufficient"
+        },
+        {
+            "case_id": "ER-012",
+            "category": "numerical_reasoning",
+            "claim": "The company's revenue increased by approximately one-fifth.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "supported"
+        },
+        {
+            "case_id": "ER-013",
+            "category": "incorrect_numerical_inference",
+            "claim": "The company's revenue doubled.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "contradicted"
+        },
+        {
+            "case_id": "ER-014",
+            "category": "causal_reasoning",
+            "claim": "The company's revenue increased because of its new marketing campaign.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's revenue increased by 20%."
+                },
+                {
+                    "id": "E2",
+                    "content": "The company launched a new marketing campaign during the same period."
+                }
+            ],
+            "expected_verdict": "insufficient"
+        },
+        {
+            "case_id": "ER-015",
+            "category": "missing_information",
+            "claim": "The company's current financial position is stable.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's revenue increased by 20% in the previous financial year."
+                }
+            ],
+            "expected_verdict": "insufficient"
+        },
+        {
+            "case_id": "ER-016",
+            "category": "ambiguous_claim",
+            "claim": "The company's performance improved.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "insufficient"
+        },
+        {
+            "case_id": "ER-017",
+            "category": "multi_evidence_support",
+            "claim": "The company experienced growth in both revenue and net profit.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                },
+                {
+                    "id": "E2",
+                    "content": "The company's net profit increased by 10%."
+                }
+            ],
+            "expected_verdict": "supported"
+        },
+        {
+            "case_id": "ER-018",
+            "category": "temporal_reasoning",
+            "claim": "The company's revenue is currently increasing.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's revenue increased by 20% in the financial year 2023-24."
+                }
+            ],
+            "expected_verdict": "insufficient"
+        },
+        {
+            "case_id": "ER-019",
+            "category": "overgeneralisation",
+            "claim": "All aspects of the company's financial performance improved.",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "content": "The company's annual revenue increased by 20%."
+                }
+            ],
+            "expected_verdict": "insufficient"
+        }
+    ]
+}

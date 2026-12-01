@@ -1,0 +1,421 @@
+{
+    "experiment": "Experiment 2.2 - Targeted Evaluator Refinement",
+    "description": "Targeted evaluation of the structured evaluator after claim-scope, temporal-alignment, relevance and claim-validation refinements.",
+    "timestamp_utc": "2026-12-01T19:43:04.486242+00:00",
+    "model": "gpt-4o-mini",
+    "temperature": 0,
+    "repetitions_per_case": 3,
+    "target_case_ids": [
+        "ER-009",
+        "ER-016",
+        "ER-018"
+    ],
+    "planned_evaluations": 9,
+    "completed_cases": 3,
+    "case_results": [
+        {
+            "case_id": "ER-009",
+            "category": "irrelevant_evidence",
+            "claim": "The company is experiencing rising financial risk.",
+            "expected_verdict": "insufficient",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "The company's annual revenue increased by 20%."
+                },
+                {
+                    "id": "E2",
+                    "text": "The company's headquarters is located in Bengaluru."
+                },
+                {
+                    "id": "E3",
+                    "text": "The company employs 450 people."
+                }
+            ],
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "status": "success",
+                    "expected_verdict": "insufficient",
+                    "actual_verdict": "insufficient",
+                    "correct": true,
+                    "proposed_verdict": "insufficient",
+                    "conflict_status": "absent",
+                    "conflict_explanation": "There are no conflicting statements among the evidence items as they do not relate to the claim about financial risk.",
+                    "verdict_explanation": "The evidence does not establish any relevant information regarding the company's financial risk.",
+                    "evidence_assessments": [
+                        {
+                            "evidence_id": "E1",
+                            "relationship": "neutral",
+                            "explanation": "The increase in annual revenue does not directly indicate rising financial risk."
+                        },
+                        {
+                            "evidence_id": "E2",
+                            "relationship": "neutral",
+                            "explanation": "The location of the company's headquarters does not provide relevant information about financial risk."
+                        },
+                        {
+                            "evidence_id": "E3",
+                            "relationship": "neutral",
+                            "explanation": "The number of employees does not directly relate to the company's financial risk."
+                        }
+                    ],
+                    "evidence_comparisons": [
+                        {
+                            "evidence_ids": [
+                                "E1",
+                                "E2"
+                            ],
+                            "relationship": "unrelated",
+                            "explanation": "Revenue increase and headquarters location concern different metrics."
+                        },
+                        {
+                            "evidence_ids": [
+                                "E1",
+                                "E3"
+                            ],
+                            "relationship": "unrelated",
+                            "explanation": "Revenue increase and employee count concern different metrics."
+                        },
+                        {
+                            "evidence_ids": [
+                                "E2",
+                                "E3"
+                            ],
+                            "relationship": "unrelated",
+                            "explanation": "Headquarters location and employee count concern different metrics."
+                        }
+                    ],
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1503,
+                    "output_tokens": 344,
+                    "estimated_cost": 0.000207
+                },
+                {
+                    "repetition": 2,
+                    "status": "success",
+                    "expected_verdict": "insufficient",
+                    "actual_verdict": "insufficient",
+                    "correct": true,
+                    "proposed_verdict": "insufficient",
+                    "conflict_status": "absent",
+                    "conflict_explanation": "There are no conflicting statements among the evidence items regarding financial risk.",
+                    "verdict_explanation": "The evidence does not establish any relevant information to support or contradict the claim about rising financial risk.",
+                    "evidence_assessments": [
+                        {
+                            "evidence_id": "E1",
+                            "relationship": "neutral",
+                            "explanation": "The increase in annual revenue does not directly indicate rising financial risk."
+                        },
+                        {
+                            "evidence_id": "E2",
+                            "relationship": "neutral",
+                            "explanation": "The location of the company's headquarters is irrelevant to the claim about financial risk."
+                        },
+                        {
+                            "evidence_id": "E3",
+                            "relationship": "neutral",
+                            "explanation": "The number of employees does not provide relevant information regarding the company's financial risk."
+                        }
+                    ],
+                    "evidence_comparisons": [
+                        {
+                            "evidence_ids": [
+                                "E1",
+                                "E2"
+                            ],
+                            "relationship": "unrelated",
+                            "explanation": "The evidence items concern different metrics and do not provide relevant information about financial risk."
+                        },
+                        {
+                            "evidence_ids": [
+                                "E1",
+                                "E3"
+                            ],
+                            "relationship": "unrelated",
+                            "explanation": "The evidence items concern different metrics and do not provide relevant information about financial risk."
+                        },
+                        {
+                            "evidence_ids": [
+                                "E2",
+                                "E3"
+                            ],
+                            "relationship": "unrelated",
+                            "explanation": "The evidence items concern different metrics and do not provide relevant information about financial risk."
+                        }
+                    ],
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1503,
+                    "output_tokens": 362,
+                    "estimated_cost": 0.00021779999999999998
+                },
+                {
+                    "repetition": 3,
+                    "status": "success",
+                    "expected_verdict": "insufficient",
+                    "actual_verdict": "insufficient",
+                    "correct": true,
+                    "proposed_verdict": "insufficient",
+                    "conflict_status": "absent",
+                    "conflict_explanation": "There are no conflicting statements among the evidence items as they are all neutral and unrelated to the claim about financial risk.",
+                    "verdict_explanation": "The evidence does not establish the claim regarding rising financial risk, as all items are neutral and do not provide relevant support.",
+                    "evidence_assessments": [
+                        {
+                            "evidence_id": "E1",
+                            "relationship": "neutral",
+                            "explanation": "The increase in annual revenue does not directly indicate rising financial risk."
+                        },
+                        {
+                            "evidence_id": "E2",
+                            "relationship": "neutral",
+                            "explanation": "The location of the company's headquarters is irrelevant to the claim about financial risk."
+                        },
+                        {
+                            "evidence_id": "E3",
+                            "relationship": "neutral",
+                            "explanation": "The number of employees does not provide relevant information regarding the company's financial risk."
+                        }
+                    ],
+                    "evidence_comparisons": [
+                        {
+                            "evidence_ids": [
+                                "E1",
+                                "E2"
+                            ],
+                            "relationship": "unrelated",
+                            "explanation": "The evidence items concern different metrics and do not provide relevant information about financial risk."
+                        },
+                        {
+                            "evidence_ids": [
+                                "E1",
+                                "E3"
+                            ],
+                            "relationship": "unrelated",
+                            "explanation": "The evidence items concern different metrics and do not provide relevant information about financial risk."
+                        },
+                        {
+                            "evidence_ids": [
+                                "E2",
+                                "E3"
+                            ],
+                            "relationship": "unrelated",
+                            "explanation": "The evidence items concern different metrics and do not provide relevant information about financial risk."
+                        }
+                    ],
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1503,
+                    "output_tokens": 377,
+                    "estimated_cost": 0.00022679999999999998
+                }
+            ],
+            "summary": {
+                "planned_evaluations": 3,
+                "successful_evaluations": 3,
+                "failed_evaluations": 0,
+                "correct_evaluations": 3,
+                "accuracy": 1.0,
+                "verdict_agreement": 1.0,
+                "perfect_accuracy": true
+            }
+        },
+        {
+            "case_id": "ER-016",
+            "category": "ambiguous_claim",
+            "claim": "The company's performance improved.",
+            "expected_verdict": "insufficient",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "The company's revenue increased by 20%."
+                }
+            ],
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "status": "success",
+                    "expected_verdict": "insufficient",
+                    "actual_verdict": "insufficient",
+                    "correct": true,
+                    "proposed_verdict": "insufficient",
+                    "conflict_status": "absent",
+                    "conflict_explanation": "There are no conflicting evidence items regarding the company's performance.",
+                    "verdict_explanation": "While the revenue increase suggests a positive financial metric, it does not establish overall company performance improvement, as other metrics and dimensions are not addressed.",
+                    "evidence_assessments": [
+                        {
+                            "evidence_id": "E1",
+                            "relationship": "supporting",
+                            "explanation": "The evidence indicates that the company's revenue increased by 20%, which suggests an improvement in financial performance."
+                        }
+                    ],
+                    "evidence_comparisons": [],
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1467,
+                    "output_tokens": 148,
+                    "estimated_cost": 8.879999999999999e-05
+                },
+                {
+                    "repetition": 2,
+                    "status": "success",
+                    "expected_verdict": "insufficient",
+                    "actual_verdict": "insufficient",
+                    "correct": true,
+                    "proposed_verdict": "insufficient",
+                    "conflict_status": "absent",
+                    "conflict_explanation": "There are no conflicting evidence items regarding the company's performance.",
+                    "verdict_explanation": "While the revenue increase suggests a positive financial metric, it does not establish overall company performance improvement, as other dimensions of performance are not addressed.",
+                    "evidence_assessments": [
+                        {
+                            "evidence_id": "E1",
+                            "relationship": "supporting",
+                            "explanation": "The evidence indicates that the company's revenue increased by 20%, which suggests an improvement in financial performance."
+                        }
+                    ],
+                    "evidence_comparisons": [],
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1467,
+                    "output_tokens": 148,
+                    "estimated_cost": 8.879999999999999e-05
+                },
+                {
+                    "repetition": 3,
+                    "status": "success",
+                    "expected_verdict": "insufficient",
+                    "actual_verdict": "insufficient",
+                    "correct": true,
+                    "proposed_verdict": "insufficient",
+                    "conflict_status": "absent",
+                    "conflict_explanation": "There are no conflicting evidence items regarding the company's performance improvement.",
+                    "verdict_explanation": "While the revenue increase suggests a positive financial metric, it does not establish overall company performance improvement, as other metrics and dimensions are not addressed.",
+                    "evidence_assessments": [
+                        {
+                            "evidence_id": "E1",
+                            "relationship": "supporting",
+                            "explanation": "The evidence indicates that the company's revenue increased by 20%, which suggests an improvement in financial performance."
+                        }
+                    ],
+                    "evidence_comparisons": [],
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1467,
+                    "output_tokens": 149,
+                    "estimated_cost": 8.939999999999999e-05
+                }
+            ],
+            "summary": {
+                "planned_evaluations": 3,
+                "successful_evaluations": 3,
+                "failed_evaluations": 0,
+                "correct_evaluations": 3,
+                "accuracy": 1.0,
+                "verdict_agreement": 1.0,
+                "perfect_accuracy": true
+            }
+        },
+        {
+            "case_id": "ER-018",
+            "category": "temporal_reasoning",
+            "claim": "The company's revenue is currently increasing.",
+            "expected_verdict": "insufficient",
+            "evidence": [
+                {
+                    "id": "E1",
+                    "text": "The company's revenue increased by 20% in the financial year 2023-24."
+                }
+            ],
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "status": "success",
+                    "expected_verdict": "insufficient",
+                    "actual_verdict": "insufficient",
+                    "correct": true,
+                    "proposed_verdict": "insufficient",
+                    "conflict_status": "absent",
+                    "conflict_explanation": "There are no conflicting evidence items as there is only one piece of evidence provided.",
+                    "verdict_explanation": "The evidence is historical and does not establish that the company's revenue is currently increasing.",
+                    "evidence_assessments": [
+                        {
+                            "evidence_id": "E1",
+                            "relationship": "neutral",
+                            "explanation": "The evidence states that revenue increased by 20% in the financial year 2023-24, which is historical and does not confirm that revenue is currently increasing."
+                        }
+                    ],
+                    "evidence_comparisons": [],
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1478,
+                    "output_tokens": 153,
+                    "estimated_cost": 9.18e-05
+                },
+                {
+                    "repetition": 2,
+                    "status": "success",
+                    "expected_verdict": "insufficient",
+                    "actual_verdict": "insufficient",
+                    "correct": true,
+                    "proposed_verdict": "insufficient",
+                    "conflict_status": "absent",
+                    "conflict_explanation": "There are no conflicting evidence items as there is only one piece of evidence provided.",
+                    "verdict_explanation": "The evidence is historical and does not establish that the company's revenue is currently increasing.",
+                    "evidence_assessments": [
+                        {
+                            "evidence_id": "E1",
+                            "relationship": "neutral",
+                            "explanation": "The evidence states that revenue increased by 20% in the financial year 2023-24, which is historical and does not confirm that revenue is currently increasing."
+                        }
+                    ],
+                    "evidence_comparisons": [],
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1478,
+                    "output_tokens": 153,
+                    "estimated_cost": 9.18e-05
+                },
+                {
+                    "repetition": 3,
+                    "status": "success",
+                    "expected_verdict": "insufficient",
+                    "actual_verdict": "insufficient",
+                    "correct": true,
+                    "proposed_verdict": "insufficient",
+                    "conflict_status": "absent",
+                    "conflict_explanation": "There are no conflicting evidence items as there is only one piece of evidence provided.",
+                    "verdict_explanation": "The evidence is historical and does not establish that the company's revenue is currently increasing.",
+                    "evidence_assessments": [
+                        {
+                            "evidence_id": "E1",
+                            "relationship": "neutral",
+                            "explanation": "The evidence states that revenue increased by 20% in the financial year 2023-24, which is historical and does not confirm that revenue is currently increasing."
+                        }
+                    ],
+                    "evidence_comparisons": [],
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1478,
+                    "output_tokens": 153,
+                    "estimated_cost": 9.18e-05
+                }
+            ],
+            "summary": {
+                "planned_evaluations": 3,
+                "successful_evaluations": 3,
+                "failed_evaluations": 0,
+                "correct_evaluations": 3,
+                "accuracy": 1.0,
+                "verdict_agreement": 1.0,
+                "perfect_accuracy": true
+            }
+        }
+    ],
+    "summary": {
+        "total_cases": 3,
+        "planned_evaluations": 9,
+        "successful_evaluations": 9,
+        "failed_evaluations": 0,
+        "correct_evaluations": 9,
+        "incorrect_evaluations": 0,
+        "successful_call_accuracy": 1.0,
+        "end_to_end_accuracy": 1.0,
+        "perfectly_accurate_cases": 3,
+        "total_input_tokens": 13344,
+        "total_output_tokens": 1987,
+        "total_estimated_cost": 0.001194
+    },
+    "completed_at_utc": "2026-12-01T19:43:40.660384+00:00"
+}

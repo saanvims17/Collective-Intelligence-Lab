@@ -1,0 +1,28 @@
+
+# Backend framework
+fastapi
+uvicorn[standard]
+
+# Data validation and configuration
+pydantic
+pydantic-settings
+python-dotenv
+
+# LLM integration
+litellm
+
+# Database
+aiosqlite
+
+# Data analysis and research evaluation
+numpy
+pandas
+scikit-learn
+scipy
+
+# HTTP communication
+httpx
+
+# Testing
+pytest
+pytest-asyncio

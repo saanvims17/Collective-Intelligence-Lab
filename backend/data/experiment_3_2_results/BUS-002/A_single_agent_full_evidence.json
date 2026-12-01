@@ -1,0 +1,123 @@
+{
+    "experiment_result": {
+        "experiment_id": "dbef5667-9a44-4890-b6ed-8fa92cf45b8a",
+        "task_id": "BUS-002",
+        "experiment_name": "Experiment 3.0 - Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "BUS-002-A1",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "A",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence shows an increase in annual revenue, customer retention, and a decrease in customer acquisition costs, indicating an overall improvement in business performance.",
+                    "claims": [
+                        {
+                            "claim_text": "Annual revenue increased by 15%, customer retention increased by 8%, and customer acquisition cost decreased by 10%.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "While the evidence suggests improvement, it does not provide a complete picture of all performance metrics or market conditions."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 447,
+                "output_tokens": 141,
+                "estimated_cost": 0.00015165,
+                "latency_seconds": 2.3191069579988834
+            }
+        ],
+        "total_input_tokens": 447,
+        "total_output_tokens": 141,
+        "total_estimated_cost": 0.00015165
+    },
+    "analysis": {
+        "experiment_id": "dbef5667-9a44-4890-b6ed-8fa92cf45b8a",
+        "task_id": "BUS-002",
+        "experiment_name": "Experiment 3.0 - Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 1,
+            "successful_agents": 1,
+            "correct_agents": 1,
+            "individual_accuracy": 1.0,
+            "agent_results": [
+                {
+                    "agent_id": "BUS-002-A1",
+                    "answer": "A",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "A": 1
+            },
+            "unique_answers": 1,
+            "plurality_answers": [
+                "A"
+            ],
+            "majority_answer": "A",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 0,
+            "disagreement_pairs": 0,
+            "pairwise_disagreement_rate": 0.0
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "BUS-002-A1": 1.0
+            },
+            "unique_evidence_cited": 3,
+            "assigned_evidence_citation_coverage": 0.75,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.85,
+            "mean_incorrect_confidence": null
+        },
+        "resource_usage": {
+            "total_input_tokens": 447,
+            "total_output_tokens": 141,
+            "total_estimated_cost_usd": 0.00015165,
+            "mean_latency_seconds": 2.3191069579988834,
+            "maximum_latency_seconds": 2.3191069579988834
+        },
+        "condition": "A_single_agent_full_evidence",
+        "category": "business_reasoning",
+        "benchmark_id": "CIL-MTB-001",
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

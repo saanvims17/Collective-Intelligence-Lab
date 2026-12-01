@@ -1,0 +1,216 @@
+{
+    "experiment_result": {
+        "experiment_id": "05bd069f-4f73-4508-9cb8-026e8afa5ddc",
+        "task_id": "FIN-003",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "FIN-003-T3-C1",
+                "assigned_evidence_ids": [
+                    "E3",
+                    "E1",
+                    "E2"
+                ],
+                "response": {
+                    "answer": "B",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence indicates a decrease in operating cash flow, annual revenue, and net profit, which collectively suggest declining financial performance.",
+                    "claims": [
+                        {
+                            "claim_text": "The company's financial performance is declining.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide context on industry performance or future projections, which could affect the interpretation of the financial decline."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 417,
+                "output_tokens": 122,
+                "estimated_cost": 0.00013575,
+                "latency_seconds": 1.9204669590035337
+            },
+            {
+                "agent_id": "FIN-003-T3-C2",
+                "assigned_evidence_ids": [
+                    "E3",
+                    "E1",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "B",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence indicates a decrease in both operating cash flow and annual revenue, suggesting declining financial performance.",
+                    "claims": [
+                        {
+                            "claim_text": "The company is experiencing declining financial performance.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E3"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide information on other financial metrics or context that could influence the overall assessment."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 414,
+                "output_tokens": 110,
+                "estimated_cost": 0.00012809999999999997,
+                "latency_seconds": 1.8641944580012932
+            },
+            {
+                "agent_id": "FIN-003-T3-C3",
+                "assigned_evidence_ids": [
+                    "E3",
+                    "E2",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "B",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence indicates a decrease in both operating cash flow and net profit, suggesting a decline in financial performance.",
+                    "claims": [
+                        {
+                            "claim_text": "The company's financial performance is declining.",
+                            "supporting_evidence_ids": [
+                                "E2",
+                                "E3"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide information on other financial metrics or the overall market context."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 414,
+                "output_tokens": 108,
+                "estimated_cost": 0.0001269,
+                "latency_seconds": 1.8610808750017895
+            }
+        ],
+        "total_input_tokens": 1245,
+        "total_output_tokens": 340,
+        "total_estimated_cost": 0.00039074999999999993
+    },
+    "analysis": {
+        "experiment_id": "05bd069f-4f73-4508-9cb8-026e8afa5ddc",
+        "task_id": "FIN-003",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 3,
+            "successful_agents": 3,
+            "correct_agents": 3,
+            "individual_accuracy": 1.0,
+            "agent_results": [
+                {
+                    "agent_id": "FIN-003-T3-C1",
+                    "answer": "B",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                },
+                {
+                    "agent_id": "FIN-003-T3-C2",
+                    "answer": "B",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E3"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                },
+                {
+                    "agent_id": "FIN-003-T3-C3",
+                    "answer": "B",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E2",
+                        "E3"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 3
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "B": 3
+            },
+            "unique_answers": 1,
+            "plurality_answers": [
+                "B"
+            ],
+            "majority_answer": "B",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 3,
+            "disagreement_pairs": 0,
+            "pairwise_disagreement_rate": 0.0
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "FIN-003-T3-C1": 0.75,
+                "FIN-003-T3-C2": 0.75,
+                "FIN-003-T3-C3": 0.75
+            },
+            "unique_evidence_cited": 3,
+            "assigned_evidence_citation_coverage": 0.75,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.85,
+            "mean_incorrect_confidence": null
+        },
+        "resource_usage": {
+            "total_input_tokens": 1245,
+            "total_output_tokens": 340,
+            "total_estimated_cost_usd": 0.00039074999999999993,
+            "mean_latency_seconds": 1.8819140973355388,
+            "maximum_latency_seconds": 1.9204669590035337
+        },
+        "condition": "C_three_agents_diverse_evidence",
+        "category": "financial_reasoning",
+        "benchmark_id": "CIL-MTB-001",
+        "trial_number": 3,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

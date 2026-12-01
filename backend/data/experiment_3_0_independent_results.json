@@ -1,0 +1,103 @@
+{
+    "experiment_id": "a75a5d01-0fc3-49b6-b912-c971147c8e8e",
+    "task_id": "FIN-001",
+    "experiment_name": "Experiment 3.0 - Independent Evidence-Diverse Reasoning",
+    "execution_mode": "independent",
+    "agents": [
+        {
+            "agent_id": "Agent-1",
+            "assigned_evidence_ids": [
+                "E1",
+                "E2"
+            ],
+            "response": {
+                "answer": "A",
+                "confidence": 0.8,
+                "reasoning": "The evidence indicates a significant increase in annual revenue and a positive net profit growth, suggesting strong financial health.",
+                "claims": [
+                    {
+                        "claim_text": "The company is experiencing strong financial health due to increased revenue and profit.",
+                        "supporting_evidence_ids": [
+                            "E1",
+                            "E2"
+                        ]
+                    }
+                ],
+                "uncertainty": "The evidence does not provide information on expenses, liabilities, or market conditions, which could affect the overall financial position."
+            },
+            "model": "gpt-4o-mini",
+            "input_tokens": 396,
+            "output_tokens": 122,
+            "estimated_cost": 0.0001326,
+            "latency_seconds": 3.948954249994131
+        },
+        {
+            "agent_id": "Agent-2",
+            "assigned_evidence_ids": [
+                "E1",
+                "E2",
+                "E3"
+            ],
+            "response": {
+                "answer": "C",
+                "confidence": 0.7,
+                "reasoning": "The company shows growth in revenue and net profit, but the significant decrease in operating cash flow indicates rising financial risk.",
+                "claims": [
+                    {
+                        "claim_text": "The company is experiencing growth accompanied by rising financial risk.",
+                        "supporting_evidence_ids": [
+                            "E1",
+                            "E2",
+                            "E3"
+                        ]
+                    }
+                ],
+                "uncertainty": "The evidence does not provide a complete picture of overall financial health, particularly regarding long-term sustainability."
+            },
+            "model": "gpt-4o-mini",
+            "input_tokens": 424,
+            "output_tokens": 121,
+            "estimated_cost": 0.0001362,
+            "latency_seconds": 4.083916249997856
+        },
+        {
+            "agent_id": "Agent-3",
+            "assigned_evidence_ids": [
+                "E1",
+                "E2",
+                "E4",
+                "E5"
+            ],
+            "response": {
+                "answer": "C",
+                "confidence": 0.7,
+                "reasoning": "The company shows growth in revenue and net profit, but the significant increase in total debt and short-term liabilities indicates rising financial risk.",
+                "claims": [
+                    {
+                        "claim_text": "The company is experiencing growth accompanied by rising financial risk.",
+                        "supporting_evidence_ids": [
+                            "E1",
+                            "E2",
+                            "E4",
+                            "E5"
+                        ]
+                    }
+                ],
+                "uncertainty": "The evidence does not provide a complete picture of the company's overall financial health, such as cash flow or asset management."
+            },
+            "model": "gpt-4o-mini",
+            "input_tokens": 451,
+            "output_tokens": 132,
+            "estimated_cost": 0.00014685,
+            "latency_seconds": 4.08838050000486
+        }
+    ],
+    "total_input_tokens": 1271,
+    "total_output_tokens": 375,
+    "total_estimated_cost": 0.00041565,
+    "evaluation": {
+        "reference_answer": "C",
+        "correct_agents": 2,
+        "individual_accuracy": 0.6666666666666666
+    }
+}

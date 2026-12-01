@@ -1,0 +1,232 @@
+{
+    "experiment_result": {
+        "experiment_id": "4e8648fc-2769-4e5d-8b88-9c83d3be9865",
+        "task_id": "CON-001",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "CON-001-T1-B1",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence presents conflicting information regarding annual sales, with one source indicating an increase and another indicating a decrease, leading to a conclusion that the evidence is contradictory.",
+                    "claims": [
+                        {
+                            "claim_text": "Annual sales figures are contradictory.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The lack of reconciliation or correction for the conflicting figures creates uncertainty about which figure is accurate."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 461,
+                "output_tokens": 127,
+                "estimated_cost": 0.00014534999999999998,
+                "latency_seconds": 3.1688919170046574
+            },
+            {
+                "agent_id": "CON-001-T1-B2",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence presents contradictory information regarding annual sales, with one source indicating an increase and another indicating a decrease.",
+                    "claims": [
+                        {
+                            "claim_text": "Annual sales figures are contradictory.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The lack of reconciliation or correction for the conflicting figures leaves uncertainty about the true change in annual sales."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 461,
+                "output_tokens": 119,
+                "estimated_cost": 0.00014055,
+                "latency_seconds": 2.3315981670020847
+            },
+            {
+                "agent_id": "CON-001-T1-B3",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "reasoning": "The evidence presents conflicting information regarding annual sales, with one source indicating an increase and another indicating a decrease, leading to a conclusion that the available evidence is contradictory.",
+                    "claims": [
+                        {
+                            "claim_text": "There are conflicting reports on annual sales.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The lack of reconciliation or correction for the conflicting figures creates uncertainty about which report is accurate."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 461,
+                "output_tokens": 130,
+                "estimated_cost": 0.00014715,
+                "latency_seconds": 2.4873111659981078
+            }
+        ],
+        "total_input_tokens": 1383,
+        "total_output_tokens": 376,
+        "total_estimated_cost": 0.00043305
+    },
+    "analysis": {
+        "experiment_id": "4e8648fc-2769-4e5d-8b88-9c83d3be9865",
+        "task_id": "CON-001",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 3,
+            "successful_agents": 3,
+            "correct_agents": 3,
+            "individual_accuracy": 1.0,
+            "agent_results": [
+                {
+                    "agent_id": "CON-001-T1-B1",
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                },
+                {
+                    "agent_id": "CON-001-T1-B2",
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                },
+                {
+                    "agent_id": "CON-001-T1-B3",
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "D": 3
+            },
+            "unique_answers": 1,
+            "plurality_answers": [
+                "D"
+            ],
+            "majority_answer": "D",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 3,
+            "disagreement_pairs": 0,
+            "pairwise_disagreement_rate": 0.0
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "CON-001-T1-B1": 1.0,
+                "CON-001-T1-B2": 1.0,
+                "CON-001-T1-B3": 1.0
+            },
+            "unique_evidence_cited": 4,
+            "assigned_evidence_citation_coverage": 1.0,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.85,
+            "mean_incorrect_confidence": null
+        },
+        "resource_usage": {
+            "total_input_tokens": 1383,
+            "total_output_tokens": 376,
+            "total_estimated_cost_usd": 0.00043305,
+            "mean_latency_seconds": 2.6626004166682833,
+            "maximum_latency_seconds": 3.1688919170046574
+        },
+        "condition": "B_three_agents_identical_evidence",
+        "category": "evidence_conflict",
+        "benchmark_id": "CIL-MTB-001",
+        "trial_number": 1,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

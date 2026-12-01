@@ -1,0 +1,44 @@
+{
+  "experiment": "Experiment 3.3.2 - Counterfactual Evidence Restoration",
+  "benchmark_id": "CIL-MTB-001",
+  "failure_cases": 17,
+  "planned_calls": 102,
+  "completed_calls": 102,
+  "successful_calls": 102,
+  "failed_calls": 0,
+  "condition_summary": {
+    "A_original_evidence": {
+      "successful_calls": 51,
+      "correct_calls": 6,
+      "incorrect_calls": 45,
+      "accuracy": 0.11764705882352941,
+      "mean_confidence": 0.8450980392156863,
+      "total_input_tokens": 22002,
+      "total_output_tokens": 6906,
+      "estimated_cost_usd": 0.0074439
+    },
+    "B_restored_full_evidence": {
+      "successful_calls": 51,
+      "correct_calls": 24,
+      "incorrect_calls": 27,
+      "accuracy": 0.47058823529411764,
+      "mean_confidence": 0.9176470588235294,
+      "total_input_tokens": 19143,
+      "total_output_tokens": 5407,
+      "estimated_cost_usd": 0.006115649999999999
+    }
+  },
+  "paired_analysis": {
+    "complete_pairs": 51,
+    "answer_changes": 51,
+    "transitions": {
+      "incorrect_to_correct": 24,
+      "incorrect_to_incorrect": 21,
+      "correct_to_incorrect": 6,
+      "correct_to_correct": 0
+    },
+    "restoration_recovery_rate": 0.5333333333333333,
+    "mean_confidence_change": 0.07254901960784314
+  },
+  "failed_results": []
+}

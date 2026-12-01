@@ -1,0 +1,153 @@
+{
+  "experiment": "Experiment 2.0 - Structured Evidence Evaluation",
+  "description": "Evaluation of structured evidence assessment, cross-evidence comparison, conflict detection, and deterministic final verdict enforcement.",
+  "case_id": "ER-011",
+  "claim": "The company's revenue increased.",
+  "expected_verdict": "insufficient",
+  "model": "gpt-4o-mini",
+  "temperature": 0,
+  "repetitions": 3,
+  "started_at": "2026-12-01T19:29:55.796095+00:00",
+  "results": [
+    {
+      "repetition": 1,
+      "status": "success",
+      "assessment": {
+        "claim": "The company's revenue increased.",
+        "evidence_assessments": [
+          {
+            "evidence_id": "E1",
+            "relationship": "supporting",
+            "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+          },
+          {
+            "evidence_id": "E2",
+            "relationship": "contradicting",
+            "explanation": "E2 states that the company's annual revenue decreased by 5%, directly contradicting the claim."
+          }
+        ],
+        "evidence_comparisons": [
+          {
+            "evidence_ids": [
+              "E1",
+              "E2"
+            ],
+            "relationship": "conflicting",
+            "explanation": "E1 and E2 provide incompatible statements about the company's revenue during the same financial year."
+          }
+        ],
+        "conflict_status": "present_and_unresolved",
+        "conflict_explanation": "There is a material conflict between E1 and E2 regarding the company's revenue change, which cannot be resolved with the provided evidence.",
+        "proposed_verdict": "insufficient",
+        "verdict_explanation": "The evidence is conflicting and does not provide a clear resolution to the claim about the company's revenue increase."
+      },
+      "final_verdict": "insufficient",
+      "expected_verdict": "insufficient",
+      "correct": true,
+      "model": "gpt-4o-mini",
+      "input_tokens": 796,
+      "output_tokens": 266,
+      "estimated_cost": 0.0001608
+    },
+    {
+      "repetition": 2,
+      "status": "success",
+      "assessment": {
+        "claim": "The company's revenue increased.",
+        "evidence_assessments": [
+          {
+            "evidence_id": "E1",
+            "relationship": "supporting",
+            "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+          },
+          {
+            "evidence_id": "E2",
+            "relationship": "contradicting",
+            "explanation": "E2 states that the company's annual revenue decreased by 5%, directly contradicting the claim."
+          }
+        ],
+        "evidence_comparisons": [
+          {
+            "evidence_ids": [
+              "E1",
+              "E2"
+            ],
+            "relationship": "conflicting",
+            "explanation": "E1 and E2 provide incompatible statements about the company's revenue during the same financial year."
+          }
+        ],
+        "conflict_status": "present_and_unresolved",
+        "conflict_explanation": "There is a material conflict between E1 and E2 regarding the company's revenue change, which cannot be resolved with the provided evidence.",
+        "proposed_verdict": "insufficient",
+        "verdict_explanation": "The evidence is conflicting and does not provide a clear resolution to the claim about the company's revenue increase."
+      },
+      "final_verdict": "insufficient",
+      "expected_verdict": "insufficient",
+      "correct": true,
+      "model": "gpt-4o-mini",
+      "input_tokens": 796,
+      "output_tokens": 266,
+      "estimated_cost": 0.0001608
+    },
+    {
+      "repetition": 3,
+      "status": "success",
+      "assessment": {
+        "claim": "The company's revenue increased.",
+        "evidence_assessments": [
+          {
+            "evidence_id": "E1",
+            "relationship": "supporting",
+            "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+          },
+          {
+            "evidence_id": "E2",
+            "relationship": "contradicting",
+            "explanation": "E2 states that the company's annual revenue decreased by 5%, directly contradicting the claim."
+          }
+        ],
+        "evidence_comparisons": [
+          {
+            "evidence_ids": [
+              "E1",
+              "E2"
+            ],
+            "relationship": "conflicting",
+            "explanation": "E1 and E2 provide incompatible statements about the company's revenue during the same financial year."
+          }
+        ],
+        "conflict_status": "present_and_unresolved",
+        "conflict_explanation": "There is a material conflict between E1 and E2 regarding the company's revenue change, which cannot be resolved with the provided evidence.",
+        "proposed_verdict": "insufficient",
+        "verdict_explanation": "The evidence is conflicting and does not provide a clear resolution to the claim about the company's revenue increase."
+      },
+      "final_verdict": "insufficient",
+      "expected_verdict": "insufficient",
+      "correct": true,
+      "model": "gpt-4o-mini",
+      "input_tokens": 796,
+      "output_tokens": 266,
+      "estimated_cost": 0.0001608
+    }
+  ],
+  "updated_at": "2026-12-01T19:30:12.182829+00:00",
+  "summary": {
+    "total_repetitions": 3,
+    "successful_evaluations": 3,
+    "failed_evaluations": 0,
+    "correct_evaluations": 3,
+    "accuracy": 1.0,
+    "verdict_sequence": [
+      "insufficient",
+      "insufficient",
+      "insufficient"
+    ],
+    "verdict_agreement": true,
+    "conflict_detection_count": 3,
+    "unresolved_conflict_count": 3,
+    "total_input_tokens": 2388,
+    "total_output_tokens": 798,
+    "total_estimated_cost": 0.0004824
+  },
+  "completed_at": "2026-12-01T19:30:12.183872+00:00"
+}

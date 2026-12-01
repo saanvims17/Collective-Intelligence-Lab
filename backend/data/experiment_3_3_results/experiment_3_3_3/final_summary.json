@@ -1,0 +1,137 @@
+{
+  "experiment": "Experiment 3.3.3 - Conflict-Aware Reasoning",
+  "benchmark_id": "CIL-CFB-001",
+  "benchmark_name": "Conflict-Aware Evidence Reasoning Benchmark",
+  "model": "gpt-4o-mini",
+  "temperature": 0.2,
+  "repetitions_per_task": 3,
+  "number_of_tasks": 5,
+  "number_of_conditions": 3,
+  "planned_calls": 45,
+  "completed_calls": 45,
+  "successful_calls": 45,
+  "failed_calls": 0,
+  "condition_summary": {
+    "A_standard_reasoning": {
+      "successful_calls": 15,
+      "correct_calls": 15,
+      "incorrect_calls": 0,
+      "accuracy": 1.0,
+      "mean_confidence": 0.85,
+      "mean_latency_seconds": 2.3104590000676883,
+      "total_input_tokens": 7590,
+      "total_output_tokens": 2131,
+      "estimated_cost_usd": 0.0024170999999999997
+    },
+    "B_explicit_evidence_comparison": {
+      "successful_calls": 15,
+      "correct_calls": 12,
+      "incorrect_calls": 3,
+      "accuracy": 0.8,
+      "mean_confidence": 0.85,
+      "mean_latency_seconds": 2.6073991664670757,
+      "total_input_tokens": 9525,
+      "total_output_tokens": 2438,
+      "estimated_cost_usd": 0.00289155
+    },
+    "C_structured_conflict_reasoning": {
+      "successful_calls": 15,
+      "correct_calls": 15,
+      "incorrect_calls": 0,
+      "accuracy": 1.0,
+      "mean_confidence": 0.85,
+      "mean_latency_seconds": 2.9871632331332267,
+      "total_input_tokens": 12765,
+      "total_output_tokens": 2683,
+      "estimated_cost_usd": 0.00352455
+    }
+  },
+  "category_summary": {
+    "scope_mismatch_and_insufficient_evidence": {
+      "A_standard_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      },
+      "B_explicit_evidence_comparison": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      },
+      "C_structured_conflict_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      }
+    },
+    "source_reliability_conflict_resolution": {
+      "A_standard_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      },
+      "B_explicit_evidence_comparison": {
+        "successful_calls": 3,
+        "correct_calls": 0,
+        "accuracy": 0.0
+      },
+      "C_structured_conflict_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      }
+    },
+    "temporal_conflict_resolution": {
+      "A_standard_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      },
+      "B_explicit_evidence_comparison": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      },
+      "C_structured_conflict_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      }
+    },
+    "unresolved_numerical_conflict": {
+      "A_standard_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      },
+      "B_explicit_evidence_comparison": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      },
+      "C_structured_conflict_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      }
+    },
+    "unresolved_source_conflict": {
+      "A_standard_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      },
+      "B_explicit_evidence_comparison": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      },
+      "C_structured_conflict_reasoning": {
+        "successful_calls": 3,
+        "correct_calls": 3,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "failed_results": []
+}

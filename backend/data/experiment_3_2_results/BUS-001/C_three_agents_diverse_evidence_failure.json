@@ -1,0 +1,6 @@
+{
+    "task_id": "BUS-001",
+    "condition": "C_three_agents_diverse_evidence",
+    "error_type": "ValidationError",
+    "error": "2 validation errors for DistributedAgentEvidence\nevidence.0\n  Input should be a valid dictionary or instance of EvidenceItem [type=model_type, input_value=EvidenceItem(id='E1', con...%.', source='benchmark'), input_type=EvidenceItem]\n    For further information visit https://errors.pydantic.dev/2.14/v/model_type\nevidence.1\n  Input should be a valid dictionary or instance of EvidenceItem [type=model_type, input_value=EvidenceItem(id='E2', con...%.', source='benchmark'), input_type=EvidenceItem]\n    For further information visit https://errors.pydantic.dev/2.14/v/model_type"
+}

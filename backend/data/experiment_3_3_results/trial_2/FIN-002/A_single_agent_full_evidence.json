@@ -1,0 +1,126 @@
+{
+    "experiment_result": {
+        "experiment_id": "af4d549b-a3ec-4ea9-ad6a-2c17ea6d1530",
+        "task_id": "FIN-002",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "FIN-002-T2-A1",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "C",
+                    "confidence": 0.7,
+                    "reasoning": "The company shows growth in revenue and profit, but the significant decrease in operating cash flow and increase in total debt suggest rising financial risk.",
+                    "claims": [
+                        {
+                            "claim_text": "The company is experiencing growth accompanied by rising financial risk.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide a complete picture of overall financial health, such as liquidity ratios or market conditions."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 443,
+                "output_tokens": 131,
+                "estimated_cost": 0.00014505,
+                "latency_seconds": 2.680346332999761
+            }
+        ],
+        "total_input_tokens": 443,
+        "total_output_tokens": 131,
+        "total_estimated_cost": 0.00014505
+    },
+    "analysis": {
+        "experiment_id": "af4d549b-a3ec-4ea9-ad6a-2c17ea6d1530",
+        "task_id": "FIN-002",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 1,
+            "successful_agents": 1,
+            "correct_agents": 1,
+            "individual_accuracy": 1.0,
+            "agent_results": [
+                {
+                    "agent_id": "FIN-002-T2-A1",
+                    "answer": "C",
+                    "confidence": 0.7,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "C": 1
+            },
+            "unique_answers": 1,
+            "plurality_answers": [
+                "C"
+            ],
+            "majority_answer": "C",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 0,
+            "disagreement_pairs": 0,
+            "pairwise_disagreement_rate": 0.0
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "FIN-002-T2-A1": 1.0
+            },
+            "unique_evidence_cited": 4,
+            "assigned_evidence_citation_coverage": 1.0,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.7,
+            "mean_incorrect_confidence": null
+        },
+        "resource_usage": {
+            "total_input_tokens": 443,
+            "total_output_tokens": 131,
+            "total_estimated_cost_usd": 0.00014505,
+            "mean_latency_seconds": 2.680346332999761,
+            "maximum_latency_seconds": 2.680346332999761
+        },
+        "condition": "A_single_agent_full_evidence",
+        "category": "financial_reasoning",
+        "benchmark_id": "CIL-MTB-001",
+        "trial_number": 2,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

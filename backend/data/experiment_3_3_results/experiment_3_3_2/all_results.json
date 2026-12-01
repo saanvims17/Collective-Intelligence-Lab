@@ -1,0 +1,3093 @@
+{
+  "experiment": "Experiment 3.3.2 - Counterfactual Evidence Restoration",
+  "results": [
+    {
+      "case_id": "CON-001-T1-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 1,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T1-C3-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details about those figures are provided, which introduces some uncertainty.",
+      "input_tokens": 429,
+      "output_tokens": 115,
+      "estimated_cost": 0.00013335,
+      "latency_seconds": 3.573943000003055,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T1-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 1,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T1-C3-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%.",
+      "uncertainty": "No contradictory evidence is present, but further context on sales trends could provide additional insights.",
+      "input_tokens": 376,
+      "output_tokens": 98,
+      "estimated_cost": 0.0001152,
+      "latency_seconds": 1.9246552920012618,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T1-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 1,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T1-C3-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, which could affect the overall interpretation.",
+      "input_tokens": 429,
+      "output_tokens": 117,
+      "estimated_cost": 0.00013455,
+      "latency_seconds": 2.378463875000307,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T1-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 1,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T1-C3-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%.",
+      "uncertainty": "There is no contradictory evidence provided.",
+      "input_tokens": 376,
+      "output_tokens": 88,
+      "estimated_cost": 0.0001092,
+      "latency_seconds": 1.8867327920015668,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T1-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 1,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T1-C3-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, which could affect the overall interpretation.",
+      "input_tokens": 429,
+      "output_tokens": 115,
+      "estimated_cost": 0.00013335,
+      "latency_seconds": 1.7001616669949726,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T1-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 1,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T1-C3-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, leading to the conclusion that annual sales decreased.",
+      "uncertainty": "There is no contradictory evidence provided, but the extent of the decrease or the context of the sales figures is not detailed.",
+      "input_tokens": 376,
+      "output_tokens": 113,
+      "estimated_cost": 0.00012419999999999998,
+      "latency_seconds": 2.507095458000549,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T1-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T1-C3-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a current trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available, which introduces some uncertainty about the most current trend.",
+      "uncertainty": "The lack of a subsequent profit report means we cannot confirm if the increasing trend has continued into the most recent quarter.",
+      "input_tokens": 430,
+      "output_tokens": 155,
+      "estimated_cost": 0.00015749999999999998,
+      "latency_seconds": 2.3917382080035168,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T1-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T1-C3-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates a decrease in quarterly profit by 15% during the most recent quarter.",
+      "uncertainty": "The evidence only provides information about one quarter and does not indicate a longer-term trend.",
+      "input_tokens": 381,
+      "output_tokens": 100,
+      "estimated_cost": 0.00011715,
+      "latency_seconds": 1.829591583002184,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T1-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T1-C3-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a current trend of increasing profit. However, there is no information on the most recent quarterly report's profit figures, which introduces some uncertainty.",
+      "uncertainty": "The most recent quarterly report is newer than the annual report, but no subsequent profit report is available, leaving the current trend uncertain.",
+      "input_tokens": 430,
+      "output_tokens": 147,
+      "estimated_cost": 0.0001527,
+      "latency_seconds": 3.079054374997213,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T1-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T1-C3-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, suggesting a current trend of decreasing profit.",
+      "uncertainty": "The evidence only covers one quarter and does not provide information about previous trends or future projections.",
+      "input_tokens": 381,
+      "output_tokens": 108,
+      "estimated_cost": 0.00012195000000000001,
+      "latency_seconds": 2.0534162920012022,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T1-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T1-C3-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that the annual profit increased by 20% during financial year 2024, suggesting a current trend of increasing profit. However, there is no information about the most recent quarterly report's profit trend, which introduces some uncertainty.",
+      "uncertainty": "The most recent quarterly report is newer than the annual report, but no subsequent profit report is available to confirm the current trend.",
+      "input_tokens": 430,
+      "output_tokens": 147,
+      "estimated_cost": 0.0001527,
+      "latency_seconds": 2.391360749999876,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T1-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T1-C3-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, suggesting a current trend of decreasing profit.",
+      "uncertainty": "The evidence only provides information about a single quarter and does not indicate long-term trends or future projections.",
+      "input_tokens": 381,
+      "output_tokens": 110,
+      "estimated_cost": 0.00012314999999999998,
+      "latency_seconds": 2.20766575000016,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T1-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T1-C3-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it unclear what the current refund period is.",
+      "uncertainty": "The specific refund period in the revised 2025 policy is not known.",
+      "input_tokens": 433,
+      "output_tokens": 164,
+      "estimated_cost": 0.00016334999999999999,
+      "latency_seconds": 2.586290667000867,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T1-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T1-C3-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that a revised customer policy published in 2025 specifies a 14-day refund period.",
+      "uncertainty": "The evidence refers to a policy from 2025, and it is unclear if there have been any changes since then.",
+      "input_tokens": 373,
+      "output_tokens": 115,
+      "estimated_cost": 0.00012495,
+      "latency_seconds": 1.8311467499952414,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T1-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T1-C3-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is currently applicable. However, the details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific refund period in the revised 2025 policy is not provided, leading to uncertainty about the current applicable refund period.",
+      "input_tokens": 433,
+      "output_tokens": 174,
+      "estimated_cost": 0.00016934999999999997,
+      "latency_seconds": 2.7147058749978896,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T1-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T1-C3-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that a revised customer policy published in 2025 specifies a 14-day refund period.",
+      "uncertainty": "The evidence is from a future date (2025), and it is unclear if this policy is currently in effect.",
+      "input_tokens": 373,
+      "output_tokens": 113,
+      "estimated_cost": 0.00012375,
+      "latency_seconds": 2.1575617089984007,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T1-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T1-C3-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific refund period in the revised 2025 policy is not known.",
+      "input_tokens": 433,
+      "output_tokens": 164,
+      "estimated_cost": 0.00016334999999999999,
+      "latency_seconds": 2.681051915998978,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T1-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T1-C3-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence explicitly states that a revised customer policy published in 2025 specifies a 14-day refund period.",
+      "uncertainty": "The evidence is limited to a single policy update and does not provide information on any prior policies or exceptions.",
+      "input_tokens": 373,
+      "output_tokens": 112,
+      "estimated_cost": 0.00012314999999999998,
+      "latency_seconds": 1.9094414999999572,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T2-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 2,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T2-C3-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, which is a direct and reliable conclusion.",
+      "uncertainty": "There is no evidence indicating any other changes or corrections to the sales figures.",
+      "input_tokens": 431,
+      "output_tokens": 103,
+      "estimated_cost": 0.00012645,
+      "latency_seconds": 2.039342249998299,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T2-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 2,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T2-C3-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E1"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence clearly states that annual sales increased by 15%, which supports the conclusion that annual sales increased.",
+      "uncertainty": "There is no uncertainty as the evidence is clear and direct.",
+      "input_tokens": 374,
+      "output_tokens": 101,
+      "estimated_cost": 0.00011669999999999999,
+      "latency_seconds": 1.8171518750023097,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T2-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 2,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T2-C3-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, which is a direct and specific claim about the company's sales.",
+      "uncertainty": "There is a lack of information regarding any potential corrections or reconciliations of the figures, but the evidence provided is strong enough to support the conclusion of a decrease.",
+      "input_tokens": 431,
+      "output_tokens": 125,
+      "estimated_cost": 0.00013965,
+      "latency_seconds": 2.3831602089994703,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T2-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 2,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T2-C3-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.95,
+      "assigned_evidence_ids": [
+        "E1"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence clearly states that annual sales increased by 15%, supporting the conclusion that annual sales increased.",
+      "uncertainty": "No contradictory evidence is present, but additional context on previous sales figures is not provided.",
+      "input_tokens": 374,
+      "output_tokens": 105,
+      "estimated_cost": 0.0001191,
+      "latency_seconds": 2.0811733750015264,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T2-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 2,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T2-C3-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, which is a direct observation from the audited financial ledger.",
+      "uncertainty": "There is no evidence provided that contradicts the decrease in sales, but the lack of reconciliation for conflicting figures may introduce some uncertainty.",
+      "input_tokens": 431,
+      "output_tokens": 117,
+      "estimated_cost": 0.00013485,
+      "latency_seconds": 1.7132061250013066,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T2-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 2,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T2-C3-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E1"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence clearly states that annual sales increased by 15%.",
+      "uncertainty": "There is no contradictory evidence or limitations in the provided information.",
+      "input_tokens": 374,
+      "output_tokens": 89,
+      "estimated_cost": 0.00010949999999999999,
+      "latency_seconds": 1.5844222499945317,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T3-C2-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indicator of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, which could affect the interpretation of the sales increase.",
+      "input_tokens": 429,
+      "output_tokens": 120,
+      "estimated_cost": 0.00013634999999999998,
+      "latency_seconds": 2.8886834169970825,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T3-C2-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%.",
+      "uncertainty": "There is no contradictory evidence provided.",
+      "input_tokens": 376,
+      "output_tokens": 88,
+      "estimated_cost": 0.0001092,
+      "latency_seconds": 2.3375681660036207,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T3-C2-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, leaving some uncertainty about the overall context.",
+      "input_tokens": 429,
+      "output_tokens": 116,
+      "estimated_cost": 0.00013394999999999998,
+      "latency_seconds": 2.0405890830006683,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T3-C2-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, leading to a definitive conclusion that annual sales decreased.",
+      "uncertainty": "There is no uncertainty in the evidence provided; it is clear and specific.",
+      "input_tokens": 376,
+      "output_tokens": 105,
+      "estimated_cost": 0.0001194,
+      "latency_seconds": 1.8432422920013778,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T3-C2-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a strong indicator of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, which could affect the interpretation of the sales increase.",
+      "input_tokens": 429,
+      "output_tokens": 120,
+      "estimated_cost": 0.00013634999999999998,
+      "latency_seconds": 1.8421550830025808,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T3-C2-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%.",
+      "uncertainty": "There is no contradictory evidence provided.",
+      "input_tokens": 376,
+      "output_tokens": 88,
+      "estimated_cost": 0.0001092,
+      "latency_seconds": 1.6530692920059664,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T3-C3-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, which is a direct and specific claim about the company's sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details about those figures are provided, which could introduce some uncertainty.",
+      "input_tokens": 431,
+      "output_tokens": 116,
+      "estimated_cost": 0.00013424999999999998,
+      "latency_seconds": 2.0734307500024443,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T3-C3-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E1"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence clearly states that annual sales increased by 15%.",
+      "uncertainty": "There is no uncertainty as the evidence is clear and direct.",
+      "input_tokens": 374,
+      "output_tokens": 93,
+      "estimated_cost": 0.00011189999999999998,
+      "latency_seconds": 2.593093959003454,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T3-C3-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, which is a definitive conclusion supported by the audited financial ledger.",
+      "uncertainty": "There is a lack of information regarding any potential corrections or reconciliations of conflicting figures, but the decrease is clearly stated.",
+      "input_tokens": 431,
+      "output_tokens": 117,
+      "estimated_cost": 0.00013485,
+      "latency_seconds": 1.9336446249944856,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T3-C3-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.95,
+      "assigned_evidence_ids": [
+        "E1"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence clearly states that annual sales increased by 15%, which supports the conclusion that annual sales increased.",
+      "uncertainty": "No contradictory evidence is present, but additional context about previous sales figures is not provided.",
+      "input_tokens": 374,
+      "output_tokens": 106,
+      "estimated_cost": 0.0001197,
+      "latency_seconds": 1.8082059579974157,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T3-C3-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, which is a direct and specific claim about the company's sales.",
+      "uncertainty": "There is no evidence indicating any other changes or corrections to the sales figures, but the lack of reconciliation raises some questions about the context.",
+      "input_tokens": 431,
+      "output_tokens": 119,
+      "estimated_cost": 0.00013605,
+      "latency_seconds": 1.9380974590021651,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T3-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T3-C3-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E1"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence clearly states that annual sales increased by 15%.",
+      "uncertainty": "There is no contradictory evidence or limitations in the provided information.",
+      "input_tokens": 374,
+      "output_tokens": 93,
+      "estimated_cost": 0.00011189999999999998,
+      "latency_seconds": 2.251230707996001,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T3-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T3-C2-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available, which introduces some uncertainty about the current trend.",
+      "uncertainty": "The lack of a subsequent profit report means we cannot confirm if the increasing trend has continued into the most recent quarter.",
+      "input_tokens": 430,
+      "output_tokens": 153,
+      "estimated_cost": 0.0001563,
+      "latency_seconds": 2.2089354999989155,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T3-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T3-C2-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, which supports the conclusion that profit is currently decreasing.",
+      "uncertainty": "The evidence only provides information about a single quarter and does not indicate trends over a longer period.",
+      "input_tokens": 381,
+      "output_tokens": 111,
+      "estimated_cost": 0.00012375,
+      "latency_seconds": 1.9289794159994926,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T3-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T3-C2-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a trend of increasing profit. However, the most recent quarterly report does not provide further details on profit trends beyond that annual figure.",
+      "uncertainty": "The lack of subsequent profit reports means we cannot confirm if the trend has continued in the most recent quarter.",
+      "input_tokens": 430,
+      "output_tokens": 140,
+      "estimated_cost": 0.00014849999999999998,
+      "latency_seconds": 2.352093291003257,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T3-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T3-C2-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, suggesting a current trend of decreasing profit.",
+      "uncertainty": "The evidence only provides information for one quarter and does not indicate long-term trends.",
+      "input_tokens": 381,
+      "output_tokens": 106,
+      "estimated_cost": 0.00012075000000000001,
+      "latency_seconds": 2.2019867920025717,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T3-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T3-C2-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The annual profit increased by 20% during financial year 2024, indicating a trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available, which introduces some uncertainty about the current trend.",
+      "uncertainty": "The lack of a subsequent profit report means we cannot confirm if the trend has continued or changed in the most recent quarter.",
+      "input_tokens": 430,
+      "output_tokens": 151,
+      "estimated_cost": 0.00015509999999999998,
+      "latency_seconds": 2.540338166996662,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T3-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T3-C2-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, suggesting a current trend of decreasing profit.",
+      "uncertainty": "The evidence only provides information about a single quarter and does not indicate long-term trends or other factors affecting profit.",
+      "input_tokens": 381,
+      "output_tokens": 112,
+      "estimated_cost": 0.00012435,
+      "latency_seconds": 1.9225902919934015,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T3-C1-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "cited_evidence_ids": [
+        "E2",
+        "E3"
+      ],
+      "reasoning": "The evidence indicates that the 2025 policy, which specifies a 14-day refund period, explicitly replaces the earlier 2023 policy that had a 30-day refund period.",
+      "uncertainty": "The evidence does not provide information about any potential changes to the policy after 2025.",
+      "input_tokens": 437,
+      "output_tokens": 129,
+      "estimated_cost": 0.00014294999999999998,
+      "latency_seconds": 2.199999584001489,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T3-C1-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E4"
+      ],
+      "reasoning": "The evidence does not provide specific information about the customer refund period, only mentioning the existence of a revised policy document.",
+      "uncertainty": "The specific details of the refund period are not included in the evidence provided.",
+      "input_tokens": 369,
+      "output_tokens": 106,
+      "estimated_cost": 0.00011894999999999999,
+      "latency_seconds": 2.288802916002169,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T3-C1-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "cited_evidence_ids": [
+        "E2",
+        "E3"
+      ],
+      "reasoning": "The revised customer policy published in 2025 specifies a 14-day refund period, which replaces the previous 30-day period from 2023.",
+      "uncertainty": "The evidence does not provide information on any policies that may have been published after 2025.",
+      "input_tokens": 437,
+      "output_tokens": 124,
+      "estimated_cost": 0.00013995,
+      "latency_seconds": 2.0207126660025096,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T3-C1-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.8,
+      "assigned_evidence_ids": [
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E4"
+      ],
+      "reasoning": "The evidence does not provide specific information about the customer refund period, only mentioning the existence of a revised policy document.",
+      "uncertainty": "The specific details of the refund period are not included in the evidence provided.",
+      "input_tokens": 369,
+      "output_tokens": 106,
+      "estimated_cost": 0.00011894999999999999,
+      "latency_seconds": 2.1275203749974025,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T3-C1-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "cited_evidence_ids": [
+        "E2",
+        "E3"
+      ],
+      "reasoning": "The evidence indicates that the 2025 policy, which specifies a 14-day refund period, replaces the earlier 2023 policy that had a 30-day refund period.",
+      "uncertainty": "The evidence does not provide information on any potential changes to the policy after 2025.",
+      "input_tokens": 437,
+      "output_tokens": 128,
+      "estimated_cost": 0.00014235,
+      "latency_seconds": 1.862475624999206,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T3-C1-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.8,
+      "assigned_evidence_ids": [
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E4"
+      ],
+      "reasoning": "The evidence does not provide specific information about the customer refund period, only mentioning a revised policy document without details on its contents.",
+      "uncertainty": "The specific refund period details from the revised 2025 policy document are not provided.",
+      "input_tokens": 369,
+      "output_tokens": 114,
+      "estimated_cost": 0.00012375,
+      "latency_seconds": 1.9144417499992414,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T3-C2-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. Therefore, the current refund period cannot be determined without knowing the specifics of the 2025 policy.",
+      "uncertainty": "The specific details of the revised 2025 policy are not provided.",
+      "input_tokens": 433,
+      "output_tokens": 149,
+      "estimated_cost": 0.00015434999999999998,
+      "latency_seconds": 3.5581591250011115,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T3-C2-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that a revised customer policy specifies a 14-day refund period.",
+      "uncertainty": "The evidence refers to a policy published in 2025, and it is unclear if this is the current policy in effect.",
+      "input_tokens": 373,
+      "output_tokens": 110,
+      "estimated_cost": 0.00012194999999999998,
+      "latency_seconds": 1.7814907909996691,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T3-C2-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest document available. Therefore, the current refund period cannot be determined without knowing the specifics of the 2025 policy.",
+      "uncertainty": "The specific details of the 2025 policy are not provided, leaving the current refund period undetermined.",
+      "input_tokens": 433,
+      "output_tokens": 161,
+      "estimated_cost": 0.00016155,
+      "latency_seconds": 2.609051958999771,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T3-C2-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence specifies a revised customer policy that clearly states a 14-day refund period.",
+      "uncertainty": "The evidence refers to a policy published in 2025, and there may be earlier policies that could affect this conclusion.",
+      "input_tokens": 373,
+      "output_tokens": 110,
+      "estimated_cost": 0.00012194999999999998,
+      "latency_seconds": 1.9794582090034964,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T3-C2-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The evidence indicates that the 2023 policy had a 30-day refund period, but this has been replaced by a revised 2025 policy. Since the details of the 2025 policy are not provided, the current refund period cannot be determined.",
+      "uncertainty": "The specific refund period in the revised 2025 policy is not provided.",
+      "input_tokens": 433,
+      "output_tokens": 159,
+      "estimated_cost": 0.00016035,
+      "latency_seconds": 3.864894667000044,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T3-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T3-C2-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that a revised customer policy specifies a 14-day refund period.",
+      "uncertainty": "The evidence is from a revised policy published in 2025, and it is unclear if there are any other applicable policies or changes prior to this date.",
+      "input_tokens": 373,
+      "output_tokens": 116,
+      "estimated_cost": 0.00012555,
+      "latency_seconds": 2.3852297910052584,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T4-C2-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details about those figures are provided, which leaves some uncertainty about the overall context.",
+      "input_tokens": 429,
+      "output_tokens": 119,
+      "estimated_cost": 0.00013575,
+      "latency_seconds": 2.120291959006863,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T4-C2-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%.",
+      "uncertainty": "There is no contradictory evidence provided.",
+      "input_tokens": 376,
+      "output_tokens": 88,
+      "estimated_cost": 0.0001092,
+      "latency_seconds": 1.6000285419941065,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T4-C2-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indicator of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, which could affect the overall interpretation.",
+      "input_tokens": 429,
+      "output_tokens": 117,
+      "estimated_cost": 0.00013455,
+      "latency_seconds": 2.060072832995502,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T4-C2-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%.",
+      "uncertainty": "There is no uncertainty as the evidence is clear and direct.",
+      "input_tokens": 376,
+      "output_tokens": 93,
+      "estimated_cost": 0.00011219999999999999,
+      "latency_seconds": 1.886704832999385,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T4-C2-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these contradictions, which could affect the overall interpretation.",
+      "input_tokens": 429,
+      "output_tokens": 117,
+      "estimated_cost": 0.00013455,
+      "latency_seconds": 2.168743791000452,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T4-C2-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, which supports the conclusion that annual sales decreased.",
+      "uncertainty": "There is no uncertainty as the evidence is clear and direct.",
+      "input_tokens": 376,
+      "output_tokens": 101,
+      "estimated_cost": 0.000117,
+      "latency_seconds": 2.5305995419985265,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T4-C3-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, which is a definitive conclusion.",
+      "uncertainty": "There are conflicting figures mentioned, but the evidence of a 5% decrease is strong and specific.",
+      "input_tokens": 431,
+      "output_tokens": 106,
+      "estimated_cost": 0.00012825,
+      "latency_seconds": 2.021944958003587,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T4-C3-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.95,
+      "assigned_evidence_ids": [
+        "E1"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence clearly states that annual sales increased by 15%.",
+      "uncertainty": "There is no contradictory evidence, but the percentage increase does not provide information about the absolute sales figures.",
+      "input_tokens": 374,
+      "output_tokens": 101,
+      "estimated_cost": 0.00011669999999999999,
+      "latency_seconds": 2.1262292499959585,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T4-C3-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, and there is no indication of any correction or reconciliation of this figure.",
+      "uncertainty": "While the evidence is strong regarding the decrease, the lack of reconciliation raises some questions about potential errors or disputes in the figures.",
+      "input_tokens": 431,
+      "output_tokens": 119,
+      "estimated_cost": 0.00013605,
+      "latency_seconds": 1.9775250420061639,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T4-C3-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.95,
+      "assigned_evidence_ids": [
+        "E1"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence clearly states that annual sales increased by 15%, which supports the conclusion that annual sales increased.",
+      "uncertainty": "There is no contradictory evidence, but the percentage increase does not provide information about the absolute sales figures.",
+      "input_tokens": 374,
+      "output_tokens": 109,
+      "estimated_cost": 0.00012149999999999999,
+      "latency_seconds": 2.5210459160007304,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T4-C3-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, which is a direct and reliable conclusion.",
+      "uncertainty": "There is no evidence indicating any other changes or corrections to the sales figures.",
+      "input_tokens": 431,
+      "output_tokens": 103,
+      "estimated_cost": 0.00012645,
+      "latency_seconds": 1.8965631249957369,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T4-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T4-C3-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.95,
+      "assigned_evidence_ids": [
+        "E1"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence clearly states that annual sales increased by 15%, supporting the conclusion that annual sales increased.",
+      "uncertainty": "There is no contradictory evidence, but additional context about previous sales figures is not provided.",
+      "input_tokens": 374,
+      "output_tokens": 101,
+      "estimated_cost": 0.00011669999999999999,
+      "latency_seconds": 2.062045708000369,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T4-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T4-C2-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available to confirm the continuation of this trend.",
+      "uncertainty": "The lack of a subsequent profit report creates uncertainty about whether the profit trend has continued beyond the annual report.",
+      "input_tokens": 430,
+      "output_tokens": 149,
+      "estimated_cost": 0.0001539,
+      "latency_seconds": 2.2529039579967503,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T4-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T4-C2-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, suggesting a current trend of decreasing profit.",
+      "uncertainty": "The evidence only covers one quarter and does not provide information on previous trends or future projections.",
+      "input_tokens": 381,
+      "output_tokens": 108,
+      "estimated_cost": 0.00012195000000000001,
+      "latency_seconds": 2.1908861659976537,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T4-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T4-C2-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a current upward trend in profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available, which introduces some uncertainty about the continuation of this trend.",
+      "uncertainty": "The lack of a subsequent profit report leaves uncertainty about whether the profit trend has continued beyond the annual report.",
+      "input_tokens": 430,
+      "output_tokens": 154,
+      "estimated_cost": 0.0001569,
+      "latency_seconds": 2.524957624998933,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T4-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T4-C2-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, suggesting a current trend of decreasing profit.",
+      "uncertainty": "The evidence only covers one quarter and does not provide information on previous trends or future projections.",
+      "input_tokens": 381,
+      "output_tokens": 108,
+      "estimated_cost": 0.00012195000000000001,
+      "latency_seconds": 1.9319365830015158,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T4-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T4-C2-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that the annual profit increased by 20% during financial year 2024, suggesting a trend of increasing profit. However, there is no information about the most recent quarterly report's profit figures, which introduces some uncertainty.",
+      "uncertainty": "The most recent quarterly report is newer than the annual report, but no subsequent profit report is available to confirm the current trend.",
+      "input_tokens": 430,
+      "output_tokens": 146,
+      "estimated_cost": 0.0001521,
+      "latency_seconds": 2.6921195420000004,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T4-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T4-C2-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, which supports the conclusion that profit is currently decreasing.",
+      "uncertainty": "The evidence only provides information about a single quarter and does not indicate trends over a longer period.",
+      "input_tokens": 381,
+      "output_tokens": 111,
+      "estimated_cost": 0.00012375,
+      "latency_seconds": 2.272963333998632,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T4-C1-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E2",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2",
+        "E4"
+      ],
+      "reasoning": "The latest available policy document is the revised 2025 version, which specifies a 14-day refund period.",
+      "uncertainty": "The evidence does not provide information on whether there are any exceptions or conditions that might affect the refund period.",
+      "input_tokens": 436,
+      "output_tokens": 116,
+      "estimated_cost": 0.00013499999999999997,
+      "latency_seconds": 1.9401299999954063,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T4-C1-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.6,
+      "assigned_evidence_ids": [
+        "E3"
+      ],
+      "cited_evidence_ids": [
+        "E3"
+      ],
+      "reasoning": "The evidence indicates a change in policy from 2023 to 2025, but does not provide specific information about the customer refund period for either year.",
+      "uncertainty": "The evidence does not specify the refund periods for 2023 or 2025, leading to uncertainty about the current applicable period.",
+      "input_tokens": 370,
+      "output_tokens": 131,
+      "estimated_cost": 0.0001341,
+      "latency_seconds": 2.3183394579973537,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T4-C1-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E2",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2",
+        "E4"
+      ],
+      "reasoning": "The latest policy document from 2025 specifies a 14-day refund period, which is the most current information available.",
+      "uncertainty": "The evidence does not provide information on any potential changes to the policy after 2025.",
+      "input_tokens": 436,
+      "output_tokens": 115,
+      "estimated_cost": 0.0001344,
+      "latency_seconds": 2.238518833000853,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T4-C1-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.7,
+      "assigned_evidence_ids": [
+        "E3"
+      ],
+      "cited_evidence_ids": [
+        "E3"
+      ],
+      "reasoning": "The evidence indicates a change in policy from 2023 to 2025, but does not provide specific information about the current customer refund period.",
+      "uncertainty": "The evidence does not specify the refund period for the current policy.",
+      "input_tokens": 370,
+      "output_tokens": 116,
+      "estimated_cost": 0.0001251,
+      "latency_seconds": 2.0410765829947195,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T4-C1-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E2",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2",
+        "E4"
+      ],
+      "reasoning": "The latest available policy document is the revised 2025 version, which specifies a 14-day refund period.",
+      "uncertainty": "The evidence does not provide information about any potential changes to the policy after 2025.",
+      "input_tokens": 436,
+      "output_tokens": 113,
+      "estimated_cost": 0.00013319999999999999,
+      "latency_seconds": 1.9755983340000967,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T4-C1-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.7,
+      "assigned_evidence_ids": [
+        "E3"
+      ],
+      "cited_evidence_ids": [
+        "E3"
+      ],
+      "reasoning": "The evidence indicates a change in policy from 2023 to 2025, but does not specify the refund period for either year.",
+      "uncertainty": "The specific refund period for the current policy is not provided in the evidence.",
+      "input_tokens": 370,
+      "output_tokens": 116,
+      "estimated_cost": 0.0001251,
+      "latency_seconds": 2.0176612499999464,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T4-C2-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by a revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific terms of the revised 2025 policy are not provided, leaving the current refund period undetermined.",
+      "input_tokens": 433,
+      "output_tokens": 171,
+      "estimated_cost": 0.00016754999999999998,
+      "latency_seconds": 2.8097519160000957,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T4-C2-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that a revised customer policy specifies a 14-day refund period.",
+      "uncertainty": "The evidence is from a revised policy published in 2025, and it is unclear if there are any other applicable policies or changes prior to that date.",
+      "input_tokens": 373,
+      "output_tokens": 117,
+      "estimated_cost": 0.00012615,
+      "latency_seconds": 2.1023365419969196,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T4-C2-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The evidence indicates that the 2023 policy specified a 30-day refund period, but it has been replaced by a revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific details of the revised 2025 policy are not provided, leaving the current refund period undetermined.",
+      "input_tokens": 433,
+      "output_tokens": 172,
+      "estimated_cost": 0.00016815,
+      "latency_seconds": 2.4106728329934413,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T4-C2-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence specifies a revised customer policy that clearly states a 14-day refund period.",
+      "uncertainty": "The evidence refers to a policy from 2025, and it is unclear if there have been any changes since then.",
+      "input_tokens": 373,
+      "output_tokens": 110,
+      "estimated_cost": 0.00012194999999999998,
+      "latency_seconds": 1.9104443750038627,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T4-C2-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by a revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific refund period in the revised 2025 policy is not known.",
+      "input_tokens": 433,
+      "output_tokens": 164,
+      "estimated_cost": 0.00016334999999999999,
+      "latency_seconds": 6.014479542005574,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T4-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T4-C2-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence specifies a 14-day refund period as per a revised customer policy published in 2025.",
+      "uncertainty": "The evidence is from a future date (2025), and it is unclear if this policy is currently in effect.",
+      "input_tokens": 373,
+      "output_tokens": 113,
+      "estimated_cost": 0.00012375,
+      "latency_seconds": 2.0017638329954934,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T5-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 5,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T5-C3-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indicator of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details about those figures are provided, which could affect the overall interpretation.",
+      "input_tokens": 429,
+      "output_tokens": 117,
+      "estimated_cost": 0.00013455,
+      "latency_seconds": 2.034034791002341,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T5-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 5,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T5-C3-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%.",
+      "uncertainty": "There is no contradictory evidence provided.",
+      "input_tokens": 376,
+      "output_tokens": 88,
+      "estimated_cost": 0.0001092,
+      "latency_seconds": 1.5709281250019558,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T5-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 5,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T5-C3-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details about those figures are provided, which could affect the overall interpretation.",
+      "input_tokens": 429,
+      "output_tokens": 115,
+      "estimated_cost": 0.00013335,
+      "latency_seconds": 2.6159856250014855,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T5-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 5,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T5-C3-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, leading to the conclusion that annual sales decreased.",
+      "uncertainty": "There is no uncertainty as the evidence is clear and unambiguous.",
+      "input_tokens": 376,
+      "output_tokens": 103,
+      "estimated_cost": 0.0001182,
+      "latency_seconds": 1.7372627919976367,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T5-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 5,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "CON-001-T5-C3-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about those figures, which could introduce some uncertainty.",
+      "input_tokens": 429,
+      "output_tokens": 116,
+      "estimated_cost": 0.00013394999999999998,
+      "latency_seconds": 2.2251018339957227,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "CON-001-T5-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 5,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "CON-001-T5-C3-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "D",
+      "answer": "B",
+      "is_correct": false,
+      "confidence": 1.0,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%.",
+      "uncertainty": "No contradictory evidence is provided, and the information is clear.",
+      "input_tokens": 376,
+      "output_tokens": 93,
+      "estimated_cost": 0.00011219999999999999,
+      "latency_seconds": 1.7335389999934705,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T5-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T5-C3-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The annual profit increased by 20% during financial year 2024, indicating a current trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available to confirm if this trend has continued.",
+      "uncertainty": "The lack of a subsequent profit report creates uncertainty about whether the profit trend has continued beyond the annual report.",
+      "input_tokens": 430,
+      "output_tokens": 147,
+      "estimated_cost": 0.0001527,
+      "latency_seconds": 2.3564634590002242,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T5-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T5-C3-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, suggesting a current trend of decreasing profit.",
+      "uncertainty": "The evidence only covers one quarter and does not provide information on previous trends or future projections.",
+      "input_tokens": 381,
+      "output_tokens": 108,
+      "estimated_cost": 0.00012195000000000001,
+      "latency_seconds": 1.807487416001095,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T5-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T5-C3-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.8,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a positive trend. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available to confirm if this trend has continued.",
+      "uncertainty": "The lack of a subsequent profit report creates uncertainty about whether the profit trend has continued beyond the annual report.",
+      "input_tokens": 430,
+      "output_tokens": 147,
+      "estimated_cost": 0.0001527,
+      "latency_seconds": 2.7591866250004387,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T5-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T5-C3-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, suggesting a current trend of decreasing profit.",
+      "uncertainty": "The evidence only provides information about a single quarter and does not indicate long-term trends or other factors that may affect profit.",
+      "input_tokens": 381,
+      "output_tokens": 114,
+      "estimated_cost": 0.00012555,
+      "latency_seconds": 2.3963582920041517,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T5-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-001-T5-C3-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "A",
+      "is_correct": false,
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "reasoning": "The evidence indicates that the annual profit increased by 20% during financial year 2024, suggesting a trend of increasing profit. However, there is no more recent profit report to confirm if this trend has continued into the current quarter.",
+      "uncertainty": "The most recent quarterly report is newer than the annual report, but no subsequent profit report is available to confirm the current trend.",
+      "input_tokens": 430,
+      "output_tokens": 146,
+      "estimated_cost": 0.0001521,
+      "latency_seconds": 2.5284339169957093,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-001-T5-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-001-T5-C3-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that quarterly profit decreased by 15% during the most recent quarter, suggesting a current trend of decreasing profit.",
+      "uncertainty": "The evidence only provides information about a single quarter and does not indicate the overall trend over a longer period.",
+      "input_tokens": 381,
+      "output_tokens": 111,
+      "estimated_cost": 0.00012375,
+      "latency_seconds": 2.2030332909998833,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T5-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 1,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T5-C3-R1-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific refund period in the revised 2025 policy is not known.",
+      "input_tokens": 433,
+      "output_tokens": 150,
+      "estimated_cost": 0.00015495,
+      "latency_seconds": 2.953461334000167,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T5-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 1,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T5-C3-R1-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that a revised customer policy specifies a 14-day refund period.",
+      "uncertainty": "The evidence only refers to a policy published in 2025, and it is unclear if there are any other applicable policies or changes prior to that date.",
+      "input_tokens": 373,
+      "output_tokens": 116,
+      "estimated_cost": 0.00012555,
+      "latency_seconds": 2.054190249997191,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T5-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 2,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T5-C3-R2-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific refund period in the revised 2025 policy is not provided, leading to uncertainty about the current applicable period.",
+      "input_tokens": 433,
+      "output_tokens": 172,
+      "estimated_cost": 0.00016815,
+      "latency_seconds": 2.4660011250016396,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T5-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 2,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T5-C3-R2-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that a revised customer policy specifies a 14-day refund period.",
+      "uncertainty": "The evidence is from a revised policy published in 2025, and it is unclear if there are any other applicable policies or changes prior to that date.",
+      "input_tokens": 373,
+      "output_tokens": 116,
+      "estimated_cost": 0.00012555,
+      "latency_seconds": 1.9770214579984895,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T5-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 3,
+      "condition": "A_original_evidence",
+      "agent_id": "TEMP-002-T5-C3-R3-A_original_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "D",
+      "is_correct": false,
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific details of the revised 2025 policy are not provided, leaving the current refund period undetermined.",
+      "input_tokens": 433,
+      "output_tokens": 170,
+      "estimated_cost": 0.00016695,
+      "latency_seconds": 2.935777375001635,
+      "status": "success",
+      "error": null
+    },
+    {
+      "case_id": "TEMP-002-T5-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "repetition": 3,
+      "condition": "B_restored_full_evidence",
+      "agent_id": "TEMP-002-T5-C3-R3-B_restored_full_evidence",
+      "model": "gpt-4o-mini",
+      "temperature": 0.2,
+      "gold_answer": "B",
+      "answer": "B",
+      "is_correct": true,
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "reasoning": "The evidence indicates that a revised customer policy specifies a 14-day refund period.",
+      "uncertainty": "The evidence refers to a policy published in 2025, and it is unclear if this policy is currently in effect or if there are any other overriding policies.",
+      "input_tokens": 373,
+      "output_tokens": 119,
+      "estimated_cost": 0.00012735,
+      "latency_seconds": 1.7748068329965463,
+      "status": "success",
+      "error": null
+    }
+  ]
+}

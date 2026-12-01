@@ -1,0 +1,126 @@
+{
+    "experiment_result": {
+        "experiment_id": "4d9478b7-0334-4979-a18d-3fac964cba16",
+        "task_id": "BUS-001",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "BUS-001-T1-A1",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "C",
+                    "confidence": 0.8,
+                    "reasoning": "The evidence indicates a significant increase in monthly active users (E1), but a notable decrease in the paid conversion rate (E2) and an increase in customer churn (E3), suggesting that while user growth is strong, monetization is weakening. Total revenue has only slightly increased (E4), which supports the idea of user growth without corresponding revenue growth.",
+                    "claims": [
+                        {
+                            "claim_text": "User growth accompanied by weakening monetization.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The evidence does not provide a comprehensive view of overall customer satisfaction or long-term revenue trends, which could affect the interpretation of performance."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 451,
+                "output_tokens": 178,
+                "estimated_cost": 0.00017444999999999998,
+                "latency_seconds": 2.8824614999975893
+            }
+        ],
+        "total_input_tokens": 451,
+        "total_output_tokens": 178,
+        "total_estimated_cost": 0.00017444999999999998
+    },
+    "analysis": {
+        "experiment_id": "4d9478b7-0334-4979-a18d-3fac964cba16",
+        "task_id": "BUS-001",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 1,
+            "successful_agents": 1,
+            "correct_agents": 1,
+            "individual_accuracy": 1.0,
+            "agent_results": [
+                {
+                    "agent_id": "BUS-001-T1-A1",
+                    "answer": "C",
+                    "confidence": 0.8,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "C": 1
+            },
+            "unique_answers": 1,
+            "plurality_answers": [
+                "C"
+            ],
+            "majority_answer": "C",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 0,
+            "disagreement_pairs": 0,
+            "pairwise_disagreement_rate": 0.0
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "BUS-001-T1-A1": 1.0
+            },
+            "unique_evidence_cited": 4,
+            "assigned_evidence_citation_coverage": 1.0,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.8,
+            "mean_incorrect_confidence": null
+        },
+        "resource_usage": {
+            "total_input_tokens": 451,
+            "total_output_tokens": 178,
+            "total_estimated_cost_usd": 0.00017444999999999998,
+            "mean_latency_seconds": 2.8824614999975893,
+            "maximum_latency_seconds": 2.8824614999975893
+        },
+        "condition": "A_single_agent_full_evidence",
+        "category": "business_reasoning",
+        "benchmark_id": "CIL-MTB-001",
+        "trial_number": 1,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

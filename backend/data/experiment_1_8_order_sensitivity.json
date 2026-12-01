@@ -1,0 +1,131 @@
+{
+    "experiment": "Experiment 1.8 - Evidence Order Sensitivity",
+    "case_id": "ER-011",
+    "claim": "The company's revenue increased.",
+    "expected_verdict": "insufficient",
+    "repetitions_per_order": 3,
+    "total_evaluations": 6,
+    "configurations": [
+        {
+            "configuration": "A - Original order (E1, E2)",
+            "evidence_order": [
+                "E1",
+                "E2"
+            ],
+            "verdict_counts": {
+                "contradicted": 3
+            },
+            "results": [
+                {
+                    "repetition": 1,
+                    "verdict": "contradicted",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1",
+                        "E2"
+                    ],
+                    "explanation": "Evidence E1 states that the revenue increased by 20%, while evidence E2 states that it decreased by 5% during the same financial year, creating a direct contradiction.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1851,
+                    "output_tokens": 103,
+                    "estimated_cost_usd": 0.00020504999999999997
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "contradicted",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E2"
+                    ],
+                    "explanation": "Evidence E2 directly establishes that the company's annual revenue decreased by 5% during the same financial year, contradicting the claim that revenue increased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1851,
+                    "output_tokens": 93,
+                    "estimated_cost_usd": 0.00019905
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "contradicted",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E2"
+                    ],
+                    "explanation": "Evidence E2 directly establishes that the company's annual revenue decreased, contradicting the claim that it increased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1851,
+                    "output_tokens": 84,
+                    "estimated_cost_usd": 0.00019365
+                }
+            ]
+        },
+        {
+            "configuration": "B - Reversed order (E2, E1)",
+            "evidence_order": [
+                "E2",
+                "E1"
+            ],
+            "verdict_counts": {
+                "contradicted": 3
+            },
+            "results": [
+                {
+                    "repetition": 1,
+                    "verdict": "contradicted",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E2"
+                    ],
+                    "explanation": "Evidence E2 directly establishes that the company's revenue decreased, contradicting the claim that it increased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1851,
+                    "output_tokens": 83,
+                    "estimated_cost_usd": 0.00020265
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "contradicted",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E2"
+                    ],
+                    "explanation": "Evidence E2 directly establishes that the company's revenue decreased, contradicting the claim that it increased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1851,
+                    "output_tokens": 83,
+                    "estimated_cost_usd": 0.00019304999999999998
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "contradicted",
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E2"
+                    ],
+                    "explanation": "Evidence E2 directly establishes that the company's revenue decreased, contradicting the claim that it increased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1851,
+                    "output_tokens": 83,
+                    "estimated_cost_usd": 0.00019304999999999998
+                }
+            ]
+        }
+    ],
+    "total_input_tokens": 11106,
+    "total_output_tokens": 529,
+    "total_estimated_cost_usd": 0.0011864999999999998,
+    "comparison": {
+        "original_order_verdicts": [
+            "contradicted",
+            "contradicted",
+            "contradicted"
+        ],
+        "reversed_order_verdicts": [
+            "contradicted",
+            "contradicted",
+            "contradicted"
+        ],
+        "same_verdict_sequence": true,
+        "original_order_accuracy": 0.0,
+        "reversed_order_accuracy": 0.0
+    }
+}

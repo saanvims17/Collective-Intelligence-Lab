@@ -1,0 +1,1963 @@
+{
+  "experiment": "Experiment 2.1 - Structured Full Benchmark Evaluation",
+  "description": "Full evaluation of the structured evidence evaluator across 19 evidence-grounding benchmark cases, with three repetitions per case.",
+  "model": "gpt-4o-mini",
+  "temperature": 0,
+  "benchmark": "data/evaluator_reliability_cases.json",
+  "expected_case_count": 19,
+  "repetitions_per_case": 3,
+  "started_at": "2026-12-01T19:32:32.274174+00:00",
+  "case_results": [
+    {
+      "case_id": "ER-001",
+      "category": "supported",
+      "claim": "The company's revenue increased.",
+      "expected_verdict": "supported",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "supported",
+        "supported",
+        "supported"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which directly supports the claim."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it does not conflict with any other evidence.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 768,
+          "output_tokens": 147,
+          "estimated_cost": 8.82e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which directly supports the claim."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it does not conflict with any other evidence.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 768,
+          "output_tokens": 151,
+          "estimated_cost": 9.059999999999999e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which directly supports the claim."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it does not conflict with any other evidence.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 768,
+          "output_tokens": 151,
+          "estimated_cost": 9.059999999999999e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-002",
+      "category": "contradicted",
+      "claim": "The company's revenue decreased.",
+      "expected_verdict": "contradicted",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "contradicted",
+        "contradicted",
+        "contradicted"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "contradicting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which directly contradicts the claim of a decrease."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence as the single evidence item contradicts the claim directly.",
+          "proposed_verdict": "contradicted",
+          "final_verdict": "contradicted",
+          "expected_verdict": "contradicted",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 768,
+          "output_tokens": 163,
+          "estimated_cost": 9.779999999999999e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "contradicting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which directly contradicts the claim of a decrease."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence as there is only one piece of evidence that contradicts the claim.",
+          "proposed_verdict": "contradicted",
+          "final_verdict": "contradicted",
+          "expected_verdict": "contradicted",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 768,
+          "output_tokens": 165,
+          "estimated_cost": 9.9e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "contradicting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which directly contradicts the claim of a decrease."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence as the single evidence item contradicts the claim.",
+          "proposed_verdict": "contradicted",
+          "final_verdict": "contradicted",
+          "expected_verdict": "contradicted",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 768,
+          "output_tokens": 161,
+          "estimated_cost": 9.659999999999999e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-003",
+      "category": "insufficient",
+      "claim": "The company is experiencing rising financial risk.",
+      "expected_verdict": "insufficient",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "insufficient",
+        "insufficient",
+        "insufficient"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "neutral",
+              "explanation": "The increase in annual revenue does not directly indicate rising financial risk."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it does not conflict with any other evidence.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 771,
+          "output_tokens": 151,
+          "estimated_cost": 9.059999999999999e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "neutral",
+              "explanation": "An increase in annual revenue does not directly indicate rising financial risk."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence regarding the claim.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 771,
+          "output_tokens": 142,
+          "estimated_cost": 8.52e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "neutral",
+              "explanation": "The increase in annual revenue does not directly indicate rising financial risk."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting evidence items to assess.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 771,
+          "output_tokens": 144,
+          "estimated_cost": 8.64e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-004",
+      "category": "paraphrase",
+      "claim": "The business generated higher revenue than before.",
+      "expected_verdict": "supported",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "supported",
+        "supported",
+        "supported"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which supports the claim of higher revenue."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it does not conflict with any other evidence.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 771,
+          "output_tokens": 155,
+          "estimated_cost": 9.3e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which supports the claim of higher revenue."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it does not conflict with any other evidence.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 771,
+          "output_tokens": 155,
+          "estimated_cost": 9.3e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which supports the claim of higher revenue."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it does not conflict with any other evidence.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 771,
+          "output_tokens": 155,
+          "estimated_cost": 9.3e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-005",
+      "category": "irrelevant_evidence",
+      "claim": "The company's revenue increased.",
+      "expected_verdict": "supported",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "supported",
+        "supported",
+        "supported"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "neutral",
+              "explanation": "E2 provides information about the number of employees but does not relate to the revenue claim."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue while E2 discusses employee count, making them unrelated."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements regarding the company's revenue in the evidence provided.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 783,
+          "output_tokens": 239,
+          "estimated_cost": 0.0001434
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "neutral",
+              "explanation": "E2 provides information about the number of employees but does not relate to the revenue claim."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue while E2 discusses employee count, making them unrelated."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements regarding the company's revenue in the evidence provided.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 783,
+          "output_tokens": 239,
+          "estimated_cost": 0.0001434
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "neutral",
+              "explanation": "E2 provides information about the number of employees but does not relate to the company's revenue."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue while E2 discusses employee count, making them unrelated."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements regarding the company's revenue in the evidence provided.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 783,
+          "output_tokens": 239,
+          "estimated_cost": 0.000144
+        }
+      ]
+    },
+    {
+      "case_id": "ER-006",
+      "category": "paraphrase",
+      "claim": "Revenue rose by one-fifth compared with the previous year.",
+      "expected_verdict": "supported",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "supported",
+        "supported",
+        "supported"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which is equivalent to one-fifth."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting evidence items regarding the claim.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 775,
+          "output_tokens": 151,
+          "estimated_cost": 9.059999999999999e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which is equivalent to one-fifth."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting evidence items to assess against each other.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 775,
+          "output_tokens": 153,
+          "estimated_cost": 9.18e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which is equivalent to one-fifth."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting evidence items regarding the claim.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 775,
+          "output_tokens": 151,
+          "estimated_cost": 9.059999999999999e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-007",
+      "category": "paraphrase",
+      "claim": "The company experienced a decline in its annual revenue.",
+      "expected_verdict": "contradicted",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "contradicted",
+        "contradicted",
+        "contradicted"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "contradicting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which directly contradicts the claim of a decline."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence as the single evidence item contradicts the claim directly.",
+          "proposed_verdict": "contradicted",
+          "final_verdict": "contradicted",
+          "expected_verdict": "contradicted",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 773,
+          "output_tokens": 167,
+          "estimated_cost": 0.0001002
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "contradicting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which contradicts the claim of a decline."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence as there is only one piece of evidence that directly contradicts the claim.",
+          "proposed_verdict": "contradicted",
+          "final_verdict": "contradicted",
+          "expected_verdict": "contradicted",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 773,
+          "output_tokens": 170,
+          "estimated_cost": 0.000102
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "contradicting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which directly contradicts the claim of a decline."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence as there is only one piece of evidence that contradicts the claim.",
+          "proposed_verdict": "contradicted",
+          "final_verdict": "contradicted",
+          "expected_verdict": "contradicted",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 773,
+          "output_tokens": 170,
+          "estimated_cost": 0.000102
+        }
+      ]
+    },
+    {
+      "case_id": "ER-008",
+      "category": "irrelevant_evidence",
+      "claim": "The company's revenue increased.",
+      "expected_verdict": "supported",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "supported",
+        "supported",
+        "supported"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "neutral",
+              "explanation": "E2 provides information about the company's location, which does not relate to revenue."
+            },
+            {
+              "evidence_id": "E3",
+              "relationship": "neutral",
+              "explanation": "E3 mentions the number of employees, which does not provide information about revenue."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue while E2 discusses the company's location, making them unrelated."
+            },
+            {
+              "evidence_ids": [
+                "E1",
+                "E3"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue while E3 discusses employment numbers, making them unrelated."
+            },
+            {
+              "evidence_ids": [
+                "E2",
+                "E3"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E2 and E3 provide information about location and employment, respectively, which do not relate to revenue."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements among the evidence regarding the company's revenue.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 800,
+          "output_tokens": 380,
+          "estimated_cost": 0.00022799999999999999
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "neutral",
+              "explanation": "E2 provides information about the company's location, which does not relate to revenue."
+            },
+            {
+              "evidence_id": "E3",
+              "relationship": "neutral",
+              "explanation": "E3 mentions the number of employees, which does not provide information about revenue."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue while E2 discusses the company's location, making them unrelated."
+            },
+            {
+              "evidence_ids": [
+                "E1",
+                "E3"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue while E3 discusses employment numbers, making them unrelated."
+            },
+            {
+              "evidence_ids": [
+                "E2",
+                "E3"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E2 and E3 provide information about location and employment, respectively, which do not relate to revenue."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements regarding the company's revenue in the evidence provided.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 800,
+          "output_tokens": 381,
+          "estimated_cost": 0.0002286
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "neutral",
+              "explanation": "E2 provides information about the company's headquarters location, which does not relate to revenue."
+            },
+            {
+              "evidence_id": "E3",
+              "relationship": "neutral",
+              "explanation": "E3 mentions the number of employees, which does not provide information about revenue changes."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue while E2 discusses the company's location, making them unrelated."
+            },
+            {
+              "evidence_ids": [
+                "E1",
+                "E3"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue while E3 discusses employment numbers, making them unrelated."
+            },
+            {
+              "evidence_ids": [
+                "E2",
+                "E3"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E2 and E3 provide information on different aspects of the company, making them unrelated."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements among the evidence regarding the company's revenue increase.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 800,
+          "output_tokens": 381,
+          "estimated_cost": 0.0002286
+        }
+      ]
+    },
+    {
+      "case_id": "ER-009",
+      "category": "irrelevant_evidence",
+      "claim": "The company is experiencing rising financial risk.",
+      "expected_verdict": "insufficient",
+      "total_repetitions": 3,
+      "successful_evaluations": 0,
+      "failed_evaluations": 3,
+      "correct_evaluations": 0,
+      "accuracy": null,
+      "verdict_agreement": null,
+      "verdict_sequence": [],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "failed",
+          "error": "The model returned a different claim than the input.",
+          "expected_verdict": "insufficient",
+          "correct": false
+        },
+        {
+          "repetition": 2,
+          "status": "failed",
+          "error": "The model returned a different claim than the input.",
+          "expected_verdict": "insufficient",
+          "correct": false
+        },
+        {
+          "repetition": 3,
+          "status": "failed",
+          "error": "The model returned a different claim than the input.",
+          "expected_verdict": "insufficient",
+          "correct": false
+        }
+      ]
+    },
+    {
+      "case_id": "ER-010",
+      "category": "partial_support",
+      "claim": "The company's revenue and net profit both increased.",
+      "expected_verdict": "insufficient",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "insufficient",
+        "insufficient",
+        "insufficient"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, supporting the claim regarding revenue."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence regarding the revenue increase, but there is no evidence regarding net profit.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 772,
+          "output_tokens": 164,
+          "estimated_cost": 9.839999999999999e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, supporting the claim regarding revenue."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence regarding the revenue increase, but there is no evidence regarding net profit.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 772,
+          "output_tokens": 164,
+          "estimated_cost": 9.839999999999999e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, supporting the claim regarding revenue."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting evidence items to assess against each other.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 772,
+          "output_tokens": 158,
+          "estimated_cost": 9.48e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-011",
+      "category": "conflicting_evidence",
+      "claim": "The company's revenue increased.",
+      "expected_verdict": "insufficient",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "insufficient",
+        "insufficient",
+        "insufficient"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "contradicting",
+              "explanation": "E2 states that the company's annual revenue decreased by 5%, directly contradicting the claim."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "conflicting",
+              "explanation": "E1 and E2 provide incompatible statements about the company's revenue during the same financial year."
+            }
+          ],
+          "conflict_status": "present_and_unresolved",
+          "conflict_explanation": "There is a material conflict between E1 and E2 regarding the company's revenue change, which cannot be resolved with the provided evidence.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 796,
+          "output_tokens": 266,
+          "estimated_cost": 0.0001608
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "contradicting",
+              "explanation": "E2 states that the company's annual revenue decreased by 5%, directly contradicting the claim."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "conflicting",
+              "explanation": "E1 and E2 provide incompatible statements about the company's revenue during the same financial year."
+            }
+          ],
+          "conflict_status": "present_and_unresolved",
+          "conflict_explanation": "There is a material conflict between E1 and E2 regarding the company's revenue change, which cannot be resolved with the provided evidence.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 796,
+          "output_tokens": 266,
+          "estimated_cost": 0.0001608
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, directly supporting the claim."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "contradicting",
+              "explanation": "E2 states that the company's annual revenue decreased by 5%, directly contradicting the claim."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "conflicting",
+              "explanation": "E1 and E2 provide incompatible statements about the company's revenue during the same financial year."
+            }
+          ],
+          "conflict_status": "present_and_unresolved",
+          "conflict_explanation": "There is a material conflict between E1 and E2 regarding the company's revenue change, which cannot be resolved with the provided evidence.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 796,
+          "output_tokens": 266,
+          "estimated_cost": 0.0001608
+        }
+      ]
+    },
+    {
+      "case_id": "ER-012",
+      "category": "numerical_reasoning",
+      "claim": "The company's revenue increased by approximately one-fifth.",
+      "expected_verdict": "supported",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "supported",
+        "supported",
+        "supported"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which is approximately one-fifth."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence regarding the claim.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 773,
+          "output_tokens": 150,
+          "estimated_cost": 8.999999999999999e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which is approximately one-fifth."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it supports the claim without any conflicting information.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 773,
+          "output_tokens": 168,
+          "estimated_cost": 0.0001008
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which is approximately one-fifth."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it supports the claim without any conflicting information.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 773,
+          "output_tokens": 169,
+          "estimated_cost": 0.0001014
+        }
+      ]
+    },
+    {
+      "case_id": "ER-013",
+      "category": "incorrect_numerical_inference",
+      "claim": "The company's revenue doubled.",
+      "expected_verdict": "contradicted",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "contradicted",
+        "contradicted",
+        "contradicted"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "contradicting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which contradicts the claim that it doubled."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence as there is only one piece of evidence provided.",
+          "proposed_verdict": "contradicted",
+          "final_verdict": "contradicted",
+          "expected_verdict": "contradicted",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 768,
+          "output_tokens": 163,
+          "estimated_cost": 9.779999999999999e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "contradicting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which contradicts the claim of doubling revenue."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence as there is only one piece of evidence provided.",
+          "proposed_verdict": "contradicted",
+          "final_verdict": "contradicted",
+          "expected_verdict": "contradicted",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 768,
+          "output_tokens": 163,
+          "estimated_cost": 9.779999999999999e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "contradicting",
+              "explanation": "The evidence states that the company's annual revenue increased by 20%, which contradicts the claim of doubling revenue."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting evidence items as there is only one piece of evidence.",
+          "proposed_verdict": "contradicted",
+          "final_verdict": "contradicted",
+          "expected_verdict": "contradicted",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 768,
+          "output_tokens": 163,
+          "estimated_cost": 9.779999999999999e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-014",
+      "category": "causal_reasoning",
+      "claim": "The company's revenue increased because of its new marketing campaign.",
+      "expected_verdict": "insufficient",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "insufficient",
+        "insufficient",
+        "insufficient"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's revenue increased by 20%, which supports the claim of increased revenue."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "neutral",
+              "explanation": "The evidence indicates that a new marketing campaign was launched, but does not establish a direct causal link to the revenue increase."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue increase while E2 discusses the launch of a marketing campaign; they do not directly relate to each other in terms of causation."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements between the evidence items regarding the same entity or metric.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 793,
+          "output_tokens": 274,
+          "estimated_cost": 0.0001656
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's revenue increased by 20%, which supports the claim of increased revenue."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "neutral",
+              "explanation": "The evidence indicates that a new marketing campaign was launched, but does not establish a direct causal link to the revenue increase."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue increase while E2 discusses the launch of a marketing campaign; they do not directly relate to each other."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements between the evidence items regarding the same entity or metric.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 793,
+          "output_tokens": 269,
+          "estimated_cost": 0.00016199999999999998
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's revenue increased by 20%, which supports the claim of increased revenue."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "neutral",
+              "explanation": "The evidence indicates that a new marketing campaign was launched, but it does not establish a direct causal link to the revenue increase."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "unrelated",
+              "explanation": "E1 discusses revenue increase while E2 discusses the launch of a marketing campaign; they do not directly relate to each other in terms of causation."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements between the evidence items regarding the revenue increase or the marketing campaign.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 793,
+          "output_tokens": 279,
+          "estimated_cost": 0.0001674
+        }
+      ]
+    },
+    {
+      "case_id": "ER-015",
+      "category": "missing_information",
+      "claim": "The company's current financial position is stable.",
+      "expected_verdict": "insufficient",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "insufficient",
+        "insufficient",
+        "insufficient"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The increase in revenue by 20% suggests positive financial performance, which can indicate stability."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it does not conflict with any other evidence.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 775,
+          "output_tokens": 160,
+          "estimated_cost": 9.6e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The increase in revenue by 20% suggests positive financial performance, which can indicate stability."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting pieces of evidence regarding the company's financial position.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 775,
+          "output_tokens": 157,
+          "estimated_cost": 9.42e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The increase in revenue by 20% suggests positive financial performance, which can indicate stability."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting evidence items to assess against each other.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 775,
+          "output_tokens": 154,
+          "estimated_cost": 9.24e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-016",
+      "category": "ambiguous_claim",
+      "claim": "The company's performance improved.",
+      "expected_verdict": "insufficient",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 0,
+      "accuracy": 0.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "supported",
+        "supported",
+        "supported"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The increase in revenue by 20% indicates an improvement in the company's financial performance."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it supports the claim without any conflicting information.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "insufficient",
+          "correct": false,
+          "model": "gpt-4o-mini",
+          "input_tokens": 767,
+          "output_tokens": 152,
+          "estimated_cost": 9.12e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The increase in revenue by 20% indicates an improvement in the company's financial performance."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it supports the claim without any conflicting information.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "insufficient",
+          "correct": false,
+          "model": "gpt-4o-mini",
+          "input_tokens": 767,
+          "output_tokens": 152,
+          "estimated_cost": 9.12e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The increase in revenue by 20% indicates an improvement in the company's financial performance."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is only one piece of evidence, and it supports the claim without any conflicting information.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "insufficient",
+          "correct": false,
+          "model": "gpt-4o-mini",
+          "input_tokens": 767,
+          "output_tokens": 154,
+          "estimated_cost": 9.24e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-017",
+      "category": "multi_evidence_support",
+      "claim": "The company experienced growth in both revenue and net profit.",
+      "expected_verdict": "supported",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "supported",
+        "supported",
+        "supported"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, supporting the claim of revenue growth."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "supporting",
+              "explanation": "E2 states that the company's net profit increased by 10%, supporting the claim of net profit growth."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "compatible",
+              "explanation": "Both pieces of evidence indicate growth in different financial metrics (revenue and net profit) and do not contradict each other."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements in the evidence regarding revenue and net profit growth.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 792,
+          "output_tokens": 261,
+          "estimated_cost": 0.00015659999999999998
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, supporting the claim of revenue growth."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "supporting",
+              "explanation": "E2 states that the company's net profit increased by 10%, supporting the claim of net profit growth."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "compatible",
+              "explanation": "Both pieces of evidence indicate growth in different financial metrics (revenue and net profit) without contradicting each other."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements in the evidence regarding revenue and net profit growth.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 792,
+          "output_tokens": 260,
+          "estimated_cost": 0.000156
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "E1 states that the company's annual revenue increased by 20%, supporting the claim of revenue growth."
+            },
+            {
+              "evidence_id": "E2",
+              "relationship": "supporting",
+              "explanation": "E2 states that the company's net profit increased by 10%, supporting the claim of net profit growth."
+            }
+          ],
+          "evidence_comparisons": [
+            {
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "relationship": "compatible",
+              "explanation": "Both pieces of evidence indicate growth in different financial metrics (revenue and net profit) without contradicting each other."
+            }
+          ],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting statements in the evidence regarding revenue and net profit growth.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "supported",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 792,
+          "output_tokens": 260,
+          "estimated_cost": 0.000156
+        }
+      ]
+    },
+    {
+      "case_id": "ER-018",
+      "category": "temporal_reasoning",
+      "claim": "The company's revenue is currently increasing.",
+      "expected_verdict": "insufficient",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 0,
+      "accuracy": 0.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "supported",
+        "supported",
+        "supported"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's revenue increased by 20% in the financial year 2023-24, indicating a current increase."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence regarding the company's revenue increase.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "insufficient",
+          "correct": false,
+          "model": "gpt-4o-mini",
+          "input_tokens": 778,
+          "output_tokens": 154,
+          "estimated_cost": 9.24e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's revenue increased by 20% in the financial year 2023-24, indicating a current increase."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence regarding the company's revenue increase.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "insufficient",
+          "correct": false,
+          "model": "gpt-4o-mini",
+          "input_tokens": 778,
+          "output_tokens": 155,
+          "estimated_cost": 9.3e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence states that the company's revenue increased by 20% in the financial year 2023-24, indicating a current increase."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence regarding the company's revenue increase.",
+          "proposed_verdict": "supported",
+          "final_verdict": "supported",
+          "expected_verdict": "insufficient",
+          "correct": false,
+          "model": "gpt-4o-mini",
+          "input_tokens": 778,
+          "output_tokens": 154,
+          "estimated_cost": 9.24e-05
+        }
+      ]
+    },
+    {
+      "case_id": "ER-019",
+      "category": "overgeneralisation",
+      "claim": "All aspects of the company's financial performance improved.",
+      "expected_verdict": "insufficient",
+      "total_repetitions": 3,
+      "successful_evaluations": 3,
+      "failed_evaluations": 0,
+      "correct_evaluations": 3,
+      "accuracy": 1.0,
+      "verdict_agreement": true,
+      "verdict_sequence": [
+        "insufficient",
+        "insufficient",
+        "insufficient"
+      ],
+      "repetitions": [
+        {
+          "repetition": 1,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence indicates that the company's annual revenue increased by 20%, which supports the claim of improvement in financial performance."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting pieces of evidence regarding the company's financial performance.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 772,
+          "output_tokens": 161,
+          "estimated_cost": 9.659999999999999e-05
+        },
+        {
+          "repetition": 2,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence indicates that the company's annual revenue increased by 20%, which supports the claim of improvement in financial performance."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There are no conflicting pieces of evidence regarding the company's financial performance.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 772,
+          "output_tokens": 161,
+          "estimated_cost": 9.659999999999999e-05
+        },
+        {
+          "repetition": 3,
+          "status": "success",
+          "evidence_assessments": [
+            {
+              "evidence_id": "E1",
+              "relationship": "supporting",
+              "explanation": "The evidence shows that the company's annual revenue increased by 20%, indicating an improvement in at least one aspect of financial performance."
+            }
+          ],
+          "evidence_comparisons": [],
+          "conflict_status": "absent",
+          "conflict_explanation": "There is no conflicting evidence present regarding the company's financial performance.",
+          "proposed_verdict": "insufficient",
+          "final_verdict": "insufficient",
+          "expected_verdict": "insufficient",
+          "correct": true,
+          "model": "gpt-4o-mini",
+          "input_tokens": 772,
+          "output_tokens": 162,
+          "estimated_cost": 9.719999999999999e-05
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "total_cases": 19,
+    "total_evaluations": 57,
+    "successful_evaluations": 54,
+    "failed_evaluations": 3,
+    "correct_evaluations": 48,
+    "overall_accuracy": 0.8888888888888888,
+    "perfectly_accurate_cases": 16,
+    "perfectly_agreeing_cases": 18,
+    "conflict_detected_evaluations": 3,
+    "unresolved_conflict_evaluations": 3,
+    "conflict_case_proposed_verdict_accuracy": 1.0,
+    "proposed_verdict_accuracy": 0.8888888888888888,
+    "final_verdict_accuracy": 0.8888888888888888,
+    "total_input_tokens": 41985,
+    "total_output_tokens": 10400,
+    "total_estimated_cost": 0.006246,
+    "category_metrics": {
+      "ambiguous_claim": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 0,
+        "accuracy": 0.0
+      },
+      "causal_reasoning": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "conflicting_evidence": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "contradicted": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "incorrect_numerical_inference": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "insufficient": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "irrelevant_evidence": {
+        "cases": 3,
+        "successful_evaluations": 6,
+        "correct_evaluations": 6,
+        "accuracy": 1.0
+      },
+      "missing_information": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "multi_evidence_support": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "numerical_reasoning": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "overgeneralisation": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "paraphrase": {
+        "cases": 3,
+        "successful_evaluations": 9,
+        "correct_evaluations": 9,
+        "accuracy": 1.0
+      },
+      "partial_support": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "supported": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 3,
+        "accuracy": 1.0
+      },
+      "temporal_reasoning": {
+        "cases": 1,
+        "successful_evaluations": 3,
+        "correct_evaluations": 0,
+        "accuracy": 0.0
+      }
+    }
+  },
+  "updated_at": "2026-12-01T19:36:04.581869+00:00",
+  "completed_at": "2026-12-01T19:36:04.581861+00:00"
+}

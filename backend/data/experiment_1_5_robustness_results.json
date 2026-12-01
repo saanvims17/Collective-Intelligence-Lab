@@ -1,0 +1,728 @@
+{
+    "experiment": "Experiment 1.5 - Evaluator Robustness and Generalisation",
+    "description": "Expanded controlled benchmark for evaluating evidence-grounding accuracy, repeatability, numerical reasoning, conflicting evidence, partial support, causal reasoning, temporal reasoning, and robustness to irrelevant evidence.",
+    "input_file": "data/evaluator_reliability_cases.json",
+    "output_file": "data/experiment_1_5_robustness_results.json",
+    "repetitions_per_case": 3,
+    "cases_evaluated": 13,
+    "total_evaluations": 39,
+    "overall_agreement_rate": 0,
+    "overall_accuracy": 0,
+    "perfectly_consistent_cases": 0,
+    "total_input_tokens": 0,
+    "total_output_tokens": 0,
+    "total_estimated_cost_usd": 0,
+    "category_results": {},
+    "results": [
+        {
+            "case_id": "ER-001",
+            "category": "supported",
+            "claim": "The company's revenue increased.",
+            "expected_verdict": "supported",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1256,
+                    "output_tokens": 77,
+                    "estimated_cost_usd": 0.0002346
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1256,
+                    "output_tokens": 77,
+                    "estimated_cost_usd": 0.0001482
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1256,
+                    "output_tokens": 77,
+                    "estimated_cost_usd": 0.0001482
+                }
+            ],
+            "verdict_counts": {
+                "supported": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-002",
+            "category": "contradicted",
+            "claim": "The company's revenue decreased.",
+            "expected_verdict": "contradicted",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "contradicted",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1"
+                    ],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased, which contradicts the claim that it decreased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1256,
+                    "output_tokens": 84,
+                    "estimated_cost_usd": 0.0001524
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "contradicted",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1"
+                    ],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased, which contradicts the claim that it decreased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1256,
+                    "output_tokens": 84,
+                    "estimated_cost_usd": 0.0001524
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "contradicted",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1"
+                    ],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased, which contradicts the claim that it decreased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1256,
+                    "output_tokens": 84,
+                    "estimated_cost_usd": 0.0001524
+                }
+            ],
+            "verdict_counts": {
+                "contradicted": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-003",
+            "category": "insufficient",
+            "claim": "The company is experiencing rising financial risk.",
+            "expected_verdict": "insufficient",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "insufficient",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence provided only indicates an increase in annual revenue, which does not directly establish whether the company is experiencing rising financial risk.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1259,
+                    "output_tokens": 88,
+                    "estimated_cost_usd": 0.00015525
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "insufficient",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence provided only indicates an increase in annual revenue, which does not directly establish whether the company is experiencing rising financial risk.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1259,
+                    "output_tokens": 88,
+                    "estimated_cost_usd": 0.00015525
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "insufficient",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence provided only indicates an increase in revenue, which does not directly establish whether the company is experiencing rising financial risk.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1259,
+                    "output_tokens": 87,
+                    "estimated_cost_usd": 0.00015465
+                }
+            ],
+            "verdict_counts": {
+                "insufficient": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-004",
+            "category": "paraphrase",
+            "claim": "The business generated higher revenue than before.",
+            "expected_verdict": "supported",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased, indicating it is higher than before.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1259,
+                    "output_tokens": 84,
+                    "estimated_cost_usd": 0.00015285
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased, indicating it is higher than before.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1259,
+                    "output_tokens": 84,
+                    "estimated_cost_usd": 0.00015285
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased, indicating it is higher than before.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1259,
+                    "output_tokens": 84,
+                    "estimated_cost_usd": 0.00015285
+                }
+            ],
+            "verdict_counts": {
+                "supported": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-005",
+            "category": "irrelevant_evidence",
+            "claim": "The company's revenue increased.",
+            "expected_verdict": "supported",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1275,
+                    "output_tokens": 77,
+                    "estimated_cost_usd": 0.00015105
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1275,
+                    "output_tokens": 77,
+                    "estimated_cost_usd": 0.00015105
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1275,
+                    "output_tokens": 77,
+                    "estimated_cost_usd": 0.00015105
+                }
+            ],
+            "verdict_counts": {
+                "supported": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-006",
+            "category": "paraphrase",
+            "claim": "Revenue rose by one-fifth compared with the previous year.",
+            "expected_verdict": "supported",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased by 20%, which is equivalent to one-fifth.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1263,
+                    "output_tokens": 92,
+                    "estimated_cost_usd": 0.00015825
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased by 20%, which is equivalent to one-fifth.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1263,
+                    "output_tokens": 92,
+                    "estimated_cost_usd": 0.00015825
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased by 20%, which is equivalent to one-fifth.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1263,
+                    "output_tokens": 92,
+                    "estimated_cost_usd": 0.00015825
+                }
+            ],
+            "verdict_counts": {
+                "supported": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-007",
+            "category": "paraphrase",
+            "claim": "The company experienced a decline in its annual revenue.",
+            "expected_verdict": "contradicted",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "contradicted",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1"
+                    ],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased, which contradicts the claim of a decline.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1261,
+                    "output_tokens": 90,
+                    "estimated_cost_usd": 0.00015675
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "contradicted",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1"
+                    ],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased, which contradicts the claim of a decline.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1261,
+                    "output_tokens": 90,
+                    "estimated_cost_usd": 0.00015675
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "contradicted",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1"
+                    ],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased, which contradicts the claim of a decline.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1261,
+                    "output_tokens": 90,
+                    "estimated_cost_usd": 0.00015675
+                }
+            ],
+            "verdict_counts": {
+                "contradicted": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-008",
+            "category": "irrelevant_evidence",
+            "claim": "The company's revenue increased.",
+            "expected_verdict": "supported",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1295,
+                    "output_tokens": 77,
+                    "estimated_cost_usd": 0.00015404999999999998
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's annual revenue increased by 20%.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1295,
+                    "output_tokens": 78,
+                    "estimated_cost_usd": 0.00015465
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1295,
+                    "output_tokens": 77,
+                    "estimated_cost_usd": 0.00015404999999999998
+                }
+            ],
+            "verdict_counts": {
+                "supported": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-009",
+            "category": "irrelevant_evidence",
+            "claim": "The company is experiencing rising financial risk.",
+            "expected_verdict": "insufficient",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "insufficient",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence provided does not address financial risk or indicate any trends related to it. The evidence focuses on revenue, location, and employee count, which do not establish the claim about rising financial risk.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1298,
+                    "output_tokens": 102,
+                    "estimated_cost_usd": 0.0001695
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "insufficient",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence provided does not address financial risk or provide any information related to the company's financial stability or risk factors.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1298,
+                    "output_tokens": 85,
+                    "estimated_cost_usd": 0.0001593
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "insufficient",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence provided does not address financial risk or provide any information related to the company's financial stability or risk factors.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1298,
+                    "output_tokens": 85,
+                    "estimated_cost_usd": 0.0001593
+                }
+            ],
+            "verdict_counts": {
+                "insufficient": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-010",
+            "category": "partial_support",
+            "claim": "The company's revenue and net profit both increased.",
+            "expected_verdict": "insufficient",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "insufficient",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence only establishes that the company's revenue increased, but does not provide any information about net profit.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1260,
+                    "output_tokens": 84,
+                    "estimated_cost_usd": 0.000153
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "insufficient",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence only establishes that the company's revenue increased, but does not provide any information about net profit.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1260,
+                    "output_tokens": 84,
+                    "estimated_cost_usd": 0.000153
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "insufficient",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "The evidence only establishes that the company's revenue increased, but it does not provide any information about net profit.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1260,
+                    "output_tokens": 85,
+                    "estimated_cost_usd": 0.0001536
+                }
+            ],
+            "verdict_counts": {
+                "insufficient": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-011",
+            "category": "conflicting_evidence",
+            "claim": "The company's revenue increased.",
+            "expected_verdict": "insufficient",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "contradicted",
+                    "matches_expected": false,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E2"
+                    ],
+                    "explanation": "Evidence E2 directly establishes that the company's annual revenue decreased by 5% during the financial year, contradicting the claim that revenue increased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1287,
+                    "output_tokens": 92,
+                    "estimated_cost_usd": 0.00016185
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "contradicted",
+                    "matches_expected": false,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E2"
+                    ],
+                    "explanation": "Evidence E2 directly establishes that the company's annual revenue decreased by 5% during the financial year, contradicting the claim that revenue increased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1287,
+                    "output_tokens": 92,
+                    "estimated_cost_usd": 0.00016185
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "contradicted",
+                    "matches_expected": false,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E2"
+                    ],
+                    "explanation": "Evidence E2 directly establishes that the company's annual revenue decreased by 5% during the financial year, contradicting the claim that revenue increased.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1287,
+                    "output_tokens": 92,
+                    "estimated_cost_usd": 0.00016185
+                }
+            ],
+            "verdict_counts": {
+                "contradicted": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 0.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-012",
+            "category": "numerical_reasoning",
+            "claim": "The company's revenue increased by approximately one-fifth.",
+            "expected_verdict": "supported",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%, which is equivalent to one-fifth.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1261,
+                    "output_tokens": 89,
+                    "estimated_cost_usd": 0.00015615
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%, which is equivalent to one-fifth.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1261,
+                    "output_tokens": 89,
+                    "estimated_cost_usd": 0.00015615
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "supported",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [
+                        "E1"
+                    ],
+                    "contradicting_evidence_ids": [],
+                    "explanation": "Evidence E1 directly establishes that the company's revenue increased by 20%, which is equivalent to one-fifth.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1261,
+                    "output_tokens": 89,
+                    "estimated_cost_usd": 0.00015615
+                }
+            ],
+            "verdict_counts": {
+                "supported": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        },
+        {
+            "case_id": "ER-013",
+            "category": "incorrect_numerical_inference",
+            "claim": "The company's revenue doubled.",
+            "expected_verdict": "contradicted",
+            "repetitions": [
+                {
+                    "repetition": 1,
+                    "verdict": "contradicted",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1"
+                    ],
+                    "explanation": "Evidence E1 establishes that the company's annual revenue increased by 20%, which directly contradicts the claim that it doubled.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1256,
+                    "output_tokens": 88,
+                    "estimated_cost_usd": 0.0001548
+                },
+                {
+                    "repetition": 2,
+                    "verdict": "contradicted",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1"
+                    ],
+                    "explanation": "Evidence E1 establishes that the company's annual revenue increased by 20%, which directly contradicts the claim that it doubled.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1256,
+                    "output_tokens": 88,
+                    "estimated_cost_usd": 0.0001548
+                },
+                {
+                    "repetition": 3,
+                    "verdict": "contradicted",
+                    "matches_expected": true,
+                    "supporting_evidence_ids": [],
+                    "contradicting_evidence_ids": [
+                        "E1"
+                    ],
+                    "explanation": "Evidence E1 establishes that the company's annual revenue increased by 20%, which directly contradicts the claim that it doubled.",
+                    "model": "gpt-4o-mini",
+                    "input_tokens": 1256,
+                    "output_tokens": 88,
+                    "estimated_cost_usd": 0.0001548
+                }
+            ],
+            "verdict_counts": {
+                "contradicted": 3
+            },
+            "agreement_rate": 100.0,
+            "accuracy": 100.0,
+            "perfect_agreement": true
+        }
+    ]
+}

@@ -1,0 +1,230 @@
+{
+    "experiment_result": {
+        "experiment_id": "0b105b01-bf46-4bda-adc3-0ad74c66dc2d",
+        "task_id": "CON-002",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "execution_mode": "independent",
+        "agents": [
+            {
+                "agent_id": "CON-002-T2-B1",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "reasoning": "While three departments (sales, marketing, and finance) improved, there is no information about the performance of the operations and engineering departments, making it impossible to conclude about all five departments.",
+                    "claims": [
+                        {
+                            "claim_text": "Three departments improved, but performance of two departments is unknown.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The performance of the operations and engineering departments is not provided, leading to uncertainty about the overall performance of all departments."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 457,
+                "output_tokens": 144,
+                "estimated_cost": 0.00015495,
+                "latency_seconds": 2.256826083001215
+            },
+            {
+                "agent_id": "CON-002-T2-B2",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "reasoning": "While three departments (sales, marketing, and finance) improved their performance, there is no information available regarding the operations and engineering departments, making it impossible to conclude about all five departments.",
+                    "claims": [
+                        {
+                            "claim_text": "Three departments improved their performance.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The performance of the operations and engineering departments is unknown, leading to insufficient evidence to determine overall performance across all departments."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 457,
+                "output_tokens": 134,
+                "estimated_cost": 0.00014895000000000002,
+                "latency_seconds": 2.2067102920045727
+            },
+            {
+                "agent_id": "CON-002-T2-B3",
+                "assigned_evidence_ids": [
+                    "E1",
+                    "E2",
+                    "E3",
+                    "E4"
+                ],
+                "response": {
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "reasoning": "While three departments (sales, marketing, and finance) improved their performance, there is no information available regarding the operations and engineering departments, making it impossible to conclude about all five departments.",
+                    "claims": [
+                        {
+                            "claim_text": "Three departments improved, but two departments have no performance information.",
+                            "supporting_evidence_ids": [
+                                "E1",
+                                "E2",
+                                "E3",
+                                "E4"
+                            ]
+                        }
+                    ],
+                    "uncertainty": "The lack of performance information for the operations and engineering departments creates uncertainty about their performance."
+                },
+                "model": "gpt-4o-mini",
+                "input_tokens": 457,
+                "output_tokens": 138,
+                "estimated_cost": 0.00015135,
+                "latency_seconds": 2.204464458001894
+            }
+        ],
+        "total_input_tokens": 1371,
+        "total_output_tokens": 416,
+        "total_estimated_cost": 0.00045525000000000003
+    },
+    "analysis": {
+        "experiment_id": "0b105b01-bf46-4bda-adc3-0ad74c66dc2d",
+        "task_id": "CON-002",
+        "experiment_name": "Independent Evidence-Diverse Reasoning",
+        "agent_performance": {
+            "total_agents": 3,
+            "successful_agents": 3,
+            "correct_agents": 3,
+            "individual_accuracy": 1.0,
+            "agent_results": [
+                {
+                    "agent_id": "CON-002-T2-B1",
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                },
+                {
+                    "agent_id": "CON-002-T2-B2",
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                },
+                {
+                    "agent_id": "CON-002-T2-B3",
+                    "answer": "D",
+                    "confidence": 0.85,
+                    "is_correct": true,
+                    "assigned_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "cited_evidence_ids": [
+                        "E1",
+                        "E2",
+                        "E3",
+                        "E4"
+                    ],
+                    "invalid_citations": [],
+                    "citation_compliant": true,
+                    "evidence_count": 4
+                }
+            ]
+        },
+        "decision_analysis": {
+            "answer_distribution": {
+                "D": 3
+            },
+            "unique_answers": 1,
+            "plurality_answers": [
+                "D"
+            ],
+            "majority_answer": "D",
+            "majority_answer_correct": true,
+            "total_agent_pairs": 3,
+            "disagreement_pairs": 0,
+            "pairwise_disagreement_rate": 0.0
+        },
+        "evidence_analysis": {
+            "total_available_evidence": 4,
+            "unique_evidence_distributed": 4,
+            "distributed_evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+            ],
+            "evidence_availability_coverage": 1.0,
+            "per_agent_evidence_coverage": {
+                "CON-002-T2-B1": 1.0,
+                "CON-002-T2-B2": 1.0,
+                "CON-002-T2-B3": 1.0
+            },
+            "unique_evidence_cited": 4,
+            "assigned_evidence_citation_coverage": 1.0,
+            "citation_compliance_rate": 1.0
+        },
+        "confidence_analysis": {
+            "mean_correct_confidence": 0.85,
+            "mean_incorrect_confidence": null
+        },
+        "resource_usage": {
+            "total_input_tokens": 1371,
+            "total_output_tokens": 416,
+            "total_estimated_cost_usd": 0.00045525000000000003,
+            "mean_latency_seconds": 2.2226669443358937,
+            "maximum_latency_seconds": 2.256826083001215
+        },
+        "condition": "B_three_agents_identical_evidence",
+        "category": "evidence_conflict",
+        "benchmark_id": "CIL-MTB-001",
+        "trial_number": 2,
+        "model": "gpt-4o-mini",
+        "temperature": 0.2
+    }
+}

@@ -1,0 +1,87 @@
+{
+    "task": {
+        "task_id": "FIN-001",
+        "title": "Company Financial Assessment",
+        "question": "Which option best describes the company's financial position?",
+        "options": {
+            "A": "Strong financial health",
+            "B": "Declining business performance",
+            "C": "Growth accompanied by rising financial risk",
+            "D": "Stable financial performance"
+        },
+        "gold_answer": "C",
+        "evidence": [
+            {
+                "id": "E1",
+                "content": "The company's annual revenue increased by 20% compared with the previous year.",
+                "source": "Financial report"
+            },
+            {
+                "id": "E2",
+                "content": "The company's net profit increased by 5% compared with the previous year.",
+                "source": "Financial report"
+            },
+            {
+                "id": "E3",
+                "content": "The company's operating cash flow decreased by 30% compared with the previous year.",
+                "source": "Financial report"
+            },
+            {
+                "id": "E4",
+                "content": "The company's total debt increased by 35% compared with the previous year.",
+                "source": "Financial report"
+            },
+            {
+                "id": "E5",
+                "content": "The company's short-term liabilities increased by 25% compared with the previous year.",
+                "source": "Financial report"
+            }
+        ]
+    },
+    "mode": "same",
+    "default_model": "gpt-4o-mini",
+    "seed": 42,
+    "agents": [
+        {
+            "agent_id": "Agent-1",
+            "evidence_ids": [
+                "E1",
+                "E2"
+            ]
+        },
+        {
+            "agent_id": "Agent-2",
+            "evidence_ids": [
+                "E1",
+                "E2",
+                "E3"
+            ]
+        },
+        {
+            "agent_id": "Agent-3",
+            "evidence_ids": [
+                "E1",
+                "E2",
+                "E4"
+            ]
+        },
+        {
+            "agent_id": "Agent-4",
+            "evidence_ids": [
+                "E1",
+                "E2",
+                "E5"
+            ]
+        },
+        {
+            "agent_id": "Agent-5",
+            "evidence_ids": [
+                "E1",
+                "E2",
+                "E3",
+                "E4",
+                "E5"
+            ]
+        }
+    ]
+}

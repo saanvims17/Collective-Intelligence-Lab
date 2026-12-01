@@ -1,0 +1,1060 @@
+{
+  "experiment": "Experiment 3.3.1 - Disagreement and Failure Analysis",
+  "condition": "C_three_agents_diverse_evidence",
+  "total_task_trials": 50,
+  "total_agent_runs": 150,
+  "correct_agent_runs": 133,
+  "incorrect_agent_runs": 17,
+  "individual_accuracy": 0.8866666666666667,
+  "answer_distribution": {
+    "C": 30,
+    "A": 39,
+    "D": 28,
+    "B": 53
+  },
+  "agent_error_counts": {
+    "C3": 9,
+    "C2": 6,
+    "C1": 2
+  },
+  "confidence_analysis": {
+    "mean_correct_confidence": 0.8150375939849623,
+    "mean_incorrect_confidence": 0.8264705882352941,
+    "correct_confidence_count": 133,
+    "incorrect_confidence_count": 17
+  },
+  "majority_analysis": {
+    "total_task_trials": 50,
+    "majority_decisions": 46,
+    "correct_majority_decisions": 46,
+    "ties": 4,
+    "decision_coverage": 0.92,
+    "conditional_majority_accuracy": 1.0
+  },
+  "category_analysis": {
+    "business_reasoning": {
+      "total_agent_runs": 30,
+      "correct_agent_runs": 30,
+      "incorrect_agent_runs": 0,
+      "total_task_trials": 10,
+      "majority_decisions": 10,
+      "ties": 0,
+      "individual_accuracy": 1.0
+    },
+    "evidence_conflict": {
+      "total_agent_runs": 30,
+      "correct_agent_runs": 23,
+      "incorrect_agent_runs": 7,
+      "total_task_trials": 10,
+      "majority_decisions": 8,
+      "ties": 2,
+      "individual_accuracy": 0.7666666666666667
+    },
+    "financial_reasoning": {
+      "total_agent_runs": 30,
+      "correct_agent_runs": 30,
+      "incorrect_agent_runs": 0,
+      "total_task_trials": 10,
+      "majority_decisions": 10,
+      "ties": 0,
+      "individual_accuracy": 1.0
+    },
+    "operational_reasoning": {
+      "total_agent_runs": 30,
+      "correct_agent_runs": 30,
+      "incorrect_agent_runs": 0,
+      "total_task_trials": 10,
+      "majority_decisions": 10,
+      "ties": 0,
+      "individual_accuracy": 1.0
+    },
+    "temporal_reasoning": {
+      "total_agent_runs": 30,
+      "correct_agent_runs": 20,
+      "incorrect_agent_runs": 10,
+      "total_task_trials": 10,
+      "majority_decisions": 8,
+      "ties": 2,
+      "individual_accuracy": 0.6666666666666666
+    }
+  },
+  "incorrect_agent_cases": [
+    {
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 1,
+      "agent_id": "CON-001-T1-C3",
+      "gold_answer": "D",
+      "agent_answer": "A",
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "CON-001-T1-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "CON-001-T1-C2",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, which could affect the overall interpretation."
+    },
+    {
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "agent_id": "TEMP-001-T1-C3",
+      "gold_answer": "B",
+      "agent_answer": "A",
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-001-T1-C1",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "TEMP-001-T1-C2",
+          "answer": "B",
+          "confidence": 0.75,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a current trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available, which introduces some uncertainty about the latest trend.",
+      "uncertainty": "The lack of a subsequent profit report means we cannot confirm if the increasing trend has continued into the most recent quarter."
+    },
+    {
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "agent_id": "TEMP-002-T1-C3",
+      "gold_answer": "B",
+      "agent_answer": "D",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-002-T1-C1",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "TEMP-002-T1-C2",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific refund period in the revised 2025 policy is not known."
+    },
+    {
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 2,
+      "agent_id": "CON-001-T2-C3",
+      "gold_answer": "D",
+      "agent_answer": "B",
+      "confidence": 0.9,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E1"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "CON-001-T2-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E1"
+          ]
+        },
+        {
+          "agent_id": "CON-001-T2-C2",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E1"
+          ]
+        }
+      ],
+      "reasoning": "The evidence clearly states that annual sales decreased by 5%, and there is no indication of any corrections or reconciliations to this figure.",
+      "uncertainty": "While the evidence is clear about the decrease, the lack of reconciliation raises questions about the reliability of the figures, but does not contradict the stated decrease."
+    },
+    {
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "agent_id": "CON-001-T3-C2",
+      "gold_answer": "D",
+      "agent_answer": "A",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "CON-001-T3-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of growth in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details about these conflicts are provided, which could affect the interpretation of the sales increase."
+    },
+    {
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "agent_id": "CON-001-T3-C3",
+      "gold_answer": "D",
+      "agent_answer": "B",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E1"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "CON-001-T3-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E1"
+          ]
+        }
+      ],
+      "reasoning": "The independently audited financial ledger indicates a 5% decrease in annual sales, which is a clear and direct statement about the sales trend.",
+      "uncertainty": "There is a mention of conflicting figures, but no reconciliation has been provided, which could imply potential issues with the data's reliability."
+    },
+    {
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "agent_id": "TEMP-001-T3-C2",
+      "gold_answer": "B",
+      "agent_answer": "D",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-001-T3-C1",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "TEMP-001-T3-C3",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "There is no information about the most recent profit trend since no subsequent profit report is available after the annual report.",
+      "uncertainty": "The lack of a recent profit report limits the ability to determine the current profit trend."
+    },
+    {
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "agent_id": "TEMP-002-T3-C1",
+      "gold_answer": "B",
+      "agent_answer": "D",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E2"
+      ],
+      "missing_evidence_ids": [
+        "E4"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E4"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-002-T3-C3",
+          "answer": "B",
+          "confidence": 0.9,
+          "assigned_evidence_ids": [
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E4"
+          ]
+        }
+      ],
+      "reasoning": "The evidence indicates that the 2023 policy had a 30-day refund period, but it was replaced by a 2025 policy that specifies a 14-day refund period. Since the current applicable policy is not explicitly stated, it cannot be determined definitively which refund period is currently applicable.",
+      "uncertainty": "The exact applicability of the 2025 policy is unclear without confirmation of its effective date."
+    },
+    {
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "agent_id": "TEMP-002-T3-C2",
+      "gold_answer": "B",
+      "agent_answer": "A",
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-002-T3-C3",
+          "answer": "B",
+          "confidence": 0.9,
+          "assigned_evidence_ids": [
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The 2023 customer policy specified a 30-day refund period, but it is unclear if the revised 2025 policy maintains this period.",
+      "uncertainty": "The revised 2025 policy may change the refund period, but the details of that policy are not provided."
+    },
+    {
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "agent_id": "CON-001-T4-C2",
+      "gold_answer": "D",
+      "agent_answer": "A",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "CON-001-T4-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a strong indicator of an increase despite the mention of conflicting figures.",
+      "uncertainty": "There are conflicting figures mentioned, but no reconciliation has been provided, which introduces some uncertainty about the reliability of the increase."
+    },
+    {
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "agent_id": "CON-001-T4-C3",
+      "gold_answer": "D",
+      "agent_answer": "B",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E1"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "CON-001-T4-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E1"
+          ]
+        }
+      ],
+      "reasoning": "The independently audited financial ledger indicates a 5% decrease in annual sales, which is supported by the evidence provided.",
+      "uncertainty": "There is conflicting information, but no reconciliation has been provided, which raises some uncertainty about the overall context."
+    },
+    {
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "agent_id": "TEMP-001-T4-C2",
+      "gold_answer": "B",
+      "agent_answer": "A",
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-001-T4-C1",
+          "answer": "B",
+          "confidence": 0.75,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "TEMP-001-T4-C3",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The annual profit increased by 20% during financial year 2024, indicating a positive trend. However, there is no subsequent profit report available to confirm the current trend beyond that point.",
+      "uncertainty": "There is no information on the most recent quarterly report's profit figures, which limits the ability to assess the current trend definitively."
+    },
+    {
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "agent_id": "TEMP-002-T4-C1",
+      "gold_answer": "B",
+      "agent_answer": "D",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E2",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E2"
+      ],
+      "missing_evidence_ids": [
+        "E3"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E3"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-002-T4-C3",
+          "answer": "B",
+          "confidence": 0.9,
+          "assigned_evidence_ids": [
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E3"
+          ]
+        }
+      ],
+      "reasoning": "There are conflicting refund periods specified in the evidence: the 2023 policy states a 30-day period, while the 2025 policy states a 14-day period. Without knowing which policy is currently applicable, the refund period cannot be determined.",
+      "uncertainty": "It is unclear which policy (2023 or 2025) is currently in effect."
+    },
+    {
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "agent_id": "TEMP-002-T4-C2",
+      "gold_answer": "B",
+      "agent_answer": "A",
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-002-T4-C3",
+          "answer": "B",
+          "confidence": 0.9,
+          "assigned_evidence_ids": [
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The 2023 customer policy specified a 30-day refund period, but the revised 2025 policy replaces it. The content of the 2025 policy is not provided, leading to uncertainty about whether the refund period has changed.",
+      "uncertainty": "The content of the revised 2025 policy is unknown, which may affect the current refund period."
+    },
+    {
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 5,
+      "agent_id": "CON-001-T5-C3",
+      "gold_answer": "D",
+      "agent_answer": "A",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "CON-001-T5-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "CON-001-T5-C2",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase in sales.",
+      "uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, which introduces some uncertainty."
+    },
+    {
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "agent_id": "TEMP-001-T5-C3",
+      "gold_answer": "B",
+      "agent_answer": "A",
+      "confidence": 0.75,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-001-T5-C1",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "TEMP-001-T5-C2",
+          "answer": "B",
+          "confidence": 0.75,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available to confirm the ongoing trend.",
+      "uncertainty": "The lack of a subsequent profit report creates uncertainty about whether the profit trend has continued beyond the annual report."
+    },
+    {
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "agent_id": "TEMP-002-T5-C3",
+      "gold_answer": "B",
+      "agent_answer": "D",
+      "confidence": 0.85,
+      "assigned_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "cited_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_available_to_correct_peers": [
+        "E2"
+      ],
+      "correct_peers": [
+        {
+          "agent_id": "TEMP-002-T5-C1",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "TEMP-002-T5-C2",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E1",
+            "E2",
+            "E4"
+          ],
+          "additional_evidence_vs_incorrect_agent": [
+            "E2"
+          ]
+        }
+      ],
+      "reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "uncertainty": "The specific refund period in the revised 2025 policy is not provided, leading to uncertainty about the current applicable period."
+    }
+  ],
+  "tie_cases": [
+    {
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "gold_answer": "D",
+      "answer_distribution": {
+        "D": 1,
+        "A": 1,
+        "B": 1
+      },
+      "agent_answers": [
+        {
+          "agent_id": "CON-001-T3-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E3",
+            "E1",
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "CON-001-T3-C2",
+          "answer": "A",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E3",
+            "E1",
+            "E4"
+          ]
+        },
+        {
+          "agent_id": "CON-001-T3-C3",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E3",
+            "E2",
+            "E4"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "gold_answer": "B",
+      "answer_distribution": {
+        "D": 1,
+        "A": 1,
+        "B": 1
+      },
+      "agent_answers": [
+        {
+          "agent_id": "TEMP-002-T3-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E3",
+            "E1",
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "TEMP-002-T3-C2",
+          "answer": "A",
+          "confidence": 0.75,
+          "assigned_evidence_ids": [
+            "E3",
+            "E1",
+            "E4"
+          ]
+        },
+        {
+          "agent_id": "TEMP-002-T3-C3",
+          "answer": "B",
+          "confidence": 0.9,
+          "assigned_evidence_ids": [
+            "E3",
+            "E2",
+            "E4"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "gold_answer": "D",
+      "answer_distribution": {
+        "D": 1,
+        "A": 1,
+        "B": 1
+      },
+      "agent_answers": [
+        {
+          "agent_id": "CON-001-T4-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E4",
+            "E1",
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "CON-001-T4-C2",
+          "answer": "A",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E4",
+            "E1",
+            "E3"
+          ]
+        },
+        {
+          "agent_id": "CON-001-T4-C3",
+          "answer": "B",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E4",
+            "E2",
+            "E3"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "gold_answer": "B",
+      "answer_distribution": {
+        "D": 1,
+        "A": 1,
+        "B": 1
+      },
+      "agent_answers": [
+        {
+          "agent_id": "TEMP-002-T4-C1",
+          "answer": "D",
+          "confidence": 0.85,
+          "assigned_evidence_ids": [
+            "E4",
+            "E1",
+            "E2"
+          ]
+        },
+        {
+          "agent_id": "TEMP-002-T4-C2",
+          "answer": "A",
+          "confidence": 0.75,
+          "assigned_evidence_ids": [
+            "E4",
+            "E1",
+            "E3"
+          ]
+        },
+        {
+          "agent_id": "TEMP-002-T4-C3",
+          "answer": "B",
+          "confidence": 0.9,
+          "assigned_evidence_ids": [
+            "E4",
+            "E2",
+            "E3"
+          ]
+        }
+      ]
+    }
+  ]
+}

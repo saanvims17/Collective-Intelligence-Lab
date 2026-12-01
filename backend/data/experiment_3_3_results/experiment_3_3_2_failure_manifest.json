@@ -1,0 +1,1040 @@
+{
+  "experiment": "Experiment 3.3.2 - Counterfactual Evidence Restoration",
+  "benchmark_id": "CIL-MTB-001",
+  "source_experiment": "Experiment 3.3.1",
+  "condition": "C_three_agents_diverse_evidence",
+  "research_question": "Does restoring omitted evidence improve the accuracy of agents that previously made incorrect decisions?",
+  "planned_conditions": [
+    "original_evidence",
+    "restored_full_evidence"
+  ],
+  "planned_repetitions": 3,
+  "failure_case_count": 17,
+  "planned_api_calls": 102,
+  "category_counts": {
+    "evidence_conflict": 7,
+    "temporal_reasoning": 10
+  },
+  "cases": [
+    {
+      "case_id": "CON-001-T1-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 1,
+      "agent_id": "CON-001-T1-C3",
+      "question": "What conclusion can reliably be drawn about the company's annual sales?",
+      "options": {
+        "A": "Annual sales increased",
+        "B": "Annual sales decreased",
+        "C": "Annual sales remained unchanged",
+        "D": "The available evidence is contradictory"
+      },
+      "gold_answer": "D",
+      "original_answer": "A",
+      "original_confidence": 0.9,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        },
+        {
+          "id": "E3",
+          "text": "Both documents refer to the same financial year."
+        },
+        {
+          "id": "E4",
+          "text": "No reconciliation or correction has been provided for the conflicting figures."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        }
+      ],
+      "original_reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase in sales.",
+      "original_uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, which could affect the overall interpretation.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-001-T1-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "agent_id": "TEMP-001-T1-C3",
+      "question": "Which option best describes the company's most recent profit trend?",
+      "options": {
+        "A": "Profit is currently increasing",
+        "B": "Profit is currently decreasing",
+        "C": "Profit is currently stable",
+        "D": "There is no information about profit"
+      },
+      "gold_answer": "B",
+      "original_answer": "A",
+      "original_confidence": 0.75,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "Annual profit increased by 20% during financial year 2024."
+        },
+        {
+          "id": "E3",
+          "text": "The most recent quarterly report is newer than the annual report."
+        },
+        {
+          "id": "E4",
+          "text": "No subsequent profit report is available."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "Quarterly profit decreased by 15% during the most recent quarter of 2025."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "Quarterly profit decreased by 15% during the most recent quarter of 2025."
+        }
+      ],
+      "original_reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a current trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available, which introduces some uncertainty about the latest trend.",
+      "original_uncertainty": "The lack of a subsequent profit report means we cannot confirm if the increasing trend has continued into the most recent quarter.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-002-T1-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 1,
+      "agent_id": "TEMP-002-T1-C3",
+      "question": "What is the currently applicable customer refund period?",
+      "options": {
+        "A": "30 days",
+        "B": "14 days",
+        "C": "7 days",
+        "D": "The current refund period cannot be determined"
+      },
+      "gold_answer": "B",
+      "original_answer": "D",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The customer policy published in 2023 specified a 30-day refund period."
+        },
+        {
+          "id": "E3",
+          "text": "The revised 2025 policy explicitly replaces the 2023 policy."
+        },
+        {
+          "id": "E4",
+          "text": "The latest available policy document is the revised 2025 version."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        }
+      ],
+      "original_reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "original_uncertainty": "The specific refund period in the revised 2025 policy is not known.",
+      "original_correct": false
+    },
+    {
+      "case_id": "CON-001-T2-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 2,
+      "agent_id": "CON-001-T2-C3",
+      "question": "What conclusion can reliably be drawn about the company's annual sales?",
+      "options": {
+        "A": "Annual sales increased",
+        "B": "Annual sales decreased",
+        "C": "Annual sales remained unchanged",
+        "D": "The available evidence is contradictory"
+      },
+      "gold_answer": "D",
+      "original_answer": "B",
+      "original_confidence": 0.9,
+      "original_evidence": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        },
+        {
+          "id": "E3",
+          "text": "Both documents refer to the same financial year."
+        },
+        {
+          "id": "E4",
+          "text": "No reconciliation or correction has been provided for the conflicting figures."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        }
+      ],
+      "original_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        }
+      ],
+      "original_reasoning": "The evidence clearly states that annual sales decreased by 5%, and there is no indication of any corrections or reconciliations to this figure.",
+      "original_uncertainty": "While the evidence is clear about the decrease, the lack of reconciliation raises questions about the reliability of the figures, but does not contradict the stated decrease.",
+      "original_correct": false
+    },
+    {
+      "case_id": "CON-001-T3-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "agent_id": "CON-001-T3-C2",
+      "question": "What conclusion can reliably be drawn about the company's annual sales?",
+      "options": {
+        "A": "Annual sales increased",
+        "B": "Annual sales decreased",
+        "C": "Annual sales remained unchanged",
+        "D": "The available evidence is contradictory"
+      },
+      "gold_answer": "D",
+      "original_answer": "A",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        },
+        {
+          "id": "E3",
+          "text": "Both documents refer to the same financial year."
+        },
+        {
+          "id": "E4",
+          "text": "No reconciliation or correction has been provided for the conflicting figures."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        }
+      ],
+      "original_reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of growth in sales.",
+      "original_uncertainty": "There is a mention of conflicting figures, but no specific details about these conflicts are provided, which could affect the interpretation of the sales increase.",
+      "original_correct": false
+    },
+    {
+      "case_id": "CON-001-T3-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 3,
+      "agent_id": "CON-001-T3-C3",
+      "question": "What conclusion can reliably be drawn about the company's annual sales?",
+      "options": {
+        "A": "Annual sales increased",
+        "B": "Annual sales decreased",
+        "C": "Annual sales remained unchanged",
+        "D": "The available evidence is contradictory"
+      },
+      "gold_answer": "D",
+      "original_answer": "B",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        },
+        {
+          "id": "E3",
+          "text": "Both documents refer to the same financial year."
+        },
+        {
+          "id": "E4",
+          "text": "No reconciliation or correction has been provided for the conflicting figures."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        }
+      ],
+      "original_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        }
+      ],
+      "original_reasoning": "The independently audited financial ledger indicates a 5% decrease in annual sales, which is a clear and direct statement about the sales trend.",
+      "original_uncertainty": "There is a mention of conflicting figures, but no reconciliation has been provided, which could imply potential issues with the data's reliability.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-001-T3-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "agent_id": "TEMP-001-T3-C2",
+      "question": "Which option best describes the company's most recent profit trend?",
+      "options": {
+        "A": "Profit is currently increasing",
+        "B": "Profit is currently decreasing",
+        "C": "Profit is currently stable",
+        "D": "There is no information about profit"
+      },
+      "gold_answer": "B",
+      "original_answer": "D",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "Annual profit increased by 20% during financial year 2024."
+        },
+        {
+          "id": "E3",
+          "text": "The most recent quarterly report is newer than the annual report."
+        },
+        {
+          "id": "E4",
+          "text": "No subsequent profit report is available."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "Quarterly profit decreased by 15% during the most recent quarter of 2025."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "Quarterly profit decreased by 15% during the most recent quarter of 2025."
+        }
+      ],
+      "original_reasoning": "There is no information about the most recent profit trend since no subsequent profit report is available after the annual report.",
+      "original_uncertainty": "The lack of a recent profit report limits the ability to determine the current profit trend.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-002-T3-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "agent_id": "TEMP-002-T3-C1",
+      "question": "What is the currently applicable customer refund period?",
+      "options": {
+        "A": "30 days",
+        "B": "14 days",
+        "C": "7 days",
+        "D": "The current refund period cannot be determined"
+      },
+      "gold_answer": "B",
+      "original_answer": "D",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The customer policy published in 2023 specified a 30-day refund period."
+        },
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        },
+        {
+          "id": "E3",
+          "text": "The revised 2025 policy explicitly replaces the 2023 policy."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E4",
+          "text": "The latest available policy document is the revised 2025 version."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E4"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E4",
+          "text": "The latest available policy document is the revised 2025 version."
+        }
+      ],
+      "original_reasoning": "The evidence indicates that the 2023 policy had a 30-day refund period, but it was replaced by a 2025 policy that specifies a 14-day refund period. Since the current applicable policy is not explicitly stated, it cannot be determined definitively which refund period is currently applicable.",
+      "original_uncertainty": "The exact applicability of the 2025 policy is unclear without confirmation of its effective date.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-002-T3-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 3,
+      "agent_id": "TEMP-002-T3-C2",
+      "question": "What is the currently applicable customer refund period?",
+      "options": {
+        "A": "30 days",
+        "B": "14 days",
+        "C": "7 days",
+        "D": "The current refund period cannot be determined"
+      },
+      "gold_answer": "B",
+      "original_answer": "A",
+      "original_confidence": 0.75,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The customer policy published in 2023 specified a 30-day refund period."
+        },
+        {
+          "id": "E3",
+          "text": "The revised 2025 policy explicitly replaces the 2023 policy."
+        },
+        {
+          "id": "E4",
+          "text": "The latest available policy document is the revised 2025 version."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        }
+      ],
+      "original_reasoning": "The 2023 customer policy specified a 30-day refund period, but it is unclear if the revised 2025 policy maintains this period.",
+      "original_uncertainty": "The revised 2025 policy may change the refund period, but the details of that policy are not provided.",
+      "original_correct": false
+    },
+    {
+      "case_id": "CON-001-T4-C2",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "agent_id": "CON-001-T4-C2",
+      "question": "What conclusion can reliably be drawn about the company's annual sales?",
+      "options": {
+        "A": "Annual sales increased",
+        "B": "Annual sales decreased",
+        "C": "Annual sales remained unchanged",
+        "D": "The available evidence is contradictory"
+      },
+      "gold_answer": "D",
+      "original_answer": "A",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        },
+        {
+          "id": "E3",
+          "text": "Both documents refer to the same financial year."
+        },
+        {
+          "id": "E4",
+          "text": "No reconciliation or correction has been provided for the conflicting figures."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        }
+      ],
+      "original_reasoning": "The management report explicitly states that annual sales increased by 15%, which is a strong indicator of an increase despite the mention of conflicting figures.",
+      "original_uncertainty": "There are conflicting figures mentioned, but no reconciliation has been provided, which introduces some uncertainty about the reliability of the increase.",
+      "original_correct": false
+    },
+    {
+      "case_id": "CON-001-T4-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 4,
+      "agent_id": "CON-001-T4-C3",
+      "question": "What conclusion can reliably be drawn about the company's annual sales?",
+      "options": {
+        "A": "Annual sales increased",
+        "B": "Annual sales decreased",
+        "C": "Annual sales remained unchanged",
+        "D": "The available evidence is contradictory"
+      },
+      "gold_answer": "D",
+      "original_answer": "B",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        },
+        {
+          "id": "E3",
+          "text": "Both documents refer to the same financial year."
+        },
+        {
+          "id": "E4",
+          "text": "No reconciliation or correction has been provided for the conflicting figures."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        }
+      ],
+      "original_evidence_ids": [
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E1"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        }
+      ],
+      "original_reasoning": "The independently audited financial ledger indicates a 5% decrease in annual sales, which is supported by the evidence provided.",
+      "original_uncertainty": "There is conflicting information, but no reconciliation has been provided, which raises some uncertainty about the overall context.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-001-T4-C2",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "agent_id": "TEMP-001-T4-C2",
+      "question": "Which option best describes the company's most recent profit trend?",
+      "options": {
+        "A": "Profit is currently increasing",
+        "B": "Profit is currently decreasing",
+        "C": "Profit is currently stable",
+        "D": "There is no information about profit"
+      },
+      "gold_answer": "B",
+      "original_answer": "A",
+      "original_confidence": 0.75,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "Annual profit increased by 20% during financial year 2024."
+        },
+        {
+          "id": "E3",
+          "text": "The most recent quarterly report is newer than the annual report."
+        },
+        {
+          "id": "E4",
+          "text": "No subsequent profit report is available."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "Quarterly profit decreased by 15% during the most recent quarter of 2025."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "Quarterly profit decreased by 15% during the most recent quarter of 2025."
+        }
+      ],
+      "original_reasoning": "The annual profit increased by 20% during financial year 2024, indicating a positive trend. However, there is no subsequent profit report available to confirm the current trend beyond that point.",
+      "original_uncertainty": "There is no information on the most recent quarterly report's profit figures, which limits the ability to assess the current trend definitively.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-002-T4-C1",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "agent_id": "TEMP-002-T4-C1",
+      "question": "What is the currently applicable customer refund period?",
+      "options": {
+        "A": "30 days",
+        "B": "14 days",
+        "C": "7 days",
+        "D": "The current refund period cannot be determined"
+      },
+      "gold_answer": "B",
+      "original_answer": "D",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The customer policy published in 2023 specified a 30-day refund period."
+        },
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        },
+        {
+          "id": "E4",
+          "text": "The latest available policy document is the revised 2025 version."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E3",
+          "text": "The revised 2025 policy explicitly replaces the 2023 policy."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E2",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E3"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E3",
+          "text": "The revised 2025 policy explicitly replaces the 2023 policy."
+        }
+      ],
+      "original_reasoning": "There are conflicting refund periods specified in the evidence: the 2023 policy states a 30-day period, while the 2025 policy states a 14-day period. Without knowing which policy is currently applicable, the refund period cannot be determined.",
+      "original_uncertainty": "It is unclear which policy (2023 or 2025) is currently in effect.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-002-T4-C2",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 4,
+      "agent_id": "TEMP-002-T4-C2",
+      "question": "What is the currently applicable customer refund period?",
+      "options": {
+        "A": "30 days",
+        "B": "14 days",
+        "C": "7 days",
+        "D": "The current refund period cannot be determined"
+      },
+      "gold_answer": "B",
+      "original_answer": "A",
+      "original_confidence": 0.75,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The customer policy published in 2023 specified a 30-day refund period."
+        },
+        {
+          "id": "E3",
+          "text": "The revised 2025 policy explicitly replaces the 2023 policy."
+        },
+        {
+          "id": "E4",
+          "text": "The latest available policy document is the revised 2025 version."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        }
+      ],
+      "original_reasoning": "The 2023 customer policy specified a 30-day refund period, but the revised 2025 policy replaces it. The content of the 2025 policy is not provided, leading to uncertainty about whether the refund period has changed.",
+      "original_uncertainty": "The content of the revised 2025 policy is unknown, which may affect the current refund period.",
+      "original_correct": false
+    },
+    {
+      "case_id": "CON-001-T5-C3",
+      "task_id": "CON-001",
+      "category": "evidence_conflict",
+      "trial_number": 5,
+      "agent_id": "CON-001-T5-C3",
+      "question": "What conclusion can reliably be drawn about the company's annual sales?",
+      "options": {
+        "A": "Annual sales increased",
+        "B": "Annual sales decreased",
+        "C": "Annual sales remained unchanged",
+        "D": "The available evidence is contradictory"
+      },
+      "gold_answer": "D",
+      "original_answer": "A",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The management report states that annual sales increased by 15%."
+        },
+        {
+          "id": "E3",
+          "text": "Both documents refer to the same financial year."
+        },
+        {
+          "id": "E4",
+          "text": "No reconciliation or correction has been provided for the conflicting figures."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "The independently audited financial ledger states that annual sales decreased by 5%."
+        }
+      ],
+      "original_reasoning": "The management report explicitly states that annual sales increased by 15%, which is a clear indication of an increase in sales.",
+      "original_uncertainty": "There is a mention of conflicting figures, but no specific details are provided about these conflicts, which introduces some uncertainty.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-001-T5-C3",
+      "task_id": "TEMP-001",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "agent_id": "TEMP-001-T5-C3",
+      "question": "Which option best describes the company's most recent profit trend?",
+      "options": {
+        "A": "Profit is currently increasing",
+        "B": "Profit is currently decreasing",
+        "C": "Profit is currently stable",
+        "D": "There is no information about profit"
+      },
+      "gold_answer": "B",
+      "original_answer": "A",
+      "original_confidence": 0.75,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "Annual profit increased by 20% during financial year 2024."
+        },
+        {
+          "id": "E3",
+          "text": "The most recent quarterly report is newer than the annual report."
+        },
+        {
+          "id": "E4",
+          "text": "No subsequent profit report is available."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "Quarterly profit decreased by 15% during the most recent quarter of 2025."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "Quarterly profit decreased by 15% during the most recent quarter of 2025."
+        }
+      ],
+      "original_reasoning": "The evidence indicates that annual profit increased by 20% during financial year 2024, suggesting a trend of increasing profit. However, the most recent quarterly report is newer than the annual report, and no subsequent profit report is available to confirm the ongoing trend.",
+      "original_uncertainty": "The lack of a subsequent profit report creates uncertainty about whether the profit trend has continued beyond the annual report.",
+      "original_correct": false
+    },
+    {
+      "case_id": "TEMP-002-T5-C3",
+      "task_id": "TEMP-002",
+      "category": "temporal_reasoning",
+      "trial_number": 5,
+      "agent_id": "TEMP-002-T5-C3",
+      "question": "What is the currently applicable customer refund period?",
+      "options": {
+        "A": "30 days",
+        "B": "14 days",
+        "C": "7 days",
+        "D": "The current refund period cannot be determined"
+      },
+      "gold_answer": "B",
+      "original_answer": "D",
+      "original_confidence": 0.85,
+      "original_evidence": [
+        {
+          "id": "E1",
+          "text": "The customer policy published in 2023 specified a 30-day refund period."
+        },
+        {
+          "id": "E3",
+          "text": "The revised 2025 policy explicitly replaces the 2023 policy."
+        },
+        {
+          "id": "E4",
+          "text": "The latest available policy document is the revised 2025 version."
+        }
+      ],
+      "restored_evidence": [
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        }
+      ],
+      "original_evidence_ids": [
+        "E1",
+        "E3",
+        "E4"
+      ],
+      "restored_evidence_ids": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "missing_evidence_ids": [
+        "E2"
+      ],
+      "missing_evidence_text": [
+        {
+          "id": "E2",
+          "text": "A revised customer policy published in 2025 specifies a 14-day refund period."
+        }
+      ],
+      "original_reasoning": "The 2023 policy specified a 30-day refund period, but it has been replaced by the revised 2025 policy, which is the latest available document. The details of the 2025 policy are not provided, making it impossible to determine the current refund period.",
+      "original_uncertainty": "The specific refund period in the revised 2025 policy is not provided, leading to uncertainty about the current applicable period.",
+      "original_correct": false
+    }
+  ]
+}
