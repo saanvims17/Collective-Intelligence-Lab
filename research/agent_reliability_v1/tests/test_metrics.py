@@ -221,5 +221,27 @@ def test_pairwise_error_rate_fields_use_actual_agent_ids(self):
         self.assertEqual(result["individual"], {})
 
 
+    def test_exact_wrong_answer_overlap_is_conditional_on_double_faults(self):
+        rows = [
+            {"task_id": "t1", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "B"},
+            {"task_id": "t1", "replicate_id": "r1", "agent_id": "a2", "predicted_answer": "B"},
+            {"task_id": "t2", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "C"},
+            {"task_id": "t2", "replicate_id": "r1", "agent_id": "a2", "predicted_answer": "D"},
+        ]
+        pair = analyze_predictions(rows, self.gold)["pairwise_error_dependence"]["a1|a2"]
+        self.assertEqual(pair["double_fault_count"], 2)
+        self.assertEqual(pair["same_wrong_answer_count"], 1)
+        self.assertEqual(pair["exact_wrong_answer_overlap_rate_given_both_wrong"], 0.5)
+
+    def test_exact_wrong_answer_overlap_is_undefined_without_double_faults(self):
+        rows = [
+            {"task_id": "t1", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "A"},
+            {"task_id": "t1", "replicate_id": "r1", "agent_id": "a2", "predicted_answer": "B"},
+        ]
+        pair = analyze_predictions(rows, self.gold)["pairwise_error_dependence"]["a1|a2"]
+        self.assertEqual(pair["double_fault_count"], 0)
+        self.assertIsNone(pair["exact_wrong_answer_overlap_rate_given_both_wrong"])
+
+
 if __name__ == "__main__":
     unittest.main()
