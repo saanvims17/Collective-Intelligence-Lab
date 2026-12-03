@@ -13,7 +13,7 @@ def _phi(a: list[int], b: list[int]) -> float | None:
     if va==0 or vb==0: return None
     return sum((x-ma)*(y-mb) for x,y in zip(a,b))/sqrt(va*vb)
 
-def analyze_predictions(predictions: list[dict[str,Any]], gold: dict[str,str]) -> dict[str,Any]:
+def analyze_predictions(predictions: list[dict[str,Any]], gold: dict[str,str], expected_agents: int | None = None) -> dict[str,Any]:
     groups=defaultdict(dict); agent_correct=defaultdict(list)
     conf_ok=[]; conf_bad=[]; invalid=[]
     for row in predictions:
@@ -24,6 +24,8 @@ def analyze_predictions(predictions: list[dict[str,Any]], gold: dict[str,str]) -
         if str(agent) in groups[key]:
             invalid.append({"row":row,"reason":"duplicate agent for task/replicate"}); continue
         groups[key][str(agent)]=row
+    if expected_agents is not None and expected_agents < 1:
+        raise ValueError('expected_agents must be positive')
     matched=defaultdict(list); majority_decisions=majority_correct=majority_ties=majority_incomplete=0
     details=[]
     for (task,rep),agents in sorted(groups.items()):
@@ -36,13 +38,15 @@ def analyze_predictions(predictions: list[dict[str,Any]], gold: dict[str,str]) -
         for a,b in combinations(sorted(errors),2): matched[f"{a}|{b}"].append((errors[a],errors[b]))
         n=len(agents); high=max(votes.values()); winners=[a for a,v in votes.items() if v==high]
         strict=len(winners)==1 and high>n/2
-        if n<2: majority_incomplete+=1
+        if n<2 or (expected_agents is not None and n<expected_agents): majority_incomplete+=1
         elif not strict: majority_ties+=1
         else:
             majority_decisions+=1; majority_correct+=int(winners[0]==target)
         details.append({"task_id":task,"replicate_id":rep,"n_agents":n,"gold_answer":target,"votes":dict(votes),
                         "strict_majority_answer":winners[0] if strict else None,
-                        "strict_majority_correct":(winners[0]==target) if strict else None})
+                        "strict_majority_correct":(winners[0]==target) if strict else None,
+                        "expected_agents":expected_agents,
+                        "group_complete":(n>=expected_agents) if expected_agents is not None else (n>=2)})
     individual={a:{"correct":sum(v),"total":len(v),"accuracy":sum(v)/len(v),
                   "error_rate":1-sum(v)/len(v)} for a,v in sorted(agent_correct.items())}
     pairs={}
