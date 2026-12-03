@@ -149,7 +149,13 @@ class MockRunnerTests(unittest.TestCase):
             self.assertEqual(counts.get("valid", 0), 57)
             self.assertEqual(counts.get("malformed", 0), 1)
             self.assertEqual(counts.get("execution_failure", 0), 1)
-            self.assertEqual(counts.get("valid", 0) + counts.get("malformed", 0) + counts.get("execution_failure", 0), 60)
+            self.assertEqual(
+                counts.get("valid", 0)
+                + counts.get("abstained", 0)
+                + counts.get("malformed", 0)
+                + counts.get("execution_failure", 0),
+                60,
+            )
 
     def test_summary_explicitly_marks_synthetic_non_empirical(self):
         summary = self.run_experiment()
