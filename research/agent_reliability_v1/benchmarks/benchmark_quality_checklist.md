@@ -35,3 +35,15 @@ This is an expert-authored design audit, not empirical validation with human ann
 ## Answer-position distribution
 
 For pilot r3: A=2, B=2, C=2, D=2. This is a balancing check, not a cue to preserve a fixed pattern in future benchmark batches.
+
+## Revision r4: option-style control
+
+The r4 wording pass aims to reduce obvious differences in option length and qualification. This is a design control, not proof that stylistic cues have been eliminated.
+
+Before freezing the benchmark:
+- [ ] Inspect option lengths and grammatical structure across every item.
+- [ ] Ask independent reviewers to identify the best answer and explain their reasoning without seeing gold labels.
+- [ ] Record reviewer disagreements and confidence.
+- [ ] Pilot model responses to detect position, length, and wording preferences.
+- [ ] Revise any item where the correct answer is identifiable mainly from cautious wording or option style.
+
