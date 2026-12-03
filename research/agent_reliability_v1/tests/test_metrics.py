@@ -21,6 +21,42 @@ class ReliabilityMetricTests(unittest.TestCase):
         self.assertEqual(pair["excess_joint_failure"], 0.25)
         self.assertEqual(pair["double_fault_count"], 2)
 
+    def test_pairwise_error_rate_fields_use_actual_agent_ids(self):
+        rows = []
+        outcomes = {
+            "t1": {"agent_1": "A", "agent_2": "B", "agent_3": "C"},
+            "t2": {"agent_1": "B", "agent_2": "B", "agent_3": "A"},
+            "t3": {"agent_1": "C", "agent_2": "A", "agent_3": "C"},
+            "t4": {"agent_1": "D", "agent_2": "D", "agent_3": "A"},
+        }
+        for task, answers in outcomes.items():
+            for agent, answer in answers.items():
+                rows.append({
+                    "task_id": task,
+                    "replicate_id": "r1",
+                    "agent_id": agent,
+                    "predicted_answer": answer,
+                })
+
+        pairs = analyze_predictions(rows, self.gold)["pairwise_error_dependence"]
+        expected_pairs = {
+            "agent_1|agent_2": ("agent_1", "agent_2"),
+            "agent_1|agent_3": ("agent_1", "agent_3"),
+            "agent_2|agent_3": ("agent_2", "agent_3"),
+        }
+        self.assertEqual(set(pairs), set(expected_pairs))
+
+        for pair_key, (agent_a, agent_b) in expected_pairs.items():
+            with self.subTest(pair=pair_key):
+                pair = pairs[pair_key]
+                self.assertIn(f"{agent_a}_error_rate_on_matched_answers", pair)
+                self.assertIn(f"{agent_b}_error_rate_on_matched_answers", pair)
+                self.assertNotIn("agent_1_error_rate_on_matched_answers", pair) if agent_a != "agent_1" else None
+                self.assertNotIn("agent_2_error_rate_on_matched_answers", pair) if agent_b != "agent_2" else None
+                self.assertNotIn("agent_1_error_rate_on_matched_answers", pair) if agent_a != "agent_1" and agent_b != "agent_1" else None
+                self.assertNotIn("agent_2_error_rate_on_matched_answers", pair) if agent_a != "agent_2" and agent_b != "agent_2" else None
+                self.assertNotIn("agent_3_error_rate_on_matched_answers", pair) if agent_a != "agent_3" and agent_b != "agent_3" else None
+
     def test_majority_accuracy_and_ties(self):
         rows = []
         for agent, answer in (("a1", "A"), ("a2", "A"), ("a3", "B")):
