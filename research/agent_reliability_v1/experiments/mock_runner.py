@@ -233,8 +233,18 @@ def run_mock_experiment(
         "conditions": condition_summaries,
         "state_counts_by_condition": {
             condition: dict(Counter(
-                row["parse_status"] if row["execution_status"] == "success"
-                else "execution_failure"
+                (
+                    "execution_failure"
+                    if row["execution_status"] != "success"
+                    else "abstained"
+                    if row["predicted_answer"] == "ABSTAIN"
+                    else "valid"
+                    if (
+                        row["parse_status"] == "valid"
+                        and row["predicted_answer"] in {"A", "B", "C", "D"}
+                    )
+                    else "malformed"
+                )
                 for row in predictions
                 if row["condition_id"] == condition
             ))
