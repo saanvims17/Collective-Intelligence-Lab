@@ -38,3 +38,12 @@ After pilot audit, expand toward approximately 100 distinct tasks, distributed a
 
 ## Statistical caution
 Repeated runs on one task are repeated measurements, not new independent task instances. Use task-clustered uncertainty intervals or task-level bootstrap when the benchmark is large enough. The 8-task pilot is too small for strong inferential claims.
+
+## Change log
+
+### CIL-RB-v1-pilot-r2 — 2026-12-03
+- OPS-001: replaced the reference to an inspection-hold ledger with the actual quality-disposition and receiving records supplied in the evidence.
+- FIN-001: narrowed the question from accounting revenue recognition to whether milestone 3 was complete under the supplied contract, avoiding unstated accounting-policy assumptions.
+- TEMP-001: clarified that the target is the first logged successful authentication; the answer is the 06:09 confirmation, not the 06:07 credential publication.
+- Updated corresponding gold rationales and required evidence IDs. No evidence artifacts were added or removed.
+
