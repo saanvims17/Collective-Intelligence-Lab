@@ -47,3 +47,27 @@ Repeated runs on one task are repeated measurements, not new independent task in
 - TEMP-001: clarified that the target is the first logged successful authentication; the answer is the 06:09 confirmation, not the 06:07 credential publication.
 - Updated corresponding gold rationales and required evidence IDs. No evidence artifacts were added or removed.
 
+## Distractor and item-quality audit standard
+
+Each multiple-choice item is reviewed against the following criteria before inclusion:
+1. **Single defensible key:** one option is best supported by the complete evidence; if two options remain defensible, revise or remove the item.
+2. **Plausible distractors:** each incorrect option represents a realistic inference, but is contradicted, overconfident, or unsupported by identifiable evidence.
+3. **Evidence dependency:** the keyed answer should depend on the relevant combination of evidence, not a superficial keyword or one isolated sentence.
+4. **Scope discipline:** units, populations, time windows, denominators, and contractual or operational scope must remain explicit.
+5. **Uncertainty calibration:** distinguish what is observed, inferred, and not established; do not reward unsupported certainty.
+6. **No hidden assumptions:** the key must not require unstated domain policy, undocumented source authority, or unavailable facts.
+7. **Option quality:** keep options comparable in specificity and style; avoid one obviously longer or more qualified option giving away the key.
+8. **Position balance:** balance answer positions across the benchmark and avoid deterministic patterns. Exact balance is acceptable for a small pilot but should not become a predictable ordering rule.
+
+For every distractor, the evaluator annotation should state why it is not justified. These annotations remain separate from the agent-facing task file.
+
+## Change log
+
+### CIL-RB-v1-pilot-r3 — 2026-12-03
+- Rewrote distractors across all eight pilot tasks to make incorrect interpretations more plausible and evidence-sensitive.
+- Added S7 to SWE-001 to directly test and rule out a traffic-surge explanation.
+- Reordered SCI-001 answer options; the gold answer is now A.
+- Added evaluator-only distractor notes for all eight tasks.
+- Balanced pilot gold-answer positions to two each of A, B, C, and D.
+- No task domains or primary reasoning mechanisms were changed.
+
