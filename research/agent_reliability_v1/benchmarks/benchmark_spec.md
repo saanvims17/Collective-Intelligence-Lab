@@ -71,3 +71,8 @@ For every distractor, the evaluator annotation should state why it is not justif
 - Balanced pilot gold-answer positions to two each of A, B, C, and D.
 - No task domains or primary reasoning mechanisms were changed.
 
+### CIL-RB-v1-pilot-r4 — 2026-12-03
+- Revised answer-option wording across all eight tasks to reduce length, qualification, and stylistic cues that could reveal the gold answer.
+- Preserved task evidence, question wording, gold-answer positions, and primary reasoning mechanisms.
+- This is a wording-control revision; it does not establish that options are empirically equally attractive or equally difficult.
+
