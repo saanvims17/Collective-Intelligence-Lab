@@ -161,10 +161,11 @@ def analyze_predictions(
         else:
             x = y = []
             p1 = p2 = joint = None
+        agent_a, agent_b = key.split("|", 1)
         pairwise[key] = {
             "matched_valid_answer_observations": len(values),
-            "agent_1_error_rate_on_matched_answers": p1,
-            "agent_2_error_rate_on_matched_answers": p2,
+            f"{agent_a}_error_rate_on_matched_answers": p1,
+            f"{agent_b}_error_rate_on_matched_answers": p2,
             "observed_joint_failure_rate": joint,
             "independence_expected_joint_failure_rate": p1 * p2 if values else None,
             "excess_joint_failure": joint - p1 * p2 if values else None,
