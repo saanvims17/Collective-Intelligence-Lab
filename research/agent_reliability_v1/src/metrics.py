@@ -66,6 +66,7 @@ def analyze_predictions(
 
     stats: dict[str, Counter[str]] = defaultdict(Counter)
     pair_errors: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    pair_same_wrong_answer: Counter[str] = Counter()
     pair_other: dict[str, Counter[str]] = defaultdict(Counter)
     conf_correct, conf_incorrect = [], []
     majority_decisions = majority_correct = majority_ties = majority_incomplete = 0
@@ -90,6 +91,11 @@ def analyze_predictions(
             key = f"{a}|{b}"
             if sa in {"correct", "incorrect"} and sb in {"correct", "incorrect"}:
                 pair_errors[key].append((int(sa == "incorrect"), int(sb == "incorrect")))
+                if (
+                    sa == sb == "incorrect"
+                    and agents[a]["answer"] == agents[b]["answer"]
+                ):
+                    pair_same_wrong_answer[key] += 1
             elif sa in {"correct", "incorrect", "abstained"} and sb in {"correct", "incorrect", "abstained"}:
                 if sa == sb == "abstained":
                     pair_other[key]["both_abstained"] += 1
@@ -170,6 +176,12 @@ def analyze_predictions(
             "independence_expected_joint_failure_rate": p1 * p2 if values else None,
             "excess_joint_failure": joint - p1 * p2 if values else None,
             "double_fault_count": sum(a * b for a, b in values),
+            "same_wrong_answer_count": pair_same_wrong_answer[key],
+            "exact_wrong_answer_overlap_rate_given_both_wrong": (
+                pair_same_wrong_answer[key] / sum(a * b for a, b in values)
+                if sum(a * b for a, b in values) > 0
+                else None
+            ),
             "error_phi_correlation": _phi(x, y),
             "both_abstained_observations": other["both_abstained"],
             "one_abstained_observations": other["one_abstained"],
