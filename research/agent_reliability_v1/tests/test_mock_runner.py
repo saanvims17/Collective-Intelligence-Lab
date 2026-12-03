@@ -228,14 +228,14 @@ class MockRunnerTests(unittest.TestCase):
     def test_rejects_old_benchmark_version(self):
         task = json.loads(self.task_path.read_text(encoding="utf-8"))
         task["benchmark_version"] = "development-0.1"
-        self.task_path.write_text(json.dumps(task) + "\\n", encoding="utf-8")
+        self.task_path.write_text(json.dumps(task) + "\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "benchmark version"):
             self.run_experiment(trials=1)
 
     def test_rejects_intervention_details_in_scenario(self):
         task = json.loads(self.task_path.read_text(encoding="utf-8"))
         task["scenario"] += " The release enabled caching."
-        self.task_path.write_text(json.dumps(task) + "\\n", encoding="utf-8")
+        self.task_path.write_text(json.dumps(task) + "\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Scenario must not reveal"):
             self.run_experiment(trials=1)
 
@@ -244,14 +244,14 @@ class MockRunnerTests(unittest.TestCase):
         task["evidence"][0]["content"]["cache_hit_rate_percent"] = {
             "before": 0, "after": 72,
         }
-        self.task_path.write_text(json.dumps(task) + "\\n", encoding="utf-8")
+        self.task_path.write_text(json.dumps(task) + "\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "E1 must not reveal"):
             self.run_experiment(trials=1)
 
     def test_rejects_gold_version_mismatch(self):
         gold = json.loads(self.gold_path.read_text(encoding="utf-8"))
         gold["benchmark_version"] = "development-0.1"
-        self.gold_path.write_text(json.dumps(gold) + "\\n", encoding="utf-8")
+        self.gold_path.write_text(json.dumps(gold) + "\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "gold benchmark versions"):
             self.run_experiment(trials=1)
 
