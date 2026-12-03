@@ -126,5 +126,52 @@ class ReliabilityMetricTests(unittest.TestCase):
         self.assertEqual(a["execution_success_rate"], 1.0)
 
 
+    def test_three_coverage_metrics_separate_abstention_malformed_and_failure(self):
+        rows = [
+            {"task_id": "t1", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "A"},
+            {"task_id": "t2", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "ABSTAIN"},
+            {"task_id": "t3", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "Option C"},
+            {"task_id": "t4", "replicate_id": "r1", "agent_id": "a1", "execution_status": "failed"},
+        ]
+        a = analyze_predictions(rows, self.gold)["individual"]["a1"]
+        self.assertAlmostEqual(a["selective_answer_coverage"], 1 / 3)
+        self.assertAlmostEqual(a["overall_answer_coverage"], 1 / 4)
+        self.assertAlmostEqual(a["execution_success_rate"], 3 / 4)
+        self.assertEqual(a["coverage"], a["selective_answer_coverage"])
+
+    def test_zero_successful_executions_has_no_selective_coverage(self):
+        rows = [
+            {"task_id": "t1", "replicate_id": "r1", "agent_id": "a1", "execution_status": "failed"}
+        ]
+        a = analyze_predictions(rows, self.gold)["individual"]["a1"]
+        self.assertIsNone(a["selective_answer_coverage"])
+        self.assertEqual(a["overall_answer_coverage"], 0.0)
+        self.assertEqual(a["execution_success_rate"], 0.0)
+
+    def test_zero_valid_answers_has_zero_overall_coverage(self):
+        rows = [
+            {"task_id": "t1", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "ABSTAIN"},
+            {"task_id": "t2", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "A maybe"},
+        ]
+        a = analyze_predictions(rows, self.gold)["individual"]["a1"]
+        self.assertEqual(a["selective_answer_coverage"], 0.0)
+        self.assertEqual(a["overall_answer_coverage"], 0.0)
+        self.assertEqual(a["execution_success_rate"], 1.0)
+
+    def test_all_successful_valid_answers_have_full_coverage(self):
+        rows = [
+            {"task_id": "t1", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "A"},
+            {"task_id": "t2", "replicate_id": "r1", "agent_id": "a1", "predicted_answer": "B"},
+        ]
+        a = analyze_predictions(rows, self.gold)["individual"]["a1"]
+        self.assertEqual(a["selective_answer_coverage"], 1.0)
+        self.assertEqual(a["overall_answer_coverage"], 1.0)
+        self.assertEqual(a["execution_success_rate"], 1.0)
+
+    def test_empty_attempt_set_reports_undefined_rates(self):
+        result = analyze_predictions([], self.gold)
+        self.assertEqual(result["individual"], {})
+
+
 if __name__ == "__main__":
     unittest.main()
