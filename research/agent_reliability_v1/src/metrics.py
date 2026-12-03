@@ -141,6 +141,10 @@ def analyze_predictions(
             "execution_failures": c["execution_failure"],
             "accuracy_among_valid_answers": correct / answered if answered else None,
             "error_rate_among_valid_answers": incorrect / answered if answered else None,
+            "selective_answer_coverage": answered / successful if successful else None,
+            "overall_answer_coverage": answered / c["attempts"] if c["attempts"] else None,
+            # Backward-compatible alias: historically coverage meant valid answers
+            # divided by successful executions (excluding execution failures).
             "coverage": answered / successful if successful else None,
             "abstention_rate": c["abstained"] / successful if successful else None,
             "malformed_rate": c["malformed"] / successful if successful else None,
