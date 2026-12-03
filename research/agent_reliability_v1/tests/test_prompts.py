@@ -23,7 +23,8 @@ TASK = {
 
 
 def prompt_payload(prompt):
-    return json.loads(prompt.split("\\n\\n", 1)[1])
+    json_start = prompt.index("{")
+    return json.loads(prompt[json_start:])
 
 
 class PromptBuilderTests(unittest.TestCase):
