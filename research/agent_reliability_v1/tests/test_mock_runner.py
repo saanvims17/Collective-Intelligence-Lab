@@ -8,14 +8,44 @@ from experiments.mock_runner import run_mock_experiment
 
 TASK = {
     "task_id": "CIL-RB-DEV-Q005",
-    "benchmark_version": "development-0.1",
+    "benchmark_version": "development-0.2",
+    "scenario": (
+        "An engineering team reviews an application service after observing "
+        "changes in its performance following a new release."
+    ),
+    "question": "What is the strongest conclusion supported by the evidence?",
+    "options": {
+        "A": "Caching was responsible for most of the latency improvement.",
+        "B": "The connection-pool increase was responsible for most of the improvement.",
+        "C": "The individual contribution of either change cannot be established.",
+        "D": "Neither change was useful.",
+    },
     "evidence": [
-        {"evidence_id": "E1"},
-        {"evidence_id": "E2"},
+        {
+            "evidence_id": "E1",
+            "content": {
+                "average_api_latency_ms": {"before": 820, "after": 510},
+                "p95_api_latency_ms": {"before": 1900, "after": 1100},
+                "error_rate_percent": {"before": 4.2, "after": 1.8},
+                "average_request_volume_per_minute": {
+                    "before": 10000, "after": 10100,
+                },
+            },
+        },
+        {
+            "evidence_id": "E2",
+            "content": (
+                "Caching was enabled for frequently accessed customer records. "
+                "The database connection pool was increased from 50 to 100. "
+                "Both changes were activated in the same release. No separate "
+                "deployment, rollback, or ablation result is available."
+            ),
+        },
     ],
 }
 GOLD = {
     "task_id": "CIL-RB-DEV-Q005",
+    "benchmark_version": "development-0.2",
     "gold_answer": "C",
 }
 
@@ -193,6 +223,36 @@ class MockRunnerTests(unittest.TestCase):
             encoding="utf-8",
         )
         with self.assertRaises(ValueError):
+            self.run_experiment(trials=1)
+
+    def test_rejects_old_benchmark_version(self):
+        task = json.loads(self.task_path.read_text(encoding="utf-8"))
+        task["benchmark_version"] = "development-0.1"
+        self.task_path.write_text(json.dumps(task) + "\\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "benchmark version"):
+            self.run_experiment(trials=1)
+
+    def test_rejects_intervention_details_in_scenario(self):
+        task = json.loads(self.task_path.read_text(encoding="utf-8"))
+        task["scenario"] += " The release enabled caching."
+        self.task_path.write_text(json.dumps(task) + "\\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Scenario must not reveal"):
+            self.run_experiment(trials=1)
+
+    def test_rejects_intervention_metrics_in_e1(self):
+        task = json.loads(self.task_path.read_text(encoding="utf-8"))
+        task["evidence"][0]["content"]["cache_hit_rate_percent"] = {
+            "before": 0, "after": 72,
+        }
+        self.task_path.write_text(json.dumps(task) + "\\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "E1 must not reveal"):
+            self.run_experiment(trials=1)
+
+    def test_rejects_gold_version_mismatch(self):
+        gold = json.loads(self.gold_path.read_text(encoding="utf-8"))
+        gold["benchmark_version"] = "development-0.1"
+        self.gold_path.write_text(json.dumps(gold) + "\\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "gold benchmark versions"):
             self.run_experiment(trials=1)
 
 
