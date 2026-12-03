@@ -62,8 +62,49 @@ def load_development_task(
         raise ValueError("Development task and gold task IDs do not match.")
     if task.get("task_id") != "CIL-RB-DEV-Q005":
         raise ValueError("Unexpected development task; expected CIL-RB-DEV-Q005.")
+    if task.get("benchmark_version") != "development-0.2":
+        raise ValueError("Unexpected benchmark version; expected development-0.2.")
+    if gold.get("benchmark_version") != task.get("benchmark_version"):
+        raise ValueError("Development task and gold benchmark versions do not match.")
     if gold.get("gold_answer") not in {"A", "B", "C", "D"}:
         raise ValueError("Gold label must be one of A, B, C, or D.")
+
+    if not isinstance(task.get("scenario"), str) or not task["scenario"].strip():
+        raise ValueError("Development task must contain a non-empty scenario.")
+    if not isinstance(task.get("question"), str) or not task["question"].strip():
+        raise ValueError("Development task must contain a non-empty question.")
+    if not isinstance(task.get("options"), dict) or set(task["options"]) != {"A", "B", "C", "D"}:
+        raise ValueError("Development task must contain exactly options A, B, C, and D.")
+
+    evidence = task.get("evidence")
+    if not isinstance(evidence, list) or [item.get("evidence_id") for item in evidence] != ["E1", "E2"]:
+        raise ValueError("Base task must contain exactly E1 and E2; E3 is added only in Condition C.")
+
+    e1 = evidence[0].get("content")
+    if not isinstance(e1, dict):
+        raise ValueError("E1 must contain structured performance metrics.")
+    required_e1 = {
+        "average_api_latency_ms",
+        "p95_api_latency_ms",
+        "error_rate_percent",
+        "average_request_volume_per_minute",
+    }
+    if not required_e1.issubset(e1):
+        raise ValueError("E1 is missing required performance metrics.")
+    forbidden_e1 = {"cache_hit_rate_percent", "database_connection_pool_size"}
+    if forbidden_e1.intersection(e1):
+        raise ValueError("E1 must not reveal intervention details.")
+
+    scenario_lower = task["scenario"].lower()
+    if "cach" in scenario_lower or "connection pool" in scenario_lower:
+        raise ValueError("Scenario must not reveal the interventions before evidence is read.")
+
+    e2 = evidence[1].get("content")
+    if not isinstance(e2, str):
+        raise ValueError("E2 must be a deployment-record string.")
+    e2_lower = e2.lower()
+    if not all(term in e2_lower for term in ("caching", "connection pool", "same release")):
+        raise ValueError("E2 must document both interventions and that they occurred in the same release.")
 
     return task, gold
 
