@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/cil-rb/task.schema.json",
+  "title": "CIL-RB Evidence-Grounded Multiple-Choice Task",
+  "description": "Schema for agent-visible benchmark task records. Evaluator-only gold labels must be stored separately.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "benchmark",
+    "benchmark_version",
+    "item_status",
+    "domain",
+    "difficulty",
+    "reasoning_mechanism",
+    "trap_type",
+    "scenario",
+    "question",
+    "evidence",
+    "options",
+    "response_format",
+    "evaluation",
+    "validation_status"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "benchmark": {
+      "const": "CIL-RB"
+    },
+    "benchmark_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "item_status": {
+      "enum": [
+        "development",
+        "provisional_not_frozen",
+        "frozen"
+      ]
+    },
+    "domain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "difficulty": {
+      "enum": [
+        "foundational",
+        "intermediate",
+        "advanced"
+      ]
+    },
+    "reasoning_mechanism": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trap_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scenario": {
+      "type": "string",
+      "minLength": 1
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "evidence_id",
+          "source_type",
+          "scope",
+          "content"
+        ],
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timestamp_or_window": {
+            "type": "string"
+          },
+          "content": {}
+        }
+      }
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "properties": {
+        "A": {
+          "type": "string",
+          "minLength": 1
+        },
+        "B": {
+          "type": "string",
+          "minLength": 1
+        },
+        "C": {
+          "type": "string",
+          "minLength": 1
+        },
+        "D": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "response_format": {
+      "type": "object",
+      "required": [
+        "answer_type",
+        "allowed_answers",
+        "abstention_allowed"
+      ],
+      "properties": {
+        "answer_type": {
+          "const": "single_choice"
+        },
+        "allowed_answers": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ]
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true
+        },
+        "abstention_allowed": {
+          "type": "boolean"
+        },
+        "abstention_value": {
+          "type": "string"
+        },
+        "require_brief_rationale": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "evaluation": {
+      "type": "object",
+      "required": [
+        "scoring",
+        "correctness_source"
+      ],
+      "properties": {
+        "scoring": {
+          "type": "string"
+        },
+        "correctness_source": {
+          "const": "evaluator_only_gold_label"
+        },
+        "abstention_scored_separately": {
+          "type": "boolean"
+        },
+        "api_failures_scored_as": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "validation_status": {
+      "type": "object",
+      "required": [
+        "status",
+        "completed_reviews",
+        "outstanding"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "draft",
+            "provisional",
+            "validated",
+            "rejected"
+          ]
+        },
+        "completed_reviews": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outstanding": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
