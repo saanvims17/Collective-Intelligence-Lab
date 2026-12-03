@@ -19,11 +19,12 @@ def main() -> None:
     parser.add_argument("--predictions",required=True,type=Path)
     parser.add_argument("--gold",type=Path,default=Path("benchmarks/gold_labels.jsonl"))
     parser.add_argument("--output",type=Path)
+    parser.add_argument("--expected-agents",type=int,default=5)
     args=parser.parse_args()
     gold_rows=read_jsonl(args.gold)
     gold={r["task_id"]:r["gold_answer"] for r in gold_rows}
     if len(gold)!=len(gold_rows): raise ValueError("Duplicate task_id in gold labels")
-    report=analyze_predictions(read_jsonl(args.predictions),gold)
+    report=analyze_predictions(read_jsonl(args.predictions),gold,expected_agents=args.expected_agents)
     rendered=json.dumps(report,indent=2,sort_keys=True)
     if args.output:
         args.output.parent.mkdir(parents=True,exist_ok=True)
