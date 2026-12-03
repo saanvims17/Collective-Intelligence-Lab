@@ -42,4 +42,13 @@ class ReliabilityMetricTests(unittest.TestCase):
               {"task_id":"t1","replicate_id":"r1","agent_id":"a1","predicted_answer":"B"}]
         self.assertEqual(len(analyze_predictions(rows,self.gold)["invalid_rows"]),1)
 
+    def test_groups_below_expected_cohort_are_incomplete(self):
+        rows=[{"task_id":"t1","replicate_id":"r1","agent_id":"a1","predicted_answer":"A"},
+              {"task_id":"t1","replicate_id":"r1","agent_id":"a2","predicted_answer":"A"}]
+        result=analyze_predictions(rows,self.gold,expected_agents=5)
+        collective=result["collective"]
+        self.assertEqual(collective["incomplete_groups"],1)
+        self.assertEqual(collective["strict_majority_groups_with_decision"],0)
+        self.assertFalse(collective["group_details"][0]["group_complete"])
+
 if __name__=="__main__": unittest.main()
