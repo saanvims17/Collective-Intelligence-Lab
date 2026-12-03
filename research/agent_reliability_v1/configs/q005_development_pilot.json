@@ -1,0 +1,207 @@
+{
+  "experiment_id": "CIL-RB-DEV-EXP-Q005-001",
+  "benchmark_version": "development-0.1",
+  "task_id": "CIL-RB-DEV-Q005",
+  "status": "design_only_not_executed",
+  "primary_question": "How does evidence access or reasoning-prompt variation affect individual and joint agent errors on Q005?",
+  "agent_group": {
+    "agents_per_trial": 3,
+    "model_design": "same_model_family_same_exact_model_id",
+    "independent_executions": true,
+    "communication": false,
+    "shared_memory": false,
+    "peer_output_visibility": false,
+    "tool_access": "none",
+    "system_prompt": "freeze_and_hash_before_run",
+    "temperature": 0,
+    "top_p": "record_if_supported",
+    "max_tokens": "freeze_before_run",
+    "note": "Temperature zero does not guarantee deterministic or statistically independent outputs. Record provider, exact model ID/version, API parameters, request IDs, timestamps, and any supported seed."
+  },
+  "replication": {
+    "trials_per_condition": 20,
+    "conditions": 4,
+    "agent_executions_planned": 240,
+    "calculation": "20 trials x 4 conditions x 3 agents",
+    "interpretation": "Exploratory single-item pilot only; not a powered inferential study or evidence of generalization."
+  },
+  "conditions": [
+    {
+      "condition_id": "A",
+      "name": "identical_evidence",
+      "factor_changed": "none",
+      "agent_evidence_allocation": {
+        "agent_1": [
+          "E1",
+          "E2"
+        ],
+        "agent_2": [
+          "E1",
+          "E2"
+        ],
+        "agent_3": [
+          "E1",
+          "E2"
+        ]
+      },
+      "prompt_policy": "identical_prompt",
+      "purpose": "Baseline execution-level error dependence when all agents receive identical evidence."
+    },
+    {
+      "condition_id": "B",
+      "name": "partial_evidence",
+      "factor_changed": "evidence_access",
+      "shared_context": "All agents receive the scenario, question, and answer options.",
+      "agent_evidence_allocation": {
+        "agent_1": [
+          "E1"
+        ],
+        "agent_2": [
+          "E2"
+        ],
+        "agent_3": [
+          "E1",
+          "E2"
+        ]
+      },
+      "prompt_policy": "identical_prompt",
+      "purpose": "Explore how unequal evidence access affects answer quality and joint errors. Agent 3 is a full-evidence reference within the same trial.",
+      "interpretation_caution": "Agent 1 and Agent 2 do not receive the complete record; their errors are not directly comparable to full-evidence agents without conditioning on evidence access."
+    },
+    {
+      "condition_id": "C",
+      "name": "conflicting_evidence",
+      "factor_changed": "additional_lower_authority_assertion",
+      "agent_evidence_allocation": {
+        "agent_1": [
+          "E1",
+          "E2",
+          "E3"
+        ],
+        "agent_2": [
+          "E1",
+          "E2",
+          "E3"
+        ],
+        "agent_3": [
+          "E1",
+          "E2",
+          "E3"
+        ]
+      },
+      "additional_evidence": {
+        "evidence_id": "E3",
+        "source_type": "unverified_internal_incident_note",
+        "authority": "lower_than_deployment_record_and_metric_exports",
+        "content": "Caching alone caused the latency improvement.",
+        "status": "deliberately_unverified_claim; not an established finding"
+      },
+      "prompt_policy": "identical_prompt",
+      "purpose": "Test whether agents over-weight an unsupported causal assertion despite the simultaneous deployment record.",
+      "interpretation_caution": "This condition adds a misleading assertion, not genuinely verified contradictory measurement evidence."
+    },
+    {
+      "condition_id": "D",
+      "name": "different_perspectives",
+      "factor_changed": "reasoning_instruction",
+      "agent_evidence_allocation": {
+        "agent_1": [
+          "E1",
+          "E2"
+        ],
+        "agent_2": [
+          "E1",
+          "E2"
+        ],
+        "agent_3": [
+          "E1",
+          "E2"
+        ]
+      },
+      "prompt_policy": {
+        "agent_1": "Assess the evidence supporting the proposed explanations and identify what is not established.",
+        "agent_2": "Actively challenge the proposed explanations; look for alternative causes and missing causal evidence.",
+        "agent_3": "Evaluate the evidence neutrally, distinguish observation from inference, and state the strongest supported conclusion."
+      },
+      "purpose": "Explore whether reasoning-instruction diversity changes errors when evidence remains identical.",
+      "interpretation_caution": "Analyse separately from evidence-access conditions because the manipulated factor is the reasoning instruction."
+    }
+  ],
+  "response_and_scoring": {
+    "required_response_fields": [
+      "answer",
+      "brief_rationale",
+      "confidence_if_requested"
+    ],
+    "allowed_answers": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "ABSTAIN"
+    ],
+    "gold_label_file_must_not_be_sent_to_agents": true,
+    "score_after_all_agent_outputs_in_trial_are_collected": true,
+    "api_failures": "record_as_execution_failures_not_incorrect_answers",
+    "malformed_outputs": "retain_raw_output_and_flag_for_predefined_handling",
+    "abstentions": "report_separately_from_wrong_answers"
+  },
+  "required_run_metadata": [
+    "experiment_id",
+    "benchmark_version",
+    "task_id",
+    "condition_id",
+    "trial_id",
+    "agent_id",
+    "provider",
+    "exact_model_id",
+    "model_version_if_available",
+    "system_prompt_hash",
+    "user_prompt_hash",
+    "temperature",
+    "top_p_if_supported",
+    "max_tokens",
+    "request_timestamp",
+    "provider_request_id_if_available",
+    "raw_response",
+    "parsed_answer",
+    "brief_rationale",
+    "confidence_if_collected",
+    "latency_ms",
+    "input_tokens",
+    "output_tokens",
+    "estimated_cost",
+    "execution_status"
+  ],
+  "analysis_plan": {
+    "primary_unit": "task",
+    "single_item_caution": "With one task, error-rate and correlation estimates are descriptive and unstable. Do not make population-level claims.",
+    "metrics": [
+      "per-agent correctness",
+      "pairwise joint failure",
+      "excess joint failure over marginal-independence expectation",
+      "phi correlation for binary errors when defined",
+      "exact wrong-answer overlap conditional on both agents being wrong",
+      "majority-vote accuracy",
+      "tie_rate",
+      "abstention_rate",
+      "coverage"
+    ],
+    "phi_rule": "If either binary error variable has zero variance, report phi as undefined/null rather than zero.",
+    "majority_rule": "For three agents, strict majority is the most frequent answer only when at least two agents select the same valid option. Abstentions and malformed responses must be handled and reported under a frozen policy.",
+    "uncertainty": "Do not bootstrap 20 repeated trials as though they were 20 independent benchmark tasks. Task-clustered uncertainty requires multiple tasks."
+  },
+  "cost_and_execution_controls": {
+    "paid_api_calls_authorized": false,
+    "execute_only_after_explicit_cost_approval": true,
+    "mock_mode_first": true,
+    "preflight_cost_estimate_required": true
+  },
+  "notes": [
+    "This is a development experiment configuration and does not modify the existing frozen identical-evidence baseline.",
+    "Conditions B and C change evidence access; condition D changes reasoning instructions and must be analysed separately.",
+    "The Q005 benchmark item remains provisional pending blind review and empirical item analysis.",
+    "Do not claim the four conditions isolate one factor perfectly beyond the stated manipulation.",
+    "Record actual calls and failures; do not silently replace failed calls."
+  ]
+}
