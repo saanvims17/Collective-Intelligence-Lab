@@ -1,0 +1,27 @@
+{
+  "experiment_id": "CIL-RB-v1-baseline-001",
+  "benchmark_version": "CIL-RB-v1-pilot",
+  "condition": "same_model_same_prompt_identical_complete_evidence",
+  "agents_per_task_replicate": 5,
+  "replicates_per_task": 5,
+  "evidence_policy": "all_agents_receive_identical_complete_evidence",
+  "communication": false,
+  "shared_memory": false,
+  "peer_output_visibility": false,
+  "model": "RECORD_EXACT_MODEL_ID_AT_RUN_TIME",
+  "system_prompt_version": "freeze_and_record_before_run",
+  "temperature": "record_exact_value",
+  "top_p": "record_exact_value_if_supported",
+  "max_tokens": "record_exact_value",
+  "tool_access": "none_unless_explicitly_versioned",
+  "scoring": "offline_after_all_responses_for_replicate_are_collected",
+  "gold_labels_in_agent_prompt": false,
+  "randomization": "randomize_agent_call_order_within_each_task_replicate",
+  "required_metadata": ["experiment_id", "benchmark_version", "task_id", "replicate_id", "agent_id", "model_id", "system_prompt_hash", "temperature", "top_p", "max_tokens", "predicted_answer", "confidence", "raw_response", "latency_ms", "input_tokens", "output_tokens", "estimated_cost"],
+  "notes": [
+    "Five calls to the same model are independent executions, not independent model instances.",
+    "Do not change prompt, model, evidence policy, or decoding settings during this condition.",
+    "The pilot has only eight distinct tasks and is for protocol validation, not generalizable claims.",
+    "If a call fails, record the failure explicitly; do not silently replace it or omit it."
+  ]
+}
