@@ -1,6 +1,6 @@
 {
   "experiment_id": "CIL-RB-v1-baseline-001",
-  "benchmark_version": "CIL-RB-v1-pilot-r2",
+  "benchmark_version": "CIL-RB-v1-pilot-r3",
   "condition": "same_model_same_prompt_identical_complete_evidence",
   "agents_per_task_replicate": 5,
   "replicates_per_task": 5,
