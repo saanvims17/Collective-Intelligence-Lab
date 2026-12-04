@@ -129,10 +129,10 @@ def test_total_actual_spend_cannot_be_reserved_past_cap():
     reservation = guard.reserve_call(
         stage="A",
         model="gpt-6-luna",
-        max_input_tokens=1_000,
+        max_input_tokens=1_500,
         max_output_tokens=0,
     )
-    guard.record_usage(reservation, input_tokens=1_000, output_tokens=0)
+    guard.record_usage(reservation, input_tokens=1_500, output_tokens=0)
 
     with pytest.raises(BudgetExceededError):
         guard.reserve_call(
