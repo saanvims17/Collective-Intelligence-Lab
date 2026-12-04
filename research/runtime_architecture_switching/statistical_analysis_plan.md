@@ -159,7 +159,8 @@ Confirmatory API execution remains blocked until all are true:
 
 - [ ] Benchmark version, license, split, task sampling, and eligibility rules are frozen.
 - [ ] One-checkpoint-per-task rule and checkpoint-generation procedure are frozen.
-- [ ] Technical pilot validates checkpoint integrity, context growth, 20,000 input-token cap, and 350 output-token cap for all C/D calls including aggregation.
+- [ ] Mock tests validate exact input-token preflight arguments, including structured-output schemas and `previous_response_id`; technical pilot validates checkpoint integrity, counted context growth, 20,000 input-token cap, and 350 output-token cap for all C/D calls including aggregation.
+- [ ] Preflight input-token-count request overhead and its latency-accounting treatment are specified; no assumption is made that the count endpoint is free.
 - [ ] Model identifier/version, prompts, decoding settings, and per-call caps are frozen.
 - [ ] Retry, timeout, malformed-output, and infrastructure-outage rules are tested.
 - [ ] Scoring and blinded adjudication rules are frozen.
