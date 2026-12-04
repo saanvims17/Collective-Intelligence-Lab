@@ -1,101 +1,155 @@
 # Causal Methodology
 
-## Target intervention
+**Status:** Provisional; numerical calibration and final analysis plan remain open.
 
-The target is a switch at a predefined eligible checkpoint in an ongoing C1 execution. The intervention is not simply assigning a new architecture to a fresh task at time zero.
+## Research objective
 
-Let S denote the captured pre-randomization checkpoint state. Let Y denote a prespecified final task outcome.
+Estimate the incremental effect of switching from a single-agent execution to a parallel multi-agent architecture at a predefined checkpoint, compared with resuming a fresh single agent from the same checkpoint.
 
-## Three conditions
+The intervention is a runtime architecture change, not a comparison of independently initialized systems at task start.
 
-- A: continue the original C1 executor from S.
-- B: restart with a fresh C1 executor initialized from the standardized state derived from S.
-- C: switch to C2, provisionally three parallel agents plus a centralized aggregator, initialized from the same permitted task information and state.
+## Experimental conditions
 
-The exact state-restoration protocol is a design-critical unresolved issue. The protocol must define what “same state” means for the original continuing executor and for fresh executors. Hidden model state or inaccessible internal reasoning must not be assumed to be transferable.
+- **A — Continue:** the original C1 executor continues its existing execution.
+- **B — Restart:** a fresh C1 executor starts again from the original task and fixed evidence package.
+- **C — Resume:** a fresh C1 executor receives the captured checkpoint and continues the task.
+- **D — Switch:** three independent agents receive identical copies of the checkpoint; a centralized aggregator produces the final answer.
 
-## Candidate estimands
+The primary comparison is D versus C. A and B are secondary operational baselines.
 
-For eligible checkpoint states in the target population:
+## Primary causal estimand
 
-```
-tau_total = E[Y(C) - Y(A) | S in eligible states]
-tau_architecture = E[Y(C) - Y(B) | S in eligible states]
-tau_restart = E[Y(B) - Y(A) | S in eligible states]
-```
-
-Interpretation:
-- tau_total: effect of switching to C2 versus continuing the original C1 executor.
-- tau_architecture: effect of C2 versus a fresh C1 executor under the specified state restoration protocol.
-- tau_restart: effect associated with restarting C1 versus continuing the original executor.
-
-These are intention-to-treat contrasts under randomized assignment, subject to a precisely defined treatment and outcome.
-
-## Randomization unit and design
-
-The checkpoint state/task execution is the natural randomization unit. If multiple stochastic replicates are generated from the same task, they must be clustered by task in analysis. The study must decide whether it randomizes each captured prefix, task, or task-replicate; do not silently treat correlated branches as independent.
-
-A randomized parallel-arm design is preferred for the first study. If a single captured state is forked into all conditions, the branches share the same pre-treatment state; stochastic decoding and model nondeterminism still mean that observed branch outcomes are not literal individual potential outcomes. Use repeated, randomized runs and a prespecified analysis.
-
-## State definition
-
-The state S should contain an auditable, standardized representation of observable execution information:
-- task objective and constraints;
-- partial answer or current output;
-- evidence available to the executor, with provenance;
-- current progress;
-- assumptions explicitly stated by the executor;
-- unresolved questions;
-- remaining requirements;
-- relevant observable messages/actions and execution metadata.
-
-Do not require or attempt to transfer hidden chain-of-thought. The experiment should use observable artifacts and a reproducible state capsule.
-
-## Identification risks and controls
-
-1. **Model variation:** use the same pinned model family/version across C1 and C2 where feasible.
-2. **Prompt variation:** freeze C1 instructions; specify C2 role prompts and aggregator prompt.
-3. **Information asymmetry:** all arms must receive the same task evidence and permitted checkpoint information.
-4. **Executor replacement:** retain B as a fresh-C1 control.
-5. **Compute asymmetry:** report actual input/output tokens, latency, and monetary cost; include an equal-total-resource primary comparison if feasible.
-6. **Sampling variability:** use repeated stochastic runs and task-level clustering.
-7. **Checkpoint selection:** define checkpoint eligibility and timing before outcomes are observed; avoid selecting checkpoints because C1 is visibly failing unless that is an explicit target population.
-8. **Treatment fidelity:** log actual architecture, messages, state supplied, model/version, decoding parameters, and failures.
-9. **Outcome leakage:** keep gold answers and annotations evaluator-only.
-10. **Missingness and execution failure:** prespecify how API failures, malformed outputs, and timeouts are handled.
-
-## Mechanism analysis
-
-Candidate mechanisms:
-- dependence/correlation among agent errors;
-- information propagation between agents;
-- diversity and coverage of evidence;
-- aggregation quality;
-- state-transfer loss or bias;
-- coordination overhead and compute cost.
-
-Observational correlations between a mechanism metric and outcome do not prove mediation. Mechanism claims require carefully designed ablations or interventions where feasible.
-
-## State-dependent effects
-
-A conditional effect may be studied as:
+Let K denote a checkpoint generated by the predefined initial C1 procedure. Let Y_D(K) and Y_C(K) denote final correctness under the specified D and C procedures.
 
 ```
-tau(S) = E[Y(C) - Y(A) | S]
+tau = E[Y_D(K) - Y_C(K)]
 ```
 
-Potential predictors include observable progress, evidence coverage, unresolved requirements, uncertainty indicators, and contradiction indicators. These features must be defined without using post-treatment information. A predictive policy is a later extension, not part of the initial causal identification.
+The target population is initially limited to checkpoints generated using the selected benchmark, model, checkpoint procedure, and initial execution policy.
 
-## Outcome hierarchy
+This estimand captures the effect of the complete D architecture package relative to fresh single-agent checkpoint resumption. It does not separately identify parallelism, agent count, or aggregation effects.
 
-Primary candidate outcome: final answer correctness under a prespecified scoring procedure.
+## Experimental hierarchy
 
-Secondary outcomes:
-- supporting-evidence precision/recall or F1 where benchmark annotations support it;
-- unsupported claim rate;
-- completion/abstention;
-- contradiction handling;
-- latency;
-- input/output tokens and cost.
+1. Benchmark task.
+2. Initial C1 trajectory and captured checkpoint.
+3. Repeated execution of each assigned architecture.
 
-The final primary outcome and analysis plan must be preregistered or frozen before the main experiment.
+C and D must receive matched copies of the same immutable checkpoint. Repeated stochastic executions are not independent benchmark tasks. Task-level and checkpoint-level dependencies must be reflected in the analysis.
+
+## Checkpoint state
+
+The checkpoint is an auditable, standardized representation of observable execution information:
+
+- original task and success criteria;
+- fixed evidence package and source identifiers;
+- completed steps and progress;
+- provisional answer;
+- supporting evidence references;
+- explicit assumptions;
+- uncertainties and unresolved claims;
+- remaining work and suggested next actions;
+- relevant observable interaction/action history;
+- model, prompt, and resource metadata.
+
+Do not require or attempt to transfer hidden chain-of-thought. The same serialized checkpoint and evidence must be supplied to C and all D agents. Ground-truth answers and evaluator-only annotations remain separate.
+
+## Checkpoint generation and eligibility
+
+- Generate C1 checkpoints at a predetermined intervention point.
+- Do not select checkpoints based on whether C1 is correct.
+- Initially correct, incorrect, incomplete, and uncertain checkpoints remain eligible when the task is answerable under the benchmark protocol.
+- Store each checkpoint immutably and verify its content hash before branching.
+- Record exclusions and execution failures using prespecified rules.
+
+## Randomization and execution isolation
+
+- Create isolated execution environments for each branch.
+- Randomize branch execution order where execution is sequential.
+- Prevent cross-condition communication and access to ground truth.
+- Keep task instructions, evidence, model version, and sampling configuration fixed.
+- Preserve the original C1 process for A; do not reconstruct A from a fresh checkpoint.
+- B receives the original task, while C and D receive the checkpoint. These are distinct operational baselines and must not be conflated.
+
+## Resource matching
+
+The primary comparison should use equal aggregate post-checkpoint input and output token allowances for C and D, subject to validation that all required checkpoint content fits.
+
+Account for:
+- repeated checkpoint input supplied separately to each D agent;
+- aggregator input, including all agent outputs;
+- generated tokens;
+- reasoning tokens when separately reported;
+- model calls and retries;
+- checkpoint serialization overhead;
+- actual API cost and wall-clock latency.
+
+Equal token allowances are not equivalent to equal computational effort. Report actual token usage, monetary cost, and latency separately. A cost-matched sensitivity analysis may be reported if feasible.
+
+## Outcomes
+
+**Primary outcome**
+- Final answer correctness, binary and scored using a prespecified benchmark-specific procedure.
+
+**Secondary outcomes**
+- evidence coverage and grounding;
+- unsupported claims;
+- answerability/abstention handling;
+- error detection and correction;
+- error inheritance;
+- confidence calibration;
+- input/output/reasoning token usage;
+- API cost and wall-clock latency.
+
+**Mechanism measurements**
+- evidence diversity and overlap;
+- agent disagreement;
+- correlated errors;
+- minority-correctness preservation;
+- aggregation-induced changes and failures.
+
+Mechanism outcomes are not ordinary pre-treatment controls. Do not adjust the primary treatment effect for post-treatment mechanisms.
+
+## Rescue and harm
+
+```
+R = P(Y_C = 0, Y_D = 1)
+H = P(Y_C = 1, Y_D = 0)
+tau = R - H
+```
+
+Report rescue and harm alongside the paired accuracy difference. These are paired outcome probabilities over the defined checkpoint/run design.
+
+## Statistical analysis
+
+Candidate analyses:
+- paired accuracy difference;
+- McNemar-type analysis for paired binary outcomes where the pairing structure supports it;
+- task-clustered bootstrap confidence intervals;
+- mixed-effects logistic regression for task/checkpoint and repeated-execution variation;
+- marginal predicted probabilities.
+
+The final sampling unit, randomization unit, repeated-run aggregation, missingness rules, and multiple-comparison procedures must be specified before confirmatory execution. Power and sample size must be calibrated using pilot discordance, variance, and task clustering.
+
+## Identification assumptions and threats
+
+The causal interpretation relies on:
+- consistency of the specified execution procedures;
+- no interference between isolated branches;
+- randomized execution/assignment where applicable;
+- positive assignment probability;
+- valid and consistent outcome measurement;
+- prespecified handling of stochastic repeated executions and failures.
+
+Threats include checkpoint-selection bias, cross-branch leakage, model stochasticity, unequal resources, state-transfer differences, aggregation bias, post-treatment adjustment, evaluation bias, and limited external generalization.
+
+## Claims not established by this design
+
+The study does not automatically establish:
+- universal superiority of multi-agent systems;
+- the isolated causal effect of parallelism or agent count;
+- the causal role of disagreement or evidence diversity;
+- superiority of adaptive switching over fixed switching;
+- generalization across all models, benchmarks, and task domains.
+
+Those claims require additional interventions, ablations, or external validation.
