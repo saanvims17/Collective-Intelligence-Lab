@@ -330,9 +330,11 @@ def test_aggregator_blocks_large_checkpoint_and_agent_payload_at_input_boundary(
     )
     large_checkpoint = checkpoint.model_copy(update={"task": large_task})
     client = FakeClient(make_response(None))
-    client.responses.input_tokens.count = lambda **kwargs: SimpleNamespace(
-        input_tokens=20_001
-    )
+    def count_large_payload(**kwargs):
+        client.responses.input_tokens.calls.append(kwargs)
+        return SimpleNamespace(input_tokens=20_001)
+
+    client.responses.input_tokens.count = count_large_payload
     pool = ConditionTokenBudget(
         condition="D",
         input_token_limit=140_000,
@@ -349,6 +351,8 @@ def test_aggregator_blocks_large_checkpoint_and_agent_payload_at_input_boundary(
     with pytest.raises(BudgetExceededError, match="20,001"):
         aggregator(large_checkpoint, agents)
 
+    assert len(client.responses.input_tokens.calls) == 1
+    assert "Detailed source passage" in client.responses.input_tokens.calls[0]["input"][1]["content"]
     assert client.responses.calls == []
     assert pool.snapshot()["completed_calls"] == 0
 
