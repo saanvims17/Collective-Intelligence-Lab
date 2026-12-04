@@ -360,6 +360,9 @@ def test_runner_automatically_persists_completed_experiment_and_initial_usage(tm
     assert saved["model_version"] is None
     assert saved["prompt_version"] is None
     assert saved["config"]["temperature"] == 0
+    assert saved["usage_complete"] is True
+    assert saved["total_input_tokens"] == 10 + 11 + 11 + 11 + (3 * 11 + 13)
+    assert saved["total_output_tokens"] == 5 + 7 + 7 + 7 + (3 * 7 + 5)
     assert len(saved["conditions"]) == 4
     assert [agent["agent_id"] for agent in saved["agents"]] == ["D1", "D2", "D3"]
 
@@ -393,3 +396,6 @@ def test_runner_records_failed_execution_and_reraises_original_error(tmp_path):
     assert saved["error"]["message"] == "synthetic aggregator failure"
     assert saved["conditions"] == []
     assert saved["agents"] == []
+    assert saved["usage_complete"] is False
+    assert saved["total_input_tokens"] == 10
+    assert saved["total_output_tokens"] == 5
