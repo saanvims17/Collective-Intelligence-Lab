@@ -6,7 +6,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from agent import C1Agent  # noqa: E402
+from agent import C1Agent, StepExecution  # noqa: E402
 from checkpoint.manager import load_checkpoint  # noqa: E402
 from checkpoint.schema import (  # noqa: E402
     CheckpointMetadata,
@@ -93,3 +93,90 @@ def test_c1_does_not_require_api_credentials(tmp_path):
     )
 
     assert checkpoint.checkpoint_id == "CK_C1_003"
+
+
+
+def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
+    task, _, _ = make_inputs()
+    agent = C1Agent(checkpoint_directory=tmp_path)
+    observed_steps = []
+
+    def fake_executor(received_task, previous_state, step_number):
+        assert received_task == task
+        observed_steps.append(step_number)
+        return StepExecution(
+            state=ExecutionState(
+                status=CheckpointStatus.INCOMPLETE,
+                completed_steps=previous_state.completed_steps
+                + (f"Completed step {step_number}.",),
+                provisional_answer=f"Draft after step {step_number}",
+                observable_history=previous_state.observable_history
+                + (f"Step {step_number} executed.",),
+            ),
+            input_tokens=100,
+            output_tokens=25,
+        )
+
+    checkpoint, path = agent.run_to_checkpoint(
+        checkpoint_id="CK_FIXED_001",
+        task_id="TASK_FIXED_001",
+        task=task,
+        step_executor=fake_executor,
+        checkpoint_after_steps=3,
+        model_id="mock-model",
+        model_version="mock-version",
+        prompt_version="c1-fixed-v1",
+    )
+
+    assert observed_steps == [1, 2, 3]
+    assert len(checkpoint.execution_state.completed_steps) == 3
+    assert checkpoint.metadata.input_tokens == 300
+    assert checkpoint.metadata.output_tokens == 75
+    assert load_checkpoint(path) == checkpoint
+
+
+def test_c1_does_not_stop_early_on_complete_status(tmp_path):
+    task, _, _ = make_inputs()
+    agent = C1Agent(checkpoint_directory=tmp_path)
+    observed_steps = []
+
+    def fake_executor(received_task, previous_state, step_number):
+        observed_steps.append(step_number)
+        return StepExecution(
+            state=ExecutionState(
+                status=CheckpointStatus.COMPLETE,
+                provisional_answer="A provisional answer",
+                completed_steps=(f"Step {step_number} complete.",),
+            ),
+            input_tokens=10,
+            output_tokens=5,
+        )
+
+    checkpoint, _ = agent.run_to_checkpoint(
+        checkpoint_id="CK_FIXED_002",
+        task_id="TASK_FIXED_002",
+        task=task,
+        step_executor=fake_executor,
+        checkpoint_after_steps=2,
+        model_id="mock-model",
+    )
+
+    assert observed_steps == [1, 2]
+    assert checkpoint.execution_state.status == CheckpointStatus.COMPLETE
+
+
+def test_c1_rejects_nonpositive_checkpoint_step_count(tmp_path):
+    task, _, _ = make_inputs()
+    agent = C1Agent(checkpoint_directory=tmp_path)
+
+    import pytest
+
+    with pytest.raises(ValueError, match="at least 1"):
+        agent.run_to_checkpoint(
+            checkpoint_id="CK_INVALID_001",
+            task_id="TASK_INVALID_001",
+            task=task,
+            step_executor=lambda *_: None,
+            checkpoint_after_steps=0,
+            model_id="mock-model",
+        )
