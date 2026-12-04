@@ -6,8 +6,9 @@ protocol components to freeze before pilot/confirmatory runs.
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
+from time import perf_counter_ns
 from typing import Any, Callable, Protocol
 from uuid import uuid4
 
@@ -30,6 +31,7 @@ class BranchResult:
     input_tokens: int
     output_tokens: int
     steps: int
+    elapsed_ms: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,7 @@ class AgentResult:
     input_tokens: int
     output_tokens: int
     steps: int
+    elapsed_ms: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,7 @@ class AggregationResult:
     state: ExecutionState
     input_tokens: int
     output_tokens: int
+    elapsed_ms: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -56,6 +60,7 @@ class ExperimentResult:
     condition_c: BranchResult
     condition_d_agents: tuple[AgentResult, ...]
     condition_d_aggregation: AggregationResult
+    condition_d_elapsed_ms: float = 0.0
 
     @property
     def condition_d(self) -> BranchResult:
@@ -71,6 +76,10 @@ class ExperimentResult:
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             steps=sum(a.steps for a in self.condition_d_agents) + 1,
+            elapsed_ms=self.condition_d_elapsed_ms or (
+                max(a.elapsed_ms for a in self.condition_d_agents)
+                + self.condition_d_aggregation.elapsed_ms
+            ),
         )
 
 
@@ -98,6 +107,7 @@ def _run_steps(
     if steps < 1:
         raise ValueError("post-checkpoint steps must be at least 1.")
 
+    started_ns = perf_counter_ns()
     state = initial_state
     input_tokens = 0
     output_tokens = 0
@@ -116,6 +126,7 @@ def _run_steps(
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         steps=steps,
+        elapsed_ms=(perf_counter_ns() - started_ns) / 1_000_000,
     )
 
 
@@ -190,6 +201,16 @@ class FourConditionRunner:
                 checkpoint=checkpoint,
                 original_executor=original_executor,
             )
+            run_config["runtime_ms"] = {
+                "A": result.condition_a.elapsed_ms,
+                "B": result.condition_b.elapsed_ms,
+                "C": result.condition_c.elapsed_ms,
+                "D": result.condition_d.elapsed_ms,
+                "D1": result.condition_d_agents[0].elapsed_ms,
+                "D2": result.condition_d_agents[1].elapsed_ms,
+                "D3": result.condition_d_agents[2].elapsed_ms,
+                "D_aggregator": result.condition_d_aggregation.elapsed_ms,
+            }
             if self._condition_budgets:
                 run_config["condition_token_budgets"] = {
                     name: budget.snapshot()
@@ -358,7 +379,7 @@ class FourConditionRunner:
             steps=steps,
             first_step_number=len(checkpoint_state.completed_steps) + 1,
         )
-        a = BranchResult("A", a.state, a.input_tokens, a.output_tokens, a.steps)
+        a = BranchResult("A", a.state, a.input_tokens, a.output_tokens, a.steps, a.elapsed_ms)
 
         # B: restart from the original task and fixed evidence, with fresh state.
         b = _run_steps(
@@ -368,7 +389,7 @@ class FourConditionRunner:
             steps=steps,
             first_step_number=1,
         )
-        b = BranchResult("B", b.state, b.input_tokens, b.output_tokens, b.steps)
+        b = BranchResult("B", b.state, b.input_tokens, b.output_tokens, b.steps, b.elapsed_ms)
 
         # C: fresh executor, initialized only with the captured checkpoint.
         # C receives the same total number of post-checkpoint API-call
@@ -382,11 +403,13 @@ class FourConditionRunner:
             steps=c_steps,
             first_step_number=len(checkpoint_state.completed_steps) + 1,
         )
-        c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps)
+        c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps, c.elapsed_ms)
 
         # D: three independent fresh executors run concurrently. Each branch
         # receives the same immutable task/checkpoint state and cannot observe
         # another agent's intermediate output.
+        d_started_ns = perf_counter_ns()
+
         def run_d_agent(index: int, executor: StepExecutor) -> AgentResult:
             result = _run_steps(
                 task=task,
@@ -401,6 +424,7 @@ class FourConditionRunner:
                 input_tokens=result.input_tokens,
                 output_tokens=result.output_tokens,
                 steps=result.steps,
+                elapsed_ms=result.elapsed_ms,
             )
 
         with ThreadPoolExecutor(max_workers=3) as pool:
@@ -412,9 +436,13 @@ class FourConditionRunner:
             agent_results = [future.result() for future in futures]
 
         agent_states = tuple(result.state for result in agent_results)
+        aggregation_started_ns = perf_counter_ns()
         aggregation = self.aggregator(checkpoint, agent_states)
+        aggregation_elapsed_ms = (perf_counter_ns() - aggregation_started_ns) / 1_000_000
         if not isinstance(aggregation, AggregationResult):
             raise TypeError("aggregator must return AggregationResult.")
+        aggregation = replace(aggregation, elapsed_ms=aggregation_elapsed_ms)
+        condition_d_elapsed_ms = (perf_counter_ns() - d_started_ns) / 1_000_000
 
         return ExperimentResult(
             checkpoint_id=checkpoint.checkpoint_id,
@@ -423,4 +451,5 @@ class FourConditionRunner:
             condition_c=c,
             condition_d_agents=tuple(agent_results),
             condition_d_aggregation=aggregation,
+            condition_d_elapsed_ms=condition_d_elapsed_ms,
         )
