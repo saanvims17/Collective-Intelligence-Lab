@@ -395,4 +395,5 @@ def test_executor_blocks_when_chained_context_grows_beyond_per_call_limit():
         executor(task, first.state, 2)
 
     assert len(client.responses.calls) == 1
-    assert executor._estimated_context_tokens > executor.max_input_tokens_per_call
+    # A request blocked before transmission must not be added to chain state.
+    assert executor._estimated_context_tokens == first_context_estimate
