@@ -100,7 +100,7 @@ def test_actual_usage_reconciles_and_releases_unused_reservation():
     assert receipt.stage == "initial_c1"
     assert receipt.cost_usd == pytest.approx(0.000175)
     assert receipt.cost_inr == pytest.approx(0.0175)
-    assert snapshot["actual_spend_inr"] == pytest.approx(0.015)
+    assert snapshot["actual_spend_inr"] == pytest.approx(0.0175)
     assert snapshot["reserved_spend_inr"] == 0
     assert snapshot["completed_calls"] == 1
 
@@ -175,7 +175,7 @@ def test_unknown_request_outcome_keeps_reservation():
 
 
 def test_concurrent_reservations_cannot_exceed_total_limit():
-    guard = make_guard(total=0.02, contingency=0.0)
+    guard = make_guard(total=0.025, contingency=0.0)
 
     def reserve():
         try:
