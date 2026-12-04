@@ -349,11 +349,15 @@ class FourConditionRunner:
         b = BranchResult("B", b.state, b.input_tokens, b.output_tokens, b.steps)
 
         # C: fresh executor, initialized only with the captured checkpoint.
+        # C receives the same total number of post-checkpoint API-call
+        # opportunities as D: three agents × steps, plus one aggregator call.
+        # It spends that allowance serially through one continuing executor.
+        c_steps = 3 * steps + 1
         c = _run_steps(
             task=task,
             initial_state=checkpoint_state,
             executor=c_executor,
-            steps=steps,
+            steps=c_steps,
             first_step_number=len(checkpoint_state.completed_steps) + 1,
         )
         c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps)
