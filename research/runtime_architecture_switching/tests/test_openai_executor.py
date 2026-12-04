@@ -326,9 +326,11 @@ def test_executor_blocks_large_evidence_payload_at_input_token_boundary():
         success_criteria=task.success_criteria,
     )
     client = FakeClient(SimpleNamespace())
-    client.responses.input_tokens.count = lambda **kwargs: SimpleNamespace(
-        input_tokens=20_001
-    )
+    def count_large_payload(**kwargs):
+        client.responses.input_tokens.calls.append(kwargs)
+        return SimpleNamespace(input_tokens=20_001)
+
+    client.responses.input_tokens.count = count_large_payload
     pool = ConditionTokenBudget(
         condition="C",
         input_token_limit=140_000,
@@ -346,7 +348,8 @@ def test_executor_blocks_large_evidence_payload_at_input_token_boundary():
         executor(large_task, previous, 1)
 
     counted_input = client.responses.input_tokens.calls
-    assert counted_input == []  # custom counter stub intentionally records no payload
+    assert len(counted_input) == 1
+    assert "Evidence detail" in counted_input[0]["input"][1]["content"]
     assert client.responses.calls == []
     assert pool.snapshot()["completed_calls"] == 0
 
