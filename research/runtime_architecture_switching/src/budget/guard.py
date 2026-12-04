@@ -63,6 +63,7 @@ class BudgetReceipt:
     reservation_id: str
     stage: str
     model: str
+    served_model: str
     input_tokens: int
     output_tokens: int
     cost_usd: float
@@ -196,6 +197,7 @@ class BudgetGuard:
         *,
         input_tokens: int,
         output_tokens: int,
+        served_model: str | None = None,
     ) -> BudgetReceipt:
         """Reconcile a completed call against its reservation.
 
@@ -213,6 +215,7 @@ class BudgetGuard:
 
             cost_inr = self.estimate_cost_inr(
                 model=reservation.model,
+                served_model=served_model or reservation.model,
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
             )
