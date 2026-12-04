@@ -75,5 +75,5 @@ Do not construct a new guard for each branch. That would reset the spend counter
 - Input size is estimated before the request; the provider's actual token count is only known after the response. If actual usage exceeds its reservation, the guard records the overrun and blocks subsequent calls, but cannot reverse the already completed call.
 - The per-call allowance and output cap must be conservative enough for the full prompt, including response-chain context and structured-output schema.
 - Use the OpenAI project's own usage/spend controls as an additional outer safeguard. Do not treat this local guard as a substitute.
-- The guard currently prices uncached standard input/output tokens. It does not model tool-call fees, cache-write surcharges, regional/Fast processing uplifts, or other modalities. Those features must remain disabled or be added to the pricing policy before use.
+- The guard uses a conservative input rate equal to the published cache-write rate and standard output pricing. It does not model tool-call fees, regional/Fast processing uplifts, or other modalities. Those features must remain disabled or be added to the pricing policy before use.
 - No benchmark or confirmatory run is authorized by this implementation. Freeze prompts, model, dataset, token controls, and evaluation first.
