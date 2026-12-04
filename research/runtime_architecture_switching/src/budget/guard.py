@@ -298,3 +298,157 @@ class BudgetGuard:
                 "pending_reservations": len(self._reservations),
                 "halted": self._halted_reason is not None,
             }
+
+
+@dataclass(frozen=True)
+class _TokenReservation:
+    reservation_id: str
+    input_tokens: int
+    output_tokens: int
+
+
+class ConditionTokenBudget:
+    """Thread-safe input/output token pool shared by one experiment condition.
+
+    Reservations are made before requests and reconciled with provider usage.
+    A pool can be shared by parallel D agents and their aggregator. It enforces
+    separate input and output ceilings so one dimension cannot borrow from the
+    other. It is an application-level control: actual provider usage is known
+    only after a request completes.
+    """
+
+    def __init__(
+        self,
+        *,
+        condition: str,
+        input_token_limit: int,
+        output_token_limit: int,
+    ) -> None:
+        if not condition.strip():
+            raise ValueError("condition must be a non-empty string.")
+        if input_token_limit < 1 or output_token_limit < 1:
+            raise ValueError("Condition token limits must be positive.")
+        self.condition = condition
+        self.input_token_limit = input_token_limit
+        self.output_token_limit = output_token_limit
+        self._lock = RLock()
+        self._reservations: dict[str, _TokenReservation] = {}
+        self._input_used = 0
+        self._output_used = 0
+        self._halted_reason: str | None = None
+
+    def reserve(self, *, input_tokens: int, output_tokens: int) -> str:
+        """Reserve both token dimensions atomically before an API request."""
+        if input_tokens < 0 or output_tokens < 0:
+            raise ValueError("Token reservations cannot be negative.")
+        with self._lock:
+            if self._halted_reason is not None:
+                raise BudgetExceededError(
+                    f"Condition {self.condition} token budget is halted: "
+                    + self._halted_reason
+                )
+            reserved_input = sum(
+                item.input_tokens for item in self._reservations.values()
+            )
+            reserved_output = sum(
+                item.output_tokens for item in self._reservations.values()
+            )
+            projected_input = self._input_used + reserved_input + input_tokens
+            projected_output = self._output_used + reserved_output + output_tokens
+            if (
+                projected_input > self.input_token_limit
+                or projected_output > self.output_token_limit
+            ):
+                raise BudgetExceededError(
+                    f"Condition {self.condition} token allowance exhausted: "
+                    f"projected input {projected_input}/{self.input_token_limit}, "
+                    f"output {projected_output}/{self.output_token_limit}."
+                )
+            reservation_id = uuid4().hex
+            self._reservations[reservation_id] = _TokenReservation(
+                reservation_id=reservation_id,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+            )
+            return reservation_id
+
+    def record_usage(
+        self, reservation_id: str, *, input_tokens: int, output_tokens: int
+    ) -> None:
+        """Reconcile actual provider usage; record overruns before halting."""
+        if input_tokens < 0 or output_tokens < 0:
+            raise ValueError("Provider token counts cannot be negative.")
+        with self._lock:
+            try:
+                reservation = self._reservations.pop(reservation_id)
+            except KeyError as exc:
+                raise KeyError(
+                    f"Unknown or already reconciled token reservation: {reservation_id}"
+                ) from exc
+            self._input_used += input_tokens
+            self._output_used += output_tokens
+            over_reservation = (
+                input_tokens > reservation.input_tokens
+                or output_tokens > reservation.output_tokens
+            )
+            over_limit = (
+                self._input_used > self.input_token_limit
+                or self._output_used > self.output_token_limit
+            )
+            if over_reservation or over_limit:
+                self._halted_reason = (
+                    "provider-reported usage exceeded a reservation or condition limit"
+                )
+                raise BudgetOverrunError(
+                    f"Condition {self.condition} exceeded its token allowance. "
+                    "Actual usage was recorded and this condition is halted."
+                )
+
+    def release(self, reservation_id: str) -> None:
+        """Release a reservation only when no API request was sent."""
+        with self._lock:
+            try:
+                del self._reservations[reservation_id]
+            except KeyError as exc:
+                raise KeyError(
+                    f"Unknown or already reconciled token reservation: {reservation_id}"
+                ) from exc
+
+    def retain_reservation(self, reservation_id: str) -> None:
+        """Retain an ambiguous request's allowance and halt this condition."""
+        with self._lock:
+            if reservation_id not in self._reservations:
+                raise KeyError(f"Unknown token reservation: {reservation_id}")
+            self._halted_reason = (
+                "a request outcome is unknown; its token reservation is retained"
+            )
+
+    def snapshot(self) -> dict[str, str | int | bool]:
+        """Return condition limits, actual use, outstanding reservations and status."""
+        with self._lock:
+            reserved_input = sum(
+                item.input_tokens for item in self._reservations.values()
+            )
+            reserved_output = sum(
+                item.output_tokens for item in self._reservations.values()
+            )
+            return {
+                "condition": self.condition,
+                "input_token_limit": self.input_token_limit,
+                "output_token_limit": self.output_token_limit,
+                "input_tokens_used": self._input_used,
+                "output_tokens_used": self._output_used,
+                "input_tokens_reserved": reserved_input,
+                "output_tokens_reserved": reserved_output,
+                "input_tokens_remaining": max(
+                    0, self.input_token_limit - self._input_used - reserved_input
+                ),
+                "output_tokens_remaining": max(
+                    0, self.output_token_limit - self._output_used - reserved_output
+                ),
+                "completed_calls": (
+                    0
+                ),
+                "pending_calls": len(self._reservations),
+                "halted": self._halted_reason is not None,
+            }
