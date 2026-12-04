@@ -42,6 +42,10 @@ class ExperimentLedger:
             raise ValueError("Result and checkpoint IDs do not match.")
         if not run_id or not run_id.strip():
             raise ValueError("run_id must be a non-empty string.")
+        if tuple(agent.agent_id for agent in result.condition_d_agents) != (
+            "D1", "D2", "D3"
+        ):
+            raise ValueError("A condition-D result must contain agents D1, D2, and D3.")
 
         config_json = canonical_json(config)
         error_json = canonical_json(error) if error is not None else None
@@ -159,7 +163,7 @@ class ExperimentLedger:
 
     def count_runs(self) -> int:
         """Return the number of persisted experiment runs."""
-        with connect_database(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT COUNT(*) AS count FROM experiment_runs"
             ).fetchone()
