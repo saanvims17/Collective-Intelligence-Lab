@@ -77,6 +77,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `scripts/validate_musique_official_evaluator.py`: synthetic oracle round-trip through the original Stony Brook evaluator; no model/API calls.
 - `scripts/inspect_musique_distribution.py`: full-split structural statistics; prints aggregate counts only and never prints task IDs or record contents.
 - `scripts/inspect_musique_hops.py`: aggregate-only decomposition-step counts for planning hop-stratified sampling; never prints decomposition content.
+- `scripts/sample_musique_stratified.py`: deterministic proportional hop-stratified sampler; writes a local ID-only manifest and requires explicit sample size and seed.
 - `benchmark/musique_adapter.md`: adapter/checkpoint contract and leakage safeguards.
 - `src/budget/`: shared API spend guard, exact Responses input-token preflight, and thread-safe per-condition token pools for matched C/D resource ceilings.
 - `src/persistence/`: SQLite experiment ledger for run, condition, and agent records.
@@ -92,7 +93,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 1. Run the complete mock-only test suite, including the MuSiQue adapter-to-checkpoint integration tests.
 2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
 3. Run the synthetic oracle round-trip against the official MuSiQue evaluator; this validates format plumbing only, not model quality.
-4. Inspect the aggregate hop-count distribution; define eligible tasks and a proportional, outcome-independent sampling procedure. Freeze N only after pilot-based power/precision planning.
+4. Use the stratified sampler only after explicitly approving pilot N and seed; freeze confirmatory N only after pilot-based power/precision planning.
 5. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
 6. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
 7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
