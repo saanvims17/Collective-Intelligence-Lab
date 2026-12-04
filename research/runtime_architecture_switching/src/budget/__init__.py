@@ -8,6 +8,7 @@ from .guard import (
     BudgetPolicy,
     BudgetReceipt,
     ModelPricing,
+    conservative_input_token_estimate,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "BudgetReceipt",
     "ModelPricing",
     "load_budget_policy",
+    "conservative_input_token_estimate",
 ]
