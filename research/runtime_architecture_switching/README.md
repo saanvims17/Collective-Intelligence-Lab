@@ -38,7 +38,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - Runtime architecture adaptation, causal intervention evaluation, counterfactual orchestration optimization, handoff/state preservation, and multi-agent error propagation have related prior work.
 - The precise combination and experimental design remain a candidate contribution, not a verified field-wide novelty claim.
 - No empirical result is claimed.
-- The checkpoint schema and persistence utility are an implementation scaffold; they do not mean the full experiment is ready to run.
+- The checkpoint schema, runner, and resource controls are implementation scaffolds; they do not mean the full experiment is ready to run.
 - Do not run confirmatory experiments until benchmark, checkpoint timing, treatment protocol, resource controls, and evaluation plan are frozen.
 - Distinguish observations, hypotheses, design choices, and verified findings.
 - Treat repeated stochastic runs on one task as repeated measurements, not independent tasks.
@@ -71,7 +71,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `references.md`: papers and dataset references to verify and cite.
 - `configs/`: frozen configurations after design decisions are approved.
 - `src/checkpoint/`: immutable checkpoint schema and persistence utilities.
-- `src/budget/`: shared, thread-safe API spend reservations and usage reconciliation.
+- `src/budget/`: shared API spend guard plus thread-safe per-condition token pools for matched C/D resource ceilings.
 - `src/persistence/`: SQLite experiment ledger for run, condition, and agent records.
 - `budgeting.md`: spend ceiling, pricing assumptions, setup, and guard limitations.
 - `tests/`: mock-only implementation tests.
@@ -83,8 +83,8 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 1. Run the complete mock-only test suite, including budget-guard integration tests.
 2. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
 3. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
-4. Decide and implement equal post-checkpoint token allowances for C versus D, including all three D agents and the aggregator.
-5. Freeze benchmark sampling, evaluation, and statistical analysis before any pilot or confirmatory execution.
+4. Validate the implemented matched C/D call allocation and token pools with the full mock-only test suite.
+5. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
 6. Run one explicitly budget-capped synthetic smoke test only after all mock tests and controls pass.
 
 The current OpenAI adapter is a scaffold. No API smoke test, benchmark run, or empirical result has been performed by this repository change.
