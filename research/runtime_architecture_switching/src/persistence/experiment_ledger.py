@@ -63,14 +63,21 @@ class ExperimentLedger:
                 """
                 INSERT INTO experiment_runs (
                     run_id, task_id, checkpoint_id, checkpoint_sha256,
-                    started_at, finished_at, status, config_json, error_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    initial_input_tokens, initial_output_tokens, model_id,
+                    model_version, prompt_version, started_at, finished_at,
+                    status, config_json, error_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     run_id,
                     checkpoint.task_id,
                     checkpoint.checkpoint_id,
                     checkpoint_hash,
+                    checkpoint.metadata.input_tokens,
+                    checkpoint.metadata.output_tokens,
+                    checkpoint.metadata.model_id,
+                    checkpoint.metadata.model_version,
+                    checkpoint.metadata.prompt_version,
                     started_at,
                     finished_at,
                     status,
@@ -120,6 +127,50 @@ class ExperimentLedger:
                         agent.steps,
                     ),
                 )
+
+    def save_failure(
+        self,
+        *,
+        run_id: str,
+        checkpoint: Checkpoint,
+        config: dict[str, Any],
+        started_at: str,
+        finished_at: str,
+        error: dict[str, Any],
+    ) -> None:
+        """Persist a failed run when execution aborts before full results exist.
+
+        Failed records intentionally have no condition rows unless a later
+        extension adds explicit partial-branch persistence.
+        """
+        if not run_id or not run_id.strip():
+            raise ValueError("run_id must be a non-empty string.")
+        with database_connection(self.database_path) as connection:
+            connection.execute(
+                """
+                INSERT INTO experiment_runs (
+                    run_id, task_id, checkpoint_id, checkpoint_sha256,
+                    initial_input_tokens, initial_output_tokens, model_id,
+                    model_version, prompt_version, started_at, finished_at,
+                    status, config_json, error_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'failed', ?, ?)
+                """,
+                (
+                    run_id,
+                    checkpoint.task_id,
+                    checkpoint.checkpoint_id,
+                    calculate_checkpoint_hash(checkpoint),
+                    checkpoint.metadata.input_tokens,
+                    checkpoint.metadata.output_tokens,
+                    checkpoint.metadata.model_id,
+                    checkpoint.metadata.model_version,
+                    checkpoint.metadata.prompt_version,
+                    started_at,
+                    finished_at,
+                    canonical_json(config),
+                    canonical_json(error),
+                ),
+            )
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         """Return one run with decoded configuration, conditions, and agents."""
