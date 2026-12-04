@@ -524,3 +524,43 @@ def test_executor_rejects_parsed_payload_when_api_status_is_incomplete():
         executor(task, previous, 1)
 
     assert executor._previous_response_id is None
+
+def test_executor_halts_condition_when_provider_output_exceeds_350_token_cap():
+    from budget.guard import BudgetOverrunError, ConditionTokenBudget
+
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared both passages.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1", "S2"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        id="resp_output_overrun",
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=100, output_tokens=351),
+    )
+    pool = ConditionTokenBudget(
+        condition="C",
+        input_token_limit=20_000,
+        output_token_limit=350,
+    )
+    executor = OpenAIC1StepExecutor(
+        model="mock-api-model",
+        client=FakeClient(response),
+        condition_budget=pool,
+        max_output_tokens=350,
+        max_input_tokens_per_call=20_000,
+    )
+
+    with pytest.raises(BudgetOverrunError, match="exceeded"):
+        executor(task, previous, 1)
+
+    snapshot = pool.snapshot()
+    assert snapshot["output_tokens_used"] == 351
+    assert snapshot["halted"] is True
+    assert executor._previous_response_id is None
