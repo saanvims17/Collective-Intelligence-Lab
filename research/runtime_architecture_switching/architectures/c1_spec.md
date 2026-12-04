@@ -1,0 +1,74 @@
+# C1 — Single-Agent Baseline Specification
+
+**Status:** Provisional. This is the Phase 3.1 design record, not a locked implementation specification.
+
+## Definition
+
+C1 is one generalist LLM reasoning executor that operates sequentially over a task. It may make multiple model calls, but it does not delegate reasoning to independent agents or aggregate their outputs.
+
+One agent does not mean one LLM call. The unit is the active reasoning executor.
+
+## Proposed architecture
+
+1. Receive task objective, constraints, and evidence.
+2. Generate a response or next action.
+3. Update observable execution state.
+4. Check completion and resource limits.
+5. If incomplete, continue with the same executor.
+6. At the predefined checkpoint, freeze the observable state.
+7. Continue to final completion in condition A, or use the checkpoint for conditions B/C.
+
+## Components to specify
+
+| Component | Current proposal | Status |
+|---|---|---|
+| Model | One fixed, pinned LLM model/version | Unresolved |
+| Decoding | Fixed temperature and other sampling parameters | Unresolved |
+| System instructions | One frozen generalist prompt | To be drafted |
+| Context | Task, evidence, and permitted execution history | Provisional |
+| Memory | Isolated, execution-scoped memory | Provisional |
+| Tools | Initially disabled unless benchmark requires them | Provisional |
+| Loop | Sequential model calls by the same executor | Provisional |
+| Stopping | Completion signal or fixed iteration/resource limit | Unresolved |
+| Logging | Requests, responses, state updates, usage, latency, stop reason | Required |
+| Checkpoint | Predefined trigger independent of observed outcome | Unresolved |
+
+## Initial tool policy
+
+Start with no external tools if the chosen benchmark can be completed from supplied evidence. This reduces confounding from tool availability, retrieval, and tool failures. If retrieval is necessary, define a common retrieval interface and identical access across conditions as a separate design decision.
+
+## Observable state capsule
+
+The checkpoint should preserve a structured representation containing:
+- task ID and objective;
+- task constraints;
+- current progress;
+- current partial output;
+- evidence available to the executor and provenance;
+- explicitly stated assumptions;
+- unresolved questions;
+- remaining requirements;
+- execution status;
+- relevant observable interaction/action history;
+- model/configuration and resource metadata.
+
+A full observable execution record should also be retained for audit and replay.
+
+## What must not be assumed
+
+- Do not assume hidden chain-of-thought is accessible or transferable.
+- Do not assume a fresh executor can reproduce the original executor's hidden state.
+- Do not give B or C additional information not available to A.
+- Do not use a different model for C2 agents without explicitly treating model heterogeneity as an experimental factor.
+- Do not finalize the checkpoint until its timing and eligibility are justified by the benchmark.
+
+## Open decisions for Phase 3.1
+
+1. Select the model based on reproducibility, access, structured output, context capacity, cost, and pilot performance.
+2. Freeze the generalist prompt.
+3. Define exact context serialization and memory boundaries.
+4. Define whether any tools are required.
+5. Define the iteration and token budgets.
+6. Define the checkpoint trigger.
+7. Define what state A retains and what state B/C receive.
+8. Validate that the checkpoint can be replayed and audited.
