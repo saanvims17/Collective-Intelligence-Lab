@@ -122,6 +122,14 @@ def test_usage_above_reserved_allowance_is_recorded_and_stops_future_calls():
         )
 
     assert guard.snapshot()["actual_spend_inr"] > 0
+    assert guard.snapshot()["halted"] is True
+    with pytest.raises(BudgetExceededError, match="halted"):
+        guard.reserve_call(
+            stage="after-overrun",
+            model="gpt-6-luna",
+            max_input_tokens=10,
+            max_output_tokens=10,
+        )
 
 
 def test_total_actual_spend_cannot_be_reserved_past_cap():
@@ -156,6 +164,14 @@ def test_unknown_request_outcome_keeps_reservation():
     snapshot = guard.snapshot()
     assert snapshot["pending_reservations"] == 1
     assert snapshot["reserved_spend_inr"] > 0
+    assert snapshot["halted"] is True
+    with pytest.raises(BudgetExceededError, match="halted"):
+        guard.reserve_call(
+            stage="after-unknown-outcome",
+            model="gpt-6-luna",
+            max_input_tokens=10,
+            max_output_tokens=10,
+        )
 
 
 def test_concurrent_reservations_cannot_exceed_total_limit():
