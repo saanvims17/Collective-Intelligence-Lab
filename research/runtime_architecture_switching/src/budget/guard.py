@@ -215,7 +215,6 @@ class BudgetGuard:
 
             cost_inr = self.estimate_cost_inr(
                 model=reservation.model,
-                served_model=served_model or reservation.model,
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
             )
@@ -230,6 +229,7 @@ class BudgetGuard:
                 reservation_id=reservation_id,
                 stage=reservation.stage,
                 model=reservation.model,
+                served_model=served_model or reservation.model,
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
                 cost_usd=cost_usd,
