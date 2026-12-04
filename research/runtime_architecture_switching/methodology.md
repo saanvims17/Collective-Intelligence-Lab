@@ -1,6 +1,6 @@
 # Causal Methodology
 
-**Status:** Provisional; numerical calibration and final analysis plan remain open.
+**Status:** Provisional; the analysis framework is specified in [statistical_analysis_plan.md](./statistical_analysis_plan.md). Numerical calibration (minimum effect of interest, sample size, and repetition count) remains open until the methodological pilot.
 
 ## Research objective
 
@@ -121,6 +121,8 @@ tau = R - H
 Report rescue and harm alongside the paired accuracy difference. These are paired outcome probabilities over the defined checkpoint/run design.
 
 ## Statistical analysis
+
+The prespecified statistical analysis plan, including sampling units, checkpoint pairing, repeated executions, primary inference, rescue/harm, missingness, multiplicity, and sample-size calibration, is maintained in [statistical_analysis_plan.md](./statistical_analysis_plan.md). That document governs confirmatory analysis. The summary below is retained for orientation.
 
 Candidate analyses:
 - paired accuracy difference;
