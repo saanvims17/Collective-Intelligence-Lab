@@ -1,5 +1,6 @@
 """Budget enforcement components for API-backed experiments."""
 
+from .config import load_budget_policy
 from .guard import (
     BudgetExceededError,
     BudgetGuard,
@@ -16,4 +17,5 @@ __all__ = [
     "BudgetPolicy",
     "BudgetReceipt",
     "ModelPricing",
+    "load_budget_policy",
 ]
