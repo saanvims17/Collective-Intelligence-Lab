@@ -72,3 +72,15 @@ A full observable execution record should also be retained for audit and replay.
 6. Define the checkpoint trigger.
 7. Define what state A retains and what state B/C receive.
 8. Validate that the checkpoint can be replayed and audited.
+
+## Implementation status — API-independent scaffold
+
+The first C1 implementation is available in `src/agent/c1.py`.
+
+- `C1Agent.capture_checkpoint(...)` builds a validated checkpoint from explicitly supplied observable task and execution state.
+- `C1Agent.persist_checkpoint(...)` uses the shared checkpoint manager.
+- `C1Agent.capture_and_save(...)` performs both operations.
+- This scaffold makes no model/API calls and requires no API credentials.
+- It does not yet implement the sequential LLM execution loop, prompt, stopping policy, checkpoint trigger, or resource accounting. Those remain to be specified and implemented before experimental runs.
+
+The caller must supply a prespecified checkpoint identifier and state. Do not choose checkpoint timing based on whether the provisional answer appears correct.
