@@ -294,3 +294,38 @@ def test_aggregator_blocks_request_when_reserved_spend_exceeds_cap():
 def test_live_openai_aggregator_requires_budget_guard():
     with pytest.raises(ValueError, match="BudgetGuard"):
         OpenAICentralAggregator(model="gpt-6-luna")
+
+
+def test_aggregator_reconciles_shared_condition_token_pool():
+    from budget.guard import ConditionTokenBudget
+
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared the agent outputs with original evidence.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1", "S2"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    response = make_response(parsed, input_tokens=300, output_tokens=60)
+    client = FakeClient(response)
+    pool = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=10_000,
+        output_token_limit=100,
+    )
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model",
+        client=client,
+        condition_budget=pool,
+        max_output_tokens=100,
+    )
+
+    aggregator(checkpoint, agents)
+    snapshot = pool.snapshot()
+    assert snapshot["completed_calls"] == 1
+    assert snapshot["input_tokens_used"] == 300
+    assert snapshot["output_tokens_used"] == 60
+    assert snapshot["output_tokens_remaining"] == 40
