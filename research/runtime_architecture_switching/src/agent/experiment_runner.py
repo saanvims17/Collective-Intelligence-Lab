@@ -185,7 +185,15 @@ class FourConditionRunner:
                 checkpoint=checkpoint,
                 original_executor=original_executor,
             )
+            if self._required_budget_guard is not None:
+                run_config["budget_snapshot_after"] = (
+                    self._required_budget_guard.snapshot()
+                )
         except Exception as exc:
+            if self._required_budget_guard is not None:
+                run_config["budget_snapshot_on_failure"] = (
+                    self._required_budget_guard.snapshot()
+                )
             finished_at = datetime.now(timezone.utc).isoformat()
             try:
                 ledger.save_failure(
