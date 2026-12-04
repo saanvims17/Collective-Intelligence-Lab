@@ -144,7 +144,7 @@ class OpenAICentralAggregator:
 
         if reservation_id is not None:
             served_model = getattr(response, "model", None)
-            if served_model and not (
+            if isinstance(served_model, str) and not (
                 served_model == self.model or served_model.startswith(self.model + "-")
             ):
                 self.budget_guard.retain_reservation(reservation_id)
