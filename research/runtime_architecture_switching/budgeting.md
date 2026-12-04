@@ -30,6 +30,22 @@ Pricing source: https://developers.openai.com/api/docs/models/gpt-6-luna
 
 The default per-request input allowance is 20,000 tokens and the default output allowance remains the adapter's configured `max_output_tokens` (currently 350 unless overridden). At these limits, one GPT-6 Luna request reserves up to approximately ₹0.2675 using the configured rates and FX.
 
+## Matched C-versus-D token allowances
+
+The primary comparison uses a separate `ConditionTokenBudget` for C and D. Both pools have identical input and output ceilings. D1, D2, D3, and the aggregator share the D pool; C's one executor uses the C pool. Each request reserves its estimated input and maximum output before sending, then reconciles both dimensions against provider-reported usage. The reservation operation is thread-safe, so concurrent D calls cannot collectively reserve beyond the D ceiling. An ambiguous request retains its reservation and halts that condition; a provider-reported overrun is recorded and also halts the condition.
+
+For s configured post-checkpoint steps per D agent, the runner allocates `3 × s + 1` total calls to both architectures:
+- D: three agents × s calls, plus one aggregator call.
+- C: one continuing executor × (3 × s + 1) sequential calls.
+
+The aggregate ceilings are derived from the common per-call limits:
+- input ceiling = `max_input_tokens_per_call × (3 × s + 1)`;
+- output ceiling = `max_output_tokens × (3 × s + 1)`.
+
+This gives C the same number of call opportunities and the same aggregate input/output ceilings as D, while D distributes its calls across independent parallel agents and a final aggregator. Repeated checkpoint inputs and aggregator inputs are not free. The runner records both condition-budget snapshots in the experiment ledger.
+
+The design matches API-call opportunities and token ceilings; it does not make sequential and parallel execution identical in latency or internal compute. Actual usage, cost, and wall-clock latency must still be reported. The application-level estimate is not a provider-enforced billing ceiling.
+
 ## Usage pattern
 
 Load the same guard once and pass it to every API-backed component:
