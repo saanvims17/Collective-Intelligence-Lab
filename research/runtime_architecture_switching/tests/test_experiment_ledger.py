@@ -233,3 +233,29 @@ def test_ledger_rolls_back_entire_run_when_a_result_violates_constraints(tmp_pat
         )
 
     assert ledger.count_runs() == 0
+
+
+
+def test_ledger_requires_exactly_three_named_d_agents(tmp_path):
+    ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
+    checkpoint = make_checkpoint()
+    result = make_result()
+
+    with pytest.raises(ValueError, match="D1, D2, and D3"):
+        ledger.save_result(
+            run_id="RUN_BAD_AGENTS",
+            checkpoint=checkpoint,
+            result=ExperimentResult(
+                checkpoint_id=result.checkpoint_id,
+                condition_a=result.condition_a,
+                condition_b=result.condition_b,
+                condition_c=result.condition_c,
+                condition_d_agents=result.condition_d_agents[:2],
+                condition_d_aggregation=result.condition_d_aggregation,
+            ),
+            config={},
+            started_at="2026-12-05T10:00:00Z",
+            finished_at="2026-12-05T10:00:01Z",
+        )
+
+    assert ledger.count_runs() == 0
