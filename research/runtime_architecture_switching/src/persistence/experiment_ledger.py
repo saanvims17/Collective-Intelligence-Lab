@@ -1,0 +1,167 @@
+"""Transactional SQLite persistence for four-condition experiment results."""
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from agent.experiment_runner import ExperimentResult
+from checkpoint.manager import calculate_checkpoint_hash
+from checkpoint.schema import Checkpoint
+
+from .database import canonical_json, connect_database, initialize_database
+
+
+class ExperimentLedger:
+    """Persist run metadata, four condition outcomes, and D-agent outcomes."""
+
+    def __init__(self, database_path: str | Path = "data/experiments.sqlite3"):
+        self.database_path = str(database_path)
+        initialize_database(self.database_path)
+
+    def save_result(
+        self,
+        *,
+        run_id: str,
+        checkpoint: Checkpoint,
+        result: ExperimentResult,
+        config: dict[str, Any],
+        started_at: str,
+        finished_at: str,
+        status: str = "completed",
+        error: dict[str, Any] | None = None,
+    ) -> None:
+        """Atomically save one completed or failed run and all its outcomes.
+
+        Run IDs are immutable and unique. Reusing one raises IntegrityError
+        instead of silently overwriting a previous experiment record.
+        """
+        if status not in {"completed", "failed"}:
+            raise ValueError("status must be 'completed' or 'failed'.")
+        if result.checkpoint_id != checkpoint.checkpoint_id:
+            raise ValueError("Result and checkpoint IDs do not match.")
+        if not run_id or not run_id.strip():
+            raise ValueError("run_id must be a non-empty string.")
+
+        config_json = canonical_json(config)
+        error_json = canonical_json(error) if error is not None else None
+        checkpoint_hash = calculate_checkpoint_hash(checkpoint)
+
+        conditions = {
+            "A": result.condition_a,
+            "B": result.condition_b,
+            "C": result.condition_c,
+            "D": result.condition_d,
+        }
+
+        with connect_database(self.database_path) as connection:
+            connection.execute(
+                """
+                INSERT INTO experiment_runs (
+                    run_id, task_id, checkpoint_id, checkpoint_sha256,
+                    started_at, finished_at, status, config_json, error_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    checkpoint.task_id,
+                    checkpoint.checkpoint_id,
+                    checkpoint_hash,
+                    started_at,
+                    finished_at,
+                    status,
+                    config_json,
+                    error_json,
+                ),
+            )
+
+            for condition_name, branch in conditions.items():
+                state_json = canonical_json(branch.state.model_dump(mode="json"))
+                connection.execute(
+                    """
+                    INSERT INTO condition_results (
+                        run_id, condition_name, status, provisional_answer,
+                        state_json, input_tokens, output_tokens, steps
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        run_id,
+                        condition_name,
+                        branch.state.status.value,
+                        branch.state.provisional_answer,
+                        state_json,
+                        branch.input_tokens,
+                        branch.output_tokens,
+                        branch.steps,
+                    ),
+                )
+
+            for agent in result.condition_d_agents:
+                state_json = canonical_json(agent.state.model_dump(mode="json"))
+                connection.execute(
+                    """
+                    INSERT INTO agent_results (
+                        run_id, agent_id, status, provisional_answer,
+                        state_json, input_tokens, output_tokens, steps
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        run_id,
+                        agent.agent_id,
+                        agent.state.status.value,
+                        agent.state.provisional_answer,
+                        state_json,
+                        agent.input_tokens,
+                        agent.output_tokens,
+                        agent.steps,
+                    ),
+                )
+
+    def get_run(self, run_id: str) -> dict[str, Any] | None:
+        """Return one run with decoded configuration, conditions, and agents."""
+        with connect_database(self.database_path) as connection:
+            run = connection.execute(
+                "SELECT * FROM experiment_runs WHERE run_id = ?", (run_id,)
+            ).fetchone()
+            if run is None:
+                return None
+
+            conditions = connection.execute(
+                """
+                SELECT * FROM condition_results
+                WHERE run_id = ? ORDER BY condition_name
+                """,
+                (run_id,),
+            ).fetchall()
+            agents = connection.execute(
+                """
+                SELECT * FROM agent_results
+                WHERE run_id = ? ORDER BY agent_id
+                """,
+                (run_id,),
+            ).fetchall()
+
+        run_data = dict(run)
+        run_data["config"] = json.loads(run_data.pop("config_json"))
+        error_json = run_data.pop("error_json")
+        run_data["error"] = json.loads(error_json) if error_json else None
+        run_data["conditions"] = [
+            self._decode_result_row(row) for row in conditions
+        ]
+        run_data["agents"] = [self._decode_result_row(row) for row in agents]
+        return run_data
+
+    @staticmethod
+    def _decode_result_row(row: sqlite3.Row) -> dict[str, Any]:
+        data = dict(row)
+        data["state"] = json.loads(data.pop("state_json"))
+        return data
+
+    def count_runs(self) -> int:
+        """Return the number of persisted experiment runs."""
+        with connect_database(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS count FROM experiment_runs"
+            ).fetchone()
+        return int(row["count"])
