@@ -448,3 +448,79 @@ def test_executor_counts_full_previous_response_context_before_second_request():
     assert len(client.responses.calls) == 1
     assert len(client.responses.input_tokens.calls) == 2
     assert client.responses.input_tokens.calls[1]["previous_response_id"] == "resp_context_growth"
+
+def test_executor_rejects_complete_output_without_answer():
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Reviewed the supplied evidence.",
+        provisional_answer="",
+        supporting_evidence=["S1"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        id="resp_empty_complete",
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=100, output_tokens=30),
+    )
+    executor = OpenAIC1StepExecutor(
+        model="mock-api-model", client=FakeClient(response)
+    )
+
+    with pytest.raises(ValueError, match="complete C1 step must include"):
+        executor(task, previous, 1)
+
+
+def test_executor_rejects_unknown_evidence_ids():
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_step="Reviewed the supplied evidence.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S999"],
+        uncertainties=[],
+        remaining_tasks=["Verify the source reference."],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        id="resp_unknown_evidence",
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=100, output_tokens=30),
+    )
+    executor = OpenAIC1StepExecutor(
+        model="mock-api-model", client=FakeClient(response)
+    )
+
+    with pytest.raises(ValueError, match="C1 cited unknown evidence IDs"):
+        executor(task, previous, 1)
+
+
+def test_executor_rejects_parsed_payload_when_api_status_is_incomplete():
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared both passages.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1", "S2"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        id="resp_truncated_with_payload",
+        status="incomplete",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=100, output_tokens=30),
+    )
+    executor = OpenAIC1StepExecutor(
+        model="mock-api-model", client=FakeClient(response)
+    )
+
+    with pytest.raises(RuntimeError, match="did not complete"):
+        executor(task, previous, 1)
+
+    assert executor._previous_response_id is None
