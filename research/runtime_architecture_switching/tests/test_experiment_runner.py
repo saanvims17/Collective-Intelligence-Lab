@@ -1,4 +1,4 @@
-"""Mock-only tests for the four-condition execution orchestration."""
+""""Mock-only tests for the four-condition execution orchestration."""
 
 import sys
 from threading import Barrier
@@ -117,9 +117,11 @@ def test_runner_executes_all_four_conditions_with_isolated_executors(tmp_path):
     assert result.condition_d.steps == 7
     assert [entry[3] for entry in calls[:2]] == [2, 3]  # A continues numbering
     assert [entry[3] for entry in calls[2:4]] == [1, 2]  # B restarts numbering
+    d_labels = {"fresh-3", "fresh-4", "fresh-5"}
     d_calls = {}
-    for label, _, _, step_number in calls[4:]:
-        d_calls.setdefault(label, []).append(step_number)
+    for label, _, _, step_number in calls:
+        if label in d_labels:
+            d_calls.setdefault(label, []).append(step_number)
     assert d_calls == {"fresh-3": [2, 3], "fresh-4": [2, 3], "fresh-5": [2, 3]}
 
 
@@ -189,7 +191,6 @@ def test_runner_rejects_zero_post_checkpoint_steps():
             aggregator=lambda *_: None,
             post_checkpoint_steps=0,
         )
-
 
 
 def test_d_agents_execute_concurrently(tmp_path):
