@@ -25,10 +25,20 @@ from checkpoint.schema import (  # noqa: E402
 )
 
 
+class FakeInputTokenCounts:
+    def __init__(self):
+        self.calls = []
+
+    def count(self, **kwargs):
+        self.calls.append(kwargs)
+        return SimpleNamespace(input_tokens=1_000)
+
+
 class FakeResponses:
     def __init__(self, response):
         self.response = response
         self.calls = []
+        self.input_tokens = FakeInputTokenCounts()
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
@@ -123,6 +133,9 @@ def test_aggregator_sends_checkpoint_and_all_three_agents():
     assert call["max_output_tokens"] == 350
     assert call["model"] == "mock-api-model"
     assert call["store"] is False
+    count_call = client.responses.input_tokens.calls[0]
+    assert count_call["input"] == call["input"]
+    assert count_call["text"]["format"]["schema"] == AggregationOutput.model_json_schema()
     assert result.state.provisional_answer == "Mysuru"
     assert result.input_tokens == 300
     assert result.output_tokens == 60
