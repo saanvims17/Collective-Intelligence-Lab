@@ -1,0 +1,219 @@
+"""Execution orchestration for the four runtime architecture conditions.
+
+This module is provider-agnostic. It deliberately does not define statistical
+analysis, API budget enforcement, or benchmark sampling; those are separate
+protocol components to freeze before pilot/confirmatory runs.
+"""
+
+from dataclasses import dataclass
+from typing import Callable, Protocol
+
+from checkpoint.manager import load_checkpoint
+from checkpoint.schema import (
+    Checkpoint,
+    CheckpointStatus,
+    ExecutionState,
+    TaskData,
+)
+
+from .c1 import StepExecution, StepExecutor
+
+
+@dataclass(frozen=True)
+class BranchResult:
+    condition: str
+    state: ExecutionState
+    input_tokens: int
+    output_tokens: int
+    steps: int
+
+
+@dataclass(frozen=True)
+class AgentResult:
+    agent_id: str
+    state: ExecutionState
+    input_tokens: int
+    output_tokens: int
+    steps: int
+
+
+@dataclass(frozen=True)
+class AggregationResult:
+    state: ExecutionState
+    input_tokens: int
+    output_tokens: int
+
+
+@dataclass(frozen=True)
+class ExperimentResult:
+    checkpoint_id: str
+    condition_a: BranchResult
+    condition_b: BranchResult
+    condition_c: BranchResult
+    condition_d_agents: tuple[AgentResult, ...]
+    condition_d_aggregation: AggregationResult
+
+    @property
+    def condition_d(self) -> BranchResult:
+        """Return the aggregate D result, including all three agents' usage."""
+        states = self.condition_d_aggregation.state
+        input_tokens = sum(a.input_tokens for a in self.condition_d_agents)
+        input_tokens += self.condition_d_aggregation.input_tokens
+        output_tokens = sum(a.output_tokens for a in self.condition_d_agents)
+        output_tokens += self.condition_d_aggregation.output_tokens
+        return BranchResult(
+            condition="D",
+            state=states,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            steps=sum(a.steps for a in self.condition_d_agents) + 1,
+        )
+
+
+class Aggregator(Protocol):
+    def __call__(
+        self,
+        checkpoint: Checkpoint,
+        agent_states: tuple[ExecutionState, ...],
+    ) -> AggregationResult:
+        """Aggregate three isolated agent outputs into one final state."""
+        ...
+
+
+ExecutorFactory = Callable[[], StepExecutor]
+
+
+def _run_steps(
+    *,
+    task: TaskData,
+    initial_state: ExecutionState,
+    executor: StepExecutor,
+    steps: int,
+) -> BranchResult:
+    if steps < 1:
+        raise ValueError("post-checkpoint steps must be at least 1.")
+
+    state = initial_state
+    input_tokens = 0
+    output_tokens = 0
+
+    for step_number in range(1, steps + 1):
+        result = executor(task, state, step_number)
+        if not isinstance(result, StepExecution):
+            raise TypeError("step executor must return StepExecution.")
+        state = result.state
+        input_tokens += result.input_tokens
+        output_tokens += result.output_tokens
+
+    return BranchResult(
+        condition="",
+        state=state,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        steps=steps,
+    )
+
+
+class FourConditionRunner:
+    """Run A/B/C/D from one validated checkpoint.
+
+    A must receive the original executor instance that created the checkpoint,
+    preserving its API response chain. B gets a fresh executor and original
+    task. C gets a fresh executor and checkpoint state. Each D agent gets its
+    own fresh executor and the same checkpoint/task objects. D agents cannot
+    communicate through this runner; only their final structured states are
+    passed to the aggregator.
+    """
+
+    def __init__(
+        self,
+        *,
+        executor_factory: ExecutorFactory,
+        aggregator: Aggregator,
+        post_checkpoint_steps: int = 1,
+    ) -> None:
+        if post_checkpoint_steps < 1:
+            raise ValueError("post_checkpoint_steps must be at least 1.")
+        self.executor_factory = executor_factory
+        self.aggregator = aggregator
+        self.post_checkpoint_steps = post_checkpoint_steps
+
+    def run_from_file(
+        self,
+        *,
+        checkpoint_path: str,
+        original_executor: StepExecutor,
+    ) -> ExperimentResult:
+        """Load and hash-verify the checkpoint before executing any branch."""
+        checkpoint = load_checkpoint(checkpoint_path)
+        return self.run(checkpoint=checkpoint, original_executor=original_executor)
+
+    def run(
+        self,
+        *,
+        checkpoint: Checkpoint,
+        original_executor: StepExecutor,
+    ) -> ExperimentResult:
+        task = checkpoint.task
+        checkpoint_state = checkpoint.execution_state
+        steps = self.post_checkpoint_steps
+
+        # A: continue the exact executor instance used before checkpointing.
+        a = _run_steps(
+            task=task,
+            initial_state=checkpoint_state,
+            executor=original_executor,
+            steps=steps,
+        )
+        a = BranchResult("A", a.state, a.input_tokens, a.output_tokens, a.steps)
+
+        # B: restart from the original task and fixed evidence, with fresh state.
+        b = _run_steps(
+            task=task,
+            initial_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
+            executor=self.executor_factory(),
+            steps=steps,
+        )
+        b = BranchResult("B", b.state, b.input_tokens, b.output_tokens, b.steps)
+
+        # C: fresh executor, initialized only with the captured checkpoint.
+        c = _run_steps(
+            task=task,
+            initial_state=checkpoint_state,
+            executor=self.executor_factory(),
+            steps=steps,
+        )
+        c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps)
+
+        # D: three independent fresh executors; all receive identical inputs.
+        agent_results = []
+        for index in range(1, 4):
+            result = _run_steps(
+                task=task,
+                initial_state=checkpoint_state,
+                executor=self.executor_factory(),
+                steps=steps,
+            )
+            agent_results.append(
+                AgentResult(
+                    agent_id=f"D{index}",
+                    state=result.state,
+                    input_tokens=result.input_tokens,
+                    output_tokens=result.output_tokens,
+                    steps=result.steps,
+                )
+            )
+
+        agent_states = tuple(result.state for result in agent_results)
+        aggregation = self.aggregator(checkpoint, agent_states)
+        if not isinstance(aggregation, AggregationResult):
+            raise TypeError("aggregator must return AggregationResult.")
+
+        return ExperimentResult(
+            checkpoint_id=checkpoint.checkpoint_id,
+            condition_a=a,
+            condition_b=b,
+            condition_c=c,
+            condition_d_agents=tuple(agent_results),
+            condition_d_aggregation=aggregation,
+        )
