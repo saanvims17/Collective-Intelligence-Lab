@@ -112,8 +112,8 @@ def test_runner_executes_all_four_conditions_with_isolated_executors(tmp_path):
     ]
     assert len(factory_count) == 5
     assert [a.agent_id for a in result.condition_d_agents] == ["D1", "D2", "D3"]
-    assert result.condition_d.input_tokens == 5 * 11 + 13
-    assert result.condition_d.output_tokens == 5 * 7 + 5
+    assert result.condition_d.input_tokens == 3 * 2 * 11 + 13
+    assert result.condition_d.output_tokens == 3 * 2 * 7 + 5
     assert result.condition_d.steps == 7
     assert [entry[3] for entry in calls[:2]] == [2, 3]  # A continues numbering
     assert [entry[3] for entry in calls[2:4]] == [1, 2]  # B restarts numbering
