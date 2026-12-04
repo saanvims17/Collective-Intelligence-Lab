@@ -12,6 +12,7 @@ from typing import Any, Callable, Protocol
 from uuid import uuid4
 
 from checkpoint.manager import load_checkpoint
+from budget.guard import ConditionTokenBudget
 from checkpoint.schema import (
     Checkpoint,
     CheckpointStatus,
@@ -141,6 +142,7 @@ class FourConditionRunner:
         self.executor_factory = executor_factory
         self.aggregator = aggregator
         self.post_checkpoint_steps = post_checkpoint_steps
+        self._condition_budgets: dict[str, ConditionTokenBudget] = {}
         # The guard is attached by run_and_persist; direct run() calls are
         # intentionally supported for mock executors without budget controls.
         self._required_budget_guard: Any | None = None
@@ -183,15 +185,26 @@ class FourConditionRunner:
                     )
                 self._required_budget_guard = original_guard
 
+            self._condition_budgets = {}
             result = self.run(
                 checkpoint=checkpoint,
                 original_executor=original_executor,
             )
+            if self._condition_budgets:
+                run_config["condition_token_budgets"] = {
+                    name: budget.snapshot()
+                    for name, budget in self._condition_budgets.items()
+                }
             if self._required_budget_guard is not None:
                 run_config["budget_snapshot_after"] = (
                     self._required_budget_guard.snapshot()
                 )
         except Exception as exc:
+            if self._condition_budgets:
+                run_config["condition_token_budgets_on_failure"] = {
+                    name: budget.snapshot()
+                    for name, budget in self._condition_budgets.items()
+                }
             snapshot = getattr(self._required_budget_guard, "snapshot", None)
             if callable(snapshot):
                 run_config["budget_snapshot_on_failure"] = snapshot()
@@ -258,6 +271,7 @@ class FourConditionRunner:
         checkpoint: Checkpoint,
         original_executor: StepExecutor,
     ) -> ExperimentResult:
+        self._condition_budgets = {}
         task = checkpoint.task
         checkpoint_state = checkpoint.execution_state
         steps = self.post_checkpoint_steps
@@ -270,6 +284,47 @@ class FourConditionRunner:
         d_executors = [
             self._create_executor(f"D{index}") for index in range(1, 4)
         ]
+
+        # The primary C-vs-D comparison receives identical aggregate input and
+        # output token ceilings. D's pool is shared by its three concurrent
+        # agents and its aggregator; repeated checkpoint input is charged each
+        # time an agent receives it. A/B remain diagnostic baselines.
+        if self._required_budget_guard is not None:
+            participants = [c_executor, *d_executors, self.aggregator]
+            models = {getattr(item, "model", None) for item in participants}
+            input_limits = {
+                getattr(item, "max_input_tokens_per_call", None)
+                for item in participants
+            }
+            output_limits = {
+                getattr(item, "max_output_tokens", None) for item in participants
+            }
+            if (
+                len(models) != 1
+                or None in models
+                or len(input_limits) != 1
+                or None in input_limits
+                or len(output_limits) != 1
+                or None in output_limits
+            ):
+                raise ValueError(
+                    "C, all D agents, and the D aggregator must use the same model "
+                    "and per-call input/output limits for matched resource allocation."
+                )
+            max_input = next(iter(input_limits))
+            max_output = next(iter(output_limits))
+            d_call_ceiling = 3 * steps + 1
+            matched_budget = {
+                "input_token_limit": max_input * d_call_ceiling,
+                "output_token_limit": max_output * d_call_ceiling,
+            }
+            c_budget = ConditionTokenBudget(condition="C", **matched_budget)
+            d_budget = ConditionTokenBudget(condition="D", **matched_budget)
+            c_executor.condition_budget = c_budget
+            for executor in d_executors:
+                executor.condition_budget = d_budget
+            self.aggregator.condition_budget = d_budget
+            self._condition_budgets = {"C": c_budget, "D": d_budget}
 
         # A: continue the exact executor instance used before checkpointing.
         if hasattr(original_executor, "budget_stage"):
