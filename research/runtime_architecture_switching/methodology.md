@@ -79,6 +79,7 @@ Let s be the fixed number of post-checkpoint calls allocated to each D agent:
 - C uses one continuing executor for 3s + 1 sequential calls.
 - D uses three independent agents for s calls each, then one aggregator call: 3s + 1 calls total.
 - C and D receive identical aggregate input-token and output-token ceilings, with the same model and per-call token caps.
+- Initial checkpoint generation is pre-treatment and excluded from both post-checkpoint pools, but its spend remains in the experiment-wide spend ledger. A/B diagnostic arms are outside the matched C/D pools and remain subject to the global spend ceiling.
 - The three D agents and aggregator share one atomic condition-level token pool. C has a separate pool with the same ceilings.
 - Every repeated checkpoint input to a D agent is charged. Aggregator input includes all three agent outputs.
 - Each request reserves estimated input and maximum output before sending; provider-reported usage reconciles the reservation. A condition halts if actual usage exceeds its reservation or total ceiling.
