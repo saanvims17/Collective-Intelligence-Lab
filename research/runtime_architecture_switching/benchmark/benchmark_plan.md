@@ -113,6 +113,46 @@ Before committing to MuSiQue, verify:
 
 The official repository README states CC BY 4.0. Retain attribution and check the dataset's current license/terms before redistribution. Keep raw downloaded data out of Git; commit scripts and dataset manifests/IDs where appropriate, subject to license and repository policy.
 
+
+## Verified development-split status (2026-12-05)
+
+The local `musique_ans_v1.0_dev.jsonl` file was structurally inspected:
+2,417 valid records, zero malformed JSON lines, zero schema-invalid records,
+zero duplicate task IDs, and all 2,417 records answerable. Candidate passage
+count is min 17, median 20, max 20. Supporting passage count is min 2, median
+2, max 4 (mean 2.65). The file SHA-256 was recorded in the project notes.
+
+The prediction writer was also exercised through the official Stony Brook
+evaluator using a synthetic oracle fixture across all 2,417 records. Answer EM,
+answer F1, and support F1 were each 1.0. This validates data-format and
+evaluator plumbing only; it is not a model result.
+
+The dev split is therefore the current primary pilot/benchmark candidate,
+not yet a frozen confirmatory sample. MuSiQue-Ans contains only answerable
+records; do not describe it as the full answerability setting.
+
+## Next sampling-design check: hop-count distribution
+
+Before selecting a pilot sample, inspect the number of decomposition steps per
+record using the aggregate-only script:
+
+```bash
+python scripts/inspect_musique_hops.py \
+  ~/Desktop/CIL/datasets/musique-official/data/musique_ans_v1.0_dev.jsonl
+```
+
+The decomposition is gold-side metadata. It may be used to describe the
+benchmark and define prespecified sampling strata, but it must never be passed
+to agents, included in checkpoints, or used to select tasks based on model
+outcomes. Review the aggregate hop distribution before choosing whether to
+sample proportionally across hop-count strata.
+
+Do not freeze a sample size yet. The SAP requires selecting the minimum effect
+of interest and estimating nuisance quantities from a methodological pilot
+before freezing confirmatory N and repetitions. The sampling seed, task IDs,
+stratum allocation, and exclusions must then be committed as an immutable
+manifest before confirmatory execution.
+
 ## Current status
 
-MuSiQue is a candidate, not yet locked. The official download script and evaluator have been inspected. The official evaluator's prediction/gold field names are now documented, but the actual JSONL records have not yet been inspected. The offline structural inspector has been added at `scripts/inspect_musique_jsonl.py`.
+MuSiQue-Ans dev is the current pilot candidate. Structural integrity and the official evaluator round-trip have been verified locally. The exact confirmatory sample size and sampling manifest remain unfrozen pending hop-count inspection and pilot-based power/precision planning.
