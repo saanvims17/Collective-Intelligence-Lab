@@ -47,12 +47,12 @@ def test_budget_policy_preserves_contingency():
 def test_estimates_cost_using_input_and_output_rates():
     guard = make_guard()
 
-    # 1M input + 1M output = $0.60; conservative FX ₹100/USD.
+    # 1M input at $0.125 + 1M output at $0.50 = $0.625; FX ₹100/USD.
     assert guard.estimate_cost_inr(
         model="gpt-6-luna",
         input_tokens=1_000_000,
         output_tokens=1_000_000,
-    ) == pytest.approx(60.0)
+    ) == pytest.approx(62.5)
 
 
 def test_unknown_model_fails_closed():
@@ -98,8 +98,8 @@ def test_actual_usage_reconciles_and_releases_unused_reservation():
     snapshot = guard.snapshot()
 
     assert receipt.stage == "initial_c1"
-    assert receipt.cost_usd == pytest.approx(0.00015)
-    assert receipt.cost_inr == pytest.approx(0.015)
+    assert receipt.cost_usd == pytest.approx(0.000175)
+    assert receipt.cost_inr == pytest.approx(0.0175)
     assert snapshot["actual_spend_inr"] == pytest.approx(0.015)
     assert snapshot["reserved_spend_inr"] == 0
     assert snapshot["completed_calls"] == 1
@@ -125,7 +125,7 @@ def test_usage_above_reserved_allowance_is_recorded_and_stops_future_calls():
 
 
 def test_total_actual_spend_cannot_be_reserved_past_cap():
-    guard = make_guard(total=0.02, contingency=0.0)
+    guard = make_guard(total=0.025, contingency=0.0)
     reservation = guard.reserve_call(
         stage="A",
         model="gpt-6-luna",
@@ -177,7 +177,7 @@ def test_concurrent_reservations_cannot_exceed_total_limit():
 
     accepted = [item for item in reservations if item is not None]
     assert len(accepted) == 2
-    assert guard.snapshot()["reserved_spend_inr"] <= 0.02
+    assert guard.snapshot()["reserved_spend_inr"] <= 0.025
 
 
 
