@@ -730,6 +730,10 @@ def test_runner_assigns_equal_condition_budgets_to_c_and_all_d_components(tmp_pa
     assert experiment_result.condition_d.steps == 7
     c_budget = runner._condition_budgets["C"]
     d_budget = runner._condition_budgets["D"]
+    assert created[0].condition_budget is None  # B is diagnostic, not in primary match
+    assert created[1].condition_budget is c_budget
+    assert all(item.condition_budget is d_budget for item in created[2:])
+    assert runner.aggregator.condition_budget is d_budget
     assert c_budget.input_token_limit == d_budget.input_token_limit == 14_000
     assert c_budget.output_token_limit == d_budget.output_token_limit == 700
     saved = ledger.get_run("RUN_MATCHED_TOKEN_BUDGET")
