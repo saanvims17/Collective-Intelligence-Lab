@@ -172,19 +172,23 @@ class OpenAIC1StepExecutor:
                 request_input,
                 schema=C1StepOutput.model_json_schema(),
             )
+            # Compute the candidate context without mutating executor state.
+            # A request blocked by a local limit or spend reservation was never
+            # sent and must not be counted as part of the response chain.
+            candidate_context_tokens = self._estimated_context_tokens
             if self._previous_response_id is not None:
                 # Prior response output remains part of the chained context.
-                self._estimated_context_tokens += self.max_output_tokens
-            self._estimated_context_tokens += estimated_new_input
-            if self._estimated_context_tokens > self.max_input_tokens_per_call:
+                candidate_context_tokens += self.max_output_tokens
+            candidate_context_tokens += estimated_new_input
+            if candidate_context_tokens > self.max_input_tokens_per_call:
                 raise BudgetExceededError(
-                    f"Estimated {self._estimated_context_tokens} input tokens for "
+                    f"Estimated {candidate_context_tokens} input tokens for "
                     f"{self.budget_stage} exceeds the configured per-call allowance "
                     f"of {self.max_input_tokens_per_call}; request blocked."
                 )
             if self.condition_budget is not None:
                 condition_reservation_id = self.condition_budget.reserve(
-                    input_tokens=self._estimated_context_tokens,
+                    input_tokens=candidate_context_tokens,
                     output_tokens=self.max_output_tokens,
                 )
             if self.budget_guard is not None:
@@ -199,6 +203,12 @@ class OpenAIC1StepExecutor:
                     if condition_reservation_id is not None:
                         self.condition_budget.release(condition_reservation_id)
                     raise
+
+        # Reservations succeeded and the request is about to be sent. From
+        # this point, retain the candidate context even if the transport fails:
+        # the provider may have received and processed the request.
+        if self.budget_guard is not None or self.condition_budget is not None:
+            self._estimated_context_tokens = candidate_context_tokens
 
         try:
             response = self.client.responses.parse(**request_args)
