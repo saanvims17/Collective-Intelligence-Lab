@@ -121,6 +121,7 @@ class BudgetGuard:
         self._reservations: dict[str, _Reservation] = {}
         self._actual_spend_inr = 0.0
         self._receipts: list[BudgetReceipt] = []
+        self._halted_reason: str | None = None
 
     def _pricing(self, model: str) -> ModelPricing:
         try:
@@ -163,6 +164,10 @@ class BudgetGuard:
             output_tokens=max_output_tokens,
         )
         with self._lock:
+            if self._halted_reason is not None:
+                raise BudgetExceededError(
+                    "Budget guard is halted: " + self._halted_reason
+                )
             outstanding = sum(
                 item.reserved_cost_inr for item in self._reservations.values()
             )
@@ -237,9 +242,13 @@ class BudgetGuard:
                 self._actual_spend_inr > self.policy.spend_limit_inr + 1e-12
             )
             if exceeded_allowance or exceeded_total:
+                self._halted_reason = (
+                    "provider usage exceeded its reservation or the experiment "
+                    "spending ceiling"
+                )
                 raise BudgetOverrunError(
                     "Provider usage exceeded the reserved budget allowance. "
-                    "Actual usage was recorded; all subsequent requests should stop."
+                    "Actual usage was recorded and the guard is now halted."
                 )
             return receipt
 
@@ -253,6 +262,10 @@ class BudgetGuard:
         with self._lock:
             if reservation_id not in self._reservations:
                 raise KeyError(f"Unknown reservation: {reservation_id}")
+            self._halted_reason = (
+                "a request outcome is unknown; its reservation is retained "
+                "until usage can be reconciled"
+            )
 
     @property
     def receipts(self) -> tuple[BudgetReceipt, ...]:
@@ -260,7 +273,7 @@ class BudgetGuard:
         with self._lock:
             return tuple(self._receipts)
 
-    def snapshot(self) -> dict[str, float | int]:
+    def snapshot(self) -> dict[str, float | int | bool]:
         """Return current actual, reserved, and remaining spend in INR."""
         with self._lock:
             reserved = sum(
@@ -280,4 +293,5 @@ class BudgetGuard:
                 ),
                 "completed_calls": len(self._receipts),
                 "pending_reservations": len(self._reservations),
+                "halted": self._halted_reason is not None,
             }
