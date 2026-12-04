@@ -19,10 +19,21 @@ from checkpoint.schema import (  # noqa: E402
 )
 
 
+class FakeInputTokenCounts:
+    def __init__(self):
+        self.calls = []
+
+    def count(self, **kwargs):
+        self.calls.append(kwargs)
+        tokens = 1_000 if kwargs.get("previous_response_id") else 100
+        return SimpleNamespace(input_tokens=tokens)
+
+
 class FakeResponses:
     def __init__(self, response):
         self.response = response
         self.calls = []
+        self.input_tokens = FakeInputTokenCounts()
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
@@ -351,7 +362,7 @@ def test_executor_enforces_condition_output_pool_before_second_request():
 
 
 
-def test_executor_blocks_when_chained_context_grows_beyond_per_call_limit():
+def test_executor_counts_full_previous_response_context_before_second_request():
     from budget.guard import BudgetExceededError, ConditionTokenBudget
 
     task, previous = make_task_and_state()
@@ -385,15 +396,14 @@ def test_executor_blocks_when_chained_context_grows_beyond_per_call_limit():
     )
 
     first = executor(task, previous, 1)
-    first_context_estimate = executor._estimated_context_tokens
-    assert first_context_estimate > 0
+    count_call = client.responses.input_tokens.calls[0]
+    assert count_call["input"] == client.responses.calls[0]["input"]
+    assert count_call["text"]["format"]["schema"] == C1StepOutput.model_json_schema()
 
-    # The next chained request must account for prior context plus the
-    # previous response allowance, not only its incremental user message.
-    executor.max_input_tokens_per_call = first_context_estimate + 350
-    with pytest.raises(BudgetExceededError, match="Estimated .* input tokens"):
+    executor.max_input_tokens_per_call = 500
+    with pytest.raises(BudgetExceededError, match="Counted 1000 input tokens"):
         executor(task, first.state, 2)
 
     assert len(client.responses.calls) == 1
-    # A request blocked before transmission must not be added to chain state.
-    assert executor._estimated_context_tokens == first_context_estimate
+    assert len(client.responses.input_tokens.calls) == 2
+    assert client.responses.input_tokens.calls[1]["previous_response_id"] == "resp_context_growth"
