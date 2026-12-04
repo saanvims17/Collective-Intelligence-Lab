@@ -26,7 +26,7 @@ def make_guard(total=1500.0, contingency=300.0):
             usd_to_inr=100.0,
             pricing={
                 "gpt-6-luna": ModelPricing(
-                    input_usd_per_million=0.10,
+                    input_usd_per_million=0.125,
                     output_usd_per_million=0.50,
                 )
             },
@@ -206,5 +206,5 @@ def test_budget_policy_loads_versioned_model_rates_from_config():
 
     assert policy.total_budget_inr == 1500
     assert policy.contingency_inr == 300
-    assert policy.pricing["gpt-6-luna"].input_usd_per_million == 0.10
+    assert policy.pricing["gpt-6-luna"].input_usd_per_million == 0.125
     assert policy.pricing["gpt-6-luna"].output_usd_per_million == 0.50
