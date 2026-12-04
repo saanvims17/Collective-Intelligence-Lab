@@ -190,7 +190,10 @@ def test_jsonl_streaming_and_limit(tmp_path: Path):
 
 def test_jsonl_reports_line_number_for_invalid_json(tmp_path: Path):
     path = tmp_path / "bad.jsonl"
-    path.write_text('{"id":"ok"}\n{not-json}\n', encoding="utf-8")
+    path.write_text(
+        json.dumps(make_record()) + "\n{not-json}\n",
+        encoding="utf-8",
+    )
 
     with pytest.raises(ValueError, match="line 2"):
         list(iter_musique_jsonl(path))
