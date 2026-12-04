@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 import json
+import math
 from pathlib import Path
 import statistics
 import sys
@@ -17,7 +18,7 @@ def _distribution(values: list[int]) -> dict[str, int | float | None]:
     if not values:
         return {"min": None, "median": None, "p90": None, "max": None, "mean": None}
     ordered = sorted(values)
-    p90_index = max(0, min(len(ordered) - 1, int(0.90 * (len(ordered) - 1) + 0.999999)))
+    p90_index = max(0, min(len(ordered) - 1, math.ceil(0.90 * len(ordered)) - 1))
     return {
         "min": ordered[0],
         "median": statistics.median(ordered),
