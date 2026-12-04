@@ -129,6 +129,32 @@ It streams the complete file and reports:
 
 Malformed lines and schema-invalid records are counted and skipped so inspection can continue. This is a descriptive dataset audit, not a sampling manifest and not permission to select records based on model outcomes.
 
+
+## Official evaluator prediction format
+
+The official Stony Brook evaluator expects one prediction row per gold row, in
+the same order, with these fields:
+
+- `id`: source task ID;
+- `predicted_answer`: final answer string;
+- `predicted_support_idxs`: original paragraph indices (integer values);
+- `predicted_answerable`: boolean answerability prediction.
+
+The adapter's `P{idx}` evidence IDs must be mapped back to the original
+paragraph index before writing predictions. The official support metric converts
+predicted and gold support indices to integers, so prediction indices must be
+integer-compatible. Do not send `P0` strings to the official evaluator.
+
+`src/benchmark/musique_predictions.py` provides a small prediction dataclass
+and JSONL writer. It checks unique task IDs and, when expected IDs are supplied,
+requires exact count and order before writing. It does not calculate metrics or
+read gold labels. For MuSiQue-Ans dev, the official evaluator reports answer EM,
+answer F1, and support F1. The official evaluator source is maintained at
+https://github.com/StonyBrookNLP/musique/blob/main/evaluate_v1.0.py.
+
+The offline tests validate output shape, ordering, support-index normalization,
+and invalid-input rejection. No model predictions or live API calls are involved.
+
 ## Remaining work
 
 - Run the new offline checkpoint-integration tests locally.
