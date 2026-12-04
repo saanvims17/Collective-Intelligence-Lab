@@ -71,6 +71,8 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `references.md`: papers and dataset references to verify and cite.
 - `configs/`: frozen configurations after design decisions are approved.
 - `src/checkpoint/`: immutable checkpoint schema and persistence utilities.
+- `src/benchmark/`: offline benchmark adapters; the MuSiQue adapter separates agent-visible task/evidence from evaluator-only gold labels.
+- `benchmark/musique_adapter.md`: MuSiQue adapter contract and leakage safeguards.
 - `src/budget/`: shared API spend guard, exact Responses input-token preflight, and thread-safe per-condition token pools for matched C/D resource ceilings.
 - `src/persistence/`: SQLite experiment ledger for run, condition, and agent records.
 - `budgeting.md`: spend ceiling, pricing assumptions, setup, and guard limitations.
@@ -82,7 +84,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 
 ## Immediate next steps
 
-1. Run the complete mock-only test suite, including budget-guard integration tests.
+1. Run the complete mock-only test suite, including the MuSiQue adapter and budget-guard integration tests.
 2. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
 3. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
 4. Validate the implemented matched C/D call allocation, exact input-token preflight, and token pools with the full mock-only test suite.
