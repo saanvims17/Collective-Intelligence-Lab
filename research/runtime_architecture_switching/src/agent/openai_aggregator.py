@@ -144,7 +144,13 @@ class OpenAICentralAggregator:
 
         if reservation_id is not None:
             served_model = getattr(response, "model", None)
-            if isinstance(served_model, str) and not (
+            if not isinstance(served_model, str) or not served_model:
+                self.budget_guard.retain_reservation(reservation_id)
+                raise RuntimeError(
+                    "API response did not report its served model; the budget "
+                    "reservation is retained because pricing cannot be verified."
+                )
+            if not (
                 served_model == self.model or served_model.startswith(self.model + "-")
             ):
                 self.budget_guard.retain_reservation(reservation_id)
