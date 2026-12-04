@@ -10,7 +10,7 @@ from agent.experiment_runner import ExperimentResult
 from checkpoint.manager import calculate_checkpoint_hash
 from checkpoint.schema import Checkpoint
 
-from .database import canonical_json, connect_database, initialize_database
+from .database import canonical_json, database_connection, initialize_database
 
 
 class ExperimentLedger:
@@ -55,7 +55,7 @@ class ExperimentLedger:
             "D": result.condition_d,
         }
 
-        with connect_database(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             connection.execute(
                 """
                 INSERT INTO experiment_runs (
