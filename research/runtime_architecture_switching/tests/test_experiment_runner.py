@@ -570,7 +570,10 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
     assert stages.count("D2") == 1
     assert stages.count("D3") == 1
     assert stages.count("D_aggregator") == 1
-    assert ledger.get_run(run_id)["initial_input_tokens"] == 120
+    saved = ledger.get_run(run_id)
+    assert saved["initial_input_tokens"] == 120
+    assert saved["config"]["budget_snapshot_after"]["completed_calls"] == 8
+    assert saved["config"]["budget_snapshot_after"]["pending_reservations"] == 0
 
 
 
