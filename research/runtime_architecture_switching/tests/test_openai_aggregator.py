@@ -116,7 +116,8 @@ def test_aggregator_sends_checkpoint_and_all_three_agents():
     assert payload["checkpoint"]["checkpoint_id"] == "CK_AGG_001"
     assert [item["agent_id"] for item in payload["agents"]] == ["D1", "D2", "D3"]
     assert payload["agents"][1]["final_observable_state"]["provisional_answer"] == "Mysuru"
-    assert "Do not use majority voting" in call["input"][0]["content"]
+    normalized_instructions = " ".join(call["input"][0]["content"].split())
+    assert "Do not use majority voting" in normalized_instructions
     assert "minority answer may be correct" in AGGREGATOR_INSTRUCTIONS
     assert call["text_format"] is AggregationOutput
     assert call["model"] == "mock-api-model"
