@@ -1,0 +1,15 @@
+{
+  "currency": "INR",
+  "total_budget_inr": 1500.0,
+  "contingency_inr": 300.0,
+  "usd_to_inr": 100.0,
+  "pricing_basis": "OpenAI standard processing; uncached input rate used conservatively",
+  "pricing_checked_on": "2026-12-05",
+  "pricing_source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+  "models": {
+    "gpt-6-luna": {
+      "input_usd_per_million": 0.10,
+      "output_usd_per_million": 0.50
+    }
+  }
+}
