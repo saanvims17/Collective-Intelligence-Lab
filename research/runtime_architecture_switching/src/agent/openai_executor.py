@@ -11,6 +11,12 @@ from typing import Any
 
 from checkpoint.schema import ExecutionState, TaskData
 
+from budget.guard import (
+    BudgetExceededError,
+    BudgetGuard,
+    conservative_input_token_estimate,
+)
+
 from .c1 import StepExecution
 from .output_schema import C1StepOutput
 
@@ -47,6 +53,9 @@ class OpenAIC1StepExecutor:
         model: str | None = None,
         max_output_tokens: int = 350,
         client: Any | None = None,
+        budget_guard: BudgetGuard | None = None,
+        budget_stage: str = "agent_step",
+        max_input_tokens_per_call: int = 20_000,
     ) -> None:
         if max_output_tokens < 16:
             raise ValueError("max_output_tokens must be at least 16.")
@@ -58,7 +67,14 @@ class OpenAIC1StepExecutor:
                 "Use an API model ID enabled for your OpenAI project."
             )
 
+        if max_input_tokens_per_call < 1:
+            raise ValueError("max_input_tokens_per_call must be positive.")
+
         self.max_output_tokens = max_output_tokens
+        self.budget_guard = budget_guard
+        self.budget_stage = budget_stage
+        self.max_input_tokens_per_call = max_input_tokens_per_call
+        self._estimated_context_tokens = 0
         self._previous_response_id: str | None = None
 
         if client is None:
@@ -141,7 +157,56 @@ class OpenAIC1StepExecutor:
         if self._previous_response_id is not None:
             request_args["previous_response_id"] = self._previous_response_id
 
-        response = self.client.responses.parse(**request_args)
+        reservation_id = None
+        if self.budget_guard is not None:
+            estimated_new_input = conservative_input_token_estimate(
+                request_input,
+                schema=C1StepOutput.model_json_schema(),
+            )
+            self._estimated_context_tokens += estimated_new_input
+            if self._estimated_context_tokens > self.max_input_tokens_per_call:
+                raise BudgetExceededError(
+                    f"Estimated {self._estimated_context_tokens} input tokens for "
+                    f"{self.budget_stage} exceeds the configured per-call allowance "
+                    f"of {self.max_input_tokens_per_call}; request blocked."
+                )
+            reservation_id = self.budget_guard.reserve_call(
+                stage=self.budget_stage,
+                model=self.model,
+                max_input_tokens=self.max_input_tokens_per_call,
+                max_output_tokens=self.max_output_tokens,
+            )
+
+        try:
+            response = self.client.responses.parse(**request_args)
+        except Exception:
+            if reservation_id is not None:
+                # An ambiguous transport failure may still have reached the API.
+                self.budget_guard.retain_reservation(reservation_id)
+            raise
+
+        if reservation_id is not None:
+            served_model = getattr(response, "model", None)
+            if served_model and not (
+                served_model == self.model or served_model.startswith(self.model + "-")
+            ):
+                self.budget_guard.retain_reservation(reservation_id)
+                raise RuntimeError(
+                    f"API served model '{served_model}', but budget was reserved "
+                    f"for '{self.model}'. Stop and verify its pricing."
+                )
+            usage = getattr(response, "usage", None)
+            if usage is None:
+                self.budget_guard.retain_reservation(reservation_id)
+                raise RuntimeError(
+                    "Budget guard requires provider-reported usage; reservation "
+                    "was retained because the request may have been billed."
+                )
+            self.budget_guard.record_usage(
+                reservation_id,
+                input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
+                output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
+            )
 
         if getattr(response, "status", None) != "completed":
             raise RuntimeError(
