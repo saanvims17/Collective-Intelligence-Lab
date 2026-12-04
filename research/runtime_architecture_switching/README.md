@@ -71,17 +71,20 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `references.md`: papers and dataset references to verify and cite.
 - `configs/`: frozen configurations after design decisions are approved.
 - `src/checkpoint/`: immutable checkpoint schema and persistence utilities.
-- `tests/`: implementation tests.
+- `src/budget/`: shared, thread-safe API spend reservations and usage reconciliation.
+- `src/persistence/`: SQLite experiment ledger for run, condition, and agent records.
+- `budgeting.md`: spend ceiling, pricing assumptions, setup, and guard limitations.
+- `tests/`: mock-only implementation tests.
 - `data/`: local benchmark data; ignored by Git.
 - `results/`: experiment outputs and analysis artifacts.
 
 ## Immediate next steps
 
-1. Run the complete mock-only test suite, including the OpenAI adapter tests.
-2. Review and freeze the C1 prompt, model ID/version, fixed checkpoint step count, and resource limits.
-3. Run a single-task, explicitly budget-capped API smoke test only after the mock tests pass.
-4. Implement the fresh C (checkpoint resume) and D (three-agent switch plus aggregation) branches.
-5. Implement A continuation and B restart using the same frozen task and resource protocol.
-6. Freeze benchmark sampling, evaluation, and statistical analysis before confirmatory execution.
+1. Run the complete mock-only test suite, including budget-guard integration tests.
+2. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
+3. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
+4. Decide and implement equal post-checkpoint token allowances for C versus D, including all three D agents and the aggregator.
+5. Freeze benchmark sampling, evaluation, and statistical analysis before any pilot or confirmatory execution.
+6. Run one explicitly budget-capped synthetic smoke test only after all mock tests and controls pass.
 
 The current OpenAI adapter is a scaffold. No API smoke test, benchmark run, or empirical result has been performed by this repository change.
