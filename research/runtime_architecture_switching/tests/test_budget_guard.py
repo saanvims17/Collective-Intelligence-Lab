@@ -224,3 +224,115 @@ def test_budget_policy_loads_versioned_model_rates_from_config():
     assert policy.contingency_inr == 300
     assert policy.pricing["gpt-6-luna"].input_usd_per_million == 0.125
     assert policy.pricing["gpt-6-luna"].output_usd_per_million == 0.50
+
+
+
+def test_condition_token_budget_reserves_and_reconciles_separate_dimensions():
+    from budget.guard import ConditionTokenBudget
+
+    budget = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=1_000,
+        output_token_limit=300,
+    )
+    reservation = budget.reserve(input_tokens=400, output_tokens=100)
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_reserved"] == 400
+    assert snapshot["output_tokens_reserved"] == 100
+
+    budget.record_usage(reservation, input_tokens=250, output_tokens=80)
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_used"] == 250
+    assert snapshot["output_tokens_used"] == 80
+    assert snapshot["input_tokens_remaining"] == 750
+    assert snapshot["output_tokens_remaining"] == 220
+    assert snapshot["pending_calls"] == 0
+
+
+def test_condition_token_budget_blocks_when_either_dimension_is_exhausted():
+    from budget.guard import ConditionTokenBudget
+
+    budget = ConditionTokenBudget(
+        condition="C",
+        input_token_limit=1_000,
+        output_token_limit=100,
+    )
+    budget.reserve(input_tokens=100, output_tokens=80)
+    with pytest.raises(BudgetExceededError, match="allowance exhausted"):
+        budget.reserve(input_tokens=1, output_tokens=21)
+
+
+def test_condition_token_budget_is_thread_safe_for_parallel_d_agents():
+    from budget.guard import ConditionTokenBudget
+
+    budget = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=900,
+        output_token_limit=300,
+    )
+
+    def reserve():
+        try:
+            return budget.reserve(input_tokens=300, output_tokens=100)
+        except BudgetExceededError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        reservations = list(pool.map(lambda _: reserve(), range(8)))
+
+    accepted = [item for item in reservations if item is not None]
+    assert len(accepted) == 3
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_reserved"] == 900
+    assert snapshot["output_tokens_reserved"] == 300
+
+
+def test_condition_token_budget_records_overrun_and_halts():
+    from budget.guard import ConditionTokenBudget
+
+    budget = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=1_000,
+        output_token_limit=100,
+    )
+    reservation = budget.reserve(input_tokens=500, output_tokens=50)
+    with pytest.raises(BudgetOverrunError, match="exceeded"):
+        budget.record_usage(reservation, input_tokens=501, output_tokens=50)
+
+    assert budget.snapshot()["input_tokens_used"] == 501
+    assert budget.snapshot()["halted"] is True
+    with pytest.raises(BudgetExceededError, match="halted"):
+        budget.reserve(input_tokens=1, output_tokens=1)
+
+
+def test_condition_token_budget_retains_ambiguous_reservation():
+    from budget.guard import ConditionTokenBudget
+
+    budget = ConditionTokenBudget(
+        condition="C",
+        input_token_limit=1_000,
+        output_token_limit=100,
+    )
+    reservation = budget.reserve(input_tokens=500, output_tokens=50)
+    budget.retain_reservation(reservation)
+
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_reserved"] == 500
+    assert snapshot["output_tokens_reserved"] == 50
+    assert snapshot["halted"] is True
+
+
+def test_condition_token_budget_can_release_before_request_is_sent():
+    from budget.guard import ConditionTokenBudget
+
+    budget = ConditionTokenBudget(
+        condition="C",
+        input_token_limit=1_000,
+        output_token_limit=100,
+    )
+    reservation = budget.reserve(input_tokens=500, output_tokens=50)
+    budget.release(reservation)
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_reserved"] == 0
+    assert snapshot["output_tokens_reserved"] == 0
+    assert snapshot["halted"] is False
