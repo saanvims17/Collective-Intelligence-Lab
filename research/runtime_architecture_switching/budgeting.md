@@ -12,9 +12,10 @@
 | Budget conversion | ₹100 per USD |
 | Configured model | `gpt-6-luna` |
 | Standard uncached input price | $0.10 / 1M tokens |
+| Conservative input rate configured | $0.125 / 1M tokens (cache-write rate) |
 | Standard output price | $0.50 / 1M tokens |
 
-The USD/INR conversion is intentionally rounded up for planning. Refresh it before a real run. Pricing and conversion metadata are stored in `configs/budget.json`.
+The USD/INR conversion is intentionally rounded up for planning. Refresh it before a real run. The guard uses the published cache-write input rate ($0.125) rather than the lower uncached input rate ($0.10), avoiding an underestimate if cache writes are billed. Pricing and conversion metadata are stored in `configs/budget.json`.
 
 Pricing source: https://developers.openai.com/api/docs/models/gpt-6-luna
 
@@ -27,7 +28,7 @@ Pricing source: https://developers.openai.com/api/docs/models/gpt-6-luna
 5. An unknown model, missing usage record, changed served model, or ambiguous transport failure fails closed. Ambiguous requests retain their reservation instead of assuming they were free.
 6. A single `BudgetGuard` instance must be shared by initial C1, the original A executor, the B/C/D executors, and the D aggregator. The runner labels fresh executors with their condition names for accounting.
 
-The default per-request input allowance is 20,000 tokens and the default output allowance remains the adapter's configured `max_output_tokens` (currently 350 unless overridden).
+The default per-request input allowance is 20,000 tokens and the default output allowance remains the adapter's configured `max_output_tokens` (currently 350 unless overridden). At these limits, one GPT-6 Luna request reserves up to approximately ₹0.2675 using the configured rates and FX.
 
 ## Usage pattern
 
