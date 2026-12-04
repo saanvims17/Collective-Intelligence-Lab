@@ -651,3 +651,64 @@ def test_run_and_persist_validates_fresh_branch_guards_before_condition_a(tmp_pa
 
     assert calls == []
     assert ledger.get_run("RUN_BRANCH_GUARD_MISMATCH")["status"] == "failed"
+
+
+def test_runner_assigns_equal_condition_budgets_to_c_and_all_d_components(tmp_path):
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+    from persistence.experiment_ledger import ExperimentLedger
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=100,
+            contingency_inr=10,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.125, 0.50)},
+        )
+    )
+
+    class BudgetAwareExecutor(RecordingExecutor):
+        def __init__(self, label, calls):
+            super().__init__(label, calls)
+            self.model = "gpt-6-luna"
+            self.max_input_tokens_per_call = 2_000
+            self.max_output_tokens = 100
+            self.budget_guard = guard
+            self.condition_budget = None
+
+    class BudgetAwareAggregator:
+        model = "gpt-6-luna"
+        max_input_tokens_per_call = 2_000
+        max_output_tokens = 100
+        budget_guard = guard
+        condition_budget = None
+
+        def __call__(self, checkpoint, states):
+            return AggregationResult(states[0], 0, 0)
+
+    calls = []
+    initial = BudgetAwareExecutor("initial", calls)
+    runner = FourConditionRunner(
+        executor_factory=lambda: BudgetAwareExecutor("fresh", calls),
+        aggregator=BudgetAwareAggregator(),
+        post_checkpoint_steps=2,
+    )
+    ledger = ExperimentLedger(tmp_path / "matched_budget.sqlite3")
+
+    runner.run_and_persist(
+        checkpoint=checkpoint,
+        original_executor=initial,
+        ledger=ledger,
+        run_id="RUN_MATCHED_TOKEN_BUDGET",
+    )
+
+    c_budget = runner._condition_budgets["C"]
+    d_budget = runner._condition_budgets["D"]
+    assert c_budget.input_token_limit == d_budget.input_token_limit == 14_000
+    assert c_budget.output_token_limit == d_budget.output_token_limit == 700
+    saved = ledger.get_run("RUN_MATCHED_TOKEN_BUDGET")
+    saved_budgets = saved["config"]["condition_token_budgets"]
+    assert saved_budgets["C"]["input_token_limit"] == 14_000
+    assert saved_budgets["D"]["input_token_limit"] == 14_000
+    assert saved_budgets["C"]["output_token_limit"] == 700
+    assert saved_budgets["D"]["output_token_limit"] == 700
