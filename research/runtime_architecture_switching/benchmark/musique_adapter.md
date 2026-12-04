@@ -24,7 +24,8 @@ The separate `MuSiQueEvaluationRecord` stores:
 - gold answer;
 - answer aliases;
 - answerability label;
-- supporting paragraph IDs, represented with the same `P{idx}` namespace.
+- supporting paragraph IDs, represented with the same `P{idx}` namespace for internal matching;
+- original supporting paragraph indices, preserved in their source string/integer type for the official evaluator.
 
 This object must be retained by the evaluation pipeline and must never be passed to C1, A, B, C, D1-D3, or the D aggregator.
 
