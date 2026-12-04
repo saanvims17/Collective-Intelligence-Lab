@@ -141,7 +141,9 @@ class FourConditionRunner:
         self.executor_factory = executor_factory
         self.aggregator = aggregator
         self.post_checkpoint_steps = post_checkpoint_steps
-
+        # The guard is attached by run_and_persist; direct run() calls are
+        # intentionally supported for mock executors without budget controls.
+        self._required_budget_guard: Any | None = None
 
     def run_and_persist(
         self,
@@ -190,10 +192,9 @@ class FourConditionRunner:
                     self._required_budget_guard.snapshot()
                 )
         except Exception as exc:
-            if self._required_budget_guard is not None:
-                run_config["budget_snapshot_on_failure"] = (
-                    self._required_budget_guard.snapshot()
-                )
+            snapshot = getattr(self._required_budget_guard, "snapshot", None)
+            if callable(snapshot):
+                run_config["budget_snapshot_on_failure"] = snapshot()
             finished_at = datetime.now(timezone.utc).isoformat()
             try:
                 ledger.save_failure(
