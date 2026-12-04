@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 from agent.c1 import C1Agent
 from agent.openai_executor import OpenAIC1StepExecutor
+from budget import BudgetGuard, load_budget_policy
 from checkpoint.schema import Evidence, TaskData
 
 
@@ -36,11 +37,15 @@ def main() -> None:
     )
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    agent = C1Agent(checkpoint_directory="data/checkpoints")
+    policy = load_budget_policy("configs/budget.json")
+    budget_guard = BudgetGuard(policy)
     executor = OpenAIC1StepExecutor(
         model=model,
         max_output_tokens=180,
+        budget_guard=budget_guard,
+        budget_stage="initial_c1",
     )
+    agent = C1Agent(checkpoint_directory="data/checkpoints")
 
     checkpoint, path = agent.run_to_checkpoint(
         checkpoint_id=f"api_smoke_{run_id}",
@@ -61,6 +66,7 @@ def main() -> None:
     print(f"Supporting evidence: {checkpoint.execution_state.supporting_evidence}")
     print(f"Input tokens: {checkpoint.metadata.input_tokens}")
     print(f"Output tokens: {checkpoint.metadata.output_tokens}")
+    print(f"Budget snapshot: {budget_guard.snapshot()}")
 
 
 if __name__ == "__main__":
