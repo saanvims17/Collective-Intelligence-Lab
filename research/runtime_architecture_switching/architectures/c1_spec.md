@@ -113,3 +113,21 @@ The provider adapter is implemented in `src/agent/openai_executor.py`, using the
 - Tests use a mocked client and do not contact the API.
 
 This is an integration scaffold, not a frozen experimental configuration. The model ID/version, reasoning settings if any, prompts, per-step output cap, number of steps, and total input/output budget must be selected and recorded before pilot or confirmatory runs. Structured Outputs enforces schema adherence for supported models, but refusals, incomplete responses, and semantic errors still require handling and evaluation.
+
+
+## OpenAI adapter and stateful continuation
+
+The provider adapter is implemented in `src/agent/openai_executor.py`, using the OpenAI Responses API and Pydantic Structured Outputs.
+
+- `OPENAI_MODEL` or the constructor's `model` argument selects the API model ID. No model ID is hardcoded.
+- The first request supplies the task and stable developer instructions.
+- The adapter retains the returned response ID in memory and passes it as `previous_response_id` on subsequent steps. Reusing the same executor instance therefore continues the same API-side C1 response chain.
+- A newly constructed executor has no previous response ID. It starts a fresh execution and can receive only the task/checkpoint state supplied to it.
+- The response-chain ID is deliberately excluded from the checkpoint. This preserves the distinction between A's continued execution context and C/D's checkpoint-only handoff.
+- The response is constrained to `C1StepOutput`, then mapped into the shared `ExecutionState`.
+- Input and output token counts are read from each API response and accumulated by the C1 runner. Chained requests bill prior input tokens again, so summing per-response usage captures the repeated input billing.
+- SDK automatic retries are disabled (`max_retries=0`). The per-response output cap is configurable and must be at least 16 tokens.
+- Responses are stored to support `previous_response_id` continuation. Confirm API data-retention requirements before using non-public benchmark data.
+- Tests use a mocked client and do not contact the API.
+
+This is an integration scaffold, not a frozen experimental configuration. The model ID/version, prompt version, per-response output cap, number of steps, total token/cost budget, and response-storage policy must be selected and recorded before pilot or confirmatory runs. Structured Outputs enforces schema adherence for supported models, but refusals, incomplete responses, and semantic errors still require handling and evaluation.
