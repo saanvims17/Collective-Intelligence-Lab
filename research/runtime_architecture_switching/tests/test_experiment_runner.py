@@ -445,6 +445,7 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
     from types import SimpleNamespace
 
     from agent.openai_executor import OpenAIC1StepExecutor
+    from agent.output_schema import C1StepOutput
     from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
     from persistence.experiment_ledger import ExperimentLedger
 
