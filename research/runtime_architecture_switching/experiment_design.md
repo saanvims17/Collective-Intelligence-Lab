@@ -51,6 +51,7 @@ Primary regime:
 - C receives one continuing executor and a serial allowance of **3s + 1 calls**, where s is the fixed number of steps allocated to each D agent.
 - D receives three independent agents with s calls each, followed by one aggregator call: **3s + 1 calls in total**.
 - C and D have identical aggregate input-token and output-token ceilings, and the same model and per-call input/output caps.
+- The initial C1 call that creates the checkpoint is pre-treatment: it is excluded from both post-checkpoint pools but remains in the global API spend ledger. A/B diagnostic calls are also outside the matched C/D pools but remain in the global spend ledger.
 - The D input/output pool is shared atomically by D1, D2, D3, and the aggregator. C has a separate pool with the same ceilings.
 - Count the checkpoint separately each time it is supplied to a D agent. Count aggregator input, including all agent responses.
 - Reserve estimated input and maximum output before each request; reconcile against provider-reported usage. Any overrun halts the affected condition.
