@@ -1,0 +1,213 @@
+"""Mock-only tests for the centralized condition-D aggregator."""
+
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from agent.aggregation_schema import AggregationOutput  # noqa: E402
+from agent.openai_aggregator import (  # noqa: E402
+    AGGREGATOR_INSTRUCTIONS,
+    OpenAICentralAggregator,
+)
+from checkpoint.schema import (  # noqa: E402
+    Checkpoint,
+    CheckpointMetadata,
+    CheckpointStatus,
+    Evidence,
+    ExecutionState,
+    TaskData,
+)
+
+
+class FakeResponses:
+    def __init__(self, response):
+        self.response = response
+        self.calls = []
+
+    def parse(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.response
+
+
+class FakeClient:
+    def __init__(self, response):
+        self.responses = FakeResponses(response)
+
+
+def make_inputs():
+    task = TaskData(
+        question="Which city hosted the event?",
+        evidence=(
+            Evidence(source_id="S1", content="The venue was Mysuru."),
+            Evidence(source_id="S2", content="The event report names Mysuru."),
+        ),
+        success_criteria=("Name the city supported by the evidence.",),
+    )
+    checkpoint = Checkpoint(
+        checkpoint_id="CK_AGG_001",
+        task_id="TASK_AGG_001",
+        task=task,
+        execution_state=ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            provisional_answer="Bengaluru",
+            uncertainties=("The checkpoint answer may be incorrect.",),
+        ),
+        metadata=CheckpointMetadata(
+            model_id="mock",
+            input_tokens=10,
+            output_tokens=5,
+        ),
+    )
+    agents = (
+        ExecutionState(
+            status=CheckpointStatus.COMPLETE,
+            provisional_answer="Bengaluru",
+            supporting_evidence=("S1",),
+        ),
+        ExecutionState(
+            status=CheckpointStatus.COMPLETE,
+            provisional_answer="Mysuru",
+            supporting_evidence=("S1", "S2"),
+        ),
+        ExecutionState(
+            status=CheckpointStatus.COMPLETE,
+            provisional_answer="Bengaluru",
+            supporting_evidence=("S2",),
+        ),
+    )
+    return checkpoint, agents
+
+
+def make_response(parsed, input_tokens=300, output_tokens=60):
+    return SimpleNamespace(
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+        ),
+    )
+
+
+def test_aggregator_sends_checkpoint_and_all_three_agents():
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared each claim with both original sources.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1", "S2"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    client = FakeClient(make_response(parsed))
+    aggregator = OpenAICentralAggregator(model="mock-api-model", client=client)
+
+    result = aggregator(checkpoint, agents)
+
+    call = client.responses.calls[0]
+    payload = json.loads(call["input"][1]["content"])
+    assert payload["checkpoint"]["checkpoint_id"] == "CK_AGG_001"
+    assert [item["agent_id"] for item in payload["agents"]] == ["D1", "D2", "D3"]
+    assert payload["agents"][1]["final_observable_state"]["provisional_answer"] == "Mysuru"
+    assert "Do not use majority voting" in call["input"][0]["content"]
+    assert "minority answer may be correct" in AGGREGATOR_INSTRUCTIONS
+    assert call["text_format"] is AggregationOutput
+    assert call["model"] == "mock-api-model"
+    assert call["store"] is False
+    assert result.state.provisional_answer == "Mysuru"
+    assert result.input_tokens == 300
+    assert result.output_tokens == 60
+
+
+def test_aggregator_preserves_unresolved_conflict_as_uncertainty():
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.UNCERTAIN,
+        completed_step="Compared the claims but found insufficient evidence to resolve them.",
+        provisional_answer="",
+        supporting_evidence=[],
+        uncertainties=["The supplied evidence does not establish the host city."],
+        remaining_tasks=["Obtain an authoritative source."],
+        assumptions=[],
+    )
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model", client=FakeClient(make_response(parsed))
+    )
+
+    result = aggregator(checkpoint, agents)
+
+    assert result.state.status == CheckpointStatus.UNCERTAIN
+    assert result.state.provisional_answer is None
+    assert result.state.uncertainties
+
+
+def test_aggregator_rejects_unknown_evidence_ids():
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Synthesized agent outputs.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S999"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model", client=FakeClient(make_response(parsed))
+    )
+
+    with pytest.raises(ValueError, match="unknown evidence IDs"):
+        aggregator(checkpoint, agents)
+
+
+def test_aggregator_requires_exactly_three_agents():
+    checkpoint, agents = make_inputs()
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model", client=FakeClient(make_response(None))
+    )
+
+    with pytest.raises(ValueError, match="exactly three"):
+        aggregator(checkpoint, agents[:2])
+
+
+def test_aggregator_rejects_missing_structured_output():
+    checkpoint, agents = make_inputs()
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model", client=FakeClient(make_response(None))
+    )
+
+    with pytest.raises(RuntimeError, match="no parsed aggregation output"):
+        aggregator(checkpoint, agents)
+
+
+def test_aggregator_requires_configurable_model(monkeypatch):
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+
+    with pytest.raises(ValueError, match="OPENAI_MODEL"):
+        OpenAICentralAggregator(client=FakeClient(None))
+
+
+def test_aggregator_rejects_complete_result_without_answer():
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Tried to synthesize.",
+        provisional_answer="",
+        supporting_evidence=[],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model", client=FakeClient(make_response(parsed))
+    )
+
+    with pytest.raises(ValueError, match="must include"):
+        aggregator(checkpoint, agents)
