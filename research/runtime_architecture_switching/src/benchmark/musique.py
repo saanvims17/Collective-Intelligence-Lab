@@ -20,6 +20,7 @@ class MuSiQueEvaluationRecord:
     answer_aliases: tuple[str, ...]
     answerable: bool
     supporting_paragraph_ids: tuple[str, ...]
+    supporting_paragraph_indices: tuple[int | str, ...]
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,9 @@ def parse_musique_record(record: dict, *, line_number: int | None = None) -> MuS
 
     task_id = _required_string(record, "id", context=context)
     question = _required_string(record, "question", context=context)
-    gold_answer = _required_string(record, "answer", context=context)
+    gold_answer = record.get("answer")
+    if not isinstance(gold_answer, str):
+        raise ValueError(f"{context}: 'answer' must be a string.")
 
     aliases = record.get("answer_aliases")
     if not isinstance(aliases, list) or any(
@@ -69,6 +72,8 @@ def parse_musique_record(record: dict, *, line_number: int | None = None) -> MuS
     answerable = record.get("answerable")
     if not isinstance(answerable, bool):
         raise ValueError(f"{context}: 'answerable' must be a boolean.")
+    if answerable and not gold_answer.strip():
+        raise ValueError(f"{context}: answerable record has an empty gold answer.")
 
     paragraphs = record.get("paragraphs")
     if not isinstance(paragraphs, list) or not paragraphs:
@@ -80,6 +85,7 @@ def parse_musique_record(record: dict, *, line_number: int | None = None) -> MuS
 
     evidence_items = []
     supporting_ids = []
+    supporting_indices = []
     seen_ids = set()
 
     for position, paragraph in enumerate(paragraphs):
@@ -112,6 +118,7 @@ def parse_musique_record(record: dict, *, line_number: int | None = None) -> MuS
         )
         if is_supporting:
             supporting_ids.append(source_id)
+            supporting_indices.append(paragraph["idx"])
 
     if answerable and not supporting_ids:
         raise ValueError(
@@ -133,6 +140,7 @@ def parse_musique_record(record: dict, *, line_number: int | None = None) -> MuS
         answer_aliases=tuple(aliases),
         answerable=answerable,
         supporting_paragraph_ids=tuple(supporting_ids),
+        supporting_paragraph_indices=tuple(supporting_indices),
     )
     return MuSiQueExample(
         task_id=task_id,
