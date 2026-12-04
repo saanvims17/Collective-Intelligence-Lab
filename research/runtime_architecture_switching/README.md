@@ -73,20 +73,21 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `src/checkpoint/`: immutable checkpoint schema and persistence utilities.
 - `src/benchmark/musique.py`: offline MuSiQue adapter separating agent-visible task/evidence from evaluator-only gold labels.
 - `src/benchmark/musique_checkpoint.py`: offline bridge from the agent-facing MuSiQue view to fixed-step C1 checkpoint creation.
+- `scripts/inspect_musique_distribution.py`: full-split structural statistics; prints aggregate counts only and never prints task IDs or record contents.
 - `benchmark/musique_adapter.md`: adapter/checkpoint contract and leakage safeguards.
 - `src/budget/`: shared API spend guard, exact Responses input-token preflight, and thread-safe per-condition token pools for matched C/D resource ceilings.
 - `src/persistence/`: SQLite experiment ledger for run, condition, and agent records.
 - `budgeting.md`: spend ceiling, pricing assumptions, setup, and guard limitations.
 - `research/output_schema_stress.md`: offline structured-output stress coverage and limits.
 - `tests/test_output_schema_stress.py`: synthetic schema/round-trip stress tests; bytes are not token estimates.
-- `tests/`: mock-only implementation tests, including MuSiQue adapter and checkpoint-boundary tests.
+- `tests/`: mock-only implementation tests, including MuSiQue adapter, checkpoint-boundary, and aggregate-distribution tests.
 - `data/`: local benchmark data; ignored by Git.
 - `results/`: experiment outputs and analysis artifacts.
 
 ## Immediate next steps
 
 1. Run the complete mock-only test suite, including the MuSiQue adapter-to-checkpoint integration tests.
-2. Inspect a larger sample of actual dev records using structural counts only; do not print question, passage, or gold-label content.
+2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
 3. Define the eligible-task policy and freeze an outcome-independent sampling manifest.
 4. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
 5. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
