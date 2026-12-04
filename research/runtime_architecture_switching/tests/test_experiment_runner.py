@@ -571,3 +571,80 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
     assert stages.count("D3") == 1
     assert stages.count("D_aggregator") == 1
     assert ledger.get_run(run_id)["initial_input_tokens"] == 120
+
+
+
+def test_run_and_persist_rejects_different_original_and_aggregator_guards(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+    original_guard = object()
+    other_guard = object()
+
+    class GuardedExecutor(RecordingExecutor):
+        def __init__(self, label, calls, guard):
+            super().__init__(label, calls)
+            self.budget_guard = guard
+
+    class GuardedAggregator:
+        budget_guard = other_guard
+
+        def __call__(self, checkpoint, states):
+            return AggregationResult(states[0], 0, 0)
+
+    ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
+    runner = FourConditionRunner(
+        executor_factory=lambda: GuardedExecutor("fresh", calls, original_guard),
+        aggregator=GuardedAggregator(),
+    )
+
+    with pytest.raises(ValueError, match="same BudgetGuard"):
+        runner.run_and_persist(
+            checkpoint=checkpoint,
+            original_executor=GuardedExecutor(
+                "original", calls, original_guard
+            ),
+            ledger=ledger,
+            run_id="RUN_MISMATCHED_GUARDS",
+        )
+
+    assert calls == []
+    assert ledger.get_run("RUN_MISMATCHED_GUARDS")["status"] == "failed"
+
+
+def test_run_and_persist_validates_fresh_branch_guards_before_condition_a(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+    shared_guard = object()
+    wrong_guard = object()
+
+    class GuardedExecutor(RecordingExecutor):
+        def __init__(self, label, guard):
+            super().__init__(label, calls)
+            self.budget_guard = guard
+
+    class GuardedAggregator:
+        budget_guard = shared_guard
+
+        def __call__(self, checkpoint, states):
+            return AggregationResult(states[0], 0, 0)
+
+    ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
+    runner = FourConditionRunner(
+        executor_factory=lambda: GuardedExecutor("fresh", wrong_guard),
+        aggregator=GuardedAggregator(),
+    )
+
+    with pytest.raises(ValueError, match="does not share"):
+        runner.run_and_persist(
+            checkpoint=checkpoint,
+            original_executor=GuardedExecutor("original", shared_guard),
+            ledger=ledger,
+            run_id="RUN_BRANCH_GUARD_MISMATCH",
+        )
+
+    assert calls == []
+    assert ledger.get_run("RUN_BRANCH_GUARD_MISMATCH")["status"] == "failed"
