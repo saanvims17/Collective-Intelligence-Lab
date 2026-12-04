@@ -581,6 +581,15 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
     assert saved["initial_input_tokens"] == 120
     assert saved["config"]["budget_snapshot_after"]["completed_calls"] == 11
     assert saved["config"]["budget_snapshot_after"]["pending_reservations"] == 0
+    matched = saved["config"]["condition_token_budgets"]
+    assert matched["C"]["completed_calls"] == 4
+    assert matched["D"]["completed_calls"] == 4
+    assert matched["C"]["input_token_limit"] == matched["D"]["input_token_limit"]
+    assert matched["C"]["output_token_limit"] == matched["D"]["output_token_limit"]
+    assert matched["C"]["input_tokens_used"] == 4 * 120
+    assert matched["D"]["input_tokens_used"] == 3 * 120 + 300
+    assert matched["C"]["output_tokens_used"] == 4 * 45
+    assert matched["D"]["output_tokens_used"] == 3 * 45 + 60
 
 
 
