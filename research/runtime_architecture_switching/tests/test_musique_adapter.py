@@ -97,8 +97,8 @@ def test_support_labels_do_not_change_agent_evidence_content():
     first = parse_musique_record(record)
 
     changed_labels = make_record()
-    for paragraph in changed_labels["paragraphs"]:
-        paragraph["is_supporting"] = not paragraph["is_supporting"]
+    changed_labels["paragraphs"][0]["is_supporting"] = False
+    changed_labels["paragraphs"][1]["is_supporting"] = True
     second = parse_musique_record(changed_labels)
 
     assert first.agent_task == second.agent_task
