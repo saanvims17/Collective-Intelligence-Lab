@@ -368,6 +368,10 @@ def test_runner_automatically_persists_completed_experiment_and_initial_usage(tm
     assert saved["prompt_version"] is None
     assert saved["config"]["temperature"] == 0
     assert saved["usage_complete"] is True
+    runtime = saved["config"]["runtime_ms"]
+    assert set(runtime) == {"A", "B", "C", "D", "D1", "D2", "D3", "D_aggregator"}
+    assert all(isinstance(value, (int, float)) and value >= 0 for value in runtime.values())
+    assert runtime["D"] >= runtime["D_aggregator"]
     assert saved["total_input_tokens"] == 10 + 11 + 11 + (4 * 11) + (3 * 11 + 13)
     assert saved["total_output_tokens"] == 5 + 7 + 7 + (4 * 7) + (3 * 7 + 5)
     assert len(saved["conditions"]) == 4
