@@ -1,48 +1,64 @@
-# Offline Validation of the Input Allowance Estimator
+# Input-Token Measurement: Offline Checks and API Preflight
 
-## Purpose
+## Offline byte-accounting checks
 
-Validate the implementation of `conservative_input_token_estimate` without making API calls or spending budget. The current implementation serializes the request payload and optional structured-output schema as compact UTF-8 JSON, then adds a fixed 512-byte allowance.
+The function `conservative_input_token_estimate` remains available for offline
+implementation tests. It serializes payloads and optional schemas as compact
+UTF-8 JSON and adds a fixed 512-byte allowance.
 
-## What this offline validation can establish
+The tests in `tests/test_token_estimator_validation.py` verify deterministic
+byte accounting, schema inclusion, multilingual UTF-8 handling, and scaling
+with payload size. They do **not** establish tokenizer accuracy or a safe upper
+bound on provider tokens. This helper is not used by live C1 or D budget
+enforcement after the exact-count integration.
 
-The tests in `tests/test_token_estimator_validation.py` cover representative request shapes:
+## Live-path input-token preflight implementation
 
-- A task plus evidence and a captured checkpoint.
-- Three independent agent outputs in an aggregator request.
-- A structured-output JSON schema.
-- Multilingual text and emoji, which exercise UTF-8 byte counting.
-- Larger evidence payloads and deterministic serialization.
-- Configurable fixed overhead and invalid negative overhead.
+The C1 executor and D aggregator now call
+`client.responses.input_tokens.count(...)` before each budget-controlled
+generation request. The preflight request carries:
 
-These are implementation and accounting checks. They establish that the code counts the documented serialized bytes consistently and includes the schema bytes when supplied.
+- the same model ID;
+- the same input messages;
+- the Pydantic JSON schema used for structured output, supplied as a strict
+  JSON-schema text format;
+- `previous_response_id` for a chained C1 request, so the server-side prior
+  response context is included in the count.
 
-## What it cannot establish
+The API-reported `input_tokens` value is used for the per-call input-cap check
+and condition-level input-token reservation. Missing counter support or an
+invalid count fails closed. Generation-response usage is still authoritative
+when reconciling actual usage and spend.
 
-**A byte count is not a tokenizer measurement.** These offline tests do not establish that the returned number equals, or is always greater than, the target model's input-token count. They also cannot measure provider-added message framing, tool or modality overhead, hidden serialization, or the exact treatment of structured-output schemas.
+The official API reference documents `POST /v1/responses/input_tokens` as
+returning the input-token count for the supplied request. See the OpenAI
+[Python API reference](https://developers.openai.com/api/reference/python/resources/responses/subresources/input_tokens/methods/count)
+and [HTTP API reference](https://developers.openai.com/api/reference/resources/responses/subresources/input_tokens/methods/count).
 
-Do not describe the current result as a verified token count or a proven conservative upper bound on provider tokens. It is a byte-based request-size allowance used for preflight reservation. The existing code and variable names are retained for compatibility, but this limitation must accompany any interpretation of the value.
+## Important distinction
 
-## Future calibration against provider usage
+The preflight count is an additional API network request, not a model
+generation call. It adds request overhead and should be included in end-to-end
+latency accounting if latency is reported. Do not assume it is free without
+checking applicable billing terms. The matched C/D generation-call allocation
+is unchanged, but preflight requests occur once per generation request.
 
-Only after the user explicitly authorizes a technical pilot:
+The global spend guard still reserves the configured maximum input/output
+allowance before generation and reconciles the generation response's actual
+usage. The input-token-count result does not replace provider-reported
+generation usage.
 
-1. Freeze a small calibration corpus containing the same request classes used in the offline tests: task/evidence, checkpoint, agent output, and aggregator request with schema.
-2. For each request, record the local byte allowance immediately before sending.
-3. Record the provider-reported input-token usage from the completed response. Do not infer usage from response text or output-token counts.
-4. Preserve the exact serialized request, schema version, model identifier, served model, and provider usage metadata needed to reproduce the comparison. Avoid storing secrets.
-5. Calculate, by request class, the ratio `provider_input_tokens / local_byte_allowance`, the signed difference, and the frequency/magnitude of underestimation. Report the sample size and range; do not present a small pilot as a universal guarantee.
-6. If the allowance underestimates provider usage, introduce a documented safety factor or model/request-class calibration rule, then rerun offline tests. Keep provider usage reconciliation and fail-closed overrun handling regardless.
-7. Recheck after model, prompt, schema, serialization, or provider API changes.
+## Validation status
 
-Provider-reported usage is the ground truth for completed calls. Calibration itself requires API calls and is not part of this offline test step.
+- Offline byte-accounting tests: previously passed 6/6 in the user's local run.
+- Exact-count adapter integration: added with mocked count responses; not yet
+  run by the user.
+- Live API validation: not performed and not authorized by this change.
 
-## Run locally
-
-From the project directory:
+## Run tests locally
 
 ```bash
-PYTHONPATH=src python -m pytest tests/test_token_estimator_validation.py -v
+PYTHONPATH=src python -m pytest tests/test_token_estimator_validation.py tests/test_openai_executor.py tests/test_openai_aggregator.py -v
 ```
 
-This test file makes no network requests and does not instantiate an API client.
+These tests use mock clients and do not make network requests.
