@@ -13,6 +13,11 @@ CREATE TABLE IF NOT EXISTS experiment_runs (
     task_id TEXT NOT NULL,
     checkpoint_id TEXT NOT NULL,
     checkpoint_sha256 TEXT NOT NULL,
+    initial_input_tokens INTEGER NOT NULL DEFAULT 0 CHECK (initial_input_tokens >= 0),
+    initial_output_tokens INTEGER NOT NULL DEFAULT 0 CHECK (initial_output_tokens >= 0),
+    model_id TEXT NOT NULL,
+    model_version TEXT,
+    prompt_version TEXT,
     started_at TEXT NOT NULL,
     finished_at TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('completed', 'failed')),
@@ -77,9 +82,29 @@ def database_connection(database_path: str | Path) -> Iterator[sqlite3.Connectio
 
 
 def initialize_database(database_path: str | Path) -> None:
-    """Create the ledger tables and indexes if they do not already exist."""
+    """Create ledger tables and migrate older run tables without data loss."""
     with database_connection(database_path) as connection:
         connection.executescript(SCHEMA_SQL)
+        existing_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(experiment_runs)")
+        }
+        migrations = {
+            "initial_input_tokens": (
+                "INTEGER NOT NULL DEFAULT 0 CHECK (initial_input_tokens >= 0)"
+            ),
+            "initial_output_tokens": (
+                "INTEGER NOT NULL DEFAULT 0 CHECK (initial_output_tokens >= 0)"
+            ),
+            "model_id": "TEXT NOT NULL DEFAULT 'unknown'",
+            "model_version": "TEXT",
+            "prompt_version": "TEXT",
+        }
+        for column, definition in migrations.items():
+            if column not in existing_columns:
+                connection.execute(
+                    f"ALTER TABLE experiment_runs ADD COLUMN {column} {definition}"
+                )
 
 
 def canonical_json(value: object) -> str:
