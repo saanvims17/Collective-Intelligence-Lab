@@ -114,7 +114,11 @@ def test_rejects_unanswerable_records_for_musique_ans_sampler(tmp_path):
 
 def test_rejects_malformed_json_without_echoing_record_contents(tmp_path):
     dataset = tmp_path / "malformed.jsonl"
-    dataset.write_text('{"id":"PRIVATE_ID"}\n{PRIVATE_SECRET}\n', encoding="utf-8")
+    valid_record = _record("valid_task", 2)
+    dataset.write_text(
+        json.dumps(valid_record) + "\\n{PRIVATE_SECRET}\\n",
+        encoding="utf-8",
+    )
 
     with pytest.raises(ValueError, match="Malformed JSON at source line 2") as exc:
         build_manifest(dataset, sample_size=1, seed=1)
