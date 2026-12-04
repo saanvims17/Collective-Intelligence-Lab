@@ -344,7 +344,7 @@ def test_executor_blocks_large_evidence_payload_at_input_token_boundary():
         max_output_tokens=350,
     )
 
-    with pytest.raises(BudgetExceededError, match="20,001"):
+    with pytest.raises(BudgetExceededError, match="20001"):
         executor(large_task, previous, 1)
 
     counted_input = client.responses.input_tokens.calls
