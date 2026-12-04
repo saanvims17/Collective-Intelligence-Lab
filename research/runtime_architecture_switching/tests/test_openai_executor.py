@@ -231,6 +231,7 @@ def test_executor_reconciles_provider_usage_with_shared_budget_guard():
     assert snapshot["completed_calls"] == 1
     assert snapshot["pending_reservations"] == 0
     assert snapshot["actual_spend_inr"] > 0
+    assert guard.receipts[0].served_model == "gpt-6-luna"
 
 
 def test_executor_blocks_oversized_prompt_before_network_call():
