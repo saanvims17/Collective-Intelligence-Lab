@@ -694,9 +694,16 @@ def test_runner_assigns_equal_condition_budgets_to_c_and_all_d_components(tmp_pa
             return AggregationResult(states[0], 0, 0)
 
     calls = []
+    created = []
+
+    def factory():
+        executor = BudgetAwareExecutor("fresh", calls)
+        created.append(executor)
+        return executor
+
     initial = BudgetAwareExecutor("initial", calls)
     runner = FourConditionRunner(
-        executor_factory=lambda: BudgetAwareExecutor("fresh", calls),
+        executor_factory=factory,
         aggregator=BudgetAwareAggregator(),
         post_checkpoint_steps=2,
     )
