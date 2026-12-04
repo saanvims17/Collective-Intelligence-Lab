@@ -181,3 +181,120 @@ def test_completed_response_must_include_response_id():
 
     with pytest.raises(RuntimeError, match="did not include an ID"):
         executor(task, previous, 1)
+
+
+
+def test_executor_reconciles_provider_usage_with_shared_budget_guard():
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared the supplied evidence.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        id="resp_budget_001",
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=120, output_tokens=45),
+        model="gpt-6-luna",
+    )
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=10,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={
+                "gpt-6-luna": ModelPricing(0.10, 0.50),
+            },
+        )
+    )
+    executor = OpenAIC1StepExecutor(
+        model="gpt-6-luna",
+        max_output_tokens=200,
+        client=FakeClient(response),
+        budget_guard=guard,
+        budget_stage="initial_c1",
+        max_input_tokens_per_call=20_000,
+    )
+
+    result = executor(task, previous, 1)
+    snapshot = guard.snapshot()
+
+    assert result.input_tokens == 120
+    assert result.output_tokens == 45
+    assert snapshot["completed_calls"] == 1
+    assert snapshot["pending_reservations"] == 0
+    assert snapshot["actual_spend_inr"] > 0
+
+
+def test_executor_blocks_oversized_prompt_before_network_call():
+    from budget.guard import BudgetExceededError, BudgetGuard, BudgetPolicy, ModelPricing
+
+    task, previous = make_task_and_state()
+    client = FakeClient(SimpleNamespace())
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=10,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.10, 0.50)},
+        )
+    )
+    executor = OpenAIC1StepExecutor(
+        model="gpt-6-luna",
+        client=client,
+        budget_guard=guard,
+        max_input_tokens_per_call=100,
+    )
+
+    with pytest.raises(BudgetExceededError, match="request blocked"):
+        executor(task, previous, 1)
+
+    assert client.responses.calls == []
+    assert guard.snapshot()["pending_reservations"] == 0
+
+
+def test_executor_retains_reservation_when_served_model_has_unknown_price():
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared evidence.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        id="resp_other_model",
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=100, output_tokens=30),
+        model="unpriced-model-v2",
+    )
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=10,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.10, 0.50)},
+        )
+    )
+    executor = OpenAIC1StepExecutor(
+        model="gpt-6-luna",
+        client=FakeClient(response),
+        budget_guard=guard,
+    )
+
+    with pytest.raises(RuntimeError, match="Stop and verify"):
+        executor(task, previous, 1)
+
+    assert guard.snapshot()["pending_reservations"] == 1
