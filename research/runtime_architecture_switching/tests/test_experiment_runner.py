@@ -419,6 +419,7 @@ def test_runner_assigns_budget_stage_labels_to_each_condition(tmp_path):
             )
 
     original = BudgetLabelExecutor()
+    created.clear()
 
     def aggregator(checkpoint, states):
         return AggregationResult(
