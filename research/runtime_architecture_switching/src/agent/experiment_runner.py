@@ -5,6 +5,7 @@ analysis, API budget enforcement, or benchmark sampling; those are separate
 protocol components to freeze before pilot/confirmatory runs.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
@@ -189,25 +190,33 @@ class FourConditionRunner:
         )
         c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps)
 
-        # D: three independent fresh executors; all receive identical inputs.
-        agent_results = []
-        for index in range(1, 4):
+        # D: three independent fresh executors run concurrently. Each branch
+        # receives the same immutable task/checkpoint state and cannot observe
+        # another agent's intermediate output.
+        def run_d_agent(index: int, executor: StepExecutor) -> AgentResult:
             result = _run_steps(
                 task=task,
                 initial_state=checkpoint_state,
-                executor=self.executor_factory(),
+                executor=executor,
                 steps=steps,
                 first_step_number=len(checkpoint_state.completed_steps) + 1,
             )
-            agent_results.append(
-                AgentResult(
-                    agent_id=f"D{index}",
-                    state=result.state,
-                    input_tokens=result.input_tokens,
-                    output_tokens=result.output_tokens,
-                    steps=result.steps,
-                )
+            return AgentResult(
+                agent_id=f"D{index}",
+                state=result.state,
+                input_tokens=result.input_tokens,
+                output_tokens=result.output_tokens,
+                steps=result.steps,
             )
+
+        d_executors = [self.executor_factory() for _ in range(3)]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futures = [
+                pool.submit(run_d_agent, index, executor)
+                for index, executor in enumerate(d_executors, start=1)
+            ]
+            # Preserve D1/D2/D3 identity order in the result, not completion order.
+            agent_results = [future.result() for future in futures]
 
         agent_states = tuple(result.state for result in agent_results)
         aggregation = self.aggregator(checkpoint, agent_states)
