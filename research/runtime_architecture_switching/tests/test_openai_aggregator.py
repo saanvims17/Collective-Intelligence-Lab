@@ -212,3 +212,77 @@ def test_aggregator_rejects_complete_result_without_answer():
 
     with pytest.raises(ValueError, match="must include"):
         aggregator(checkpoint, agents)
+
+
+
+def test_aggregator_reconciles_usage_with_shared_budget_guard():
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared all agent outputs with source evidence.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1", "S2"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=10,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.10, 0.50)},
+        )
+    )
+    aggregator = OpenAICentralAggregator(
+        model="gpt-6-luna",
+        client=FakeClient(make_response(parsed, input_tokens=300, output_tokens=60)),
+        budget_guard=guard,
+        max_input_tokens_per_call=20_000,
+    )
+
+    result = aggregator(checkpoint, agents)
+    snapshot = guard.snapshot()
+
+    assert result.state.provisional_answer == "Mysuru"
+    assert snapshot["completed_calls"] == 1
+    assert snapshot["pending_reservations"] == 0
+    assert snapshot["actual_spend_inr"] > 0
+
+
+def test_aggregator_blocks_request_when_reserved_spend_exceeds_cap():
+    from budget.guard import BudgetExceededError, BudgetGuard, BudgetPolicy, ModelPricing
+
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Synthesis.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    client = FakeClient(make_response(parsed))
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=0.001,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.10, 0.50)},
+        )
+    )
+    aggregator = OpenAICentralAggregator(
+        model="gpt-6-luna",
+        client=client,
+        budget_guard=guard,
+        max_input_tokens_per_call=20_000,
+    )
+
+    with pytest.raises(BudgetExceededError, match="blocked before API call"):
+        aggregator(checkpoint, agents)
+
+    assert client.responses.calls == []
+    assert guard.snapshot()["pending_reservations"] == 0
