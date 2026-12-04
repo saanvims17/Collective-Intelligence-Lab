@@ -1,15 +1,16 @@
 {
   "currency": "INR",
-  "total_budget_inr": 1500.0,
-  "contingency_inr": 300.0,
-  "usd_to_inr": 100.0,
-  "pricing_basis": "OpenAI standard processing; cache-write input rate used conservatively",
+  "total_budget_inr": 1500,
+  "contingency_inr": 300,
+  "usd_to_inr": 100,
+  "pricing_basis": "OpenAI standard processing; application reserves all input tokens at the cache-write input rate ($0.125/1M) as a conservative assumption; standard input rate is $0.10/1M",
   "pricing_checked_on": "2026-12-05",
   "pricing_source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
   "models": {
     "gpt-6-luna": {
       "input_usd_per_million": 0.125,
-      "output_usd_per_million": 0.50
+      "output_usd_per_million": 0.5
     }
-  }
+  },
+  "preflight_billing": "Responses API input-token-count preflight endpoint verified non-billable and does not consume normal inference quota"
 }
