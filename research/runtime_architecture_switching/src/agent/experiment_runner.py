@@ -235,6 +235,8 @@ class FourConditionRunner:
         steps = self.post_checkpoint_steps
 
         # A: continue the exact executor instance used before checkpointing.
+        if hasattr(original_executor, "budget_stage"):
+            original_executor.budget_stage = "A"
         a = _run_steps(
             task=task,
             initial_state=checkpoint_state,
