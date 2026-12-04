@@ -34,13 +34,15 @@ bash download_data.sh
 
 The files are stored in `data/` and include train/dev/test splits for MuSiQue-Ans and MuSiQue-Full, plus single-hop question IDs relevant to leakage checks.
 
-The official evaluation example uses:
+The official evaluator reads JSONL records and aligns predictions to gold records by ordered `id`. Its prediction records must include `predicted_answer`, `predicted_support_idxs`, and `predicted_answerable`. The gold records are read for `answer`, `answer_aliases`, `paragraphs` (including `idx` and `is_supporting`), and `answerable`. For MuSiQue-Ans, report answer F1 and support F1; preserve the official evaluator rather than implementing a substitute.
+
+Official evaluation command:
 
 ```bash
 python evaluate_v1.0.py predictions.jsonl data/musique_ans_v1.0_dev.jsonl
 ```
 
-The README reports answer F1 and support F1 for MuSiQue-Ans. Use the official evaluator and verify its exact expected prediction schema before implementing a custom scorer.
+These field names are confirmed from the official repository's `evaluate_v1.0.py`; the actual data-record schema still needs inspection.
 
 ## Dataset files of interest
 
@@ -51,6 +53,28 @@ The README reports answer F1 and support F1 for MuSiQue-Ans. Use the official ev
 - `dev_test_singlehop_questions_v1.0.json` for the released leakage-related IDs/questions.
 
 Exact names should be confirmed against the downloaded release.
+
+## Local download and structural inspection
+
+Clone the official repository separately from this research repository, then download the release there:
+
+```bash
+mkdir -p ~/Desktop/CIL/datasets
+git clone https://github.com/StonyBrookNLP/musique.git ~/Desktop/CIL/datasets/musique-official
+cd ~/Desktop/CIL/datasets/musique-official
+bash download_data.sh
+```
+
+After downloading, return to the research repository and run the offline inspector:
+
+```bash
+cd ~/Desktop/CIL/research/runtime_architecture_switching
+python scripts/inspect_musique_jsonl.py \\\
+  ~/Desktop/CIL/datasets/musique-official/data/musique_ans_v1.0_dev.jsonl \\\
+  --limit 5
+```
+
+The inspector prints key names, observed types, paragraph counts, and nested object keys. It deliberately omits gold answers, aliases, support labels, and passage text. It does not make API calls or write dataset contents.
 
 ## Immediate inspection checklist
 
@@ -91,4 +115,4 @@ The official repository README states CC BY 4.0. Retain attribution and check th
 
 ## Current status
 
-MuSiQue is a candidate, not yet locked. The user has shared the official repository README text, but the actual JSONL dataset has not yet been inspected in this research track.
+MuSiQue is a candidate, not yet locked. The official download script and evaluator have been inspected. The official evaluator's prediction/gold field names are now documented, but the actual JSONL records have not yet been inspected. The offline structural inspector has been added at `scripts/inspect_musique_jsonl.py`.
