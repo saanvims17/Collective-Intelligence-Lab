@@ -38,6 +38,8 @@ For s configured post-checkpoint steps per D agent, the runner allocates `3 × s
 - D: three agents × s calls, plus one aggregator call.
 - C: one continuing executor × (3 × s + 1) sequential calls.
 
+The initial C1 request that creates the checkpoint is pre-treatment and excluded from the C/D condition pools, but remains charged to the shared experiment-wide `BudgetGuard`. A/B diagnostic calls are also outside the matched C/D pools and remain subject to that global spend ceiling.
+
 The aggregate ceilings are derived from the common per-call limits:
 - input ceiling = `max_input_tokens_per_call × (3 × s + 1)`;
 - output ceiling = `max_output_tokens × (3 × s + 1)`.
