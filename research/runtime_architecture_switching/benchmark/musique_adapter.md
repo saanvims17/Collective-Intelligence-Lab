@@ -109,6 +109,26 @@ Offline tests verify that:
 
 A gold answer can naturally appear in a candidate passage. Therefore, leakage tests use gold-only sentinel values rather than asserting that the gold answer text can never occur in agent-visible evidence.
 
+
+## Full-split structural inspection
+
+Run the aggregate-only inspector from the project root:
+
+```bash
+python scripts/inspect_musique_distribution.py \
+  ~/Desktop/CIL/datasets/musique-official/data/musique_ans_v1.0_dev.jsonl
+```
+
+It streams the complete file and reports:
+
+- physical, blank, malformed-JSON, schema-invalid, and valid-record counts;
+- unique and duplicate task-ID counts (without printing any IDs);
+- answerable and unanswerable record totals, as evaluator-only aggregates;
+- min, median, nearest-rank p90, max, and mean candidate-passage counts;
+- the same aggregate distribution for supporting-passage counts, without exposing record-level labels.
+
+Malformed lines and schema-invalid records are counted and skipped so inspection can continue. This is a descriptive dataset audit, not a sampling manifest and not permission to select records based on model outcomes.
+
 ## Remaining work
 
 - Run the new offline checkpoint-integration tests locally.
