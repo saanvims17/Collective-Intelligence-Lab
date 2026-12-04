@@ -738,3 +738,54 @@ def test_runner_assigns_equal_condition_budgets_to_c_and_all_d_components(tmp_pa
     assert saved_budgets["D"]["input_token_limit"] == 14_000
     assert saved_budgets["C"]["output_token_limit"] == 700
     assert saved_budgets["D"]["output_token_limit"] == 700
+
+
+def test_live_budgeted_run_cannot_bypass_matched_condition_pools(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+    shared_guard = object()
+
+    class GuardedExecutor(RecordingExecutor):
+        def __init__(self, label):
+            super().__init__(label, calls)
+            self.budget_guard = shared_guard
+
+    class GuardedAggregator:
+        budget_guard = shared_guard
+
+        def __call__(self, checkpoint, states):
+            return AggregationResult(states[0], 0, 0)
+
+    runner = FourConditionRunner(
+        executor_factory=lambda: GuardedExecutor("fresh"),
+        aggregator=GuardedAggregator(),
+    )
+
+    with pytest.raises(ValueError, match="must use run_and_persist"):
+        runner.run(
+            checkpoint=checkpoint,
+            original_executor=GuardedExecutor("original"),
+        )
+
+    assert calls == []
+
+
+def test_api_budgeted_branch_cannot_run_without_experiment_shared_guard(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+
+    class GuardedExecutor(RecordingExecutor):
+        budget_guard = object()
+
+    runner = FourConditionRunner(
+        executor_factory=lambda: GuardedExecutor("fresh", calls),
+        aggregator=lambda checkpoint, states: AggregationResult(states[0], 0, 0),
+    )
+
+    with pytest.raises(ValueError, match="one shared BudgetGuard"):
+        runner.run(
+            checkpoint=checkpoint,
+            original_executor=RecordingExecutor("original", calls),
+        )
+
+    assert calls == []
