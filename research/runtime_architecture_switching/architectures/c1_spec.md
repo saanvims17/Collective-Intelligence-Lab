@@ -84,3 +84,17 @@ The first C1 implementation is available in `src/agent/c1.py`.
 - It does not yet implement the sequential LLM execution loop, prompt, stopping policy, checkpoint trigger, or resource accounting. Those remain to be specified and implemented before experimental runs.
 
 The caller must supply a prespecified checkpoint identifier and state. Do not choose checkpoint timing based on whether the provisional answer appears correct.
+
+
+## Fixed-step execution scaffold
+
+The provider-agnostic sequential loop is implemented in `src/agent/c1.py`.
+
+- `StepExecutor` defines the one-step interface. A production adapter will call the selected LLM; tests can inject a deterministic mock.
+- `StepExecution` returns the next observable `ExecutionState` and that step's input/output token counts.
+- `C1Agent.run_to_checkpoint(..., checkpoint_after_steps=N)` calls the same executor serially exactly N times, passing each step the previous observable state.
+- The loop does not stop early when an intermediate state says `COMPLETE`. This keeps checkpoint timing independent of provisional completion or correctness.
+- Token usage is accumulated across the initial C1 steps and stored in checkpoint metadata.
+- The current implementation does not make API calls. The OpenAI adapter, prompt, model pin, decoding settings, retry policy, per-step output limits, and total resource ceiling are still to be added and frozen.
+
+The fixed step count is currently a configurable engineering parameter, not yet a finalized research protocol. It must be selected during pilot design and then held constant for all benchmark tasks in a confirmatory run.
