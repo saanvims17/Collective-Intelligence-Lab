@@ -48,12 +48,15 @@ The aggregator receives the original task, permitted checkpoint, and structured 
 ## Resource controls
 
 Primary regime:
-- Equal aggregate post-checkpoint input and output token allowances for C and D.
-- Count the checkpoint separately for each D agent.
-- Count aggregator input, including all agent responses.
-- Include generated tokens, reasoning tokens when available, model calls, retries, and actual API cost in the ledger.
+- C receives one continuing executor and a serial allowance of **3s + 1 calls**, where s is the fixed number of steps allocated to each D agent.
+- D receives three independent agents with s calls each, followed by one aggregator call: **3s + 1 calls in total**.
+- C and D have identical aggregate input-token and output-token ceilings, and the same model and per-call input/output caps.
+- The D input/output pool is shared atomically by D1, D2, D3, and the aggregator. C has a separate pool with the same ceilings.
+- Count the checkpoint separately each time it is supplied to a D agent. Count aggregator input, including all agent responses.
+- Reserve estimated input and maximum output before each request; reconcile against provider-reported usage. Any overrun halts the affected condition.
+- Include actual input/output/reasoning tokens when available, calls, retries, API cost, and wall-clock latency in the ledger.
 
-Equal token budgets must not be described as equal computational effort. Report actual token usage, monetary cost, and wall-clock latency separately. A cost-matched sensitivity analysis is secondary if budget permits.
+This call-allocation rule gives C the same total number of model-call opportunities as D, but serially rather than in parallel. Equal token ceilings and call opportunities do not imply identical internal computation. Report actual usage and latency; do not claim equal FLOPs or equal computational effort. A cost-matched sensitivity analysis is secondary if budget permits.
 
 ## Candidate metrics
 
