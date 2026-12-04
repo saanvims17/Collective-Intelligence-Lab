@@ -207,6 +207,13 @@ class FourConditionRunner:
         )
         return resolved_run_id, result
 
+    def _create_executor(self, stage: str) -> StepExecutor:
+        """Create an isolated executor and label its budget stage when supported."""
+        executor = self.executor_factory()
+        if hasattr(executor, "budget_stage"):
+            executor.budget_stage = stage
+        return executor
+
     def run_from_file(
         self,
         *,
@@ -241,7 +248,7 @@ class FourConditionRunner:
         b = _run_steps(
             task=task,
             initial_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
-            executor=self.executor_factory(),
+            executor=self._create_executor("B"),
             steps=steps,
             first_step_number=1,
         )
@@ -251,7 +258,7 @@ class FourConditionRunner:
         c = _run_steps(
             task=task,
             initial_state=checkpoint_state,
-            executor=self.executor_factory(),
+            executor=self._create_executor("C"),
             steps=steps,
             first_step_number=len(checkpoint_state.completed_steps) + 1,
         )
@@ -276,7 +283,9 @@ class FourConditionRunner:
                 steps=result.steps,
             )
 
-        d_executors = [self.executor_factory() for _ in range(3)]
+        d_executors = [
+            self._create_executor(f"D{index}") for index in range(1, 4)
+        ]
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = [
                 pool.submit(run_d_agent, index, executor)
