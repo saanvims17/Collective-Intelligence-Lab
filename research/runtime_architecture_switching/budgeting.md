@@ -1,0 +1,78 @@
+# API Budget Guard
+
+**Status:** Implemented as an application-level reservation guard; integration tests use mock clients only. No live API calls are made by the test suite.
+
+## Budget policy
+
+| Item | Limit |
+|---|---:|
+| Total project budget | ₹1,500 |
+| Protected contingency | ₹300 |
+| Experiment spending ceiling | ₹1,200 |
+| Budget conversion | ₹100 per USD |
+| Configured model | `gpt-6-luna` |
+| Standard uncached input price | $0.10 / 1M tokens |
+| Standard output price | $0.50 / 1M tokens |
+
+The USD/INR conversion is intentionally rounded up for planning. Refresh it before a real run. Pricing and conversion metadata are stored in `configs/budget.json`.
+
+Pricing source: https://developers.openai.com/api/docs/models/gpt-6-luna
+
+## How the guard works
+
+1. Each API adapter estimates request input size using UTF-8 payload bytes, structured-output schema bytes, and fixed protocol overhead.
+2. The adapter blocks locally if the estimate exceeds its configured per-call input allowance.
+3. Before sending a request, the adapter reserves the configured maximum input allowance and `max_output_tokens` against the shared experiment ceiling.
+4. The adapter reconciles the reservation using provider-reported input and output usage after the response arrives.
+5. An unknown model, missing usage record, changed served model, or ambiguous transport failure fails closed. Ambiguous requests retain their reservation instead of assuming they were free.
+6. A single `BudgetGuard` instance must be shared by initial C1, the original A executor, the B/C/D executors, and the D aggregator. The runner labels fresh executors with their condition names for accounting.
+
+The default per-request input allowance is 20,000 tokens and the default output allowance remains the adapter's configured `max_output_tokens` (currently 350 unless overridden).
+
+## Usage pattern
+
+Load the same guard once and pass it to every API-backed component:
+
+```python
+from budget import BudgetGuard, load_budget_policy
+from agent import C1Agent, FourConditionRunner
+from agent import OpenAIC1StepExecutor, OpenAICentralAggregator
+from persistence import ExperimentLedger
+
+policy = load_budget_policy("configs/budget.json")
+budget_guard = BudgetGuard(policy)
+
+# Initial C1 must use this same guard.
+initial_executor = OpenAIC1StepExecutor(
+    model="gpt-6-luna",
+    budget_guard=budget_guard,
+    budget_stage="initial_c1",
+)
+
+# After checkpoint capture, create all fresh branch executors with it.
+runner = FourConditionRunner(
+    executor_factory=lambda: OpenAIC1StepExecutor(
+        model="gpt-6-luna",
+        budget_guard=budget_guard,
+    ),
+    aggregator=OpenAICentralAggregator(
+        model="gpt-6-luna",
+        budget_guard=budget_guard,
+    ),
+)
+
+ledger = ExperimentLedger("data/experiments.sqlite3")
+# Pass initial_executor as original_executor to run_and_persist.
+# Inspect budget_guard.snapshot() after each run.
+```
+
+Do not construct a new guard for each branch. That would reset the spend counter and defeat the experiment-wide ceiling.
+
+## Important limitations
+
+- This is a local application-level safeguard, not a provider-enforced billing ceiling.
+- Input size is estimated before the request; the provider's actual token count is only known after the response. If actual usage exceeds its reservation, the guard records the overrun and blocks subsequent calls, but cannot reverse the already completed call.
+- The per-call allowance and output cap must be conservative enough for the full prompt, including response-chain context and structured-output schema.
+- Use the OpenAI project's own usage/spend controls as an additional outer safeguard. Do not treat this local guard as a substitute.
+- The guard currently prices uncached standard input/output tokens. It does not model tool-call fees, cache-write surcharges, regional/Fast processing uplifts, or other modalities. Those features must remain disabled or be added to the pricing policy before use.
+- No benchmark or confirmatory run is authorized by this implementation. Freeze prompts, model, dataset, token controls, and evaluation first.
