@@ -348,3 +348,51 @@ def test_executor_enforces_condition_output_pool_before_second_request():
     assert snapshot["completed_calls"] == 1
     assert snapshot["output_tokens_used"] == 16
     assert snapshot["halted"] is False
+
+
+
+def test_executor_blocks_when_chained_context_grows_beyond_per_call_limit():
+    from budget.guard import BudgetExceededError, ConditionTokenBudget
+
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_step="Reviewed the first evidence passage.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1"],
+        uncertainties=["The second passage remains to be checked."],
+        remaining_tasks=["Compare S2."],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        id="resp_context_growth",
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=100, output_tokens=30),
+    )
+    client = FakeClient(response)
+    pool = ConditionTokenBudget(
+        condition="C",
+        input_token_limit=20_000,
+        output_token_limit=2_000,
+    )
+    executor = OpenAIC1StepExecutor(
+        model="mock-api-model",
+        max_output_tokens=350,
+        client=client,
+        condition_budget=pool,
+        max_input_tokens_per_call=20_000,
+    )
+
+    first = executor(task, previous, 1)
+    first_context_estimate = executor._estimated_context_tokens
+    assert first_context_estimate > 0
+
+    # The next chained request must account for prior context plus the
+    # previous response allowance, not only its incremental user message.
+    executor.max_input_tokens_per_call = first_context_estimate + 350
+    with pytest.raises(BudgetExceededError, match="Estimated .* input tokens"):
+        executor(task, first.state, 2)
+
+    assert len(client.responses.calls) == 1
+    assert executor._estimated_context_tokens > executor.max_input_tokens_per_call
