@@ -245,6 +245,10 @@ class OpenAICentralAggregator:
         if not isinstance(parsed, AggregationOutput):
             parsed = AggregationOutput.model_validate(parsed)
 
+        if not parsed.completed_step.strip():
+            raise ValueError(
+                "An aggregation must include a non-empty completed-step description."
+            )
         invalid_ids = set(parsed.supporting_evidence) - evidence_ids
         if invalid_ids:
             raise ValueError(
