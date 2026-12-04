@@ -117,6 +117,7 @@ def test_runner_executes_all_four_conditions_with_isolated_executors(tmp_path):
     assert result.condition_d.input_tokens == 3 * 2 * 11 + 13
     assert result.condition_d.output_tokens == 3 * 2 * 7 + 5
     assert result.condition_d.steps == 7
+    assert result.condition_c.steps == 7  # same total call allowance as D
     assert [entry[3] for entry in calls[:2]] == [2, 3]  # A continues numbering
     assert [entry[3] for entry in calls[2:4]] == [1, 2]  # B restarts numbering
     d_labels = {"fresh-3", "fresh-4", "fresh-5"}
@@ -129,16 +130,24 @@ def test_runner_executes_all_four_conditions_with_isolated_executors(tmp_path):
 
 def test_c_and_all_d_agents_receive_same_checkpoint_state(tmp_path):
     checkpoint, _ = make_checkpoint(tmp_path)
-    received_states = []
+    first_states = {}
 
     class CaptureExecutor:
+        def __init__(self, label):
+            self.label = label
+            self.calls = 0
+
         def __call__(self, task, previous_state, step_number):
-            received_states.append(previous_state)
+            self.calls += 1
+            if self.calls == 1:
+                first_states[self.label] = previous_state
             return StepExecution(
                 state=previous_state,
                 input_tokens=1,
                 output_tokens=1,
             )
+
+    labels = iter(["B", "C", "D1", "D2", "D3"])
 
     def aggregator(checkpoint, states):
         return AggregationResult(
@@ -148,19 +157,17 @@ def test_c_and_all_d_agents_receive_same_checkpoint_state(tmp_path):
         )
 
     runner = FourConditionRunner(
-        executor_factory=CaptureExecutor,
+        executor_factory=lambda: CaptureExecutor(next(labels)),
         aggregator=aggregator,
     )
     runner.run(
         checkpoint=checkpoint,
-        original_executor=CaptureExecutor(),
+        original_executor=CaptureExecutor("A"),
     )
 
-    # Call order: A, B, C, D1, D2, D3. C and D all begin from the same state.
-    assert received_states[2] == checkpoint.execution_state
-    assert received_states[3] == checkpoint.execution_state
-    assert received_states[4] == checkpoint.execution_state
-    assert received_states[5] == checkpoint.execution_state
+    assert set(first_states) == {"A", "B", "C", "D1", "D2", "D3"}
+    for condition in ("C", "D1", "D2", "D3"):
+        assert first_states[condition] == checkpoint.execution_state
 
 
 def test_runner_loads_and_verifies_checkpoint_before_running(tmp_path):
@@ -361,8 +368,8 @@ def test_runner_automatically_persists_completed_experiment_and_initial_usage(tm
     assert saved["prompt_version"] is None
     assert saved["config"]["temperature"] == 0
     assert saved["usage_complete"] is True
-    assert saved["total_input_tokens"] == 10 + 11 + 11 + 11 + (3 * 11 + 13)
-    assert saved["total_output_tokens"] == 5 + 7 + 7 + 7 + (3 * 7 + 5)
+    assert saved["total_input_tokens"] == 10 + 11 + 11 + (4 * 11) + (3 * 11 + 13)
+    assert saved["total_output_tokens"] == 5 + 7 + 7 + (4 * 7) + (3 * 7 + 5)
     assert len(saved["conditions"]) == 4
     assert [agent["agent_id"] for agent in saved["agents"]] == ["D1", "D2", "D3"]
 
@@ -559,20 +566,20 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
     stages = [receipt.stage for receipt in guard.receipts]
 
     assert run_id == "RUN_SHARED_BUDGET"
-    assert snapshot["completed_calls"] == 8
+    assert snapshot["completed_calls"] == 11
     assert snapshot["pending_reservations"] == 0
     assert snapshot["actual_spend_inr"] > 0
     assert stages.count("initial_c1") == 1
     assert stages.count("A") == 1
     assert stages.count("B") == 1
-    assert stages.count("C") == 1
+    assert stages.count("C") == 4
     assert stages.count("D1") == 1
     assert stages.count("D2") == 1
     assert stages.count("D3") == 1
     assert stages.count("D_aggregator") == 1
     saved = ledger.get_run(run_id)
     assert saved["initial_input_tokens"] == 120
-    assert saved["config"]["budget_snapshot_after"]["completed_calls"] == 8
+    assert saved["config"]["budget_snapshot_after"]["completed_calls"] == 11
     assert saved["config"]["budget_snapshot_after"]["pending_reservations"] == 0
 
 
@@ -695,13 +702,16 @@ def test_runner_assigns_equal_condition_budgets_to_c_and_all_d_components(tmp_pa
     )
     ledger = ExperimentLedger(tmp_path / "matched_budget.sqlite3")
 
-    runner.run_and_persist(
+    run_id, experiment_result = runner.run_and_persist(
         checkpoint=checkpoint,
         original_executor=initial,
         ledger=ledger,
         run_id="RUN_MATCHED_TOKEN_BUDGET",
     )
 
+    assert run_id == "RUN_MATCHED_TOKEN_BUDGET"
+    assert experiment_result.condition_c.steps == 7
+    assert experiment_result.condition_d.steps == 7
     c_budget = runner._condition_budgets["C"]
     d_budget = runner._condition_budgets["D"]
     assert c_budget.input_token_limit == d_budget.input_token_limit == 14_000
