@@ -163,6 +163,9 @@ class OpenAIC1StepExecutor:
                 request_input,
                 schema=C1StepOutput.model_json_schema(),
             )
+            if self._previous_response_id is not None:
+                # Prior response output remains part of the chained context.
+                self._estimated_context_tokens += self.max_output_tokens
             self._estimated_context_tokens += estimated_new_input
             if self._estimated_context_tokens > self.max_input_tokens_per_call:
                 raise BudgetExceededError(
@@ -187,7 +190,7 @@ class OpenAIC1StepExecutor:
 
         if reservation_id is not None:
             served_model = getattr(response, "model", None)
-            if served_model and not (
+            if isinstance(served_model, str) and not (
                 served_model == self.model or served_model.startswith(self.model + "-")
             ):
                 self.budget_guard.retain_reservation(reservation_id)
