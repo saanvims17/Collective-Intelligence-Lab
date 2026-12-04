@@ -83,6 +83,7 @@ def test_gold_answer_aliases_and_support_labels_are_evaluator_only():
     )
     assert example.evaluation_only.answerable is True
     assert example.evaluation_only.supporting_paragraph_ids == ("P0", "P2")
+    assert example.evaluation_only.supporting_paragraph_indices == (0, 2)
 
     assert "GOLD_ONLY_SECRET" not in agent_serialized
     assert "GOLD_ALIAS_SECRET" not in agent_serialized
@@ -105,6 +106,10 @@ def test_support_labels_do_not_change_agent_evidence_content():
     assert (
         first.evaluation_only.supporting_paragraph_ids
         != second.evaluation_only.supporting_paragraph_ids
+    )
+    assert (
+        first.evaluation_only.supporting_paragraph_indices
+        != second.evaluation_only.supporting_paragraph_indices
     )
 
 
