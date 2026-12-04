@@ -153,6 +153,34 @@ before freezing confirmatory N and repetitions. The sampling seed, task IDs,
 stratum allocation, and exclusions must then be committed as an immutable
 manifest before confirmatory execution.
 
+
+## Reproducible hop-stratified sampler
+
+A reusable sampler is available at `scripts/sample_musique_stratified.py`.
+It requires an explicit sample size and seed, samples randomly within each
+observed decomposition-length stratum, and writes a local JSON manifest
+containing only task IDs, source line numbers, hop counts, stratum population
+and allocation, and the source dataset SHA-256. It does not copy question text,
+answers, aliases, passages, support labels, or decomposition contents.
+
+Example syntax (do not run until pilot sample size and seed are approved):
+
+```bash
+python scripts/sample_musique_stratified.py \
+  ~/Desktop/CIL/datasets/musique-official/data/musique_ans_v1.0_dev.jsonl \
+  --n <APPROVED_SAMPLE_SIZE> \
+  --seed <APPROVED_SEED> \
+  --output ~/Desktop/CIL/datasets/musique-official/manifests/pilot.json
+```
+
+For the observed population, proportional allocation for a 24-task sample
+would be 12 two-hop, 8 three-hop, and 4 four-hop tasks. This is an illustration,
+not an approved sample size or a power calculation. The pilot sample size,
+number of independent executions per arm, and seed must be explicitly decided
+before generating a manifest. A pilot is for feasibility/nuisance estimation,
+not a confirmatory efficacy claim; pilot tasks are not silently pooled into
+the confirmatory analysis after protocol tuning.
+
 ## Current status
 
 MuSiQue-Ans dev is the current pilot candidate. Structural integrity and the official evaluator round-trip have been verified locally. The exact confirmatory sample size and sampling manifest remain unfrozen pending hop-count inspection and pilot-based power/precision planning.
