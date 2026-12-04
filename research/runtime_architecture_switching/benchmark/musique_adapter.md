@@ -155,6 +155,34 @@ https://github.com/StonyBrookNLP/musique/blob/main/evaluate_v1.0.py.
 The offline tests validate output shape, ordering, support-index normalization,
 and invalid-input rejection. No model predictions or live API calls are involved.
 
+
+## Offline round-trip against the official evaluator
+
+The prediction writer's unit tests verify JSONL fields and ordering. To verify
+that the output is accepted by the actual Stony Brook evaluator, run the
+synthetic oracle check:
+
+```bash
+git clone https://github.com/StonyBrookNLP/musique.git \
+  ~/Desktop/CIL/datasets/musique-official-repo
+
+python scripts/validate_musique_official_evaluator.py \
+  --gold ~/Desktop/CIL/datasets/musique-official/data/musique_ans_v1.0_dev.jsonl \
+  --official-repo ~/Desktop/CIL/datasets/musique-official-repo
+```
+
+This creates temporary predictions directly from evaluator-only gold answers
+and support labels, writes them through our prediction writer, and invokes
+the official `evaluate_v1.0.py`. It must produce answer EM=1.0, answer F1=1.0,
+and support F1=1.0. The temporary prediction file is deleted afterward.
+
+**This is only a format/evaluator plumbing test.** It is an intentionally
+perfect synthetic oracle, not an agent result, baseline, experiment, or
+benchmark score. Gold fields are used only in this local validation script;
+they are never included in agent prompts or API requests. The evaluator
+repository's README documents the command and the three metrics for
+MuSiQue-Ans.
+
 ## Remaining work
 
 - Run the new offline checkpoint-integration tests locally.
