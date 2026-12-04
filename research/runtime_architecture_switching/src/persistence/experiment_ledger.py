@@ -204,6 +204,17 @@ class ExperimentLedger:
             self._decode_result_row(row) for row in conditions
         ]
         run_data["agents"] = [self._decode_result_row(row) for row in agents]
+        run_data["total_input_tokens"] = run_data["initial_input_tokens"] + sum(
+            item["input_tokens"] for item in run_data["conditions"]
+        )
+        run_data["total_output_tokens"] = run_data["initial_output_tokens"] + sum(
+            item["output_tokens"] for item in run_data["conditions"]
+        )
+        run_data["usage_complete"] = (
+            run_data["status"] == "completed"
+            and len(run_data["conditions"]) == 4
+            and len(run_data["agents"]) == 3
+        )
         return run_data
 
     @staticmethod
