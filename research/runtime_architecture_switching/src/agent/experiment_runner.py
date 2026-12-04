@@ -275,6 +275,18 @@ class FourConditionRunner:
         # Do not carry a previous run's D pool into a later unbudgeted run.
         if hasattr(self.aggregator, "condition_budget"):
             self.aggregator.condition_budget = None
+        original_guard = getattr(original_executor, "budget_guard", None)
+        aggregator_guard = getattr(self.aggregator, "budget_guard", None)
+        if original_guard is not None or aggregator_guard is not None:
+            if (
+                self._required_budget_guard is None
+                or original_guard is not self._required_budget_guard
+                or aggregator_guard is not self._required_budget_guard
+            ):
+                raise ValueError(
+                    "Budget-controlled execution must use run_and_persist() so "
+                    "the shared spend guard and matched C/D token pools are validated."
+                )
         task = checkpoint.task
         checkpoint_state = checkpoint.execution_state
         steps = self.post_checkpoint_steps
