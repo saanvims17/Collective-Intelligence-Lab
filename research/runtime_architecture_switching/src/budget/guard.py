@@ -335,6 +335,7 @@ class ConditionTokenBudget:
         self._reservations: dict[str, _TokenReservation] = {}
         self._input_used = 0
         self._output_used = 0
+        self._completed_calls = 0
         self._halted_reason: str | None = None
 
     def reserve(self, *, input_tokens: int, output_tokens: int) -> str:
@@ -387,6 +388,7 @@ class ConditionTokenBudget:
                 ) from exc
             self._input_used += input_tokens
             self._output_used += output_tokens
+            self._completed_calls += 1
             over_reservation = (
                 input_tokens > reservation.input_tokens
                 or output_tokens > reservation.output_tokens
@@ -446,9 +448,7 @@ class ConditionTokenBudget:
                 "output_tokens_remaining": max(
                     0, self.output_token_limit - self._output_used - reserved_output
                 ),
-                "completed_calls": (
-                    0
-                ),
+                "completed_calls": self._completed_calls,
                 "pending_calls": len(self._reservations),
                 "halted": self._halted_reason is not None,
             }
