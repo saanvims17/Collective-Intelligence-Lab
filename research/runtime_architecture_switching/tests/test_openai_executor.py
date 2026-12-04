@@ -262,7 +262,7 @@ def test_executor_blocks_oversized_prompt_before_network_call():
         model="gpt-6-luna",
         client=client,
         budget_guard=guard,
-        max_input_tokens_per_call=100,
+        max_input_tokens_per_call=99,
     )
 
     with pytest.raises(BudgetExceededError, match="request blocked"):
