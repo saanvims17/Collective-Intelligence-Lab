@@ -10,8 +10,8 @@ from budget.guard import (
     BudgetExceededError,
     BudgetGuard,
     ConditionTokenBudget,
-    conservative_input_token_estimate,
 )
+from budget.openai_token_counter import count_structured_input_tokens
 
 from .experiment_runner import AggregationResult
 from .aggregation_schema import AggregationOutput
@@ -120,21 +120,22 @@ class OpenAICentralAggregator:
         ]
         reservation_id = None
         condition_reservation_id = None
-        estimated_input = None
         if self.budget_guard is not None or self.condition_budget is not None:
-            estimated_input = conservative_input_token_estimate(
-                request_input,
-                schema=AggregationOutput.model_json_schema(),
+            exact_input_tokens = count_structured_input_tokens(
+                client=self.client,
+                model=self.model,
+                request_input=request_input,
+                output_model=AggregationOutput,
             )
-            if estimated_input > self.max_input_tokens_per_call:
+            if exact_input_tokens > self.max_input_tokens_per_call:
                 raise BudgetExceededError(
-                    f"Estimated {estimated_input} input tokens for "
+                    f"Counted {exact_input_tokens} input tokens for "
                     f"{self.budget_stage} exceeds the configured per-call allowance "
                     f"of {self.max_input_tokens_per_call}; request blocked."
                 )
             if self.condition_budget is not None:
                 condition_reservation_id = self.condition_budget.reserve(
-                    input_tokens=estimated_input,
+                    input_tokens=exact_input_tokens,
                     output_tokens=self.max_output_tokens,
                 )
             if self.budget_guard is not None:
