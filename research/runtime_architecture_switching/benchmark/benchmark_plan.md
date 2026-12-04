@@ -69,8 +69,8 @@ After downloading, return to the research repository and run the offline inspect
 
 ```bash
 cd ~/Desktop/CIL/research/runtime_architecture_switching
-python scripts/inspect_musique_jsonl.py \\\
-  ~/Desktop/CIL/datasets/musique-official/data/musique_ans_v1.0_dev.jsonl \\\
+python scripts/inspect_musique_jsonl.py \
+  ~/Desktop/CIL/datasets/musique-official/data/musique_ans_v1.0_dev.jsonl \
   --limit 5
 ```
 
