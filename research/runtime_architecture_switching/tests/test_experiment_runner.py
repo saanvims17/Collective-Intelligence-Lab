@@ -10,6 +10,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from agent.c1 import StepExecution  # noqa: E402
+from agent.aggregation_schema import AggregationOutput  # noqa: E402
+from agent.openai_aggregator import OpenAICentralAggregator  # noqa: E402
 from agent.experiment_runner import (  # noqa: E402
     AggregationResult,
     FourConditionRunner,
@@ -232,3 +234,82 @@ def test_d_agents_execute_concurrently(tmp_path):
         original_executor=ParallelExecutor("original-A"),
     )
     assert [agent.agent_id for agent in result.condition_d_agents] == ["D1", "D2", "D3"]
+
+
+
+def test_runner_integrates_real_aggregator_adapter_without_network(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+    factory_labels = []
+
+    def executor_factory():
+        label = f"integrated-{len(factory_labels) + 1}"
+        factory_labels.append(label)
+        return RecordingExecutor(label, calls)
+
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared all three agent outputs with the original evidence.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    fake_response = SimpleNamespace(
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=300, output_tokens=60),
+    )
+
+    class FakeResponses:
+        def __init__(self):
+            self.calls = []
+
+        def parse(self, **kwargs):
+            self.calls.append(kwargs)
+            return fake_response
+
+    class FakeClient:
+        def __init__(self):
+            self.responses = FakeResponses()
+
+    client = FakeClient()
+    real_adapter = OpenAICentralAggregator(
+        model="mock-api-model",
+        client=client,
+    )
+    runner = FourConditionRunner(
+        executor_factory=executor_factory,
+        aggregator=real_adapter,
+        post_checkpoint_steps=1,
+    )
+
+    result = runner.run(
+        checkpoint=checkpoint,
+        original_executor=RecordingExecutor("original-A", calls),
+    )
+
+    assert [agent.agent_id for agent in result.condition_d_agents] == ["D1", "D2", "D3"]
+    assert [agent.state.provisional_answer for agent in result.condition_d_agents] == [
+        "integrated-3",
+        "integrated-4",
+        "integrated-5",
+    ]
+    assert result.condition_d.state.provisional_answer == "Mysuru"
+    assert result.condition_d.input_tokens == 3 * 11 + 300
+    assert result.condition_d.output_tokens == 3 * 7 + 60
+
+    aggregator_payload = json.loads(client.responses.calls[0]["input"][1]["content"])
+    assert [agent["agent_id"] for agent in aggregator_payload["agents"]] == [
+        "D1",
+        "D2",
+        "D3",
+    ]
+    assert [
+        agent["final_observable_state"]["provisional_answer"]
+        for agent in aggregator_payload["agents"]
+    ] == ["integrated-3", "integrated-4", "integrated-5"]
