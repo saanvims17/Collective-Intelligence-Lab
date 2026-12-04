@@ -66,6 +66,11 @@ class OpenAICentralAggregator:
         self.budget_stage = budget_stage
         self.max_input_tokens_per_call = max_input_tokens_per_call
 
+        if client is None and budget_guard is None:
+            raise ValueError(
+                "A shared BudgetGuard is required before creating a live OpenAI client."
+            )
+
         if client is None:
             try:
                 from openai import OpenAI
