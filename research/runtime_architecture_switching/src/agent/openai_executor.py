@@ -15,8 +15,8 @@ from budget.guard import (
     BudgetExceededError,
     BudgetGuard,
     ConditionTokenBudget,
-    conservative_input_token_estimate,
 )
+from budget.openai_token_counter import count_structured_input_tokens
 
 from .c1 import StepExecution
 from .output_schema import C1StepOutput
@@ -77,7 +77,6 @@ class OpenAIC1StepExecutor:
         self.condition_budget = condition_budget
         self.budget_stage = budget_stage
         self.max_input_tokens_per_call = max_input_tokens_per_call
-        self._estimated_context_tokens = 0
         self._previous_response_id: str | None = None
 
         if client is None and budget_guard is None:
@@ -168,27 +167,24 @@ class OpenAIC1StepExecutor:
         reservation_id = None
         condition_reservation_id = None
         if self.budget_guard is not None or self.condition_budget is not None:
-            estimated_new_input = conservative_input_token_estimate(
-                request_input,
-                schema=C1StepOutput.model_json_schema(),
+            # Count the complete request, including structured-output schema and
+            # server-side previous_response_id context, before reserving tokens.
+            exact_input_tokens = count_structured_input_tokens(
+                client=self.client,
+                model=self.model,
+                request_input=request_input,
+                output_model=C1StepOutput,
+                previous_response_id=self._previous_response_id,
             )
-            # Compute the candidate context without mutating executor state.
-            # A request blocked by a local limit or spend reservation was never
-            # sent and must not be counted as part of the response chain.
-            candidate_context_tokens = self._estimated_context_tokens
-            if self._previous_response_id is not None:
-                # Prior response output remains part of the chained context.
-                candidate_context_tokens += self.max_output_tokens
-            candidate_context_tokens += estimated_new_input
-            if candidate_context_tokens > self.max_input_tokens_per_call:
+            if exact_input_tokens > self.max_input_tokens_per_call:
                 raise BudgetExceededError(
-                    f"Estimated {candidate_context_tokens} input tokens for "
+                    f"Counted {exact_input_tokens} input tokens for "
                     f"{self.budget_stage} exceeds the configured per-call allowance "
                     f"of {self.max_input_tokens_per_call}; request blocked."
                 )
             if self.condition_budget is not None:
                 condition_reservation_id = self.condition_budget.reserve(
-                    input_tokens=candidate_context_tokens,
+                    input_tokens=exact_input_tokens,
                     output_tokens=self.max_output_tokens,
                 )
             if self.budget_guard is not None:
@@ -203,12 +199,6 @@ class OpenAIC1StepExecutor:
                     if condition_reservation_id is not None:
                         self.condition_budget.release(condition_reservation_id)
                     raise
-
-        # Reservations succeeded and the request is about to be sent. From
-        # this point, retain the candidate context even if the transport fails:
-        # the provider may have received and processed the request.
-        if self.budget_guard is not None or self.condition_budget is not None:
-            self._estimated_context_tokens = candidate_context_tokens
 
         try:
             response = self.client.responses.parse(**request_args)
