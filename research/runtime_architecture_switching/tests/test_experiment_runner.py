@@ -1,0 +1,184 @@
+"""Mock-only tests for the four-condition execution orchestration."""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from agent.c1 import StepExecution  # noqa: E402
+from agent.experiment_runner import (  # noqa: E402
+    AggregationResult,
+    FourConditionRunner,
+)
+from checkpoint.schema import (  # noqa: E402
+    CheckpointMetadata,
+    CheckpointStatus,
+    Evidence,
+    ExecutionState,
+    TaskData,
+)
+from checkpoint.manager import save_checkpoint  # noqa: E402
+from checkpoint.schema import Checkpoint  # noqa: E402
+
+
+def make_checkpoint(tmp_path):
+    task = TaskData(
+        question="Which city is supported by the evidence?",
+        evidence=(Evidence(source_id="S1", content="The venue was Mysuru."),),
+        success_criteria=("Name the city.",),
+    )
+    state = ExecutionState(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_steps=("Read S1.",),
+        provisional_answer="Mysuru",
+        supporting_evidence=("S1",),
+        remaining_tasks=("Confirm the answer.",),
+    )
+    checkpoint = Checkpoint(
+        checkpoint_id="CK_RUN_001",
+        task_id="TASK_RUN_001",
+        task=task,
+        execution_state=state,
+        metadata=CheckpointMetadata(
+            model_id="mock",
+            input_tokens=10,
+            output_tokens=5,
+        ),
+    )
+    path = save_checkpoint(checkpoint, tmp_path)
+    return checkpoint, path
+
+
+class RecordingExecutor:
+    def __init__(self, label, calls):
+        self.label = label
+        self.calls = calls
+
+    def __call__(self, task, previous_state, step_number):
+        self.calls.append((self.label, task, previous_state, step_number))
+        return StepExecution(
+            state=ExecutionState(
+                status=CheckpointStatus.COMPLETE,
+                completed_steps=previous_state.completed_steps
+                + (f"{self.label} step {step_number}",),
+                provisional_answer=self.label,
+                supporting_evidence=("S1",),
+            ),
+            input_tokens=11,
+            output_tokens=7,
+        )
+
+
+def test_runner_executes_all_four_conditions_with_isolated_executors(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+    factory_count = []
+
+    def factory():
+        label = f"fresh-{len(factory_count) + 1}"
+        factory_count.append(label)
+        return RecordingExecutor(label, calls)
+
+    def aggregator(received_checkpoint, agent_states):
+        assert received_checkpoint is checkpoint
+        assert len(agent_states) == 3
+        return AggregationResult(
+            state=ExecutionState(
+                status=CheckpointStatus.COMPLETE,
+                provisional_answer="Mysuru",
+                supporting_evidence=("S1",),
+            ),
+            input_tokens=13,
+            output_tokens=5,
+        )
+
+    original = RecordingExecutor("original-A", calls)
+    runner = FourConditionRunner(
+        executor_factory=factory,
+        aggregator=aggregator,
+        post_checkpoint_steps=2,
+    )
+    result = runner.run(checkpoint=checkpoint, original_executor=original)
+
+    assert result.condition_a.state.provisional_answer == "original-A"
+    assert result.condition_b.state.provisional_answer == "fresh-1"
+    assert result.condition_c.state.provisional_answer == "fresh-2"
+    assert [a.state.provisional_answer for a in result.condition_d_agents] == [
+        "fresh-3", "fresh-4", "fresh-5"
+    ]
+    assert len(factory_count) == 5
+    assert [a.agent_id for a in result.condition_d_agents] == ["D1", "D2", "D3"]
+    assert result.condition_d.input_tokens == 5 * 11 + 13
+    assert result.condition_d.output_tokens == 5 * 7 + 5
+    assert result.condition_d.steps == 7
+
+
+def test_c_and_all_d_agents_receive_same_checkpoint_state(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+    received_states = []
+
+    class CaptureExecutor:
+        def __call__(self, task, previous_state, step_number):
+            received_states.append(previous_state)
+            return StepExecution(
+                state=previous_state,
+                input_tokens=1,
+                output_tokens=1,
+            )
+
+    def aggregator(checkpoint, states):
+        return AggregationResult(
+            state=states[0],
+            input_tokens=1,
+            output_tokens=1,
+        )
+
+    runner = FourConditionRunner(
+        executor_factory=CaptureExecutor,
+        aggregator=aggregator,
+    )
+    runner.run(
+        checkpoint=checkpoint,
+        original_executor=CaptureExecutor(),
+    )
+
+    # Call order: A, B, C, D1, D2, D3. C and D all begin from the same state.
+    assert received_states[2] == checkpoint.execution_state
+    assert received_states[3] == checkpoint.execution_state
+    assert received_states[4] == checkpoint.execution_state
+    assert received_states[5] == checkpoint.execution_state
+
+
+def test_runner_loads_and_verifies_checkpoint_before_running(tmp_path):
+    _, path = make_checkpoint(tmp_path)
+    calls = []
+
+    def factory():
+        return RecordingExecutor("fresh", calls)
+
+    def aggregator(checkpoint, states):
+        return AggregationResult(
+            state=states[0],
+            input_tokens=0,
+            output_tokens=0,
+        )
+
+    runner = FourConditionRunner(executor_factory=factory, aggregator=aggregator)
+    original = RecordingExecutor("original", calls)
+    result = runner.run_from_file(
+        checkpoint_path=str(path),
+        original_executor=original,
+    )
+    assert result.checkpoint_id == "CK_RUN_001"
+
+
+def test_runner_rejects_zero_post_checkpoint_steps():
+    with pytest.raises(ValueError, match="at least 1"):
+        FourConditionRunner(
+            executor_factory=lambda: None,
+            aggregator=lambda *_: None,
+            post_checkpoint_steps=0,
+        )
