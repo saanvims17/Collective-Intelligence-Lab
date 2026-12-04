@@ -305,3 +305,46 @@ def test_executor_retains_reservation_when_served_model_has_unknown_price():
 def test_live_openai_executor_requires_budget_guard():
     with pytest.raises(ValueError, match="BudgetGuard"):
         OpenAIC1StepExecutor(model="gpt-6-luna")
+
+
+def test_executor_enforces_condition_output_pool_before_second_request():
+    from budget.guard import BudgetExceededError, ConditionTokenBudget
+
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_step="Reviewed the evidence.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1"],
+        uncertainties=[],
+        remaining_tasks=["Verify the second passage."],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        id="resp_condition_pool",
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=100, output_tokens=16),
+    )
+    client = FakeClient(response)
+    pool = ConditionTokenBudget(
+        condition="C",
+        input_token_limit=20_000,
+        output_token_limit=16,
+    )
+    executor = OpenAIC1StepExecutor(
+        model="mock-api-model",
+        max_output_tokens=16,
+        client=client,
+        condition_budget=pool,
+    )
+
+    first = executor(task, previous, 1)
+    with pytest.raises(BudgetExceededError, match="allowance exhausted"):
+        executor(task, first.state, 2)
+
+    assert len(client.responses.calls) == 1
+    snapshot = pool.snapshot()
+    assert snapshot["completed_calls"] == 1
+    assert snapshot["output_tokens_used"] == 16
+    assert snapshot["halted"] is False
