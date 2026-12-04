@@ -1,112 +1,128 @@
 # Initial Experimental Design
 
-**Status:** Conceptual design. Do not run until unresolved controls are specified.
+**Status:** Provisional design. Do not run confirmatory experiments until unresolved controls are specified and the protocol is frozen.
 
 ## Architecture definitions
 
 - **C1:** one generalist LLM executor operating sequentially.
-- **C2:** three parallel agents followed by a centralized aggregator.
+- **D / multi-agent architecture:** three independent parallel agents followed by a centralized aggregator.
 
-The initial study should keep the underlying model family/version the same across C1, C2 agents, and aggregator where feasible. C2 agents may have role-specific prompts; those prompts must be frozen and documented.
+The same pinned model family/version should be used across C1, all D agents, and the aggregator where feasible. Model ID, prompts, decoding parameters, and reasoning settings must be recorded and frozen for confirmatory execution.
 
-## Checkpoint branching
-
-A C1 execution reaches a predefined eligible checkpoint. The system freezes the standardized observable state S and assigns the execution to one of three conditions:
+## Four experimental conditions
 
 | Arm | Treatment | Purpose |
 |---|---|---|
-| A | Continue original C1 executor | Continuation reference |
-| B | Fresh C1 executor receives same standardized state | Executor-replacement/state-restoration control |
-| C | Three parallel C2 agents plus centralized aggregator receive same standardized state | Architecture-switch condition |
+| **A — Continue** | Original C1 executor continues its existing execution | Operational continuation baseline |
+| **B — Restart** | Fresh C1 starts from the original task and fixed evidence | Restart baseline |
+| **C — Resume** | Fresh C1 receives the captured checkpoint | Primary control |
+| **D — Switch** | Three parallel agents receive identical checkpoint copies; centralized aggregator combines their outputs | Primary treatment |
 
-The exact relationship between A's retained executor context and the serialized state supplied to B/C must be specified. If A has hidden state unavailable to B/C, report this as a design limitation or redesign the executor protocol to make the state fully explicit.
+**Primary contrast: D versus C.** A and B are secondary operational baselines.
+
+The D treatment is an architecture package. The primary comparison does not isolate the effects of parallelism, agent count, or aggregation individually.
+
+## Checkpoint branching
+
+1. Load a benchmark task and fixed evidence package.
+2. Execute the predefined initial C1 procedure.
+3. Pause at a predetermined intervention point.
+4. Capture and validate the observable checkpoint.
+5. Store the checkpoint immutably and record its SHA-256 hash.
+6. Create isolated execution branches.
+7. Run A, B, C, and D according to their definitions.
+
+C and all three D agents must receive identical checkpoint information. A continues the original executor; B restarts from the original task. Do not redefine A or B as checkpoint-resumption conditions.
 
 ## Information controls
 
-- Same task objective and evidence across arms.
-- Same checkpoint information permitted across arms.
-- No access to gold answer, supporting-fact labels, or evaluator rationale.
-- No additional retrieval or external evidence in one arm unless explicitly part of a separate treatment.
-- Record exact prompts and context supplied to each call.
+- Same task objective and fixed evidence package across conditions.
+- No gold answers, supporting-fact labels, or evaluator rationale in agent contexts.
+- No additional retrieval or external evidence in one arm unless explicitly introduced as a separate treatment.
+- Record exact prompts, checkpoint serialization, and context supplied to each call.
+- Keep D agents' contexts isolated; do not allow agent-to-agent communication before aggregation.
+- Preserve all three raw agent responses for mechanism analysis.
 
-For the primary comparison, do not distribute different evidence subsets to C2 agents while giving C1 all evidence. That would confound architecture with information allocation. Specialized evidence allocation may be studied later.
+The aggregator receives the original task, permitted checkpoint, and structured outputs from all three agents. Its procedure and prompt must be fixed before confirmatory execution. It must assess evidence rather than blindly selecting a majority answer.
 
 ## Resource controls
 
-Two complementary comparisons are planned:
+Primary regime:
+- Equal aggregate post-checkpoint input and output token allowances for C and D.
+- Count the checkpoint separately for each D agent.
+- Count aggregator input, including all agent responses.
+- Include generated tokens, reasoning tokens when available, model calls, retries, and actual API cost in the ledger.
 
-1. **Equal total resource budget:** C1 and C2 receive comparable total token/compute budgets. Candidate primary efficiency-aware comparison.
-2. **Equal per-agent budget:** each C2 agent receives the same individual budget as C1; C2 may use more total resources. Secondary capability comparison.
-
-Record actual input/output tokens, latency, model usage, retries, and monetary cost. Define how parallel wall-clock latency and total compute are both reported. Do not equate token count with compute across different model families.
+Equal token budgets must not be described as equal computational effort. Report actual token usage, monetary cost, and wall-clock latency separately. A cost-matched sensitivity analysis is secondary if budget permits.
 
 ## Candidate metrics
 
-Primary candidate:
-- final answer correctness, scored with the official benchmark evaluator or a prespecified normalized exact-match/F1 protocol.
+**Primary**
+- Final answer correctness using the benchmark's official evaluator or a prespecified normalized scoring procedure.
 
-Secondary:
-- supporting-fact precision/recall/F1;
-- evidence coverage;
+**Secondary**
+- evidence coverage and grounding;
+- supporting-evidence precision/recall/F1 where annotations support it;
 - unsupported claims;
-- contradiction handling;
-- completion/abstention;
+- abstention and answerability handling;
 - latency;
-- input/output tokens;
+- input/output/reasoning tokens;
 - monetary cost.
-
-The exact primary outcome and scoring procedure must be frozen before the main study.
 
 ## Mechanism measurements
 
-Candidate measurements:
+- individual accuracy of each D agent;
 - pairwise and joint agent error dependence;
-- overlap/diversity in evidence cited;
-- propagation of incorrect claims between agents;
-- aggregator selection/omission errors;
-- state-capsule fidelity and information loss;
-- resource/latency overhead.
+- evidence overlap and diversity;
+- propagation of incorrect claims;
+- correct minority opinion preservation;
+- aggregator selection, omission, and answer-change errors;
+- checkpoint/state-capsule fidelity;
+- resource and latency overhead.
 
-Do not infer causal mediation from correlations alone. Mechanism claims require controlled ablations or interventions where feasible.
+Do not infer causal mediation from mechanism correlations alone. Mechanism claims require controlled ablations or interventions where feasible.
 
 ## Pilot sequence
 
-1. Inspect and validate a sample of actual MuSiQue dev records.
-2. Select a small, predeclared pilot sample across hop counts/difficulty.
-3. Freeze model, prompt, decoding and resource settings for the pilot.
-4. Implement C1 only and verify logging/checkpoint capture.
-5. Test state restoration in a fresh C1 executor.
-6. Implement C2 with the same information boundary.
-7. Run all three arms with repeated stochastic runs.
-8. Check execution failures, scoring, ceiling/floor effects, cost, and state fidelity.
-9. Revise protocol and document every change before the main experiment.
+1. Inspect and validate actual benchmark records and licenses.
+2. Freeze a small pilot sample using a documented random seed and sampling rules.
+3. Freeze model, prompt, decoding, and resource settings for the pilot.
+4. Implement C1 and verify checkpoint capture.
+5. Validate fresh C resumption from the checkpoint.
+6. Implement D and validate independent agent contexts and aggregation.
+7. Implement A and B as secondary baselines.
+8. Run technical validation, then the methodological pilot.
+9. Estimate rescue, harm, discordance, execution variance, task clustering, failure rates, and actual cost.
+10. Calculate confirmatory sample size before releasing the confirmatory budget.
 
-The pilot is for feasibility and variance estimation, not strong confirmatory claims.
+The pilot is for feasibility and calibration, not strong confirmatory claims. Pilot observations must not be silently pooled into confirmatory analysis after protocol tuning.
 
 ## Statistical considerations
 
-- Define the target population of eligible checkpoint states.
-- Randomize at a clearly specified unit.
-- Treat task as the sampling unit and account for repeated runs/branches within task.
-- Use task-clustered uncertainty intervals or task-level bootstrap where sample size permits.
-- Estimate sample size from pilot variance, desired precision/power, and a predefined minimum effect of interest.
+- Define the target population of eligible checkpoints.
+- Specify the randomization and sampling unit.
+- Treat benchmark task as the independent sampling unit; account for checkpoints and repeated executions nested within tasks.
+- Use task-clustered uncertainty intervals or task-level bootstrap where appropriate.
+- Estimate sample size using pilot discordance, variance, desired power/precision, and a prespecified minimum effect of interest.
 - Report per-task results and denominators, not only pooled averages.
-- Prespecify handling of API errors, malformed outputs, timeouts, and missing arms.
+- Prespecify handling of API errors, malformed outputs, timeouts, missing arms, and retries.
+- Use blinded evaluation and human adjudication for ambiguous cases.
 
 ## Threats to validity
 
-- Checkpoint timing may select unusually difficult or easy states.
-- Fresh executor and original executor may not have equivalent internal context.
-- C2 receives more aggregate compute unless explicitly controlled.
-- Same-model calls may still have correlated errors.
-- Benchmark artifacts may not generalize to other task domains.
-- LLM-as-judge metrics may introduce evaluator bias.
-- Repeated seeds do not create new independent tasks.
+- Checkpoint timing and eligibility may select particular states.
+- Original executor continuity differs from fresh state restoration.
+- D's repeated checkpoint inputs and aggregator context affect resource usage.
+- Same-model agents can have correlated errors.
+- Aggregation can discard correct minority conclusions.
+- Benchmark results may not generalize to other domains.
+- LLM-as-judge scoring may introduce evaluator bias.
+- Repeated runs do not create new independent benchmark tasks.
 
 ## Not included in the initial study
 
 - Learned adaptive switching policy.
-- Different model families across C2 agents.
-- Tool-using or retrieval-augmented agents unless required.
-- New benchmark construction.
+- Heterogeneous model families across D agents.
+- Different evidence subsets or role-personality prompts for D agents.
+- Tool-using or retrieval-augmented agents unless required by the benchmark.
 - Claims about universal superiority of multi-agent systems.
