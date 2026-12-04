@@ -1,6 +1,7 @@
 """Mock-only tests for the four-condition execution orchestration."""
 
 import sys
+from threading import Barrier
 from pathlib import Path
 
 import pytest
@@ -116,7 +117,10 @@ def test_runner_executes_all_four_conditions_with_isolated_executors(tmp_path):
     assert result.condition_d.steps == 7
     assert [entry[3] for entry in calls[:2]] == [2, 3]  # A continues numbering
     assert [entry[3] for entry in calls[2:4]] == [1, 2]  # B restarts numbering
-    assert [entry[3] for entry in calls[4:]] == [2, 3, 2, 3, 2, 3]
+    d_calls = {}
+    for label, _, _, step_number in calls[4:]:
+        d_calls.setdefault(label, []).append(step_number)
+    assert d_calls == {"fresh-3": [2, 3], "fresh-4": [2, 3], "fresh-5": [2, 3]}
 
 
 def test_c_and_all_d_agents_receive_same_checkpoint_state(tmp_path):
@@ -185,3 +189,45 @@ def test_runner_rejects_zero_post_checkpoint_steps():
             aggregator=lambda *_: None,
             post_checkpoint_steps=0,
         )
+
+
+
+def test_d_agents_execute_concurrently(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+    barrier = Barrier(3)
+    counter = []
+
+    class ParallelExecutor:
+        def __init__(self, label):
+            self.label = label
+
+        def __call__(self, task, previous_state, step_number):
+            if self.label in {"fresh-3", "fresh-4", "fresh-5"}:
+                barrier.wait(timeout=3)
+            return StepExecution(
+                state=ExecutionState(
+                    status=CheckpointStatus.COMPLETE,
+                    provisional_answer=self.label,
+                ),
+                input_tokens=1,
+                output_tokens=1,
+            )
+
+    def factory():
+        label = f"fresh-{len(counter) + 1}"
+        counter.append(label)
+        return ParallelExecutor(label)
+
+    def aggregator(checkpoint, states):
+        return AggregationResult(
+            state=states[0],
+            input_tokens=1,
+            output_tokens=1,
+        )
+
+    runner = FourConditionRunner(executor_factory=factory, aggregator=aggregator)
+    result = runner.run(
+        checkpoint=checkpoint,
+        original_executor=ParallelExecutor("original-A"),
+    )
+    assert [agent.agent_id for agent in result.condition_d_agents] == ["D1", "D2", "D3"]
