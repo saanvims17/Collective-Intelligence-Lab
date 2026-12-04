@@ -432,3 +432,40 @@ def test_aggregator_halts_condition_when_provider_output_exceeds_350_token_cap()
     assert len(client.responses.calls) == 1
     assert snapshot["output_tokens_used"] == 351
     assert snapshot["halted"] is True
+
+def test_aggregator_rejects_empty_completed_step_description():
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="   ",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1", "S2"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model", client=FakeClient(make_response(parsed))
+    )
+
+    with pytest.raises(ValueError, match="non-empty completed-step"):
+        aggregator(checkpoint, agents)
+
+
+def test_aggregator_rejects_parsed_payload_when_api_status_is_incomplete():
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared all three agent outputs.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1", "S2"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    client = FakeClient(make_response(parsed))
+    client.responses.response.status = "incomplete"
+    aggregator = OpenAICentralAggregator(model="mock-api-model", client=client)
+
+    with pytest.raises(RuntimeError, match="did not complete"):
+        aggregator(checkpoint, agents)
