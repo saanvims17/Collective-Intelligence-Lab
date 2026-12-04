@@ -244,9 +244,16 @@ class FourConditionRunner:
     def _create_executor(self, stage: str) -> StepExecutor:
         """Create an isolated executor and label its budget stage when supported."""
         executor = self.executor_factory()
+        executor_guard = getattr(executor, "budget_guard", None)
+        if executor_guard is not None and self._required_budget_guard is None:
+            raise ValueError(
+                f"Executor for condition {stage} is API-budgeted, but the initial "
+                "executor and aggregator were not configured with one shared "
+                "BudgetGuard. Use run_and_persist() with a shared guard."
+            )
         if (
             self._required_budget_guard is not None
-            and getattr(executor, "budget_guard", None) is not self._required_budget_guard
+            and executor_guard is not self._required_budget_guard
         ):
             raise ValueError(
                 f"Executor for condition {stage} does not share the experiment BudgetGuard."
