@@ -32,13 +32,7 @@ The source's `question_decomposition` is intentionally not mapped into either ob
 
 ## API
 
-From the research project root:
-
-```python
-from src import nothing  # Do not use; import root is added by the test/runtime setup.
-```
-
-The project adds `src/` to Python's import path. Use:
+From the research project root, add `src/` to Python's import path (or set `PYTHONPATH=src`). Use:
 
 ```python
 from benchmark.musique import load_musique_jsonl
