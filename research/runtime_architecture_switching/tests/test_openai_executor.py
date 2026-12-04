@@ -245,7 +245,7 @@ def test_executor_reconciles_provider_usage_with_shared_budget_guard():
     assert guard.receipts[0].served_model == "gpt-6-luna"
 
 
-def test_executor_blocks_oversized_prompt_before_network_call():
+def test_executor_blocks_oversized_prompt_before_generation_call():
     from budget.guard import BudgetExceededError, BudgetGuard, BudgetPolicy, ModelPricing
 
     task, previous = make_task_and_state()
