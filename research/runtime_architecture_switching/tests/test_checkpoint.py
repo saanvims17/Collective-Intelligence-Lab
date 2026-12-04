@@ -1,0 +1,142 @@
+"""Tests for immutable checkpoint creation and persistence."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from checkpoint.manager import (  # noqa: E402
+    calculate_checkpoint_hash,
+    load_checkpoint,
+    save_checkpoint,
+    verify_checkpoint,
+)
+from checkpoint.schema import (  # noqa: E402
+    Checkpoint,
+    CheckpointMetadata,
+    CheckpointStatus,
+    Evidence,
+    ExecutionState,
+    TaskData,
+)
+
+
+@pytest.fixture
+def sample_checkpoint() -> Checkpoint:
+    return Checkpoint(
+        checkpoint_id="CK_001",
+        task_id="MUS_001",
+        task=TaskData(
+            question="Which entity is supported by the supplied evidence?",
+            evidence=(
+                Evidence(source_id="S1", content="Evidence passage one."),
+                Evidence(source_id="S2", content="Evidence passage two."),
+            ),
+            success_criteria=("Return a supported answer.",),
+        ),
+        execution_state=ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            completed_steps=("Identified potentially relevant evidence in S1.",),
+            provisional_answer="Answer A",
+            supporting_evidence=("S1",),
+            uncertainties=("S2 has not yet been evaluated.",),
+            remaining_tasks=("Evaluate S2.", "Verify the provisional answer."),
+            assumptions=("The source identifiers refer to the supplied passages.",),
+            observable_history=("C1 produced a provisional answer.",),
+        ),
+        metadata=CheckpointMetadata(
+            model_id="test-model",
+            model_version="test-version",
+            prompt_version="c1-v1",
+            input_tokens=1000,
+            output_tokens=300,
+        ),
+    )
+
+
+def test_checkpoint_creation(sample_checkpoint: Checkpoint) -> None:
+    assert sample_checkpoint.checkpoint_id == "CK_001"
+    assert sample_checkpoint.task_id == "MUS_001"
+
+
+def test_checkpoint_and_nested_models_are_immutable(
+    sample_checkpoint: Checkpoint,
+) -> None:
+    with pytest.raises(ValidationError):
+        sample_checkpoint.task_id = "CHANGED"
+
+    with pytest.raises(ValidationError):
+        sample_checkpoint.task.evidence[0].content = "Changed evidence"
+
+
+def test_checkpoint_save_and_load_round_trip(
+    tmp_path: Path, sample_checkpoint: Checkpoint
+) -> None:
+    path = save_checkpoint(sample_checkpoint, tmp_path)
+    loaded = load_checkpoint(path)
+
+    assert loaded == sample_checkpoint
+
+
+def test_checkpoint_hash_is_deterministic(
+    sample_checkpoint: Checkpoint,
+) -> None:
+    assert calculate_checkpoint_hash(sample_checkpoint) == (
+        calculate_checkpoint_hash(sample_checkpoint)
+    )
+
+
+def test_checkpoint_integrity_verification(
+    tmp_path: Path, sample_checkpoint: Checkpoint
+) -> None:
+    path = save_checkpoint(sample_checkpoint, tmp_path)
+
+    assert verify_checkpoint(path) is True
+
+
+def test_checkpoint_tampering_is_detected(
+    tmp_path: Path, sample_checkpoint: Checkpoint
+) -> None:
+    path = save_checkpoint(sample_checkpoint, tmp_path)
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["checkpoint"]["task_id"] = "MODIFIED"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert verify_checkpoint(path) is False
+    with pytest.raises(ValueError, match="integrity"):
+        load_checkpoint(path)
+
+
+def test_existing_checkpoint_cannot_be_overwritten(
+    tmp_path: Path, sample_checkpoint: Checkpoint
+) -> None:
+    save_checkpoint(sample_checkpoint, tmp_path)
+
+    with pytest.raises(FileExistsError):
+        save_checkpoint(sample_checkpoint, tmp_path)
+
+
+def test_invalid_identifier_is_rejected(
+    sample_checkpoint: Checkpoint,
+) -> None:
+    payload = sample_checkpoint.model_dump()
+    payload["checkpoint_id"] = "../outside"
+
+    with pytest.raises(ValidationError):
+        Checkpoint.model_validate(payload)
+
+
+def test_unexpected_schema_fields_are_rejected(
+    sample_checkpoint: Checkpoint,
+) -> None:
+    payload = sample_checkpoint.model_dump()
+    payload["unexpected_field"] = "not permitted"
+
+    with pytest.raises(ValidationError):
+        Checkpoint.model_validate(payload)
