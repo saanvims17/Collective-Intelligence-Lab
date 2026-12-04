@@ -181,6 +181,26 @@ before generating a manifest. A pilot is for feasibility/nuisance estimation,
 not a confirmatory efficacy claim; pilot tasks are not silently pooled into
 the confirmatory analysis after protocol tuning.
 
+## Technical feasibility pilot protocol
+
+The proposed three-task engineering pilot is specified in
+[`technical_pilot_protocol.md`](technical_pilot_protocol.md). It selects one
+task from each observed hop stratum and runs one checkpoint per task. It is
+strictly for end-to-end feasibility and resource-accounting checks, not for
+estimating the D-versus-C effect or supporting accuracy claims.
+
+For post-checkpoint step count s=1, C receives four sequential generation calls;
+D receives three independent one-call agents plus one aggregator call. Both
+receive matched aggregate C/D token ceilings. Initial C1, A, and B calls are
+also counted in the cost estimate. The protocol estimates 33 generation calls
+and approximately ₹8.83 in maximum reserved generation-token cost under the
+currently configured rates; preflight-count request charges and other excluded
+costs must be verified before execution.
+
+The technical pilot protocol is proposed but not yet approved. No manifest has
+been generated and no live API calls are authorized. The later methodological
+pilot and confirmatory sample-size plan remain separate and must follow the SAP.
+
 ## Current status
 
 MuSiQue-Ans dev is the current pilot candidate. Structural integrity and the official evaluator round-trip have been verified locally. The exact confirmatory sample size and sampling manifest remain unfrozen pending hop-count inspection and pilot-based power/precision planning.
