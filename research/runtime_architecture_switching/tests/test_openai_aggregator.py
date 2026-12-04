@@ -288,3 +288,9 @@ def test_aggregator_blocks_request_when_reserved_spend_exceeds_cap():
 
     assert client.responses.calls == []
     assert guard.snapshot()["pending_reservations"] == 0
+
+
+
+def test_live_openai_aggregator_requires_budget_guard():
+    with pytest.raises(ValueError, match="BudgetGuard"):
+        OpenAICentralAggregator(model="gpt-6-luna")
