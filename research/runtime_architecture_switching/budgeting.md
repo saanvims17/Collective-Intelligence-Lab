@@ -69,6 +69,8 @@ ledger = ExperimentLedger("data/experiments.sqlite3")
 
 Do not construct a new guard for each branch. That would reset the spend counter and defeat the experiment-wide ceiling.
 
+Live OpenAI SDK clients cannot be created by either adapter without a `BudgetGuard`. Tests may inject mock clients without one; real requests must use the configured guard. The synthetic smoke-test script also loads `configs/budget.json` and reports the resulting budget snapshot.
+
 ## Important limitations
 
 - This is a local application-level safeguard, not a provider-enforced billing ceiling.
