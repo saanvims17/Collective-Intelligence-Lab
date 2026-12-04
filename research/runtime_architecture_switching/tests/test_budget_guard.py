@@ -129,16 +129,16 @@ def test_total_actual_spend_cannot_be_reserved_past_cap():
     reservation = guard.reserve_call(
         stage="A",
         model="gpt-6-luna",
-        max_input_tokens=100_000,
+        max_input_tokens=1_000,
         max_output_tokens=0,
     )
-    guard.record_usage(reservation, input_tokens=100_000, output_tokens=0)
+    guard.record_usage(reservation, input_tokens=1_000, output_tokens=0)
 
     with pytest.raises(BudgetExceededError):
         guard.reserve_call(
             stage="B",
             model="gpt-6-luna",
-            max_input_tokens=100_000,
+            max_input_tokens=1_000,
             max_output_tokens=0,
         )
 
@@ -166,7 +166,7 @@ def test_concurrent_reservations_cannot_exceed_total_limit():
             return guard.reserve_call(
                 stage="parallel",
                 model="gpt-6-luna",
-                max_input_tokens=100_000,
+                max_input_tokens=1_000,
                 max_output_tokens=0,
             )
         except BudgetExceededError:
@@ -178,3 +178,33 @@ def test_concurrent_reservations_cannot_exceed_total_limit():
     accepted = [item for item in reservations if item is not None]
     assert len(accepted) == 2
     assert guard.snapshot()["reserved_spend_inr"] <= 0.02
+
+
+
+def test_input_allowance_counts_utf8_payload_and_schema():
+    from budget.guard import conservative_input_token_estimate
+
+    small = conservative_input_token_estimate(
+        {"question": "What is AI?"},
+        schema={"type": "object"},
+        overhead_bytes=10,
+    )
+    larger = conservative_input_token_estimate(
+        {"question": "What is AI?", "evidence": "A" * 100},
+        schema={"type": "object"},
+        overhead_bytes=10,
+    )
+    assert small > 10
+    assert larger > small
+
+
+def test_budget_policy_loads_versioned_model_rates_from_config():
+    from budget.config import load_budget_policy
+
+    config_path = PROJECT_ROOT / "configs" / "budget.json"
+    policy = load_budget_policy(config_path)
+
+    assert policy.total_budget_inr == 1500
+    assert policy.contingency_inr == 300
+    assert policy.pricing["gpt-6-luna"].input_usd_per_million == 0.10
+    assert policy.pricing["gpt-6-luna"].output_usd_per_million == 0.50
