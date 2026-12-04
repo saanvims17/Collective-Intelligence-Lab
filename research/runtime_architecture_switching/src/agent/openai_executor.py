@@ -77,6 +77,11 @@ class OpenAIC1StepExecutor:
         self._estimated_context_tokens = 0
         self._previous_response_id: str | None = None
 
+        if client is None and budget_guard is None:
+            raise ValueError(
+                "A shared BudgetGuard is required before creating a live OpenAI client."
+            )
+
         if client is None:
             try:
                 from openai import OpenAI
