@@ -73,18 +73,17 @@ Do not require or attempt to transfer hidden chain-of-thought. The same serializ
 
 ## Resource matching
 
-The primary comparison should use equal aggregate post-checkpoint input and output token allowances for C and D, subject to validation that all required checkpoint content fits.
+The primary comparison uses matched aggregate post-checkpoint input and output token ceilings **and matched total API-call opportunities**.
 
-Account for:
-- repeated checkpoint input supplied separately to each D agent;
-- aggregator input, including all agent outputs;
-- generated tokens;
-- reasoning tokens when separately reported;
-- model calls and retries;
-- checkpoint serialization overhead;
-- actual API cost and wall-clock latency.
+Let s be the fixed number of post-checkpoint calls allocated to each D agent:
+- C uses one continuing executor for 3s + 1 sequential calls.
+- D uses three independent agents for s calls each, then one aggregator call: 3s + 1 calls total.
+- C and D receive identical aggregate input-token and output-token ceilings, with the same model and per-call token caps.
+- The three D agents and aggregator share one atomic condition-level token pool. C has a separate pool with the same ceilings.
+- Every repeated checkpoint input to a D agent is charged. Aggregator input includes all three agent outputs.
+- Each request reserves estimated input and maximum output before sending; provider-reported usage reconciles the reservation. A condition halts if actual usage exceeds its reservation or total ceiling.
 
-Equal token allowances are not equivalent to equal computational effort. Report actual token usage, monetary cost, and latency separately. A cost-matched sensitivity analysis may be reported if feasible.
+Account for generated tokens, reasoning tokens when separately reported, model calls/retries, checkpoint serialization, actual API cost, and wall-clock latency. This control matches the total call opportunities and token ceilings, not parallelism, wall-clock time, or hidden model computation. Report actual usage and latency separately. A cost-matched sensitivity analysis may be reported if feasible.
 
 ## Outcomes
 
