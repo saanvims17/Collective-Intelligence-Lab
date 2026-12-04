@@ -171,6 +171,16 @@ class FourConditionRunner:
             run_config.update(config)
 
         try:
+            original_guard = getattr(original_executor, "budget_guard", None)
+            aggregator_guard = getattr(self.aggregator, "budget_guard", None)
+            if original_guard is not None or aggregator_guard is not None:
+                if original_guard is None or aggregator_guard is not original_guard:
+                    raise ValueError(
+                        "Initial C1, condition A, and the D aggregator must share "
+                        "the same BudgetGuard instance."
+                    )
+                self._required_budget_guard = original_guard
+
             result = self.run(
                 checkpoint=checkpoint,
                 original_executor=original_executor,
@@ -195,6 +205,8 @@ class FourConditionRunner:
                     f"{persistence_error!r}"
                 )
             raise
+        finally:
+            self._required_budget_guard = None
 
         finished_at = datetime.now(timezone.utc).isoformat()
         ledger.save_result(
@@ -210,6 +222,13 @@ class FourConditionRunner:
     def _create_executor(self, stage: str) -> StepExecutor:
         """Create an isolated executor and label its budget stage when supported."""
         executor = self.executor_factory()
+        if (
+            self._required_budget_guard is not None
+            and getattr(executor, "budget_guard", None) is not self._required_budget_guard
+        ):
+            raise ValueError(
+                f"Executor for condition {stage} does not share the experiment BudgetGuard."
+            )
         if hasattr(executor, "budget_stage"):
             executor.budget_stage = stage
         return executor
@@ -234,6 +253,15 @@ class FourConditionRunner:
         checkpoint_state = checkpoint.execution_state
         steps = self.post_checkpoint_steps
 
+        # Construct and validate every fresh branch before the first API call.
+        # This prevents a mismatched budget guard from being discovered only
+        # after condition A has already spent tokens.
+        b_executor = self._create_executor("B")
+        c_executor = self._create_executor("C")
+        d_executors = [
+            self._create_executor(f"D{index}") for index in range(1, 4)
+        ]
+
         # A: continue the exact executor instance used before checkpointing.
         if hasattr(original_executor, "budget_stage"):
             original_executor.budget_stage = "A"
@@ -250,7 +278,7 @@ class FourConditionRunner:
         b = _run_steps(
             task=task,
             initial_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
-            executor=self._create_executor("B"),
+            executor=b_executor,
             steps=steps,
             first_step_number=1,
         )
@@ -260,7 +288,7 @@ class FourConditionRunner:
         c = _run_steps(
             task=task,
             initial_state=checkpoint_state,
-            executor=self._create_executor("C"),
+            executor=c_executor,
             steps=steps,
             first_step_number=len(checkpoint_state.completed_steps) + 1,
         )
@@ -285,9 +313,6 @@ class FourConditionRunner:
                 steps=result.steps,
             )
 
-        d_executors = [
-            self._create_executor(f"D{index}") for index in range(1, 4)
-        ]
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = [
                 pool.submit(run_d_agent, index, executor)
