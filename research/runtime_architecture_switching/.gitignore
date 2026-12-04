@@ -1,0 +1,21 @@
+# Downloaded benchmark data (retain local; do not commit by default)
+/data/*.jsonl
+/data/*.json
+/data/raw/
+/data/downloads/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Local runtime artifacts
+*.log
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+
+# Large generated outputs
+/results/raw_runs/
+/results/predictions/
