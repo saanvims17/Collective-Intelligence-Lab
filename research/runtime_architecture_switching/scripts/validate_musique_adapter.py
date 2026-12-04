@@ -21,6 +21,16 @@ FORBIDDEN_AGENT_KEYS = {
 }
 
 
+def _all_mapping_keys(value):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            yield key
+            yield from _all_mapping_keys(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _all_mapping_keys(child)
+
+
 def validate(path: Path, limit: int) -> None:
     examples = load_musique_jsonl(path, limit=limit)
     total_passages = 0
@@ -30,7 +40,7 @@ def validate(path: Path, limit: int) -> None:
     for example in examples:
         agent_payload = example.agent_task.model_dump(mode="json")
         serialized = json.dumps(agent_payload, ensure_ascii=False)
-        leaked_keys = FORBIDDEN_AGENT_KEYS.intersection(agent_payload)
+        leaked_keys = FORBIDDEN_AGENT_KEYS.intersection(_all_mapping_keys(agent_payload))
         if leaked_keys:
             raise SystemExit(
                 f"Agent task {example.task_id} contains forbidden top-level keys: "
