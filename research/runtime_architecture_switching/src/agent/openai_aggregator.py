@@ -6,6 +6,12 @@ from typing import Any
 
 from checkpoint.schema import Checkpoint, CheckpointStatus, ExecutionState
 
+from budget.guard import (
+    BudgetExceededError,
+    BudgetGuard,
+    conservative_input_token_estimate,
+)
+
 from .experiment_runner import AggregationResult
 from .aggregation_schema import AggregationOutput
 
@@ -38,6 +44,9 @@ class OpenAICentralAggregator:
         model: str | None = None,
         max_output_tokens: int = 350,
         client: Any | None = None,
+        budget_guard: BudgetGuard | None = None,
+        budget_stage: str = "D_aggregator",
+        max_input_tokens_per_call: int = 20_000,
     ) -> None:
         if max_output_tokens < 16:
             raise ValueError("max_output_tokens must be at least 16.")
@@ -49,7 +58,13 @@ class OpenAICentralAggregator:
                 "Use an API model ID enabled for your OpenAI project."
             )
 
+        if max_input_tokens_per_call < 1:
+            raise ValueError("max_input_tokens_per_call must be positive.")
+
         self.max_output_tokens = max_output_tokens
+        self.budget_guard = budget_guard
+        self.budget_stage = budget_stage
+        self.max_input_tokens_per_call = max_input_tokens_per_call
 
         if client is None:
             try:
@@ -86,21 +101,69 @@ class OpenAICentralAggregator:
             ],
         }
 
-        response = self.client.responses.parse(
-            model=self.model,
-            input=[
-                {"role": "developer", "content": AGGREGATOR_INSTRUCTIONS},
-                {
-                    "role": "user",
-                    "content": json.dumps(
-                        payload, ensure_ascii=False, separators=(",", ":")
-                    ),
-                },
-            ],
-            text_format=AggregationOutput,
-            max_output_tokens=self.max_output_tokens,
-            store=False,
-        )
+        request_input = [
+            {"role": "developer", "content": AGGREGATOR_INSTRUCTIONS},
+            {
+                "role": "user",
+                "content": json.dumps(
+                    payload, ensure_ascii=False, separators=(",", ":")
+                ),
+            },
+        ]
+        reservation_id = None
+        if self.budget_guard is not None:
+            estimated_input = conservative_input_token_estimate(
+                request_input,
+                schema=AggregationOutput.model_json_schema(),
+            )
+            if estimated_input > self.max_input_tokens_per_call:
+                raise BudgetExceededError(
+                    f"Estimated {estimated_input} input tokens for "
+                    f"{self.budget_stage} exceeds the configured per-call allowance "
+                    f"of {self.max_input_tokens_per_call}; request blocked."
+                )
+            reservation_id = self.budget_guard.reserve_call(
+                stage=self.budget_stage,
+                model=self.model,
+                max_input_tokens=self.max_input_tokens_per_call,
+                max_output_tokens=self.max_output_tokens,
+            )
+
+        try:
+            response = self.client.responses.parse(
+                model=self.model,
+                input=request_input,
+                text_format=AggregationOutput,
+                max_output_tokens=self.max_output_tokens,
+                store=False,
+            )
+        except Exception:
+            if reservation_id is not None:
+                self.budget_guard.retain_reservation(reservation_id)
+            raise
+
+        if reservation_id is not None:
+            served_model = getattr(response, "model", None)
+            if served_model and not (
+                served_model == self.model or served_model.startswith(self.model + "-")
+            ):
+                self.budget_guard.retain_reservation(reservation_id)
+                raise RuntimeError(
+                    f"API served model '{served_model}', but budget was reserved "
+                    f"for '{self.model}'. Stop and verify its pricing."
+                )
+            usage = getattr(response, "usage", None)
+            if usage is None:
+                self.budget_guard.retain_reservation(reservation_id)
+                raise RuntimeError(
+                    "Budget guard requires provider-reported usage; reservation "
+                    "was retained because the request may have been billed."
+                )
+            self.budget_guard.record_usage(
+                reservation_id,
+                input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
+                output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
+            )
 
         if getattr(response, "status", None) != "completed":
             raise RuntimeError(
