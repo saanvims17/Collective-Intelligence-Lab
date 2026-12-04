@@ -116,8 +116,19 @@ def test_aggregator_sends_checkpoint_and_all_three_agents():
         remaining_tasks=[],
         assumptions=[],
     )
+    from budget.guard import ConditionTokenBudget
+
     client = FakeClient(make_response(parsed))
-    aggregator = OpenAICentralAggregator(model="mock-api-model", client=client)
+    pool = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=10_000,
+        output_token_limit=1_000,
+    )
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model",
+        client=client,
+        condition_budget=pool,
+    )
 
     result = aggregator(checkpoint, agents)
 
