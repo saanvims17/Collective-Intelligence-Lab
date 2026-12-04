@@ -7,7 +7,9 @@ protocol components to freeze before pilot/confirmatory runs.
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Callable, Protocol
+from datetime import datetime, timezone
+from typing import Any, Callable, Protocol
+from uuid import uuid4
 
 from checkpoint.manager import load_checkpoint
 from checkpoint.schema import (
@@ -139,6 +141,71 @@ class FourConditionRunner:
         self.executor_factory = executor_factory
         self.aggregator = aggregator
         self.post_checkpoint_steps = post_checkpoint_steps
+
+
+    def run_and_persist(
+        self,
+        *,
+        checkpoint: Checkpoint,
+        original_executor: StepExecutor,
+        ledger: Any,
+        run_id: str | None = None,
+        config: dict[str, Any] | None = None,
+    ) -> tuple[str, ExperimentResult]:
+        """Execute all conditions and automatically persist the experiment.
+
+        Returns the immutable run ID and the in-memory result. If execution
+        raises, a failed-run record is written before the original exception
+        is re-raised. Partial condition outputs are not currently persisted.
+        """
+        resolved_run_id = run_id or f"run_{uuid4().hex}"
+        started_at = datetime.now(timezone.utc).isoformat()
+        run_config = {
+            "post_checkpoint_steps": self.post_checkpoint_steps,
+            "model_requested": checkpoint.metadata.model_id,
+            "model_version": checkpoint.metadata.model_version,
+            "prompt_version": checkpoint.metadata.prompt_version,
+            "runner": "FourConditionRunner",
+        }
+        if config:
+            run_config.update(config)
+
+        try:
+            result = self.run(
+                checkpoint=checkpoint,
+                original_executor=original_executor,
+            )
+        except Exception as exc:
+            finished_at = datetime.now(timezone.utc).isoformat()
+            try:
+                ledger.save_failure(
+                    run_id=resolved_run_id,
+                    checkpoint=checkpoint,
+                    config=run_config,
+                    started_at=started_at,
+                    finished_at=finished_at,
+                    error={
+                        "exception_type": type(exc).__name__,
+                        "message": str(exc),
+                    },
+                )
+            except Exception as persistence_error:
+                exc.add_note(
+                    "Additionally, the failed-run record could not be saved: "
+                    f"{persistence_error!r}"
+                )
+            raise
+
+        finished_at = datetime.now(timezone.utc).isoformat()
+        ledger.save_result(
+            run_id=resolved_run_id,
+            checkpoint=checkpoint,
+            result=result,
+            config=run_config,
+            started_at=started_at,
+            finished_at=finished_at,
+        )
+        return resolved_run_id, result
 
     def run_from_file(
         self,
