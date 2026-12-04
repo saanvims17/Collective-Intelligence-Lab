@@ -98,3 +98,18 @@ The provider-agnostic sequential loop is implemented in `src/agent/c1.py`.
 - The current implementation does not make API calls. The OpenAI adapter, prompt, model pin, decoding settings, retry policy, per-step output limits, and total resource ceiling are still to be added and frozen.
 
 The fixed step count is currently a configurable engineering parameter, not yet a finalized research protocol. It must be selected during pilot design and then held constant for all benchmark tasks in a confirmatory run.
+
+
+## OpenAI adapter scaffold
+
+The provider adapter is implemented in `src/agent/openai_executor.py`, using the OpenAI Responses API and Pydantic Structured Outputs.
+
+- `OPENAI_MODEL` or the constructor's `model` argument selects the API model ID. No model ID is hardcoded.
+- The adapter submits the task and previous observable state at each sequential step.
+- The response is constrained to `C1StepOutput`, then mapped into the shared `ExecutionState`.
+- Input and output token counts are read from the API response usage object and returned to the C1 runner.
+- SDK automatic retries are disabled (`max_retries=0`) to avoid hidden extra requests in controlled runs.
+- The per-call output cap is configurable through `max_output_tokens`.
+- Tests use a mocked client and do not contact the API.
+
+This is an integration scaffold, not a frozen experimental configuration. The model ID/version, reasoning settings if any, prompts, per-step output cap, number of steps, and total input/output budget must be selected and recorded before pilot or confirmatory runs. Structured Outputs enforces schema adherence for supported models, but refusals, incomplete responses, and semantic errors still require handling and evaluation.
