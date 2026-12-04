@@ -66,6 +66,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `methodology.md`: causal estimands and identification considerations.
 - `architectures/c1_spec.md`: single-agent baseline specification.
 - `benchmark/benchmark_plan.md`: benchmark selection and sampling plan.
+- `benchmark/technical_pilot_protocol.md`: proposed three-task engineering feasibility pilot; not an execution authorization.
 - `experiment_design.md`: four-condition design and controls.
 - `decision_log.md`: decisions, unresolved issues, and change history.
 - `references.md`: papers and dataset references to verify and cite.
@@ -93,10 +94,10 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 1. Run the complete mock-only test suite, including the MuSiQue adapter-to-checkpoint integration tests.
 2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
 3. Run the synthetic oracle round-trip against the official MuSiQue evaluator; this validates format plumbing only, not model quality.
-4. Use the stratified sampler only after explicitly approving pilot N and seed; freeze confirmatory N only after pilot-based power/precision planning.
+4. Review and explicitly approve `benchmark/technical_pilot_protocol.md` before generating its three-task ID-only manifest; the methodological pilot and confirmatory N/r remain separate.
 5. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
 6. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
 7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
-8. Run one explicitly budget-capped synthetic smoke test only after all mock tests and controls pass.
+8. Make no live API calls until the user explicitly authorizes the technical pilot after pricing, preflight billing, and provider-side spend controls are verified.
 
 The current OpenAI adapter is a scaffold. Exact input-token preflight is implemented through the Responses input-token-count endpoint, with mocked tests only. No live count request, API smoke test, benchmark run, or empirical result has been performed by this repository change.
