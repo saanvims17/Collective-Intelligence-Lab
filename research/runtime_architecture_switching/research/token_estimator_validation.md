@@ -56,6 +56,26 @@ generation usage.
 - Large-payload boundary tests: synthetic 40-passage inputs are sent through the mocked preflight adapter, which returns a simulated 20,001-token count; both C1 and the D aggregator must block generation before a model request. These tests verify fail-closed cap enforcement, **not** real tokenization accuracy or whether 20,000 tokens is sufficient for the target benchmark.
 - Live API validation: not performed and not authorized by this change.
 
+## Structured-output and output-cap validation
+
+The C1 executor now rejects a completed state with an empty answer, a blank
+completed-step description, or evidence IDs absent from the original task.
+The D aggregator rejects a blank synthesis description, unknown evidence IDs,
+and a complete result without an answer. Both adapters reject an API response
+whose status is not `completed`, even if a mock or malformed provider payload
+also exposes a parsed-looking object; C1 does not advance its response chain
+after such a response.
+
+Mock tests also simulate provider-reported output usage above the 350-token
+condition allowance. The condition is halted and the overrun is recorded.
+These tests verify fail-closed handling; they do **not** demonstrate that 350
+tokens are sufficient for realistic benchmark outputs, nor that a provider
+will always return all requested fields within that cap. Output-cap adequacy
+must be checked in a separately authorized, budget-capped technical pilot by
+reviewing completion status, structured-field completeness, truncation/refusal
+rates, and observed output-token distributions. No live API validation is
+authorized or claimed here.
+
 ## Run tests locally
 
 ```bash
