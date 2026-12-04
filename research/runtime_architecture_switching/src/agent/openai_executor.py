@@ -205,16 +205,23 @@ class OpenAIC1StepExecutor:
                     f"for '{self.model}'. Stop and verify its pricing."
                 )
             usage = getattr(response, "usage", None)
-            if usage is None:
+            input_tokens = getattr(usage, "input_tokens", None) if usage is not None else None
+            output_tokens = getattr(usage, "output_tokens", None) if usage is not None else None
+            if (
+                not isinstance(input_tokens, int)
+                or not isinstance(output_tokens, int)
+                or input_tokens < 0
+                or output_tokens < 0
+            ):
                 self.budget_guard.retain_reservation(reservation_id)
                 raise RuntimeError(
-                    "Budget guard requires provider-reported usage; reservation "
-                    "was retained because the request may have been billed."
+                    "Budget guard requires valid provider-reported input/output "
+                    "token counts; the reservation was retained."
                 )
             self.budget_guard.record_usage(
                 reservation_id,
-                input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
-                output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
                 served_model=served_model,
             )
 
