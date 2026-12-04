@@ -288,6 +288,17 @@ class OpenAIC1StepExecutor:
         if not isinstance(parsed, C1StepOutput):
             parsed = C1StepOutput.model_validate(parsed)
 
+        if not parsed.completed_step.strip():
+            raise ValueError("A C1 step must include a non-empty completed-step description.")
+        evidence_ids = {item.source_id for item in task.evidence}
+        invalid_ids = set(parsed.supporting_evidence) - evidence_ids
+        if invalid_ids:
+            raise ValueError(
+                "C1 cited unknown evidence IDs: " + ", ".join(sorted(invalid_ids))
+            )
+        if parsed.status.value == "complete" and not parsed.provisional_answer.strip():
+            raise ValueError("A complete C1 step must include a provisional answer.")
+
         response_id = getattr(response, "id", None)
         if not isinstance(response_id, str) or not response_id:
             raise RuntimeError(
