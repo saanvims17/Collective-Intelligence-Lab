@@ -313,3 +313,83 @@ def test_runner_integrates_real_aggregator_adapter_without_network(tmp_path):
         agent["final_observable_state"]["provisional_answer"]
         for agent in aggregator_payload["agents"]
     ] == ["integrated-3", "integrated-4", "integrated-5"]
+
+
+
+def test_runner_automatically_persists_completed_experiment_and_initial_usage(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+
+    def factory():
+        return RecordingExecutor("fresh", calls)
+
+    def aggregator(checkpoint, states):
+        return AggregationResult(
+            state=ExecutionState(
+                status=CheckpointStatus.COMPLETE,
+                provisional_answer="Mysuru",
+                supporting_evidence=("S1",),
+            ),
+            input_tokens=13,
+            output_tokens=5,
+        )
+
+    ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
+    runner = FourConditionRunner(
+        executor_factory=factory,
+        aggregator=aggregator,
+        post_checkpoint_steps=1,
+    )
+    run_id, result = runner.run_and_persist(
+        checkpoint=checkpoint,
+        original_executor=RecordingExecutor("original", calls),
+        ledger=ledger,
+        run_id="RUN_AUTO_SAVE",
+        config={"temperature": 0},
+    )
+
+    saved = ledger.get_run(run_id)
+    assert run_id == "RUN_AUTO_SAVE"
+    assert result.condition_d.state.provisional_answer == "Mysuru"
+    assert saved["status"] == "completed"
+    assert saved["initial_input_tokens"] == 10
+    assert saved["initial_output_tokens"] == 5
+    assert saved["model_id"] == "mock"
+    assert saved["model_version"] is None
+    assert saved["prompt_version"] is None
+    assert saved["config"]["temperature"] == 0
+    assert len(saved["conditions"]) == 4
+    assert [agent["agent_id"] for agent in saved["agents"]] == ["D1", "D2", "D3"]
+
+
+def test_runner_records_failed_execution_and_reraises_original_error(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
+
+    def aggregator(checkpoint, states):
+        raise RuntimeError("synthetic aggregator failure")
+
+    runner = FourConditionRunner(
+        executor_factory=lambda: RecordingExecutor("fresh", []),
+        aggregator=aggregator,
+    )
+
+    with pytest.raises(RuntimeError, match="synthetic aggregator failure"):
+        runner.run_and_persist(
+            checkpoint=checkpoint,
+            original_executor=RecordingExecutor("original", []),
+            ledger=ledger,
+            run_id="RUN_FAILED",
+        )
+
+    saved = ledger.get_run("RUN_FAILED")
+    assert saved is not None
+    assert saved["status"] == "failed"
+    assert saved["error"]["exception_type"] == "RuntimeError"
+    assert saved["error"]["message"] == "synthetic aggregator failure"
+    assert saved["conditions"] == []
+    assert saved["agents"] == []
