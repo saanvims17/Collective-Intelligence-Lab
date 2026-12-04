@@ -7,6 +7,7 @@ from .guard import (
     BudgetOverrunError,
     BudgetPolicy,
     BudgetReceipt,
+    ConditionTokenBudget,
     ModelPricing,
     conservative_input_token_estimate,
 )
@@ -17,6 +18,7 @@ __all__ = [
     "BudgetOverrunError",
     "BudgetPolicy",
     "BudgetReceipt",
+    "ConditionTokenBudget",
     "ModelPricing",
     "load_budget_policy",
     "conservative_input_token_estimate",
