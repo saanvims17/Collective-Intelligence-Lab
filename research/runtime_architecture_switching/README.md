@@ -73,6 +73,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `src/checkpoint/`: immutable checkpoint schema and persistence utilities.
 - `src/benchmark/musique.py`: offline MuSiQue adapter separating agent-visible task/evidence from evaluator-only gold labels.
 - `src/benchmark/musique_checkpoint.py`: offline bridge from the agent-facing MuSiQue view to fixed-step C1 checkpoint creation.
+- `src/benchmark/musique_predictions.py`: official-format MuSiQue prediction JSONL writer with task-order and support-index validation.
 - `scripts/inspect_musique_distribution.py`: full-split structural statistics; prints aggregate counts only and never prints task IDs or record contents.
 - `benchmark/musique_adapter.md`: adapter/checkpoint contract and leakage safeguards.
 - `src/budget/`: shared API spend guard, exact Responses input-token preflight, and thread-safe per-condition token pools for matched C/D resource ceilings.
@@ -80,7 +81,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `budgeting.md`: spend ceiling, pricing assumptions, setup, and guard limitations.
 - `research/output_schema_stress.md`: offline structured-output stress coverage and limits.
 - `tests/test_output_schema_stress.py`: synthetic schema/round-trip stress tests; bytes are not token estimates.
-- `tests/`: mock-only implementation tests, including MuSiQue adapter, checkpoint-boundary, and aggregate-distribution tests.
+- `tests/`: mock-only implementation tests, including MuSiQue adapter, checkpoint-boundary, aggregate-distribution, and prediction-format tests.
 - `data/`: local benchmark data; ignored by Git.
 - `results/`: experiment outputs and analysis artifacts.
 
@@ -88,10 +89,11 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 
 1. Run the complete mock-only test suite, including the MuSiQue adapter-to-checkpoint integration tests.
 2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
-3. Define the eligible-task policy and freeze an outcome-independent sampling manifest.
-4. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
-5. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
-6. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
-7. Run one explicitly budget-capped synthetic smoke test only after all mock tests and controls pass.
+3. Validate the prediction writer against the official MuSiQue evaluator contract; do not score model outputs until a controlled offline fixture passes.
+4. Define the eligible-task policy and freeze an outcome-independent sampling manifest.
+5. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
+6. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
+7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
+8. Run one explicitly budget-capped synthetic smoke test only after all mock tests and controls pass.
 
 The current OpenAI adapter is a scaffold. Exact input-token preflight is implemented through the Responses input-token-count endpoint, with mocked tests only. No live count request, API smoke test, benchmark run, or empirical result has been performed by this repository change.
