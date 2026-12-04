@@ -299,3 +299,9 @@ def test_executor_retains_reservation_when_served_model_has_unknown_price():
         executor(task, previous, 1)
 
     assert guard.snapshot()["pending_reservations"] == 1
+
+
+
+def test_live_openai_executor_requires_budget_guard():
+    with pytest.raises(ValueError, match="BudgetGuard"):
+        OpenAIC1StepExecutor(model="gpt-6-luna")
