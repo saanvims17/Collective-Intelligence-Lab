@@ -215,6 +215,7 @@ class OpenAIC1StepExecutor:
                 reservation_id,
                 input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
                 output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
+                served_model=served_model,
             )
 
         if getattr(response, "status", None) != "completed":
