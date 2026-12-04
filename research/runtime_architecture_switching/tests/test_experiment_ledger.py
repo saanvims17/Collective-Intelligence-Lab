@@ -184,7 +184,7 @@ def test_ledger_rejects_mismatched_checkpoint_id(tmp_path):
     assert ledger.count_runs() == 0
 
 
-def test_ledger_rejects_invalid_status_and_negative_token_values(tmp_path):
+def test_ledger_rejects_invalid_status(tmp_path):
     ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
 
     with pytest.raises(ValueError, match="status"):
@@ -223,7 +223,7 @@ def test_ledger_rolls_back_entire_run_when_a_result_violates_constraints(tmp_pat
                 condition_d_agents=result.condition_d_agents,
                 condition_d_aggregation=AggregationResult(
                     state=result.condition_d.state,
-                    input_tokens=-1,
+                    input_tokens=-1000,
                     output_tokens=1,
                 ),
             ),
