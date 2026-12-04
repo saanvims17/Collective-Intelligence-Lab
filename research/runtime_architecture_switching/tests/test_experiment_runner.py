@@ -438,3 +438,135 @@ def test_runner_assigns_budget_stage_labels_to_each_condition(tmp_path):
     assert [executor.budget_stage for executor in created] == [
         "B", "C", "D1", "D2", "D3"
     ]
+
+
+
+def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tmp_path):
+    from types import SimpleNamespace
+
+    from agent.openai_executor import OpenAIC1StepExecutor
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+    from persistence.experiment_ledger import ExperimentLedger
+
+    base_checkpoint, _ = make_checkpoint(tmp_path)
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=100,
+            contingency_inr=10,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.10, 0.50)},
+        )
+    )
+
+    class FakeResponses:
+        def __init__(self, response):
+            self.response = response
+
+        def parse(self, **kwargs):
+            return self.response
+
+    class FakeClient:
+        def __init__(self, response):
+            self.responses = FakeResponses(response)
+
+    def make_c1_response(response_id):
+        parsed = C1StepOutput(
+            status=CheckpointStatus.COMPLETE,
+            completed_step="Checked the task evidence.",
+            provisional_answer="Mysuru",
+            supporting_evidence=["S1"],
+            uncertainties=[],
+            remaining_tasks=[],
+            assumptions=[],
+        )
+        return SimpleNamespace(
+            id=response_id,
+            status="completed",
+            output_parsed=parsed,
+            usage=SimpleNamespace(input_tokens=120, output_tokens=45),
+            model="gpt-6-luna",
+        )
+
+    initial_executor = OpenAIC1StepExecutor(
+        model="gpt-6-luna",
+        client=FakeClient(make_c1_response("resp_initial")),
+        budget_guard=guard,
+        budget_stage="initial_c1",
+    )
+    initial_state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+    initial_step = initial_executor(base_checkpoint.task, initial_state, 1)
+
+    checkpoint = Checkpoint(
+        checkpoint_id=base_checkpoint.checkpoint_id,
+        task_id=base_checkpoint.task_id,
+        task=base_checkpoint.task,
+        execution_state=initial_step.state,
+        metadata=CheckpointMetadata(
+            model_id="gpt-6-luna",
+            prompt_version="c1-v1",
+            input_tokens=initial_step.input_tokens,
+            output_tokens=initial_step.output_tokens,
+        ),
+    )
+
+    factory_count = []
+
+    def executor_factory():
+        index = len(factory_count) + 1
+        factory_count.append(index)
+        return OpenAIC1StepExecutor(
+            model="gpt-6-luna",
+            client=FakeClient(make_c1_response(f"resp_branch_{index}")),
+            budget_guard=guard,
+        )
+
+    aggregation_output = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared all three agents with the evidence.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    aggregator_response = SimpleNamespace(
+        status="completed",
+        output_parsed=aggregation_output,
+        usage=SimpleNamespace(input_tokens=300, output_tokens=60),
+        model="gpt-6-luna",
+    )
+    aggregator = OpenAICentralAggregator(
+        model="gpt-6-luna",
+        client=FakeClient(aggregator_response),
+        budget_guard=guard,
+    )
+
+    runner = FourConditionRunner(
+        executor_factory=executor_factory,
+        aggregator=aggregator,
+        post_checkpoint_steps=1,
+    )
+    ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
+    run_id, _ = runner.run_and_persist(
+        checkpoint=checkpoint,
+        original_executor=initial_executor,
+        ledger=ledger,
+        run_id="RUN_SHARED_BUDGET",
+    )
+
+    snapshot = guard.snapshot()
+    stages = [receipt.stage for receipt in guard.receipts]
+
+    assert run_id == "RUN_SHARED_BUDGET"
+    assert snapshot["completed_calls"] == 8
+    assert snapshot["pending_reservations"] == 0
+    assert snapshot["actual_spend_inr"] > 0
+    assert stages.count("initial_c1") == 1
+    assert stages.count("A") == 1
+    assert stages.count("B") == 1
+    assert stages.count("C") == 1
+    assert stages.count("D1") == 1
+    assert stages.count("D2") == 1
+    assert stages.count("D3") == 1
+    assert stages.count("D_aggregator") == 1
+    assert ledger.get_run(run_id)["initial_input_tokens"] == 120
