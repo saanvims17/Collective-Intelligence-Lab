@@ -1,0 +1,180 @@
+"""Unit tests for the reservation-based API budget guard."""
+
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from budget.guard import (  # noqa: E402
+    BudgetExceededError,
+    BudgetGuard,
+    BudgetOverrunError,
+    BudgetPolicy,
+    ModelPricing,
+)
+
+
+def make_guard(total=1500.0, contingency=300.0):
+    return BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=total,
+            contingency_inr=contingency,
+            usd_to_inr=100.0,
+            pricing={
+                "gpt-6-luna": ModelPricing(
+                    input_usd_per_million=0.10,
+                    output_usd_per_million=0.50,
+                )
+            },
+        )
+    )
+
+
+def test_budget_policy_preserves_contingency():
+    guard = make_guard()
+    snapshot = guard.snapshot()
+
+    assert snapshot["total_budget_inr"] == 1500.0
+    assert snapshot["contingency_inr"] == 300.0
+    assert snapshot["spend_limit_inr"] == 1200.0
+    assert snapshot["available_to_reserve_inr"] == 1200.0
+
+
+def test_estimates_cost_using_input_and_output_rates():
+    guard = make_guard()
+
+    # 1M input + 1M output = $0.60; conservative FX ₹100/USD.
+    assert guard.estimate_cost_inr(
+        model="gpt-6-luna",
+        input_tokens=1_000_000,
+        output_tokens=1_000_000,
+    ) == pytest.approx(60.0)
+
+
+def test_unknown_model_fails_closed():
+    guard = make_guard()
+
+    with pytest.raises(ValueError, match="No verified pricing"):
+        guard.reserve_call(
+            stage="C",
+            model="unknown-model",
+            max_input_tokens=100,
+            max_output_tokens=100,
+        )
+
+
+def test_request_is_blocked_before_call_when_reservation_exceeds_limit():
+    guard = make_guard(total=1.0, contingency=0.0)
+
+    with pytest.raises(BudgetExceededError, match="blocked before API call"):
+        guard.reserve_call(
+            stage="D1",
+            model="gpt-6-luna",
+            max_input_tokens=0,
+            max_output_tokens=30_000,
+        )
+
+    assert guard.snapshot()["pending_reservations"] == 0
+
+
+def test_actual_usage_reconciles_and_releases_unused_reservation():
+    guard = make_guard()
+    reservation = guard.reserve_call(
+        stage="initial_c1",
+        model="gpt-6-luna",
+        max_input_tokens=10_000,
+        max_output_tokens=1_000,
+    )
+
+    receipt = guard.record_usage(
+        reservation,
+        input_tokens=1_000,
+        output_tokens=100,
+    )
+    snapshot = guard.snapshot()
+
+    assert receipt.stage == "initial_c1"
+    assert receipt.cost_usd == pytest.approx(0.00015)
+    assert receipt.cost_inr == pytest.approx(0.015)
+    assert snapshot["actual_spend_inr"] == pytest.approx(0.015)
+    assert snapshot["reserved_spend_inr"] == 0
+    assert snapshot["completed_calls"] == 1
+
+
+def test_usage_above_reserved_allowance_is_recorded_and_stops_future_calls():
+    guard = make_guard()
+    reservation = guard.reserve_call(
+        stage="A",
+        model="gpt-6-luna",
+        max_input_tokens=100,
+        max_output_tokens=100,
+    )
+
+    with pytest.raises(BudgetOverrunError, match="exceeded"):
+        guard.record_usage(
+            reservation,
+            input_tokens=101,
+            output_tokens=100,
+        )
+
+    assert guard.snapshot()["actual_spend_inr"] > 0
+
+
+def test_total_actual_spend_cannot_be_reserved_past_cap():
+    guard = make_guard(total=0.02, contingency=0.0)
+    reservation = guard.reserve_call(
+        stage="A",
+        model="gpt-6-luna",
+        max_input_tokens=100_000,
+        max_output_tokens=0,
+    )
+    guard.record_usage(reservation, input_tokens=100_000, output_tokens=0)
+
+    with pytest.raises(BudgetExceededError):
+        guard.reserve_call(
+            stage="B",
+            model="gpt-6-luna",
+            max_input_tokens=100_000,
+            max_output_tokens=0,
+        )
+
+
+def test_unknown_request_outcome_keeps_reservation():
+    guard = make_guard()
+    reservation = guard.reserve_call(
+        stage="C",
+        model="gpt-6-luna",
+        max_input_tokens=10_000,
+        max_output_tokens=1_000,
+    )
+    guard.retain_reservation(reservation)
+
+    snapshot = guard.snapshot()
+    assert snapshot["pending_reservations"] == 1
+    assert snapshot["reserved_spend_inr"] > 0
+
+
+def test_concurrent_reservations_cannot_exceed_total_limit():
+    guard = make_guard(total=0.02, contingency=0.0)
+
+    def reserve():
+        try:
+            return guard.reserve_call(
+                stage="parallel",
+                model="gpt-6-luna",
+                max_input_tokens=100_000,
+                max_output_tokens=0,
+            )
+        except BudgetExceededError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        reservations = list(pool.map(lambda _: reserve(), range(8)))
+
+    accepted = [item for item in reservations if item is not None]
+    assert len(accepted) == 2
+    assert guard.snapshot()["reserved_spend_inr"] <= 0.02
