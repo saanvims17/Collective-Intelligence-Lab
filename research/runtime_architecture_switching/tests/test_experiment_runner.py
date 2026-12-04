@@ -466,9 +466,14 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
         )
     )
 
+    class FakeInputTokenCounts:
+        def count(self, **kwargs):
+            return SimpleNamespace(input_tokens=1_000)
+
     class FakeResponses:
         def __init__(self, response):
             self.response = response
+            self.input_tokens = FakeInputTokenCounts()
 
         def parse(self, **kwargs):
             return self.response
