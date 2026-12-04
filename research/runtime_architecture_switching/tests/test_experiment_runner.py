@@ -114,6 +114,9 @@ def test_runner_executes_all_four_conditions_with_isolated_executors(tmp_path):
     assert result.condition_d.input_tokens == 5 * 11 + 13
     assert result.condition_d.output_tokens == 5 * 7 + 5
     assert result.condition_d.steps == 7
+    assert [entry[3] for entry in calls[:2]] == [2, 3]  # A continues numbering
+    assert [entry[3] for entry in calls[2:4]] == [1, 2]  # B restarts numbering
+    assert [entry[3] for entry in calls[4:]] == [2, 3, 2, 3, 2, 3]
 
 
 def test_c_and_all_d_agents_receive_same_checkpoint_state(tmp_path):
