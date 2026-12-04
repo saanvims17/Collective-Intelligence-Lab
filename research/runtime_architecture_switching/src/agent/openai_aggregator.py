@@ -9,6 +9,7 @@ from checkpoint.schema import Checkpoint, CheckpointStatus, ExecutionState
 from budget.guard import (
     BudgetExceededError,
     BudgetGuard,
+    ConditionTokenBudget,
     conservative_input_token_estimate,
 )
 
@@ -45,6 +46,7 @@ class OpenAICentralAggregator:
         max_output_tokens: int = 350,
         client: Any | None = None,
         budget_guard: BudgetGuard | None = None,
+        condition_budget: ConditionTokenBudget | None = None,
         budget_stage: str = "D_aggregator",
         max_input_tokens_per_call: int = 20_000,
     ) -> None:
@@ -63,6 +65,7 @@ class OpenAICentralAggregator:
 
         self.max_output_tokens = max_output_tokens
         self.budget_guard = budget_guard
+        self.condition_budget = condition_budget
         self.budget_stage = budget_stage
         self.max_input_tokens_per_call = max_input_tokens_per_call
 
@@ -116,7 +119,9 @@ class OpenAICentralAggregator:
             },
         ]
         reservation_id = None
-        if self.budget_guard is not None:
+        condition_reservation_id = None
+        estimated_input = None
+        if self.budget_guard is not None or self.condition_budget is not None:
             estimated_input = conservative_input_token_estimate(
                 request_input,
                 schema=AggregationOutput.model_json_schema(),
@@ -127,12 +132,23 @@ class OpenAICentralAggregator:
                     f"{self.budget_stage} exceeds the configured per-call allowance "
                     f"of {self.max_input_tokens_per_call}; request blocked."
                 )
-            reservation_id = self.budget_guard.reserve_call(
-                stage=self.budget_stage,
-                model=self.model,
-                max_input_tokens=self.max_input_tokens_per_call,
-                max_output_tokens=self.max_output_tokens,
-            )
+            if self.condition_budget is not None:
+                condition_reservation_id = self.condition_budget.reserve(
+                    input_tokens=estimated_input,
+                    output_tokens=self.max_output_tokens,
+                )
+            if self.budget_guard is not None:
+                try:
+                    reservation_id = self.budget_guard.reserve_call(
+                        stage=self.budget_stage,
+                        model=self.model,
+                        max_input_tokens=self.max_input_tokens_per_call,
+                        max_output_tokens=self.max_output_tokens,
+                    )
+                except Exception:
+                    if condition_reservation_id is not None:
+                        self.condition_budget.release(condition_reservation_id)
+                    raise
 
         try:
             response = self.client.responses.parse(
@@ -145,20 +161,28 @@ class OpenAICentralAggregator:
         except Exception:
             if reservation_id is not None:
                 self.budget_guard.retain_reservation(reservation_id)
+            if condition_reservation_id is not None:
+                self.condition_budget.retain_reservation(condition_reservation_id)
             raise
 
-        if reservation_id is not None:
+        if reservation_id is not None or condition_reservation_id is not None:
             served_model = getattr(response, "model", None)
-            if not isinstance(served_model, str) or not served_model:
+            if reservation_id is not None and (
+                not isinstance(served_model, str) or not served_model
+            ):
                 self.budget_guard.retain_reservation(reservation_id)
+                if condition_reservation_id is not None:
+                    self.condition_budget.retain_reservation(condition_reservation_id)
                 raise RuntimeError(
                     "API response did not report its served model; the budget "
                     "reservation is retained because pricing cannot be verified."
                 )
-            if not (
+            if reservation_id is not None and not (
                 served_model == self.model or served_model.startswith(self.model + "-")
             ):
                 self.budget_guard.retain_reservation(reservation_id)
+                if condition_reservation_id is not None:
+                    self.condition_budget.retain_reservation(condition_reservation_id)
                 raise RuntimeError(
                     f"API served model '{served_model}', but budget was reserved "
                     f"for '{self.model}'. Stop and verify its pricing."
@@ -172,17 +196,38 @@ class OpenAICentralAggregator:
                 or input_tokens < 0
                 or output_tokens < 0
             ):
-                self.budget_guard.retain_reservation(reservation_id)
+                if reservation_id is not None:
+                    self.budget_guard.retain_reservation(reservation_id)
+                if condition_reservation_id is not None:
+                    self.condition_budget.retain_reservation(condition_reservation_id)
                 raise RuntimeError(
-                    "Budget guard requires valid provider-reported input/output "
-                    "token counts; the reservation was retained."
+                    "Budget controls require valid provider-reported input/output "
+                    "token counts; reservations were retained."
                 )
-            self.budget_guard.record_usage(
-                reservation_id,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                served_model=served_model,
-            )
+
+            reconciliation_error = None
+            if reservation_id is not None:
+                try:
+                    self.budget_guard.record_usage(
+                        reservation_id,
+                        input_tokens=input_tokens,
+                        output_tokens=output_tokens,
+                        served_model=served_model,
+                    )
+                except Exception as exc:
+                    reconciliation_error = exc
+            if condition_reservation_id is not None:
+                try:
+                    self.condition_budget.record_usage(
+                        condition_reservation_id,
+                        input_tokens=input_tokens,
+                        output_tokens=output_tokens,
+                    )
+                except Exception as exc:
+                    if reconciliation_error is None:
+                        reconciliation_error = exc
+            if reconciliation_error is not None:
+                raise reconciliation_error
 
         if getattr(response, "status", None) != "completed":
             raise RuntimeError(
