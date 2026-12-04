@@ -2,7 +2,6 @@
 
 import json
 import sqlite3
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -120,7 +119,7 @@ class ExperimentLedger:
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         """Return one run with decoded configuration, conditions, and agents."""
-        with connect_database(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             run = connection.execute(
                 "SELECT * FROM experiment_runs WHERE run_id = ?", (run_id,)
             ).fetchone()
