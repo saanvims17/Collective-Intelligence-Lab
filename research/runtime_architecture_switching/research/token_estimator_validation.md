@@ -53,6 +53,7 @@ generation usage.
 - Offline byte-accounting tests: previously passed 6/6 in the user's local run.
 - Exact-count adapter integration: added with mocked count responses; not yet
   run by the user.
+- Large-payload boundary tests: synthetic 40-passage inputs are sent through the mocked preflight adapter, which returns a simulated 20,001-token count; both C1 and the D aggregator must block generation before a model request. These tests verify fail-closed cap enforcement, **not** real tokenization accuracy or whether 20,000 tokens is sufficient for the target benchmark.
 - Live API validation: not performed and not authorized by this change.
 
 ## Run tests locally
