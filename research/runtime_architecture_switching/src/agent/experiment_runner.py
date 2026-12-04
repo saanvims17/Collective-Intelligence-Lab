@@ -89,6 +89,7 @@ def _run_steps(
     initial_state: ExecutionState,
     executor: StepExecutor,
     steps: int,
+    first_step_number: int = 1,
 ) -> BranchResult:
     if steps < 1:
         raise ValueError("post-checkpoint steps must be at least 1.")
@@ -97,7 +98,7 @@ def _run_steps(
     input_tokens = 0
     output_tokens = 0
 
-    for step_number in range(1, steps + 1):
+    for step_number in range(first_step_number, first_step_number + steps):
         result = executor(task, state, step_number)
         if not isinstance(result, StepExecution):
             raise TypeError("step executor must return StepExecution.")
@@ -164,6 +165,7 @@ class FourConditionRunner:
             initial_state=checkpoint_state,
             executor=original_executor,
             steps=steps,
+            first_step_number=len(checkpoint_state.completed_steps) + 1,
         )
         a = BranchResult("A", a.state, a.input_tokens, a.output_tokens, a.steps)
 
@@ -173,6 +175,7 @@ class FourConditionRunner:
             initial_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
             executor=self.executor_factory(),
             steps=steps,
+            first_step_number=1,
         )
         b = BranchResult("B", b.state, b.input_tokens, b.output_tokens, b.steps)
 
@@ -182,6 +185,7 @@ class FourConditionRunner:
             initial_state=checkpoint_state,
             executor=self.executor_factory(),
             steps=steps,
+            first_step_number=len(checkpoint_state.completed_steps) + 1,
         )
         c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps)
 
@@ -193,6 +197,7 @@ class FourConditionRunner:
                 initial_state=checkpoint_state,
                 executor=self.executor_factory(),
                 steps=steps,
+                first_step_number=len(checkpoint_state.completed_steps) + 1,
             )
             agent_results.append(
                 AgentResult(
