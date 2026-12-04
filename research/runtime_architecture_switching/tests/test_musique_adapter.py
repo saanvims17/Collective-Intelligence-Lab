@@ -21,8 +21,8 @@ def make_record():
     return {
         "id": "2hop__test__0001",
         "question": "Which city is associated with the person described?",
-        "answer": "Example City",
-        "answer_aliases": ["Example City", "The Example City"],
+        "answer": "GOLD_ONLY_SECRET",
+        "answer_aliases": ["GOLD_ONLY_SECRET", "GOLD_ALIAS_SECRET"],
         "answerable": True,
         "paragraphs": [
             {
@@ -76,15 +76,16 @@ def test_gold_answer_aliases_and_support_labels_are_evaluator_only():
     agent_payload = example.agent_task.model_dump(mode="json")
     agent_serialized = json.dumps(agent_payload)
 
-    assert example.evaluation_only.gold_answer == "Example City"
+    assert example.evaluation_only.gold_answer == "GOLD_ONLY_SECRET"
     assert example.evaluation_only.answer_aliases == (
-        "Example City",
-        "The Example City",
+        "GOLD_ONLY_SECRET",
+        "GOLD_ALIAS_SECRET",
     )
     assert example.evaluation_only.answerable is True
     assert example.evaluation_only.supporting_paragraph_ids == ("P0", "P2")
 
-    assert "Example City" not in agent_serialized
+    assert "GOLD_ONLY_SECRET" not in agent_serialized
+    assert "GOLD_ALIAS_SECRET" not in agent_serialized
     assert "answer_aliases" not in agent_serialized
     assert "is_supporting" not in agent_serialized
     assert "question_decomposition" not in agent_serialized
