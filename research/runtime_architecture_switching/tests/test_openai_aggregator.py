@@ -348,7 +348,7 @@ def test_aggregator_blocks_large_checkpoint_and_agent_payload_at_input_boundary(
         max_output_tokens=350,
     )
 
-    with pytest.raises(BudgetExceededError, match="20,001"):
+    with pytest.raises(BudgetExceededError, match="20001"):
         aggregator(large_checkpoint, agents)
 
     assert len(client.responses.input_tokens.calls) == 1
