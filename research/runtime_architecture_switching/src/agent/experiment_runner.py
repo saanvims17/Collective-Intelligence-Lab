@@ -272,6 +272,9 @@ class FourConditionRunner:
         original_executor: StepExecutor,
     ) -> ExperimentResult:
         self._condition_budgets = {}
+        # Do not carry a previous run's D pool into a later unbudgeted run.
+        if hasattr(self.aggregator, "condition_budget"):
+            self.aggregator.condition_budget = None
         task = checkpoint.task
         checkpoint_state = checkpoint.execution_state
         steps = self.post_checkpoint_steps
