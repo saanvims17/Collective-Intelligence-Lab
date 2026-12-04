@@ -126,6 +126,10 @@ def test_ledger_persists_run_conditions_and_individual_agents(tmp_path):
     assert run["checkpoint_id"] == "CK_LEDGER_001"
     assert len(run["checkpoint_sha256"]) == 64
     assert run["status"] == "completed"
+    assert run["initial_input_tokens"] == 50
+    assert run["initial_output_tokens"] == 20
+    assert run["model_id"] == "mock-model"
+    assert run["prompt_version"] == "c1-v1"
     assert run["config"]["requested_model"] == "mock-model"
     assert [item["condition_name"] for item in run["conditions"]] == [
         "A", "B", "C", "D"
@@ -259,3 +263,39 @@ def test_ledger_requires_exactly_three_named_d_agents(tmp_path):
         )
 
     assert ledger.count_runs() == 0
+
+
+
+def test_ledger_migrates_existing_run_table_without_losing_records(tmp_path):
+    from persistence.database import connect_database
+
+    database_path = tmp_path / "legacy.sqlite3"
+    with connect_database(database_path) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE experiment_runs (
+                run_id TEXT PRIMARY KEY,
+                task_id TEXT NOT NULL,
+                checkpoint_id TEXT NOT NULL,
+                checkpoint_sha256 TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                finished_at TEXT NOT NULL,
+                status TEXT NOT NULL,
+                config_json TEXT NOT NULL,
+                error_json TEXT
+            );
+            INSERT INTO experiment_runs VALUES (
+                'LEGACY_RUN', 'TASK_1', 'CK_1', 'abc',
+                '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z',
+                'completed', '{}', NULL
+            );
+            """
+        )
+
+    ledger = ExperimentLedger(database_path)
+    saved = ledger.get_run("LEGACY_RUN")
+
+    assert saved is not None
+    assert saved["initial_input_tokens"] == 0
+    assert saved["initial_output_tokens"] == 0
+    assert saved["model_id"] == "unknown"
