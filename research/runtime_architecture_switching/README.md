@@ -77,8 +77,11 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 
 ## Immediate next steps
 
-1. Verify the checkpoint implementation locally.
-2. Finalize the benchmark sample and checkpoint-generation protocol.
-3. Implement the initial C1 execution and checkpoint capture.
-4. Implement C and D branches, then A and B.
-5. Freeze resource accounting, evaluation, and statistical analysis before confirmatory execution.
+1. Run the complete mock-only test suite, including the OpenAI adapter tests.
+2. Review and freeze the C1 prompt, model ID/version, fixed checkpoint step count, and resource limits.
+3. Run a single-task, explicitly budget-capped API smoke test only after the mock tests pass.
+4. Implement the fresh C (checkpoint resume) and D (three-agent switch plus aggregation) branches.
+5. Implement A continuation and B restart using the same frozen task and resource protocol.
+6. Freeze benchmark sampling, evaluation, and statistical analysis before confirmatory execution.
+
+The current OpenAI adapter is a scaffold. No API smoke test, benchmark run, or empirical result has been performed by this repository change.
