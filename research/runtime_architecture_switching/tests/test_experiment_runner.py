@@ -399,3 +399,41 @@ def test_runner_records_failed_execution_and_reraises_original_error(tmp_path):
     assert saved["usage_complete"] is False
     assert saved["total_input_tokens"] == 10
     assert saved["total_output_tokens"] == 5
+
+
+
+def test_runner_assigns_budget_stage_labels_to_each_condition(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+    created = []
+
+    class BudgetLabelExecutor:
+        def __init__(self):
+            self.budget_stage = "unassigned"
+            created.append(self)
+
+        def __call__(self, task, previous_state, step_number):
+            return StepExecution(
+                state=previous_state,
+                input_tokens=1,
+                output_tokens=1,
+            )
+
+    original = BudgetLabelExecutor()
+
+    def aggregator(checkpoint, states):
+        return AggregationResult(
+            state=states[0],
+            input_tokens=1,
+            output_tokens=1,
+        )
+
+    runner = FourConditionRunner(
+        executor_factory=BudgetLabelExecutor,
+        aggregator=aggregator,
+    )
+    runner.run(checkpoint=checkpoint, original_executor=original)
+
+    assert original.budget_stage == "A"
+    assert [executor.budget_stage for executor in created] == [
+        "B", "C", "D1", "D2", "D3"
+    ]
