@@ -74,6 +74,8 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `src/budget/`: shared API spend guard, exact Responses input-token preflight, and thread-safe per-condition token pools for matched C/D resource ceilings.
 - `src/persistence/`: SQLite experiment ledger for run, condition, and agent records.
 - `budgeting.md`: spend ceiling, pricing assumptions, setup, and guard limitations.
+- `research/output_schema_stress.md`: offline structured-output stress coverage and limits.
+- `tests/test_output_schema_stress.py`: synthetic schema/round-trip stress tests; bytes are not token estimates.
 - `tests/`: mock-only implementation tests.
 - `data/`: local benchmark data; ignored by Git.
 - `results/`: experiment outputs and analysis artifacts.
