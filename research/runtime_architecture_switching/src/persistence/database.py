@@ -1,8 +1,10 @@
-"""SQLite schema and serialization helpers for reproducible experiment records."""
+"""SQLite schema and connection helpers for reproducible experiment records."""
 
 import json
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 
 SCHEMA_SQL = """
@@ -63,9 +65,20 @@ def connect_database(database_path: str | Path) -> sqlite3.Connection:
     return connection
 
 
+@contextmanager
+def database_connection(database_path: str | Path) -> Iterator[sqlite3.Connection]:
+    """Yield a transaction-scoped connection and always close it afterward."""
+    connection = connect_database(database_path)
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
+
+
 def initialize_database(database_path: str | Path) -> None:
     """Create the ledger tables and indexes if they do not already exist."""
-    with connect_database(database_path) as connection:
+    with database_connection(database_path) as connection:
         connection.executescript(SCHEMA_SQL)
 
 
