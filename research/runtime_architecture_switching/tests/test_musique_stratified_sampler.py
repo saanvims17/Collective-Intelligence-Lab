@@ -116,7 +116,7 @@ def test_rejects_malformed_json_without_echoing_record_contents(tmp_path):
     dataset = tmp_path / "malformed.jsonl"
     valid_record = _record("valid_task", 2)
     dataset.write_text(
-        json.dumps(valid_record) + "\\n{PRIVATE_SECRET}\\n",
+        json.dumps(valid_record) + "\n{PRIVATE_SECRET}\n",
         encoding="utf-8",
     )
 
