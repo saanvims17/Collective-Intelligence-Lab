@@ -120,6 +120,7 @@ def test_aggregator_sends_checkpoint_and_all_three_agents():
     assert "Do not use majority voting" in normalized_instructions
     assert "minority answer may be correct" in AGGREGATOR_INSTRUCTIONS
     assert call["text_format"] is AggregationOutput
+    assert call["max_output_tokens"] == 350
     assert call["model"] == "mock-api-model"
     assert call["store"] is False
     assert result.state.provisional_answer == "Mysuru"
@@ -329,3 +330,40 @@ def test_aggregator_reconciles_shared_condition_token_pool():
     assert snapshot["input_tokens_used"] == 300
     assert snapshot["output_tokens_used"] == 60
     assert snapshot["output_tokens_remaining"] == 40
+
+
+
+def test_aggregator_halts_condition_when_provider_output_exceeds_350_token_cap():
+    from budget.guard import BudgetOverrunError, ConditionTokenBudget
+
+    checkpoint, agents = make_inputs()
+    parsed = AggregationOutput(
+        status=CheckpointStatus.COMPLETE,
+        completed_step="Compared all three agent outputs with the source evidence.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1", "S2"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    client = FakeClient(make_response(parsed, input_tokens=300, output_tokens=351))
+    pool = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=20_000,
+        output_token_limit=350,
+    )
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model",
+        client=client,
+        condition_budget=pool,
+        max_output_tokens=350,
+        max_input_tokens_per_call=20_000,
+    )
+
+    with pytest.raises(BudgetOverrunError, match="exceeded"):
+        aggregator(checkpoint, agents)
+
+    snapshot = pool.snapshot()
+    assert len(client.responses.calls) == 1
+    assert snapshot["output_tokens_used"] == 351
+    assert snapshot["halted"] is True
