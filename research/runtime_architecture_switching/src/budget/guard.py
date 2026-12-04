@@ -6,6 +6,7 @@ application-level safeguard, not a replacement for provider-side spend limits.
 """
 
 from dataclasses import dataclass
+import json
 from threading import RLock
 from uuid import uuid4
 
@@ -76,6 +77,35 @@ class _Reservation:
     max_input_tokens: int
     max_output_tokens: int
     reserved_cost_inr: float
+
+
+def conservative_input_token_estimate(
+    payload: object,
+    *,
+    schema: object | None = None,
+    overhead_bytes: int = 512,
+) -> int:
+    """Return a conservative byte-based token allowance for text-only requests.
+
+    UTF-8 byte count is intentionally used instead of an assumed tokenizer
+    mapping. The allowance includes structured-output schema bytes and fixed
+    protocol overhead. Provider-reported usage is reconciled after each call.
+    """
+    if overhead_bytes < 0:
+        raise ValueError("overhead_bytes cannot be negative.")
+    payload_json = json.dumps(
+        payload, ensure_ascii=False, separators=(",", ":"), default=str
+    )
+    schema_json = (
+        json.dumps(schema, ensure_ascii=False, separators=(",", ":"), default=str)
+        if schema is not None
+        else ""
+    )
+    return (
+        len(payload_json.encode("utf-8"))
+        + len(schema_json.encode("utf-8"))
+        + overhead_bytes
+    )
 
 
 class BudgetGuard:
