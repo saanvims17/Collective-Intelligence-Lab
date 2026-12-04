@@ -1,5 +1,6 @@
 """Mock-only tests for SQLite experiment persistence."""
 
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -153,7 +154,7 @@ def test_ledger_rejects_duplicate_run_id_without_overwriting(tmp_path):
     ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
     save_sample(ledger)
 
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         save_sample(ledger)
 
     assert ledger.count_runs() == 1
@@ -202,4 +203,47 @@ def test_ledger_returns_none_for_unknown_run(tmp_path):
     ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
 
     assert ledger.get_run("DOES_NOT_EXIST") is None
+    assert ledger.count_runs() == 0
+
+
+
+def test_ledger_rolls_back_entire_run_when_a_result_violates_constraints(tmp_path):
+    from dataclasses import replace
+
+    ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
+    checkpoint = make_checkpoint()
+    result = make_result()
+    invalid_d = replace(result.condition_d, input_tokens=-1)
+    invalid_result = ExperimentResult(
+        checkpoint_id=result.checkpoint_id,
+        condition_a=result.condition_a,
+        condition_b=result.condition_b,
+        condition_c=result.condition_c,
+        condition_d_agents=result.condition_d_agents,
+        condition_d_aggregation=result.condition_d_aggregation,
+    )
+    # Inject a database-level violation through the final D condition row.
+    object.__setattr__(invalid_result, "_unused", invalid_d)
+
+    with pytest.raises(sqlite3.IntegrityError):
+        ledger.save_result(
+            run_id="RUN_ROLLBACK",
+            checkpoint=checkpoint,
+            result=ExperimentResult(
+                checkpoint_id=result.checkpoint_id,
+                condition_a=result.condition_a,
+                condition_b=result.condition_b,
+                condition_c=result.condition_c,
+                condition_d_agents=result.condition_d_agents,
+                condition_d_aggregation=AggregationResult(
+                    state=result.condition_d.state,
+                    input_tokens=-1,
+                    output_tokens=1,
+                ),
+            ),
+            config={},
+            started_at="2026-12-05T10:00:00Z",
+            finished_at="2026-12-05T10:00:01Z",
+        )
+
     assert ledger.count_runs() == 0
