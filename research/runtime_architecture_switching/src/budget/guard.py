@@ -254,6 +254,12 @@ class BudgetGuard:
             if reservation_id not in self._reservations:
                 raise KeyError(f"Unknown reservation: {reservation_id}")
 
+    @property
+    def receipts(self) -> tuple[BudgetReceipt, ...]:
+        """Return immutable completed-call receipts in execution order."""
+        with self._lock:
+            return tuple(self._receipts)
+
     def snapshot(self) -> dict[str, float | int]:
         """Return current actual, reserved, and remaining spend in INR."""
         with self._lock:
