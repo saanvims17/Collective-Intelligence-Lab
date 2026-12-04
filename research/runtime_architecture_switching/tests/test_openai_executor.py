@@ -59,6 +59,7 @@ def test_openai_executor_maps_structured_output_and_usage():
         assumptions=[],
     )
     response = SimpleNamespace(
+        id="resp_mock_001",
         status="completed",
         output_parsed=parsed,
         usage=SimpleNamespace(input_tokens=120, output_tokens=45),
@@ -107,10 +108,76 @@ def test_openai_executor_requires_configurable_model(monkeypatch):
         OpenAIC1StepExecutor(client=FakeClient(None))
 
 
-def test_openai_executor_rejects_zero_output_limit():
-    with pytest.raises(ValueError, match="at least 1"):
+def test_openai_executor_rejects_output_limit_below_api_minimum():
+    with pytest.raises(ValueError, match="at least 16"):
         OpenAIC1StepExecutor(
             model="mock-api-model",
             max_output_tokens=0,
             client=FakeClient(None),
         )
+
+
+
+def test_same_executor_continues_response_chain_across_steps():
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_step="Reviewed the first source.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1"],
+        uncertainties=["Need to compare S2."],
+        remaining_tasks=["Compare S2."],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        id="resp_chain_001",
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=100, output_tokens=30),
+    )
+    client = FakeClient(response)
+    executor = OpenAIC1StepExecutor(model="mock-api-model", client=client)
+
+    executor(task, previous, 1)
+    executor(task, parsed.to_execution_state(previous), 2)
+
+    first_call, second_call = client.responses.calls
+    assert "previous_response_id" not in first_call
+    assert first_call["input"][0]["role"] == "developer"
+    assert second_call["previous_response_id"] == "resp_chain_001"
+    assert len(second_call["input"]) == 1
+    assert second_call["input"][0]["role"] == "user"
+    assert second_call["store"] is True
+
+
+def test_new_executor_starts_without_previous_response_context():
+    client = FakeClient(SimpleNamespace(status="completed", output_parsed=None))
+    first = OpenAIC1StepExecutor(model="mock-api-model", client=client)
+    second = OpenAIC1StepExecutor(model="mock-api-model", client=client)
+
+    assert first._previous_response_id is None
+    assert second._previous_response_id is None
+
+
+def test_completed_response_must_include_response_id():
+    task, previous = make_task_and_state()
+    parsed = C1StepOutput(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_step="Reviewed one source.",
+        provisional_answer="Mysuru",
+        supporting_evidence=["S1"],
+        uncertainties=[],
+        remaining_tasks=[],
+        assumptions=[],
+    )
+    response = SimpleNamespace(
+        status="completed",
+        output_parsed=parsed,
+        usage=SimpleNamespace(input_tokens=10, output_tokens=10),
+    )
+    executor = OpenAIC1StepExecutor(
+        model="mock-api-model", client=FakeClient(response)
+    )
+
+    with pytest.raises(RuntimeError, match="did not include an ID"):
+        executor(task, previous, 1)
