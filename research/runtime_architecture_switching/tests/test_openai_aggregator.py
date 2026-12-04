@@ -316,6 +316,43 @@ def test_aggregator_blocks_request_when_reserved_spend_exceeds_cap():
 
 
 
+def test_aggregator_blocks_large_checkpoint_and_agent_payload_at_input_boundary():
+    from budget.guard import BudgetExceededError, ConditionTokenBudget
+
+    checkpoint, agents = make_inputs()
+    large_task = TaskData(
+        question=checkpoint.task.question,
+        evidence=tuple(
+            Evidence(source_id=f"S{index}", content=("Detailed source passage " * 180))
+            for index in range(1, 41)
+        ),
+        success_criteria=checkpoint.task.success_criteria,
+    )
+    large_checkpoint = checkpoint.model_copy(update={"task": large_task})
+    client = FakeClient(make_response(None))
+    client.responses.input_tokens.count = lambda **kwargs: SimpleNamespace(
+        input_tokens=20_001
+    )
+    pool = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=140_000,
+        output_token_limit=2_450,
+    )
+    aggregator = OpenAICentralAggregator(
+        model="mock-api-model",
+        client=client,
+        condition_budget=pool,
+        max_input_tokens_per_call=20_000,
+        max_output_tokens=350,
+    )
+
+    with pytest.raises(BudgetExceededError, match="20,001"):
+        aggregator(large_checkpoint, agents)
+
+    assert client.responses.calls == []
+    assert pool.snapshot()["completed_calls"] == 0
+
+
 def test_live_openai_aggregator_requires_budget_guard():
     with pytest.raises(ValueError, match="BudgetGuard"):
         OpenAICentralAggregator(model="gpt-6-luna")
