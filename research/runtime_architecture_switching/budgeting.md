@@ -26,7 +26,7 @@ Pricing source: https://developers.openai.com/api/docs/models/gpt-6-luna
 3. Before sending a request, the adapter reserves the configured maximum input allowance and `max_output_tokens` against the shared experiment ceiling.
 4. The adapter reconciles the reservation using provider-reported input and output usage after the response arrives.
 5. An unknown model, missing usage record, changed served model, or ambiguous transport failure fails closed. Ambiguous requests retain their reservation instead of assuming they were free.
-6. A single `BudgetGuard` instance must be shared by initial C1, the original A executor, the B/C/D executors, and the D aggregator. The runner labels fresh executors with their condition names for accounting.
+6. A single `BudgetGuard` instance must be shared by initial C1, the original A executor, the B/C/D executors, and the D aggregator. `run_and_persist()` validates that the original executor, aggregator, and every fresh branch executor share the same guard before condition A makes an API call. The runner labels fresh executors with their condition names for accounting.
 
 The default per-request input allowance is 20,000 tokens and the default output allowance remains the adapter's configured `max_output_tokens` (currently 350 unless overridden). At these limits, one GPT-6 Luna request reserves up to approximately ₹0.2675 using the configured rates and FX.
 
