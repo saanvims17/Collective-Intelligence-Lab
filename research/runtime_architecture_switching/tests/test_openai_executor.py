@@ -313,6 +313,44 @@ def test_executor_retains_reservation_when_served_model_has_unknown_price():
 
 
 
+def test_executor_blocks_large_evidence_payload_at_input_token_boundary():
+    from budget.guard import BudgetExceededError, ConditionTokenBudget
+
+    task, previous = make_task_and_state()
+    large_task = TaskData(
+        question=task.question,
+        evidence=tuple(
+            Evidence(source_id=f"S{index}", content=("Evidence detail " * 180))
+            for index in range(1, 41)
+        ),
+        success_criteria=task.success_criteria,
+    )
+    client = FakeClient(SimpleNamespace())
+    client.responses.input_tokens.count = lambda **kwargs: SimpleNamespace(
+        input_tokens=20_001
+    )
+    pool = ConditionTokenBudget(
+        condition="C",
+        input_token_limit=140_000,
+        output_token_limit=2_450,
+    )
+    executor = OpenAIC1StepExecutor(
+        model="mock-api-model",
+        client=client,
+        condition_budget=pool,
+        max_input_tokens_per_call=20_000,
+        max_output_tokens=350,
+    )
+
+    with pytest.raises(BudgetExceededError, match="20,001"):
+        executor(large_task, previous, 1)
+
+    counted_input = client.responses.input_tokens.calls
+    assert counted_input == []  # custom counter stub intentionally records no payload
+    assert client.responses.calls == []
+    assert pool.snapshot()["completed_calls"] == 0
+
+
 def test_live_openai_executor_requires_budget_guard():
     with pytest.raises(ValueError, match="BudgetGuard"):
         OpenAIC1StepExecutor(model="gpt-6-luna")
