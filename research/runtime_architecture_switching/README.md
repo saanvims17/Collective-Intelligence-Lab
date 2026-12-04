@@ -71,24 +71,26 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `references.md`: papers and dataset references to verify and cite.
 - `configs/`: frozen configurations after design decisions are approved.
 - `src/checkpoint/`: immutable checkpoint schema and persistence utilities.
-- `src/benchmark/`: offline benchmark adapters; the MuSiQue adapter separates agent-visible task/evidence from evaluator-only gold labels.
-- `benchmark/musique_adapter.md`: MuSiQue adapter contract and leakage safeguards.
+- `src/benchmark/musique.py`: offline MuSiQue adapter separating agent-visible task/evidence from evaluator-only gold labels.
+- `src/benchmark/musique_checkpoint.py`: offline bridge from the agent-facing MuSiQue view to fixed-step C1 checkpoint creation.
+- `benchmark/musique_adapter.md`: adapter/checkpoint contract and leakage safeguards.
 - `src/budget/`: shared API spend guard, exact Responses input-token preflight, and thread-safe per-condition token pools for matched C/D resource ceilings.
 - `src/persistence/`: SQLite experiment ledger for run, condition, and agent records.
 - `budgeting.md`: spend ceiling, pricing assumptions, setup, and guard limitations.
 - `research/output_schema_stress.md`: offline structured-output stress coverage and limits.
 - `tests/test_output_schema_stress.py`: synthetic schema/round-trip stress tests; bytes are not token estimates.
-- `tests/`: mock-only implementation tests.
+- `tests/`: mock-only implementation tests, including MuSiQue adapter and checkpoint-boundary tests.
 - `data/`: local benchmark data; ignored by Git.
 - `results/`: experiment outputs and analysis artifacts.
 
 ## Immediate next steps
 
-1. Run the complete mock-only test suite, including the MuSiQue adapter and budget-guard integration tests.
-2. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
-3. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
-4. Validate the implemented matched C/D call allocation, exact input-token preflight, and token pools with the full mock-only test suite.
-5. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
-6. Run one explicitly budget-capped synthetic smoke test only after all mock tests and controls pass.
+1. Run the complete mock-only test suite, including the MuSiQue adapter-to-checkpoint integration tests.
+2. Inspect a larger sample of actual dev records using structural counts only; do not print question, passage, or gold-label content.
+3. Define the eligible-task policy and freeze an outcome-independent sampling manifest.
+4. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
+5. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
+6. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
+7. Run one explicitly budget-capped synthetic smoke test only after all mock tests and controls pass.
 
 The current OpenAI adapter is a scaffold. Exact input-token preflight is implemented through the Responses input-token-count endpoint, with mocked tests only. No live count request, API smoke test, benchmark run, or empirical result has been performed by this repository change.
