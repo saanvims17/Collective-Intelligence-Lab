@@ -63,14 +63,14 @@ Per task:
 
 For three tasks: **33 generation calls**.
 
-The current per-call reservation settings are 20,000 input tokens and 350 output tokens. Using the rates currently recorded in `configs/budget.json`:
+The current per-call reservation settings are 20,000 input tokens and 350 output tokens. The standard input rate is $0.10 per 1M tokens and the output rate is $0.50 per 1M tokens. For the application reservation, all input tokens are conservatively priced at the $0.125 per 1M cache-write rate rather than assuming standard input pricing. The configured rates are recorded in `configs/budget.json`.
 
 - Input reservation per call: 20,000 × $0.125 / 1,000,000 × ₹100 = ₹0.25.
 - Output reservation per call: 350 × $0.50 / 1,000,000 × ₹100 = ₹0.0175.
 - Maximum generation reservation per call: ₹0.2675.
 - Maximum generation reservation for 33 calls: **₹8.8275 (approximately ₹8.83)**.
 
-This is a reservation estimate under the configured price assumptions, not a guaranteed final bill or a verified live quote. It excludes input-token-count preflight requests, retries, taxes, foreign-exchange changes, provider-side charges not represented by the configured token rates, and any price/model mismatch. The preflight count endpoint's billing treatment must be verified before execution. If model pricing or model identity cannot be verified, do not run.
+This is a conservative reservation estimate under the stated price assumptions, not a guaranteed final bill or a guaranteed live quote. The Responses API input-token-count preflight endpoint has been verified as non-billable and does not consume normal inference quota; generation requests remain subject to normal token-based billing. The estimate excludes retries, taxes, foreign-exchange changes, provider-side charges not represented by the configured token rates, and any price/model mismatch. If model pricing or model identity cannot be verified at execution time, do not run.
 
 The application's budget guard is not a provider-enforced hard cap. Retain the ₹300 contingency and ₹1,200 experiment-spend ceiling; configure provider-side spending controls separately.
 
@@ -96,7 +96,6 @@ A technical failure is useful pilot evidence; do not silently replace a task or 
 Stop the pilot without further calls if any of the following occurs:
 
 - Model identity or current pricing cannot be verified.
-- The token-count preflight endpoint's billing treatment remains unknown and cannot be safely reserved.
 - The shared spend guard, C/D token pools, or provider usage reconciliation fails.
 - Any gold-side leakage is detected.
 - C/D resource ceilings differ or call counts do not match the protocol.
@@ -130,7 +129,6 @@ Before generating the manifest or making any API call, obtain explicit approval 
 - this three-task technical pilot design;
 - the random seed and local manifest destination;
 - current model identifier and verified pricing;
-- preflight token-count request billing treatment;
 - provider-side spend limit and the ₹1,200 application experiment ceiling;
 - live API execution.
 
