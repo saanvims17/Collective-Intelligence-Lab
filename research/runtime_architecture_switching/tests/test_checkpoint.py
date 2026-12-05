@@ -23,6 +23,7 @@ from checkpoint.schema import (  # noqa: E402
     Evidence,
     ExecutionState,
     TaskData,
+    RequestMetricsRecord,
 )
 
 
@@ -140,3 +141,38 @@ def test_unexpected_schema_fields_are_rejected(
 
     with pytest.raises(ValidationError):
         Checkpoint.model_validate(payload)
+
+
+
+def test_request_metrics_record_is_validated_and_immutable() -> None:
+    record = RequestMetricsRecord(
+        preflight_latency_ms=2.5,
+        generation_latency_ms=40.0,
+        counted_input_tokens=95,
+        generation_input_tokens=100,
+        output_tokens=25,
+    )
+
+    assert record.preflight_latency_ms == 2.5
+    assert record.generation_input_tokens == 100
+
+    with pytest.raises(ValidationError):
+        record.output_tokens = 30
+
+    with pytest.raises(ValidationError):
+        RequestMetricsRecord(
+            preflight_latency_ms=float("inf"),
+            generation_latency_ms=1.0,
+            counted_input_tokens=1,
+            generation_input_tokens=1,
+            output_tokens=1,
+        )
+
+    with pytest.raises(ValidationError):
+        RequestMetricsRecord(
+            preflight_latency_ms=1.0,
+            generation_latency_ms=1.0,
+            counted_input_tokens=-1,
+            generation_input_tokens=1,
+            output_tokens=1,
+        )
