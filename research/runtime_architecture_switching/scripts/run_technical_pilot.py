@@ -316,6 +316,7 @@ def execute_live_pilot(
         config.get("status") != "approved_for_live_execution"
         or live.get("approved") is not True
         or live.get("provider_side_spend_limit_verified") is not True
+        or live.get("generation_calls_made") != 0
     ):
         raise SystemExit(
             "LIVE EXECUTION BLOCKED: config status, explicit approval, and "
