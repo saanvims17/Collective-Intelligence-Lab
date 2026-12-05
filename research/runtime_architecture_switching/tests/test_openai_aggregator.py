@@ -263,12 +263,14 @@ def test_aggregator_reconciles_usage_with_shared_budget_guard():
         )
     )
     response = make_response(parsed, input_tokens=300, output_tokens=60)
+    response.usage.output_tokens_details = SimpleNamespace(reasoning_tokens=19)
     response.model = "gpt-6-luna"
     aggregator = OpenAICentralAggregator(
         model="gpt-6-luna",
         client=FakeClient(response),
         budget_guard=guard,
         max_input_tokens_per_call=20_000,
+        reasoning_effort="medium",
     )
 
     result = aggregator(checkpoint, agents)
@@ -279,6 +281,8 @@ def test_aggregator_reconciles_usage_with_shared_budget_guard():
     assert result.request_metrics.counted_input_tokens == 1_000
     assert result.request_metrics.generation_input_tokens == 300
     assert result.request_metrics.output_tokens == 60
+    assert result.request_metrics.reasoning_tokens == 19
+    assert client.responses.calls[0]["reasoning"] == {"effort": "medium"}
     assert result.request_metrics.preflight_latency_ms >= 0
     assert result.request_metrics.generation_latency_ms >= 0
     assert snapshot["completed_calls"] == 1
@@ -548,3 +552,13 @@ def test_aggregator_records_failed_generation_attempt():
     pending = guard.audit_snapshot()["pending_reservations"]
     assert pending[0]["max_input_tokens"] == 1_000
     assert aggregator.request_attempts[1].reservation_id == pending[0]["reservation_id"]
+
+
+
+def test_aggregator_rejects_unsupported_reasoning_effort():
+    with pytest.raises(ValueError, match="Unsupported GPT-6 Luna reasoning_effort"):
+        OpenAICentralAggregator(
+            model="mock-api-model",
+            client=FakeClient(None),
+            reasoning_effort="ultra",
+        )
