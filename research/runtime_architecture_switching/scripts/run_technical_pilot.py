@@ -351,8 +351,11 @@ def execute_live_pilot(
     output_dir = PROJECT_ROOT / "results" / "technical_pilot_v2" / batch_id
     output_dir.mkdir(parents=True, exist_ok=False)
 
+    a_predictions = []
+    b_predictions = []
     c_predictions = []
     d_predictions = []
+    d_agent_predictions = {"D1": [], "D2": [], "D3": []}
     gold_records = []
     run_ids = []
     checkpoint_hashes = []
@@ -463,8 +466,14 @@ def execute_live_pilot(
             ):
                 raise RuntimeError(f"Persisted condition-{condition} token pool failed protocol validation.")
 
+        a_predictions.append(_prediction(example.task_id, result.condition_a.state))
+        b_predictions.append(_prediction(example.task_id, result.condition_b.state))
         c_predictions.append(_prediction(example.task_id, result.condition_c.state))
         d_predictions.append(_prediction(example.task_id, result.condition_d.state))
+        for agent_result in result.condition_d_agents:
+            d_agent_predictions[agent_result.agent_id].append(
+                _prediction(example.task_id, agent_result.state)
+            )
         gold_records.append(gold_record)
         run_ids.append(run_id)
 
@@ -480,11 +489,23 @@ def execute_live_pilot(
             "generation-call total; inspect the ledger and retained reservations."
         )
 
-    c_path = output_dir / "predictions_C_resume.jsonl"
-    d_path = output_dir / "predictions_D_switch.jsonl"
     expected_ids = [example.task_id for example, _ in selected]
-    write_musique_predictions(c_predictions, c_path, expected_task_ids=expected_ids)
-    write_musique_predictions(d_predictions, d_path, expected_task_ids=expected_ids)
+    prediction_sets = {
+        "A_continue": a_predictions,
+        "B_restart": b_predictions,
+        "C_resume": c_predictions,
+        "D_switch": d_predictions,
+        "D1": d_agent_predictions["D1"],
+        "D2": d_agent_predictions["D2"],
+        "D3": d_agent_predictions["D3"],
+    }
+    prediction_paths = {}
+    for condition, predictions in prediction_sets.items():
+        prediction_path = output_dir / f"predictions_{condition}.jsonl"
+        write_musique_predictions(
+            predictions, prediction_path, expected_task_ids=expected_ids
+        )
+        prediction_paths[condition] = str(prediction_path)
 
     summary = {
         "config_id": config["config_id"],
@@ -498,22 +519,19 @@ def execute_live_pilot(
             ["git", "rev-parse", "HEAD"], cwd=PROJECT_ROOT,
             capture_output=True, text=True, check=True
         ).stdout.strip(),
-        "predictions": {
-            "C_resume": str(c_path),
-            "D_switch": str(d_path),
-        },
+        "predictions": prediction_paths,
         "budget_snapshot": budget_guard.snapshot(),
         "budget_audit": budget_guard.audit_snapshot(),
         "live_generation_calls": budget_guard.snapshot()["completed_calls"],
     }
     if official_repo is not None:
         summary["official_evaluation"] = {
-            "C_resume": _evaluate_predictions(
-                prediction_path=c_path, gold_records=gold_records, official_repo=official_repo
-            ),
-            "D_switch": _evaluate_predictions(
-                prediction_path=d_path, gold_records=gold_records, official_repo=official_repo
-            ),
+            condition: _evaluate_predictions(
+                prediction_path=Path(prediction_paths[condition]),
+                gold_records=gold_records,
+                official_repo=official_repo,
+            )
+            for condition in prediction_sets
         }
     summary_path = output_dir / "pilot_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
