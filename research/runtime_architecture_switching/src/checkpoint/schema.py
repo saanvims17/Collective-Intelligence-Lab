@@ -71,6 +71,39 @@ class RequestMetricsRecord(BaseModel):
         return value
 
 
+class RequestAttemptRecord(BaseModel):
+    """Validated outcome of one API preflight or generation attempt."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    phase: str
+    status: str
+    latency_ms: float = Field(ge=0)
+    counted_input_tokens: int | None = Field(default=None, ge=0, strict=True)
+    error_type: str | None = None
+
+    @field_validator("phase")
+    @classmethod
+    def validate_phase(cls, value: str) -> str:
+        if value not in {"preflight", "generation"}:
+            raise ValueError("Invalid request-attempt phase.")
+        return value
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, value: str) -> str:
+        if value not in {"succeeded", "failed"}:
+            raise ValueError("Invalid request-attempt status.")
+        return value
+
+    @field_validator("latency_ms")
+    @classmethod
+    def validate_finite_latency(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("Attempt latency must be finite.")
+        return value
+
+
 class CheckpointMetadata(BaseModel):
     """Provenance and resource metadata for reproducibility."""
 
@@ -82,6 +115,7 @@ class CheckpointMetadata(BaseModel):
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
     request_metrics: tuple[RequestMetricsRecord, ...] = ()
+    request_attempts: tuple[RequestAttemptRecord, ...] = ()
     checkpoint_version: str = "1.0"
 
 
