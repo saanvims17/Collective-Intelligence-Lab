@@ -245,6 +245,8 @@ def test_failure_record_ids_are_unique_and_records_are_separate_from_runs(tmp_pa
     assert ledger.count_initial_execution_failures() == 2
     assert ledger.count_runs() == 0
     assert ledger.get_initial_execution_failure("UNKNOWN_RUN") is None
+
+
 def test_initial_failure_persists_budget_audit_for_ambiguous_request(tmp_path):
     from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
 
@@ -265,7 +267,10 @@ def test_initial_failure_persists_budget_audit_for_ambiguous_request(tmp_path):
     )
     guard.retain_reservation(reservation_id)
     executor = make_executor({
-        1: ([succeeded_preflight(), unknown_generation()], RuntimeError("generation outcome unknown")),
+        1: (
+            [succeeded_preflight(), unknown_generation()],
+            RuntimeError("generation outcome unknown"),
+        ),
     })
     executor.budget_guard = guard
 
