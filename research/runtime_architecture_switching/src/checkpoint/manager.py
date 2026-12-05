@@ -81,7 +81,16 @@ def load_checkpoint(file_path: PathLike) -> Checkpoint:
 
     checkpoint = Checkpoint.model_validate(payload["checkpoint"])
     stored_hash = payload["sha256"]
-    calculated_hash = calculate_checkpoint_hash(checkpoint)
+    # Verify the exact serialized schema that was stored. This preserves
+    # compatibility with checkpoints created before optional metadata fields
+    # were added to the current Pydantic model.
+    canonical_payload = json.dumps(
+        payload["checkpoint"],
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    calculated_hash = hashlib.sha256(canonical_payload).hexdigest()
 
     if not isinstance(stored_hash, str) or not hmac.compare_digest(
         calculated_hash, stored_hash
