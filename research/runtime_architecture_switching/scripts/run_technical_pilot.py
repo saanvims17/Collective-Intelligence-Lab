@@ -139,6 +139,8 @@ def validate_config_and_manifest(
              "Do not set temperature/top_p with non-none reasoning effort.")
 
     execution = config["execution"]
+    _require(execution.get("tasks") == benchmark["sample_size"],
+             "Execution task count differs from benchmark sample size.")
     _require(execution.get("conditions") == ["A_continue", "B_restart", "C_resume", "D_switch"],
              "Unexpected experimental condition order.")
     _require(execution.get("execution_order") == ["A", "B", "C", "D"],
@@ -201,6 +203,11 @@ def validate_config_and_manifest(
              "Protected contingency differs between pilot and budget config.")
     _require(budget_config["usd_to_inr"] == config["budget"]["usd_to_inr_assumption"],
              "USD/INR assumption differs between pilot and budget config.")
+    _require(
+        budget_config["total_budget_inr"] - budget_config["contingency_inr"]
+        == config["budget"]["experiment_ceiling_inr"],
+        "Experiment ceiling does not preserve the configured contingency.",
+    )
 
     per_call_usd = (
         execution["max_input_tokens_per_call"] * pricing["input_usd_per_million"]
@@ -214,6 +221,8 @@ def validate_config_and_manifest(
     _require(math.isclose(total_reserved_inr, config["budget"]["maximum_reserved_cost_inr"],
                           rel_tol=0, abs_tol=1e-8),
              "Maximum reserved INR estimate is stale.")
+    _require(total_reserved_inr <= config["budget"]["experiment_ceiling_inr"],
+             "Maximum reserved pilot cost exceeds the experiment spending ceiling.")
 
     prompt_hashes = config["prompts"]
     _require(hashlib.sha256(DEVELOPER_INSTRUCTIONS.encode("utf-8")).hexdigest()
