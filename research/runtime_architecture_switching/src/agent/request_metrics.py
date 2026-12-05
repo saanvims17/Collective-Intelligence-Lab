@@ -57,6 +57,7 @@ class RequestAttempt:
     status: str
     latency_ms: float
     counted_input_tokens: int | None = None
+    reservation_id: str | None = None
     error_type: str | None = None
 
     def __post_init__(self) -> None:
@@ -76,6 +77,8 @@ class RequestAttempt:
             or self.counted_input_tokens < 0
         ):
             raise ValueError("Counted input tokens must be a non-negative integer.")
+        if self.reservation_id is not None and not self.reservation_id.strip():
+            raise ValueError("Reservation IDs must be non-empty when provided.")
         if self.status in {"failed", "unknown"} and not self.error_type:
             raise ValueError("Failed or unknown attempts must record an error type.")
         if self.status == "succeeded" and self.error_type is not None:
