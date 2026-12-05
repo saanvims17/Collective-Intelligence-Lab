@@ -228,6 +228,10 @@ class FourConditionRunner:
                 "D3": result.condition_d_agents[2].elapsed_ms,
                 "D_aggregator": result.condition_d_aggregation.elapsed_ms,
             }
+            run_config["initial_request_metrics"] = [
+                metric.model_dump(mode="json")
+                for metric in checkpoint.metadata.request_metrics
+            ]
             run_config["request_metrics"] = {
                 "A": [asdict(metric) for metric in result.condition_a.request_metrics],
                 "B": [asdict(metric) for metric in result.condition_b.request_metrics],
