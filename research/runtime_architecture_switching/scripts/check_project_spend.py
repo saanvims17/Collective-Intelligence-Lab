@@ -40,7 +40,7 @@ def load_env_file(path: Path) -> None:
 
 def required_env(name: str) -> str:
     value = os.environ.get(name, "").strip()
-    if not value or value.startswith("your_") or value == "proj_your_actual_project_id":
+    if not value or value.startswith("your_") or value.startswith("proj_your_"):
         raise RuntimeError(f"Set {name} in the local .env file before running this monitor.")
     return value
 
