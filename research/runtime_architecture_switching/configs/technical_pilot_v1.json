@@ -1,0 +1,60 @@
+{
+  "config_id": "technical_pilot_v1",
+  "status": "frozen_pending_live_execution_approval",
+  "study": "Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents",
+  "benchmark": {
+    "name": "MuSiQue",
+    "split": "dev",
+    "official_test_split_used": false,
+    "sampling_seed": 42,
+    "sample_size": 3,
+    "strata": {
+      "2-hop": "2hop__623501_297043",
+      "3-hop": "3hop1__161507_160713_77246",
+      "4-hop": "4hop1__711773_508773_85832_745702"
+    },
+    "manifest_path": "artifacts/technical_pilot_manifest.json",
+    "manifest_sha256": "a3295c7ede2b2de4a5882f034892dae2b80c8f6d2c7748a74e2fef48207e31e7"
+  },
+  "model": {
+    "provider": "OpenAI",
+    "model_id": "gpt-6-luna",
+    "temperature": null,
+    "top_p": null
+  },
+  "prompts": {
+    "c1_developer_instructions_sha256": "a926fbd417f3096cbc87c232de50a53c4ae885c69478f3943e00d5785110d640",
+    "aggregator_instructions_sha256": "a74dcac512bc6903f502451bcfb3cfbcfa43260b13378bb6eb0046d2c2f24d39"
+  },
+  "execution": {
+    "conditions": ["A_continue", "B_restart", "C_resume", "D_switch"],
+    "tasks": 3,
+    "generation_calls_per_task": 11,
+    "total_generation_calls": 33,
+    "max_input_tokens_per_call": 20000,
+    "max_output_tokens_per_call": 350,
+    "retry_policy": "max_retries=0; no automatic retries",
+    "timeout_seconds": 60,
+    "execution_order": ["A", "B", "C", "D"],
+    "execution_order_randomized": false
+  },
+  "budget": {
+    "currency": "INR",
+    "total_budget_inr": 1500,
+    "experiment_ceiling_inr": 1200,
+    "protected_contingency_inr": 300,
+    "usd_to_inr_assumption": 100,
+    "input_usd_per_million": 0.125,
+    "output_usd_per_million": 0.50,
+    "maximum_reserved_cost_usd": 0.088275,
+    "maximum_reserved_cost_inr": 8.8275,
+    "note": "Reservation estimate only; excludes retries, taxes, FX variation and unmodelled provider charges. Application budget guard is not a provider-enforced hard cap."
+  },
+  "source_control": {
+    "git_commit": "2f26d2b9c29e44da6c8f88a1ceae887d4cf21ac6"
+  },
+  "live_execution": {
+    "approved": false,
+    "generation_calls_made": 0
+  }
+}
