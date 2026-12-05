@@ -6,7 +6,7 @@ protocol components to freeze before pilot/confirmatory runs.
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from time import perf_counter_ns
 from typing import Any, Callable, Protocol
@@ -227,6 +227,19 @@ class FourConditionRunner:
                 "D2": result.condition_d_agents[1].elapsed_ms,
                 "D3": result.condition_d_agents[2].elapsed_ms,
                 "D_aggregator": result.condition_d_aggregation.elapsed_ms,
+            }
+            run_config["request_metrics"] = {
+                "A": [asdict(metric) for metric in result.condition_a.request_metrics],
+                "B": [asdict(metric) for metric in result.condition_b.request_metrics],
+                "C": [asdict(metric) for metric in result.condition_c.request_metrics],
+                "D1": [asdict(metric) for metric in result.condition_d_agents[0].request_metrics],
+                "D2": [asdict(metric) for metric in result.condition_d_agents[1].request_metrics],
+                "D3": [asdict(metric) for metric in result.condition_d_agents[2].request_metrics],
+                "D_aggregator": (
+                    asdict(result.condition_d_aggregation.request_metrics)
+                    if result.condition_d_aggregation.request_metrics is not None
+                    else None
+                ),
             }
             if self._condition_budgets:
                 run_config["condition_token_budgets"] = {
