@@ -96,7 +96,8 @@
   },
   "live_execution": {
     "approved": false,
-    "generation_calls_made": 0
+    "generation_calls_made": 0,
+    "provider_side_spend_limit_verified": false
   },
   "checkpoint": {
     "checkpoint_after_steps": 1,
