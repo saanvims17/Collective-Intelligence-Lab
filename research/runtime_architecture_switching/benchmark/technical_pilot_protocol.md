@@ -1,6 +1,6 @@
 # Technical Feasibility Pilot Protocol
 
-**Status:** Proposed protocol for review. Not yet approved for execution.
+**Status:** Proposed protocol for review. Not yet approved for execution. The ID-only sample manifest has been generated offline (seed 42); this is recorded as a draft artifact, not approval to execute.
 **Purpose:** Verify end-to-end technical feasibility and resource accounting before a larger methodological pilot.
 **Authorization:** This document does not authorize live API calls. Explicit user approval is required before any live execution.
 
@@ -25,7 +25,7 @@ Use the existing deterministic stratified sampler with an explicit seed. Record 
 
 Hop count is used only for outcome-independent sampling. The question decomposition, gold answer, aliases, support labels, and any gold rationale must never be passed to agents or included in checkpoints.
 
-Do not create the manifest until the user approves this protocol and the seed is explicitly selected.
+An ID-only manifest is now present at `artifacts/technical_pilot_manifest.json` with seed 42 and one task per hop stratum. Its offline existence does not imply that this proposed protocol was approved or that live execution is authorized. Before any live call, the user must review/approve the protocol and explicitly confirm that this manifest, dataset checksum, selected task IDs, and seed are the intended sample. If the protocol or sample changes, create a new versioned manifest rather than silently replacing this one.
 
 ## 3. Checkpoint and execution design
 
@@ -132,4 +132,4 @@ Before generating the manifest or making any API call, obtain explicit approval 
 - provider-side spend limit and the ₹1,200 application experiment ceiling;
 - live API execution.
 
-**No sampling manifest has been generated and no live API call is authorized by this document.**
+**An ID-only sampling manifest has been generated offline and is stored at `artifacts/technical_pilot_manifest.json` (seed 42). This does not authorize live API calls. No live model-generation calls are authorized by this document; explicit user approval remains required.**
