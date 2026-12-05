@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS initial_execution_failures (
     failed_at TEXT NOT NULL,
     failure_stage TEXT NOT NULL,
     request_attempts_json TEXT NOT NULL,
+    budget_audit_json TEXT,
     exception_type TEXT NOT NULL,
     exception_message TEXT NOT NULL,
     exception_traceback TEXT NOT NULL,
@@ -125,6 +126,17 @@ def initialize_database(database_path: str | Path) -> None:
                 connection.execute(
                     f"ALTER TABLE experiment_runs ADD COLUMN {column} {definition}"
                 )
+
+        existing_failure_columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(initial_execution_failures)"
+            )
+        }
+        if "budget_audit_json" not in existing_failure_columns:
+            connection.execute(
+                "ALTER TABLE initial_execution_failures ADD COLUMN budget_audit_json TEXT"
+            )
 
 
 def canonical_json(value: object) -> str:
