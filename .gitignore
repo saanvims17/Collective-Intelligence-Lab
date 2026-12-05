@@ -19,3 +19,8 @@ dist/
 
 # Experiment runtime files
 *.log
+
+# Local research datasets and runtime artifacts
+datasets/
+research_project_2/
+research/runtime_architecture_switching/data/checkpoints/
