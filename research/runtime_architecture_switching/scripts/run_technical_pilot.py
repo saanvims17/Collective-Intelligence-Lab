@@ -600,7 +600,11 @@ def main() -> None:
         manifest_path=manifest_path,
         dataset_path=args.dataset,
         selected=selected,
-        official_repo=args.official_evaluator_repo,
+        official_repo=(
+            args.official_evaluator_repo.resolve()
+            if args.official_evaluator_repo is not None
+            else None
+        ),
     )
     print(f"Technical pilot completed. Outputs: {output_dir}")
 
