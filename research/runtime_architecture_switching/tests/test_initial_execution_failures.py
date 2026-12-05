@@ -53,11 +53,12 @@ def failed_preflight():
     )
 
 
-def unknown_generation():
+def unknown_generation(reservation_id=None):
     return RequestAttempt(
         phase="generation",
         status="unknown",
         latency_ms=40.0,
+        reservation_id=reservation_id,
         error_type="APIConnectionError",
     )
 
@@ -268,7 +269,7 @@ def test_initial_failure_persists_budget_audit_for_ambiguous_request(tmp_path):
     guard.retain_reservation(reservation_id)
     executor = make_executor({
         1: (
-            [succeeded_preflight(), unknown_generation()],
+            [succeeded_preflight(), unknown_generation(reservation_id)],
             RuntimeError("generation outcome unknown"),
         ),
     })
@@ -293,3 +294,4 @@ def test_initial_failure_persists_budget_audit_for_ambiguous_request(tmp_path):
     assert audit["summary"]["halted"] is True
     assert audit["pending_reservations"][0]["stage"] == "initial_c1"
     assert audit["pending_reservations"][0]["max_input_tokens"] == 100
+    assert failure["request_attempts"][1]["reservation_id"] == reservation_id
