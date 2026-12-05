@@ -6,8 +6,11 @@ never depends on the model's provisional answer or confidence.
 """
 
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Protocol, Union
+import traceback
+from typing import Any, Protocol, Union
+from uuid import uuid4
 
 from checkpoint.manager import save_checkpoint
 from .request_metrics import RequestMetrics
@@ -16,6 +19,7 @@ from checkpoint.schema import (
     CheckpointMetadata,
     CheckpointStatus,
     ExecutionState,
+    InitialExecutionFailureRecord,
     TaskData,
     RequestMetricsRecord,
     RequestAttemptRecord,
@@ -100,6 +104,18 @@ class C1Agent:
         path = self.persist_checkpoint(checkpoint)
         return checkpoint, path
 
+    @staticmethod
+    def _failure_attempt_snapshot(
+        step_executor: StepExecutor,
+        starting_attempt_count: int,
+    ) -> tuple[RequestAttemptRecord, ...]:
+        """Copy every attempt made during this C1 run, including failed calls."""
+        attempts = getattr(step_executor, "request_attempts", ())
+        return tuple(
+            RequestAttemptRecord(**asdict(attempt))
+            for attempt in attempts[starting_attempt_count:]
+        )
+
     def run_to_checkpoint(
         self,
         *,
@@ -111,8 +127,15 @@ class C1Agent:
         model_id: str,
         model_version: str | None = None,
         prompt_version: str | None = None,
+        failure_ledger: Any | None = None,
+        run_id: str | None = None,
     ) -> tuple[Checkpoint, Path]:
-        """Execute a fixed number of sequential steps and save the checkpoint.
+        """Execute fixed sequential steps and save a checkpoint.
+
+        If execution fails before a checkpoint is available, an optional
+        failure_ledger receives an independent InitialExecutionFailureRecord.
+        Failure persistence is best-effort and never replaces the original
+        execution exception.
 
         The same executor instance is called serially. Each step receives the
         previous step's observable state. The loop always runs the configured
@@ -122,47 +145,88 @@ class C1Agent:
 
         Hidden chain-of-thought is not part of the interface or checkpoint.
         """
-        if checkpoint_after_steps < 1:
-            raise ValueError("checkpoint_after_steps must be at least 1.")
+        started_at = datetime.now(timezone.utc).isoformat()
+        resolved_run_id = run_id or f"C1FAIL_{uuid4().hex}"
+        executor_attempts_at_start = getattr(step_executor, "request_attempts", ())
+        starting_attempt_count = len(executor_attempts_at_start)
+        current_stage = "c1_configuration_validation"
 
-        state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
-        total_input_tokens = 0
-        total_output_tokens = 0
-        request_metrics: list[RequestMetricsRecord] = []
-        request_attempts: list[RequestAttemptRecord] = []
-        observed_attempt_count = 0
+        try:
+            if checkpoint_after_steps < 1:
+                raise ValueError("checkpoint_after_steps must be at least 1.")
 
-        for step_number in range(1, checkpoint_after_steps + 1):
-            result = step_executor(task, state, step_number)
-            if not isinstance(result, StepExecution):
-                raise TypeError("step_executor must return StepExecution.")
-            state = result.state
-            total_input_tokens += result.input_tokens
-            total_output_tokens += result.output_tokens
-            if result.request_metrics is not None:
-                request_metrics.append(
-                    RequestMetricsRecord(**asdict(result.request_metrics))
-                )
-            executor_attempts = getattr(step_executor, "request_attempts", ())
-            for attempt in executor_attempts[observed_attempt_count:]:
-                request_attempts.append(
-                    RequestAttemptRecord(**asdict(attempt))
-                )
-            observed_attempt_count = len(executor_attempts)
+            state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+            total_input_tokens = 0
+            total_output_tokens = 0
+            request_metrics: list[RequestMetricsRecord] = []
+            request_attempts: list[RequestAttemptRecord] = []
+            observed_attempt_count = starting_attempt_count
 
-        metadata = CheckpointMetadata(
-            model_id=model_id,
-            model_version=model_version,
-            prompt_version=prompt_version,
-            input_tokens=total_input_tokens,
-            output_tokens=total_output_tokens,
-            request_metrics=tuple(request_metrics),
-            request_attempts=tuple(request_attempts),
-        )
-        return self.capture_and_save(
-            checkpoint_id=checkpoint_id,
-            task_id=task_id,
-            task=task,
-            execution_state=state,
-            metadata=metadata,
-        )
+            for step_number in range(1, checkpoint_after_steps + 1):
+                current_stage = "c1_step_execution"
+                result = step_executor(task, state, step_number)
+
+                current_stage = "c1_step_result_validation"
+                if not isinstance(result, StepExecution):
+                    raise TypeError("step_executor must return StepExecution.")
+                state = result.state
+                total_input_tokens += result.input_tokens
+                total_output_tokens += result.output_tokens
+                if result.request_metrics is not None:
+                    request_metrics.append(
+                        RequestMetricsRecord(**asdict(result.request_metrics))
+                    )
+                executor_attempts = getattr(step_executor, "request_attempts", ())
+                for attempt in executor_attempts[observed_attempt_count:]:
+                    request_attempts.append(
+                        RequestAttemptRecord(**asdict(attempt))
+                    )
+                observed_attempt_count = len(executor_attempts)
+
+            current_stage = "checkpoint_metadata_creation"
+            metadata = CheckpointMetadata(
+                model_id=model_id,
+                model_version=model_version,
+                prompt_version=prompt_version,
+                input_tokens=total_input_tokens,
+                output_tokens=total_output_tokens,
+                request_metrics=tuple(request_metrics),
+                request_attempts=tuple(request_attempts),
+            )
+
+            current_stage = "checkpoint_creation_or_persistence"
+            return self.capture_and_save(
+                checkpoint_id=checkpoint_id,
+                task_id=task_id,
+                task=task,
+                execution_state=state,
+                metadata=metadata,
+            )
+        except Exception as exc:
+            if failure_ledger is not None:
+                try:
+                    failure_attempts = self._failure_attempt_snapshot(
+                        step_executor,
+                        starting_attempt_count,
+                    )
+                    failure_record = InitialExecutionFailureRecord(
+                        run_id=resolved_run_id,
+                        task_id=task_id,
+                        model_id=model_id,
+                        model_version=model_version,
+                        prompt_version=prompt_version,
+                        started_at=started_at,
+                        failed_at=datetime.now(timezone.utc).isoformat(),
+                        failure_stage=current_stage,
+                        request_attempts=failure_attempts,
+                        exception_type=type(exc).__name__,
+                        exception_message=str(exc),
+                        exception_traceback=traceback.format_exc(),
+                    )
+                    failure_ledger.save_initial_execution_failure(failure_record)
+                except Exception as persistence_error:
+                    exc.add_note(
+                        "Additionally, initial-execution failure persistence failed: "
+                        f"{type(persistence_error).__name__}: {persistence_error}"
+                    )
+            raise
