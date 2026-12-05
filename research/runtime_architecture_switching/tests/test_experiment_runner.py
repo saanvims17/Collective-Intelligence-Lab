@@ -643,6 +643,13 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
     assert request_metrics["D_aggregator"]["counted_input_tokens"] == 1_000
     assert saved["config"]["budget_snapshot_after"]["completed_calls"] == 11
     assert saved["config"]["budget_snapshot_after"]["pending_reservations"] == 0
+    budget_audit = saved["config"]["budget_audit_after"]
+    assert len(budget_audit["receipts"]) == 11
+    assert budget_audit["pending_reservations"] == []
+    assert budget_audit["summary"]["actual_spend_inr"] == pytest.approx(
+        saved["config"]["budget_snapshot_after"]["actual_spend_inr"]
+    )
+    assert {item["stage"] for item in budget_audit["receipts"]} == set(stages)
     matched = saved["config"]["condition_token_budgets"]
     assert matched["C"]["completed_calls"] == 4
     assert matched["D"]["completed_calls"] == 4
