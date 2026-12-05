@@ -396,7 +396,7 @@ class FourConditionRunner:
             steps=steps,
             first_step_number=len(checkpoint_state.completed_steps) + 1,
         )
-        a = BranchResult("A", a.state, a.input_tokens, a.output_tokens, a.steps, a.elapsed_ms)
+        a = BranchResult("A", a.state, a.input_tokens, a.output_tokens, a.steps, a.elapsed_ms, a.request_metrics)
 
         # B: restart from the original task and fixed evidence, with fresh state.
         b = _run_steps(
@@ -406,7 +406,7 @@ class FourConditionRunner:
             steps=steps,
             first_step_number=1,
         )
-        b = BranchResult("B", b.state, b.input_tokens, b.output_tokens, b.steps, b.elapsed_ms)
+        b = BranchResult("B", b.state, b.input_tokens, b.output_tokens, b.steps, b.elapsed_ms, b.request_metrics)
 
         # C: fresh executor, initialized only with the captured checkpoint.
         # C receives the same total number of post-checkpoint API-call
@@ -420,7 +420,7 @@ class FourConditionRunner:
             steps=c_steps,
             first_step_number=len(checkpoint_state.completed_steps) + 1,
         )
-        c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps, c.elapsed_ms)
+        c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps, c.elapsed_ms, c.request_metrics)
 
         # D: three independent fresh executors run concurrently. Each branch
         # receives the same immutable task/checkpoint state and cannot observe
