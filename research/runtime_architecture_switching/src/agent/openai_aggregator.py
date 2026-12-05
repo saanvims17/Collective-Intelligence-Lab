@@ -4,6 +4,8 @@ import json
 import os
 from typing import Any
 
+from runtime_env import load_project_env
+
 from checkpoint.schema import Checkpoint, CheckpointStatus, ExecutionState
 
 from budget.guard import (
@@ -53,6 +55,18 @@ class OpenAICentralAggregator:
         if max_output_tokens < 16:
             raise ValueError("max_output_tokens must be at least 16.")
 
+        if client is None:
+            if budget_guard is None:
+                raise ValueError(
+                    "A shared BudgetGuard is required before creating a live OpenAI client."
+                )
+            load_project_env()
+            if not os.getenv("OPENAI_API_KEY"):
+                raise ValueError(
+                    "OPENAI_API_KEY is missing. Set it in the project .env "
+                    "or process environment."
+                )
+
         self.model = model or os.getenv("OPENAI_MODEL")
         if not self.model:
             raise ValueError(
@@ -68,11 +82,6 @@ class OpenAICentralAggregator:
         self.condition_budget = condition_budget
         self.budget_stage = budget_stage
         self.max_input_tokens_per_call = max_input_tokens_per_call
-
-        if client is None and budget_guard is None:
-            raise ValueError(
-                "A shared BudgetGuard is required before creating a live OpenAI client."
-            )
 
         if client is None:
             try:
