@@ -270,9 +270,11 @@ class FourConditionRunner:
                 run_config["budget_snapshot_after"] = (
                     self._required_budget_guard.snapshot()
                 )
-                run_config["budget_audit_after"] = (
-                    self._required_budget_guard.audit_snapshot()
+                audit_snapshot = getattr(
+                    self._required_budget_guard, "audit_snapshot", None
                 )
+                if callable(audit_snapshot):
+                    run_config["budget_audit_after"] = audit_snapshot()
         except Exception as exc:
             run_config["initial_request_attempts"] = [
                 attempt.model_dump(mode="json")
@@ -293,7 +295,13 @@ class FourConditionRunner:
                 self._required_budget_guard, "audit_snapshot", None
             )
             if callable(audit_snapshot):
-                run_config["budget_audit_on_failure"] = audit_snapshot()
+                try:
+                    run_config["budget_audit_on_failure"] = audit_snapshot()
+                except Exception as audit_error:
+                    exc.add_note(
+                        "Additionally, the failed-run budget audit could not be "
+                        f"collected: {audit_error!r}"
+                    )
             finished_at = datetime.now(timezone.utc).isoformat()
             try:
                 ledger.save_failure(
