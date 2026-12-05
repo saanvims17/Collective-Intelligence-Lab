@@ -38,3 +38,14 @@ def test_request_metrics_rejects_invalid_token_counts(value):
 def test_request_metrics_allows_zero_latency_and_tokens():
     metrics = RequestMetrics(0, 0, 0, 0, 0)
     assert metrics.total_request_latency_ms == 0
+
+
+def test_request_metrics_records_optional_reasoning_tokens():
+    metrics = RequestMetrics(10, 20, 30, 30, 12, reasoning_tokens=7)
+    assert metrics.reasoning_tokens == 7
+
+
+@pytest.mark.parametrize("value", [-1, True, 1.5, "7"])
+def test_request_metrics_rejects_invalid_reasoning_token_count(value):
+    with pytest.raises(ValueError):
+        RequestMetrics(10, 20, 30, 30, 12, reasoning_tokens=value)
