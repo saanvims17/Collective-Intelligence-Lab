@@ -5,7 +5,7 @@ LLM API or a deterministic mock. Checkpoint timing is fixed by the caller and
 never depends on the model's provisional answer or confidence.
 """
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Protocol, Union
 
@@ -17,6 +17,7 @@ from checkpoint.schema import (
     CheckpointStatus,
     ExecutionState,
     TaskData,
+    RequestMetricsRecord,
 )
 
 
@@ -126,6 +127,7 @@ class C1Agent:
         state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
         total_input_tokens = 0
         total_output_tokens = 0
+        request_metrics: list[RequestMetricsRecord] = []
 
         for step_number in range(1, checkpoint_after_steps + 1):
             result = step_executor(task, state, step_number)
@@ -134,6 +136,10 @@ class C1Agent:
             state = result.state
             total_input_tokens += result.input_tokens
             total_output_tokens += result.output_tokens
+            if result.request_metrics is not None:
+                request_metrics.append(
+                    RequestMetricsRecord(**asdict(result.request_metrics))
+                )
 
         metadata = CheckpointMetadata(
             model_id=model_id,
@@ -141,6 +147,7 @@ class C1Agent:
             prompt_version=prompt_version,
             input_tokens=total_input_tokens,
             output_tokens=total_output_tokens,
+            request_metrics=tuple(request_metrics),
         )
         return self.capture_and_save(
             checkpoint_id=checkpoint_id,
