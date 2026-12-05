@@ -65,7 +65,7 @@
       "D_aggregator": 1,
       "total": 11
     },
-    "configuration_binding": "This JSON is a declarative protocol record; the current FourConditionRunner does not automatically load it. The launcher must explicitly pass checkpoint_after_steps, post_checkpoint_steps_per_agent, model, per-call limits, timeout/retry settings, and the shared BudgetGuard, then persist this exact config with the run.",
+    "configuration_binding": "FourConditionRunner remains provider-agnostic and does not load JSON itself. scripts/run_technical_pilot.py loads and validates this versioned configuration, passes checkpoint/model/reasoning/resource settings into the adapters and runner, and persists the full configuration with each run.",
     "condition_output_token_ceiling": 8000,
     "condition_input_token_ceiling": 80000
   },
@@ -90,9 +90,9 @@
     "latency": "Preflight request latency remains included in end-to-end runtime and separately recorded per request."
   },
   "source_control": {
-    "code_commit": "28fe59fe4747957950dee2c68fd2cdff71f9af2d",
-    "code_commit_url": "https://github.com/saanvims17/Collective-Intelligence-Lab/commit/28fe59fe4747957950dee2c68fd2cdff71f9af2d",
-    "note": "Exact code snapshot whose offline test results were reviewed for this configuration draft."
+    "code_commit": "5a2157ee5649d43fb021159a39ad40af02cc170b",
+    "code_commit_url": "https://github.com/saanvims17/Collective-Intelligence-Lab/commit/5a2157ee5649d43fb021159a39ad40af02cc170b",
+    "note": "Implementation snapshot containing the configuration-driven launcher, pinned reasoning effort, exact preflight parity, and request-level reasoning-token accounting. Offline validation must pass before any live execution."
   },
   "live_execution": {
     "approved": false,
