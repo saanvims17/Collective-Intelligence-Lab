@@ -18,6 +18,7 @@ from checkpoint.schema import (
     ExecutionState,
     TaskData,
     RequestMetricsRecord,
+    RequestAttemptRecord,
 )
 
 
@@ -128,6 +129,7 @@ class C1Agent:
         total_input_tokens = 0
         total_output_tokens = 0
         request_metrics: list[RequestMetricsRecord] = []
+        request_attempts: list[RequestAttemptRecord] = []
 
         for step_number in range(1, checkpoint_after_steps + 1):
             result = step_executor(task, state, step_number)
@@ -140,6 +142,10 @@ class C1Agent:
                 request_metrics.append(
                     RequestMetricsRecord(**asdict(result.request_metrics))
                 )
+            for attempt in getattr(step_executor, "request_attempts", ()):
+                attempt_data = asdict(attempt)
+                if attempt_data not in [item.model_dump() for item in request_attempts]:
+                    request_attempts.append(RequestAttemptRecord(**attempt_data))
 
         metadata = CheckpointMetadata(
             model_id=model_id,
@@ -148,6 +154,7 @@ class C1Agent:
             input_tokens=total_input_tokens,
             output_tokens=total_output_tokens,
             request_metrics=tuple(request_metrics),
+            request_attempts=tuple(request_attempts),
         )
         return self.capture_and_save(
             checkpoint_id=checkpoint_id,
