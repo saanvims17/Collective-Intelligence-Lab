@@ -52,10 +52,30 @@ CREATE TABLE IF NOT EXISTS agent_results (
     FOREIGN KEY (run_id) REFERENCES experiment_runs(run_id) ON DELETE CASCADE
 );
 
+-- Initial C1 failures are independent of checkpoints. They must not be
+-- inserted into experiment_runs, whose checkpoint hash is mandatory.
+CREATE TABLE IF NOT EXISTS initial_execution_failures (
+    run_id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    model_version TEXT,
+    prompt_version TEXT,
+    started_at TEXT NOT NULL,
+    failed_at TEXT NOT NULL,
+    failure_stage TEXT NOT NULL,
+    request_attempts_json TEXT NOT NULL,
+    exception_type TEXT NOT NULL,
+    exception_message TEXT NOT NULL,
+    exception_traceback TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_experiment_runs_task
     ON experiment_runs(task_id);
 CREATE INDEX IF NOT EXISTS idx_experiment_runs_checkpoint
     ON experiment_runs(checkpoint_id);
+CREATE INDEX IF NOT EXISTS idx_initial_execution_failures_task
+    ON initial_execution_failures(task_id);
 """
 
 
