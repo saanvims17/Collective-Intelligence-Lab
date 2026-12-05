@@ -299,3 +299,38 @@ def test_ledger_migrates_existing_run_table_without_losing_records(tmp_path):
     assert saved["initial_input_tokens"] == 0
     assert saved["initial_output_tokens"] == 0
     assert saved["model_id"] == "unknown"
+
+def test_ledger_migrates_existing_initial_failure_table_for_budget_audit(tmp_path):
+    from persistence.database import connect_database
+
+    database_path = tmp_path / "legacy_initial_failures.sqlite3"
+    with connect_database(database_path) as connection:
+        connection.execute(
+            """
+            CREATE TABLE initial_execution_failures (
+                run_id TEXT PRIMARY KEY,
+                task_id TEXT NOT NULL,
+                model_id TEXT NOT NULL,
+                model_version TEXT,
+                prompt_version TEXT,
+                started_at TEXT NOT NULL,
+                failed_at TEXT NOT NULL,
+                failure_stage TEXT NOT NULL,
+                request_attempts_json TEXT NOT NULL,
+                exception_type TEXT NOT NULL,
+                exception_message TEXT NOT NULL,
+                exception_traceback TEXT NOT NULL
+            )
+            """
+        )
+
+    ExperimentLedger(database_path)
+    with connect_database(database_path) as connection:
+        columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(initial_execution_failures)"
+            )
+        }
+
+    assert "budget_audit_json" in columns
