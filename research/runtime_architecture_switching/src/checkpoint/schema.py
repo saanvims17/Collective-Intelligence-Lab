@@ -62,6 +62,7 @@ class RequestMetricsRecord(BaseModel):
     counted_input_tokens: int = Field(ge=0, strict=True)
     generation_input_tokens: int = Field(ge=0, strict=True)
     output_tokens: int = Field(ge=0, strict=True)
+    reasoning_tokens: int | None = Field(default=None, ge=0, strict=True)
 
     @field_validator("preflight_latency_ms", "generation_latency_ms")
     @classmethod
