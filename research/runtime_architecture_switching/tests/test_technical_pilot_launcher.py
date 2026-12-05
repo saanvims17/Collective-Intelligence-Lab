@@ -141,3 +141,20 @@ def test_prediction_maps_musique_source_ids_to_support_indices():
     assert prediction.predicted_answer == "Answer"
     assert prediction.predicted_support_indices == (12, 27)
     assert prediction.predicted_answerable is True
+
+
+
+def test_live_launcher_refuses_unapproved_config_before_loading_api_key(tmp_path):
+    import pytest
+
+    config = pilot.load_json(PROJECT_ROOT / "configs" / "technical_pilot_v2.json")
+    with pytest.raises(SystemExit, match="LIVE EXECUTION BLOCKED"):
+        pilot.execute_live_pilot(
+            config=config,
+            config_path=PROJECT_ROOT / "configs" / "technical_pilot_v2.json",
+            budget_path=PROJECT_ROOT / "configs" / "budget.json",
+            manifest_path=PROJECT_ROOT / "artifacts" / "technical_pilot_manifest.json",
+            dataset_path=tmp_path / "unused.jsonl",
+            selected=[],
+            official_repo=None,
+        )
