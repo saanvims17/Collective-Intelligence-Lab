@@ -146,7 +146,8 @@ def test_aggregator_sends_checkpoint_and_all_three_agents():
     assert call["store"] is False
     count_call = client.responses.input_tokens.calls[0]
     assert count_call["input"] == call["input"]
-    assert count_call["text"]["format"]["schema"] == AggregationOutput.model_json_schema()
+    from openai.lib._parsing._responses import type_to_text_format_param
+    assert count_call["text"]["format"] == type_to_text_format_param(AggregationOutput)
     assert result.state.provisional_answer == "Mysuru"
     assert result.input_tokens == 300
     assert result.output_tokens == 60

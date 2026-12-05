@@ -439,7 +439,8 @@ def test_executor_counts_full_previous_response_context_before_second_request():
     first = executor(task, previous, 1)
     count_call = client.responses.input_tokens.calls[0]
     assert count_call["input"] == client.responses.calls[0]["input"]
-    assert count_call["text"]["format"]["schema"] == C1StepOutput.model_json_schema()
+    from openai.lib._parsing._responses import type_to_text_format_param
+    assert count_call["text"]["format"] == type_to_text_format_param(C1StepOutput)
 
     executor.max_input_tokens_per_call = 500
     with pytest.raises(BudgetExceededError, match="Counted 1000 input tokens"):
