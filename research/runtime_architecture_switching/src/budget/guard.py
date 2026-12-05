@@ -22,7 +22,7 @@ class BudgetOverrunError(RuntimeError):
 
 @dataclass(frozen=True)
 class ModelPricing:
-    """Uncached standard input/output prices in USD per million tokens."""
+    """Configured conservative input/output rates in USD per million tokens."""
 
     input_usd_per_million: float
     output_usd_per_million: float
@@ -59,7 +59,7 @@ class BudgetPolicy:
 
 @dataclass(frozen=True)
 class BudgetReceipt:
-    """Actual provider usage and calculated cost for one completed API call."""
+    """Provider-reported usage and estimated cost for one completed API call."""
 
     reservation_id: str
     stage: str
@@ -200,7 +200,7 @@ class BudgetGuard:
         output_tokens: int,
         served_model: str | None = None,
     ) -> BudgetReceipt:
-        """Reconcile a completed call against its reservation.
+        """Reconcile a completed call against its reservation using configured rates.
 
         If actual usage exceeds the reservation, actual spend is still recorded
         and BudgetOverrunError is raised to prevent subsequent calls.
