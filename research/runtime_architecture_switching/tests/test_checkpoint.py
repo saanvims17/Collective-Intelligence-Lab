@@ -185,6 +185,7 @@ def test_checkpoint_load_remains_compatible_with_pre_metrics_schema(
 ) -> None:
     legacy_payload = sample_checkpoint.model_dump(mode="json")
     legacy_payload["metadata"].pop("request_metrics")
+    legacy_payload["metadata"].pop("request_attempts")
     canonical = json.dumps(
         legacy_payload,
         sort_keys=True,
