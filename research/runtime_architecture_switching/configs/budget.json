@@ -12,5 +12,12 @@
       "output_usd_per_million": 0.5
     }
   },
-  "preflight_billing": "Responses API input-token-count preflight endpoint verified non-billable and does not consume normal inference quota"
+  "preflight_billing": {
+    "endpoint": "POST /v1/responses/input_tokens",
+    "status": "verified_free",
+    "verified_on": "2026-12-05",
+    "source": "https://help.openai.com/en/articles/4936856-understanding-and-counting-tokens",
+    "treatment": "Does not incur a model-inference charge or consume normal model inference quota; reverify before live execution.",
+    "latency_treatment": "Included in end-to-end runtime and separately recorded per request."
+  }
 }
