@@ -232,7 +232,12 @@ def test_executor_reconciles_provider_usage_with_shared_budget_guard():
     client = FakeClient(response)
     # This test covers successful reconciliation, so the exact preflight count
     # must cover the provider-reported usage. Over-reservation is tested separately.
-    client.responses.input_tokens.count = lambda **kwargs: SimpleNamespace(input_tokens=120)
+    # Preserve the fake's call log so reasoning-effort parity is also asserted.
+    def count_provider_usage(**kwargs):
+        client.responses.input_tokens.calls.append(kwargs)
+        return SimpleNamespace(input_tokens=120)
+
+    client.responses.input_tokens.count = count_provider_usage
     executor = OpenAIC1StepExecutor(
         model="gpt-6-luna",
         max_output_tokens=200,
