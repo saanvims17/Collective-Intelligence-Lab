@@ -159,7 +159,7 @@ Confirmatory API execution remains blocked until all are true:
 
 - [ ] Benchmark version, license, split, task sampling, and eligibility rules are frozen.
 - [ ] One-checkpoint-per-task rule and checkpoint-generation procedure are frozen.
-- [ ] Mock tests validate exact input-token preflight arguments, including structured-output schemas and `previous_response_id`; technical pilot validates checkpoint integrity, counted context growth, 20,000 input-token cap, and 350 output-token cap for all C/D calls including aggregation.
+- [ ] Mock tests validate exact input-token preflight arguments, including structured-output schemas and `previous_response_id`; technical pilot validates checkpoint integrity, counted context growth, the 20,000 input-token cap, the 2,000 output-token cap (including reasoning tokens), and explicit medium reasoning-effort parity in generation and preflight requests for all C/D calls including aggregation.
 - [ ] Preflight input-token-count request overhead and latency accounting are specified. The OpenAI Responses input-token-count endpoint was verified as free and outside normal model inference quota on 2026-12-05; reverify current billing documentation immediately before live execution. Include preflight latency in end-to-end runtime and retain per-request latency records.
 - [ ] Model identifier/version, prompts, decoding settings, and per-call caps are frozen.
 - [ ] Retry, timeout, malformed-output, and infrastructure-outage rules are tested.
