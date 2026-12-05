@@ -226,6 +226,22 @@ def test_request_attempt_record_validates_failure_metadata() -> None:
 
     with pytest.raises(ValidationError):
         RequestAttemptRecord(
+            phase="preflight",
+            status="succeeded",
+            latency_ms=1.0,
+            error_type="TimeoutError",
+        )
+
+    with pytest.raises(ValidationError):
+        RequestAttemptRecord(
+            phase="generation",
+            status="failed",
+            latency_ms=1.0,
+            error_type="",
+        )
+
+    with pytest.raises(ValidationError):
+        RequestAttemptRecord(
             phase="unknown",
             status="succeeded",
             latency_ms=1.0,
