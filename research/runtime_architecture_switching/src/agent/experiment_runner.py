@@ -175,6 +175,7 @@ class FourConditionRunner:
         # intentionally supported for mock executors without budget controls.
         self._required_budget_guard: Any | None = None
         self._created_executors: list[tuple[str, StepExecutor]] = []
+        self._original_attempt_offset = 0
 
     def run_and_persist(
         self,
@@ -216,6 +217,12 @@ class FourConditionRunner:
 
             self._condition_budgets = {}
             self._created_executors = []
+            self._original_attempt_offset = len(
+                getattr(original_executor, "request_attempts", ())
+            )
+            aggregator_attempts = getattr(self.aggregator, "request_attempts", None)
+            if isinstance(aggregator_attempts, list):
+                aggregator_attempts.clear()
             result = self.run(
                 checkpoint=checkpoint,
                 original_executor=original_executor,
@@ -317,10 +324,10 @@ class FourConditionRunner:
     ) -> dict[str, list[dict[str, Any]]]:
         """Collect request attempts, including attempts from failed branches."""
         collected: dict[str, list[dict[str, Any]]] = {}
-        initial_count = len(checkpoint.metadata.request_attempts)
         original_attempts = getattr(original_executor, "request_attempts", ())
         collected["A"] = [
-            asdict(attempt) for attempt in original_attempts[initial_count:]
+            asdict(attempt)
+            for attempt in original_attempts[self._original_attempt_offset:]
         ]
         for stage, executor in self._created_executors:
             collected[stage] = [
