@@ -1,0 +1,38 @@
+{
+  "manifest_version": 1,
+  "dataset": "MuSiQue-Ans",
+  "split": "dev",
+  "dataset_filename": "musique_ans_v1.0_dev.jsonl",
+  "dataset_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
+  "sampling_method": "proportional_stratified_random_sampling_by_decomposition_length",
+  "seed": 42,
+  "eligible_records": 2417,
+  "sample_size": 3,
+  "stratum_population": {
+    "2": 1252,
+    "3": 760,
+    "4": 405
+  },
+  "stratum_allocation": {
+    "2": 1,
+    "3": 1,
+    "4": 1
+  },
+  "tasks": [
+    {
+      "task_id": "4hop1__711773_508773_85832_745702",
+      "source_line": 2206,
+      "hop_count": 4
+    },
+    {
+      "task_id": "2hop__623501_297043",
+      "source_line": 229,
+      "hop_count": 2
+    },
+    {
+      "task_id": "3hop1__161507_160713_77246",
+      "source_line": 1205,
+      "hop_count": 3
+    }
+  ]
+}
