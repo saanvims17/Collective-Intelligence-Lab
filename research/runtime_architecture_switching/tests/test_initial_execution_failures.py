@@ -83,21 +83,6 @@ def make_executor(step_behaviors):
     return executor
 
 
-def run_failing_c1(tmp_path, ledger, executor, run_id):
-    return C1Agent(checkpoint_directory=tmp_path).run_to_checkpoint(
-        checkpoint_id=f"CK_{run_id}",
-        task_id=f"TASK_{run_id}",
-        task=make_task(),
-        step_executor=executor,
-        checkpoint_after_steps=max(1, len(executor.request_attempts) + 2),
-        model_id="offline-model",
-        model_version="offline-v1",
-        prompt_version="c1-failure-test-v1",
-        failure_ledger=ledger,
-        run_id=run_id,
-    )
-
-
 def test_preflight_failure_is_persisted_without_a_checkpoint(tmp_path):
     ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
     executor = make_executor({
