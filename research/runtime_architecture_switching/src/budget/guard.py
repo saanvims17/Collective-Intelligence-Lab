@@ -5,7 +5,7 @@ reconciles the reservation against provider-reported usage. It is an
 application-level safeguard, not a replacement for provider-side spend limits.
 """
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import json
 from threading import RLock
 from uuid import uuid4
@@ -275,6 +275,22 @@ class BudgetGuard:
         """Return immutable completed-call receipts in execution order."""
         with self._lock:
             return tuple(self._receipts)
+
+    def audit_snapshot(self) -> dict[str, object]:
+        """Return JSON-safe per-call receipts and unresolved reservations.
+
+        Unlike the compact snapshot, this preserves which stage/model owns
+        each completed or ambiguous generation request.
+        """
+        with self._lock:
+            return {
+                "summary": self.snapshot(),
+                "receipts": [asdict(item) for item in self._receipts],
+                "pending_reservations": [
+                    asdict(item) for item in self._reservations.values()
+                ],
+                "halted_reason": self._halted_reason,
+            }
 
     def snapshot(self) -> dict[str, float | int | bool]:
         """Return current actual, reserved, and remaining spend in INR."""
