@@ -212,7 +212,11 @@ def test_executor_reconciles_provider_usage_with_shared_budget_guard():
         id="resp_budget_001",
         status="completed",
         output_parsed=parsed,
-        usage=SimpleNamespace(input_tokens=120, output_tokens=45),
+        usage=SimpleNamespace(
+            input_tokens=120,
+            output_tokens=45,
+            output_tokens_details=SimpleNamespace(reasoning_tokens=13),
+        ),
         model="gpt-6-luna",
     )
     guard = BudgetGuard(
@@ -236,6 +240,7 @@ def test_executor_reconciles_provider_usage_with_shared_budget_guard():
         budget_guard=guard,
         budget_stage="initial_c1",
         max_input_tokens_per_call=20_000,
+        reasoning_effort="medium",
     )
 
     result = executor(task, previous, 1)
@@ -247,6 +252,8 @@ def test_executor_reconciles_provider_usage_with_shared_budget_guard():
     assert result.request_metrics.counted_input_tokens == 120
     assert result.request_metrics.generation_input_tokens == 120
     assert result.request_metrics.output_tokens == 45
+    assert result.request_metrics.reasoning_tokens == 13
+    assert client.responses.calls[0]["reasoning"] == {"effort": "medium"}
     assert result.request_metrics.preflight_latency_ms >= 0
     assert result.request_metrics.generation_latency_ms >= 0
     assert snapshot["completed_calls"] == 1
@@ -647,3 +654,13 @@ def test_executor_records_failed_generation_attempt():
     pending = guard.audit_snapshot()["pending_reservations"]
     assert pending[0]["max_input_tokens"] == 100
     assert executor.request_attempts[1].reservation_id == pending[0]["reservation_id"]
+
+
+
+def test_executor_rejects_unsupported_reasoning_effort():
+    with pytest.raises(ValueError, match="Unsupported GPT-6 Luna reasoning_effort"):
+        OpenAIC1StepExecutor(
+            model="mock-api-model",
+            client=FakeClient(None),
+            reasoning_effort="ultra",
+        )
