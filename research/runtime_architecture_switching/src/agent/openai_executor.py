@@ -62,6 +62,7 @@ class OpenAIC1StepExecutor:
         condition_budget: ConditionTokenBudget | None = None,
         budget_stage: str = "agent_step",
         max_input_tokens_per_call: int = 20_000,
+        reasoning_effort: str | None = None,
     ) -> None:
         if max_output_tokens < 16:
             raise ValueError("max_output_tokens must be at least 16.")
@@ -87,8 +88,11 @@ class OpenAIC1StepExecutor:
 
         if max_input_tokens_per_call < 1:
             raise ValueError("max_input_tokens_per_call must be positive.")
+        if reasoning_effort not in {None, "none", "low", "medium", "high", "xhigh", "max"}:
+            raise ValueError("Unsupported GPT-6 Luna reasoning_effort.")
 
         self.max_output_tokens = max_output_tokens
+        self.reasoning_effort = reasoning_effort
         self.budget_guard = budget_guard
         self.condition_budget = condition_budget
         self.budget_stage = budget_stage
@@ -175,6 +179,8 @@ class OpenAIC1StepExecutor:
         }
         if self._previous_response_id is not None:
             request_args["previous_response_id"] = self._previous_response_id
+        if self.reasoning_effort is not None:
+            request_args["reasoning"] = {"effort": self.reasoning_effort}
 
         reservation_id = None
         condition_reservation_id = None
@@ -389,6 +395,11 @@ class OpenAIC1StepExecutor:
                 counted_input_tokens=counted_input_tokens,
                 generation_input_tokens=input_tokens,
                 output_tokens=output_tokens,
+                reasoning_tokens=getattr(
+                    getattr(usage, "output_tokens_details", None),
+                    "reasoning_tokens",
+                    None,
+                ),
             )
 
         return StepExecution(
