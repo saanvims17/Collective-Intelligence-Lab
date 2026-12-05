@@ -615,6 +615,7 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
             "counted_input_tokens": 1_000,
             "generation_input_tokens": 120,
             "output_tokens": 45,
+            "reasoning_tokens": None,
         }
     ]
     initial_attempts = saved["config"]["initial_request_attempts"]
