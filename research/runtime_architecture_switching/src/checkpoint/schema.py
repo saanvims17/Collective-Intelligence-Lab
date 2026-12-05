@@ -111,6 +111,49 @@ class RequestAttemptRecord(BaseModel):
             raise ValueError("Successful attempts cannot have an error type.")
         return self
 
+class InitialExecutionFailureRecord(BaseModel):
+    """Auditable failure record for C1 execution before checkpoint creation."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    run_id: str
+    task_id: str
+    model_id: str
+    model_version: Optional[str] = None
+    prompt_version: Optional[str] = None
+
+    started_at: str
+    failed_at: str
+    failure_stage: str
+
+    request_attempts: tuple[RequestAttemptRecord, ...] = ()
+
+    exception_type: str
+    exception_message: str
+    exception_traceback: str
+
+    @field_validator("run_id", "task_id")
+    @classmethod
+    def validate_identifiers(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+            raise ValueError(
+                "Identifiers may contain only letters, numbers, '_' and '-'."
+            )
+        return value
+
+    @field_validator("model_id", "failure_stage", "exception_type")
+    @classmethod
+    def validate_required_strings(cls, value: str) -> str:
+        if not value or not value.strip():
+            raise ValueError("This field must be a non-empty string.")
+        return value
+
+    @field_validator("exception_traceback")
+    @classmethod
+    def validate_traceback(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Exception traceback must not be empty.")
+        return value
 
 class CheckpointMetadata(BaseModel):
     """Provenance and resource metadata for reproducibility."""
