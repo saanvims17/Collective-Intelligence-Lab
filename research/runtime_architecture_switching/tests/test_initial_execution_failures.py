@@ -245,3 +245,45 @@ def test_failure_record_ids_are_unique_and_records_are_separate_from_runs(tmp_pa
     assert ledger.count_initial_execution_failures() == 2
     assert ledger.count_runs() == 0
     assert ledger.get_initial_execution_failure("UNKNOWN_RUN") is None
+def test_initial_failure_persists_budget_audit_for_ambiguous_request(tmp_path):
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+
+    ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=10,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={"offline-model": ModelPricing(0.10, 0.50)},
+        )
+    )
+    guard.reserve_call(
+        stage="initial_c1",
+        model="offline-model",
+        max_input_tokens=100,
+        max_output_tokens=50,
+    )
+    executor = make_executor({
+        1: ([succeeded_preflight(), unknown_generation()], RuntimeError("generation outcome unknown")),
+    })
+    executor.budget_guard = guard
+
+    with pytest.raises(RuntimeError, match="generation outcome unknown"):
+        C1Agent(checkpoint_directory=tmp_path / "checkpoints").run_to_checkpoint(
+            checkpoint_id="CK_BUDGET_AUDIT",
+            task_id="TASK_BUDGET_AUDIT",
+            task=make_task(),
+            step_executor=executor,
+            checkpoint_after_steps=1,
+            model_id="offline-model",
+            failure_ledger=ledger,
+            run_id="RUN_BUDGET_AUDIT",
+        )
+
+    failure = ledger.get_initial_execution_failure("RUN_BUDGET_AUDIT")
+    assert failure is not None
+    audit = failure["budget_audit"]
+    assert audit["summary"]["pending_reservations"] == 1
+    assert audit["summary"]["halted"] is True
+    assert audit["pending_reservations"][0]["stage"] == "initial_c1"
+    assert audit["pending_reservations"][0]["max_input_tokens"] == 100
