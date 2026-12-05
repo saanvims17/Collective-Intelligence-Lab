@@ -7,6 +7,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from agent import C1Agent, StepExecution  # noqa: E402
+from agent.request_metrics import RequestMetrics  # noqa: E402
 from checkpoint.manager import load_checkpoint  # noqa: E402
 from checkpoint.schema import (  # noqa: E402
     CheckpointMetadata,
@@ -115,6 +116,13 @@ def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
             ),
             input_tokens=100,
             output_tokens=25,
+            request_metrics=RequestMetrics(
+                preflight_latency_ms=2.5,
+                generation_latency_ms=40.0,
+                counted_input_tokens=95,
+                generation_input_tokens=100,
+                output_tokens=25,
+            ),
         )
 
     checkpoint, path = agent.run_to_checkpoint(
@@ -132,6 +140,10 @@ def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
     assert len(checkpoint.execution_state.completed_steps) == 3
     assert checkpoint.metadata.input_tokens == 300
     assert checkpoint.metadata.output_tokens == 75
+    assert len(checkpoint.metadata.request_metrics) == 3
+    assert checkpoint.metadata.request_metrics[0].counted_input_tokens == 95
+    assert checkpoint.metadata.request_metrics[0].generation_input_tokens == 100
+    assert checkpoint.metadata.request_metrics[0].preflight_latency_ms == 2.5
     assert load_checkpoint(path) == checkpoint
 
 
