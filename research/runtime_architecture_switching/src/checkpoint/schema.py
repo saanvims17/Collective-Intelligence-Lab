@@ -9,7 +9,7 @@ import math
 import re
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class CheckpointStatus(str, Enum):
@@ -102,6 +102,14 @@ class RequestAttemptRecord(BaseModel):
         if not math.isfinite(value):
             raise ValueError("Attempt latency must be finite.")
         return value
+
+    @model_validator(mode="after")
+    def validate_error_metadata(self) -> "RequestAttemptRecord":
+        if self.status == "failed" and not self.error_type:
+            raise ValueError("Failed attempts must record an error type.")
+        if self.status == "succeeded" and self.error_type is not None:
+            raise ValueError("Successful attempts cannot have an error type.")
+        return self
 
 
 class CheckpointMetadata(BaseModel):
