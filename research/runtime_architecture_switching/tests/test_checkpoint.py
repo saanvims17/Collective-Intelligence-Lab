@@ -1,5 +1,6 @@
 """Tests for immutable checkpoint creation and persistence."""
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -176,3 +177,28 @@ def test_request_metrics_record_is_validated_and_immutable() -> None:
             generation_input_tokens=1,
             output_tokens=1,
         )
+
+
+
+def test_checkpoint_load_remains_compatible_with_pre_metrics_schema(
+    tmp_path: Path, sample_checkpoint: Checkpoint
+) -> None:
+    legacy_payload = sample_checkpoint.model_dump(mode="json")
+    legacy_payload["metadata"].pop("request_metrics")
+    canonical = json.dumps(
+        legacy_payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    envelope = {
+        "checkpoint": legacy_payload,
+        "sha256": hashlib.sha256(canonical).hexdigest(),
+    }
+    path = tmp_path / "legacy_checkpoint.json"
+    path.write_text(json.dumps(envelope), encoding="utf-8")
+
+    loaded = load_checkpoint(path)
+
+    assert loaded == sample_checkpoint
+    assert loaded.metadata.request_metrics == ()
