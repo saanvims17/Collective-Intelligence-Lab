@@ -637,6 +637,8 @@ def test_executor_records_failed_generation_attempt():
         "preflight", "generation"
     ]
     assert executor.request_attempts[0].status == "succeeded"
-    assert executor.request_attempts[1].status == "failed"
+    assert executor.request_attempts[1].status == "unknown"
     assert executor.request_attempts[1].error_type == "TimeoutError"
     assert guard.snapshot()["pending_reservations"] == 1
+    pending = guard.audit_snapshot()["pending_reservations"]
+    assert pending[0]["max_input_tokens"] == 100
