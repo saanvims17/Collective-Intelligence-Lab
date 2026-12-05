@@ -22,6 +22,7 @@ from checkpoint.schema import (  # noqa: E402
     Evidence,
     ExecutionState,
     TaskData,
+    RequestMetricsRecord,
 )
 from checkpoint.manager import save_checkpoint  # noqa: E402
 from checkpoint.schema import Checkpoint  # noqa: E402
@@ -523,6 +524,15 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
             prompt_version="c1-v1",
             input_tokens=initial_step.input_tokens,
             output_tokens=initial_step.output_tokens,
+            request_metrics=(
+                RequestMetricsRecord(
+                    preflight_latency_ms=3.0,
+                    generation_latency_ms=45.0,
+                    counted_input_tokens=1_000,
+                    generation_input_tokens=120,
+                    output_tokens=45,
+                ),
+            ),
         ),
     )
 
@@ -588,6 +598,15 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
     assert stages.count("D_aggregator") == 1
     saved = ledger.get_run(run_id)
     assert saved["initial_input_tokens"] == 120
+    assert saved["config"]["initial_request_metrics"] == [
+        {
+            "preflight_latency_ms": 3.0,
+            "generation_latency_ms": 45.0,
+            "counted_input_tokens": 1_000,
+            "generation_input_tokens": 120,
+            "output_tokens": 45,
+        }
+    ]
     request_metrics = saved["config"]["request_metrics"]
     assert set(request_metrics) == {"A", "B", "C", "D1", "D2", "D3", "D_aggregator"}
     assert len(request_metrics["A"]) == 1
