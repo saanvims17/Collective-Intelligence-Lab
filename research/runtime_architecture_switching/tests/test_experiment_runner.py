@@ -23,6 +23,7 @@ from checkpoint.schema import (  # noqa: E402
     ExecutionState,
     TaskData,
     RequestMetricsRecord,
+    RequestAttemptRecord,
 )
 from checkpoint.manager import save_checkpoint  # noqa: E402
 from checkpoint.schema import Checkpoint  # noqa: E402
@@ -533,6 +534,15 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
                     output_tokens=45,
                 ),
             ),
+            request_attempts=(
+                RequestAttemptRecord(
+                    phase="preflight", status="succeeded", latency_ms=3.0,
+                    counted_input_tokens=1_000,
+                ),
+                RequestAttemptRecord(
+                    phase="generation", status="succeeded", latency_ms=45.0,
+                ),
+            ),
         ),
     )
 
@@ -607,6 +617,23 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
             "output_tokens": 45,
         }
     ]
+    initial_attempts = saved["config"]["initial_request_attempts"]
+    assert [item["phase"] for item in initial_attempts] == [
+        "preflight", "generation"
+    ]
+    request_attempts = saved["config"]["request_attempts"]
+    assert set(request_attempts) == {
+        "A", "B", "C", "D1", "D2", "D3", "D_aggregator"
+    }
+    assert [item["phase"] for item in request_attempts["A"]] == [
+        "preflight", "generation"
+    ]
+    assert len(request_attempts["C"]) == 8
+    assert all(
+        item["status"] == "succeeded"
+        for attempts in request_attempts.values()
+        for item in attempts
+    )
     request_metrics = saved["config"]["request_metrics"]
     assert set(request_metrics) == {"A", "B", "C", "D1", "D2", "D3", "D_aggregator"}
     assert len(request_metrics["A"]) == 1
