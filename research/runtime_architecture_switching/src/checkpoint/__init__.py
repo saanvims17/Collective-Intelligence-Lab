@@ -12,6 +12,8 @@ from .schema import (
     CheckpointStatus,
     Evidence,
     ExecutionState,
+    InitialExecutionFailureRecord,
+    RequestAttemptRecord,
     TaskData,
 )
 
@@ -21,6 +23,8 @@ __all__ = [
     "CheckpointStatus",
     "Evidence",
     "ExecutionState",
+    "InitialExecutionFailureRecord",
+    "RequestAttemptRecord",
     "TaskData",
     "calculate_checkpoint_hash",
     "load_checkpoint",
