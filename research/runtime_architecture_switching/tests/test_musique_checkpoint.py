@@ -2,6 +2,8 @@
 
 import json
 import sys
+
+import pytest
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +15,7 @@ from benchmark.musique_checkpoint import (  # noqa: E402
     run_musique_example_to_checkpoint,
 )
 from checkpoint.manager import load_checkpoint  # noqa: E402
+from persistence.experiment_ledger import ExperimentLedger  # noqa: E402
 from checkpoint.schema import (  # noqa: E402
     CheckpointStatus,
     ExecutionState,
@@ -147,3 +150,40 @@ def test_checkpoint_generation_does_not_mutate_evaluator_record(tmp_path):
         "EVALUATOR_GOLD_SENTINEL",
         "EVALUATOR_ALIAS_SENTINEL",
     )
+
+
+
+def test_initial_failure_bridge_preserves_evaluator_isolation(tmp_path):
+    example = parse_musique_record(make_record())
+    ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
+
+    def failing_executor(task, previous_state, step_number):
+        assert task == example.agent_task
+        raise RuntimeError("offline C1 failure")
+
+    failing_executor.request_attempts = []
+
+    with pytest.raises(RuntimeError, match="offline C1 failure"):
+        run_musique_example_to_checkpoint(
+            example,
+            c1_agent=C1Agent(checkpoint_directory=tmp_path / "checkpoints"),
+            step_executor=failing_executor,
+            checkpoint_id="CK_MUSIQUE_FAILURE",
+            checkpoint_after_steps=1,
+            model_id="offline-mock",
+            failure_ledger=ledger,
+            run_id="RUN_MUSIQUE_FAILURE",
+        )
+
+    failure = ledger.get_initial_execution_failure("RUN_MUSIQUE_FAILURE")
+    assert failure is not None
+    assert failure["task_id"] == example.task_id
+    serialized_failure = json.dumps(failure, ensure_ascii=False)
+    for forbidden in (
+        "EVALUATOR_GOLD_SENTINEL",
+        "EVALUATOR_ALIAS_SENTINEL",
+        "answer_aliases",
+        "question_decomposition",
+        "supporting_paragraph_indices",
+    ):
+        assert forbidden not in serialized_failure
