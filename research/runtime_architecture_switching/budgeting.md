@@ -28,7 +28,7 @@ Pricing source: https://developers.openai.com/api/docs/models/gpt-6-luna
 5. An unknown model, missing usage record, changed served model, or ambiguous transport failure fails closed. Ambiguous requests retain their reservation instead of assuming they were free.
 6. A single `BudgetGuard` instance must be shared by initial C1, the original A executor, the B/C/D executors, and the D aggregator. `run_and_persist()` validates that the original executor, aggregator, and every fresh branch executor share the same guard before condition A makes an API call. The runner labels fresh executors with their condition names for accounting.
 
-The default per-request input allowance is 20,000 API-counted input tokens and the default output allowance remains the adapter's configured `max_output_tokens` (currently 350 unless overridden). At these limits, one GPT-6 Luna request reserves up to approximately ₹0.2675 using the configured rates and FX.
+The pilot v2 per-request input allowance is 20,000 API-counted input tokens and its output allowance is 2,000 tokens. The pilot pins GPT-6 Luna `reasoning.effort` to `medium`; reasoning tokens are included in Responses `output_tokens` and consume this output allowance. At these limits, one request reserves up to ₹0.35 using the conservative configured input rate and FX. The default adapter constructor remains 350 output tokens for existing unit tests and non-pilot uses; the pilot launcher always passes the versioned 2,000-token setting.
 
 ## Matched C-versus-D token allowances
 
@@ -187,3 +187,13 @@ desktop notifications, run with `--no-notify`.
 - The $12 alert is a stop-and-review signal, not an automatic way to cancel requests.
 - A successful monitor run confirms only that the Costs API could be queried. It does
   not authorize or perform any model generation, benchmark run, or pilot.
+
+
+## Reasoning-token accounting
+
+When the Responses usage object exposes
+`output_tokens_details.reasoning_tokens`, the executor and aggregator record
+that value in each request's `RequestMetrics`. The total `output_tokens` remains
+the billing and token-pool quantity and already includes reasoning tokens; do
+not add reasoning tokens to output usage a second time. Missing reasoning-token
+detail is recorded as `null`, not inferred.
