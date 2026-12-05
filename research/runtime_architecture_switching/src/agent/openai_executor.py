@@ -23,7 +23,7 @@ from budget.openai_token_counter import count_structured_input_tokens
 
 from .c1 import StepExecution
 from .output_schema import C1StepOutput
-from .request_metrics import RequestMetrics
+from .request_metrics import RequestAttempt, RequestMetrics
 
 
 DEVELOPER_INSTRUCTIONS = """You are the single sequential executor (C1) in a controlled
@@ -94,6 +94,7 @@ class OpenAIC1StepExecutor:
         self.budget_stage = budget_stage
         self.max_input_tokens_per_call = max_input_tokens_per_call
         self._previous_response_id: str | None = None
+        self.request_attempts: list[RequestAttempt] = []
 
         if client is None:
             try:
@@ -185,17 +186,39 @@ class OpenAIC1StepExecutor:
             # Count the complete request, including structured-output schema and
             # server-side previous_response_id context, before reserving tokens.
             preflight_started_ns = perf_counter_ns()
-            exact_input_tokens = count_structured_input_tokens(
-                client=self.client,
-                model=self.model,
-                request_input=request_input,
-                output_model=C1StepOutput,
-                previous_response_id=self._previous_response_id,
-            )
+            try:
+                exact_input_tokens = count_structured_input_tokens(
+                    client=self.client,
+                    model=self.model,
+                    request_input=request_input,
+                    output_model=C1StepOutput,
+                    previous_response_id=self._previous_response_id,
+                )
+            except Exception as exc:
+                preflight_latency_ms = (
+                    perf_counter_ns() - preflight_started_ns
+                ) / 1_000_000
+                self.request_attempts.append(
+                    RequestAttempt(
+                        phase="preflight",
+                        status="failed",
+                        latency_ms=preflight_latency_ms,
+                        error_type=type(exc).__name__,
+                    )
+                )
+                raise
             preflight_latency_ms = (
                 perf_counter_ns() - preflight_started_ns
             ) / 1_000_000
             counted_input_tokens = exact_input_tokens
+            self.request_attempts.append(
+                RequestAttempt(
+                    phase="preflight",
+                    status="succeeded",
+                    latency_ms=preflight_latency_ms,
+                    counted_input_tokens=exact_input_tokens,
+                )
+            )
             preflight_performed = True
             if exact_input_tokens > self.max_input_tokens_per_call:
                 raise BudgetExceededError(
@@ -227,7 +250,25 @@ class OpenAIC1StepExecutor:
             generation_latency_ms = (
                 perf_counter_ns() - generation_started_ns
             ) / 1_000_000
-        except Exception:
+            self.request_attempts.append(
+                RequestAttempt(
+                    phase="generation",
+                    status="succeeded",
+                    latency_ms=generation_latency_ms,
+                )
+            )
+        except Exception as exc:
+            generation_latency_ms = (
+                perf_counter_ns() - generation_started_ns
+            ) / 1_000_000
+            self.request_attempts.append(
+                RequestAttempt(
+                    phase="generation",
+                    status="failed",
+                    latency_ms=generation_latency_ms,
+                    error_type=type(exc).__name__,
+                )
+            )
             if reservation_id is not None:
                 self.budget_guard.retain_reservation(reservation_id)
             if condition_reservation_id is not None:
