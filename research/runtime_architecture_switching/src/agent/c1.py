@@ -209,6 +209,17 @@ class C1Agent:
                         step_executor,
                         starting_attempt_count,
                     )
+                    budget_audit = None
+                    budget_guard = getattr(step_executor, "budget_guard", None)
+                    audit_snapshot = getattr(budget_guard, "audit_snapshot", None)
+                    if callable(audit_snapshot):
+                        try:
+                            budget_audit = audit_snapshot()
+                        except Exception as audit_error:
+                            exc.add_note(
+                                "Additionally, the initial budget audit could not "
+                                f"be collected: {audit_error!r}"
+                            )
                     failure_record = InitialExecutionFailureRecord(
                         run_id=resolved_run_id,
                         task_id=task_id,
@@ -219,6 +230,7 @@ class C1Agent:
                         failed_at=datetime.now(timezone.utc).isoformat(),
                         failure_stage=current_stage,
                         request_attempts=failure_attempts,
+                        budget_audit=budget_audit,
                         exception_type=type(exc).__name__,
                         exception_message=str(exc),
                         exception_traceback=traceback.format_exc(),
