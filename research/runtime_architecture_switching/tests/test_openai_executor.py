@@ -571,3 +571,72 @@ def test_executor_halts_condition_when_provider_output_exceeds_350_token_cap():
     assert snapshot["output_tokens_used"] == 351
     assert snapshot["halted"] is True
     assert executor._previous_response_id is None
+
+
+
+def test_executor_records_failed_preflight_attempt_without_generation():
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+
+    task, previous = make_task_and_state()
+    client = FakeClient(None)
+    def fail_count(**kwargs):
+        raise TimeoutError("preflight timeout")
+    client.responses.input_tokens.count = fail_count
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=10,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.10, 0.50)},
+        )
+    )
+    executor = OpenAIC1StepExecutor(
+        model="gpt-6-luna",
+        client=client,
+        budget_guard=guard,
+    )
+
+    with pytest.raises(TimeoutError):
+        executor(task, previous, 1)
+
+    assert len(executor.request_attempts) == 1
+    attempt = executor.request_attempts[0]
+    assert attempt.phase == "preflight"
+    assert attempt.status == "failed"
+    assert attempt.error_type == "TimeoutError"
+    assert attempt.latency_ms >= 0
+    assert client.responses.calls == []
+
+
+def test_executor_records_failed_generation_attempt():
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+
+    task, previous = make_task_and_state()
+    client = FakeClient(None)
+    def fail_parse(**kwargs):
+        raise TimeoutError("generation timeout")
+    client.responses.parse = fail_parse
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=10,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.10, 0.50)},
+        )
+    )
+    executor = OpenAIC1StepExecutor(
+        model="gpt-6-luna",
+        client=client,
+        budget_guard=guard,
+    )
+
+    with pytest.raises(TimeoutError):
+        executor(task, previous, 1)
+
+    assert [item.phase for item in executor.request_attempts] == [
+        "preflight", "generation"
+    ]
+    assert executor.request_attempts[0].status == "succeeded"
+    assert executor.request_attempts[1].status == "failed"
+    assert executor.request_attempts[1].error_type == "TimeoutError"
+    assert guard.snapshot()["pending_reservations"] == 1
