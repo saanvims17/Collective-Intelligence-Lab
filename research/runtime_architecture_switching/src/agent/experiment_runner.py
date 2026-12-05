@@ -270,6 +270,9 @@ class FourConditionRunner:
                 run_config["budget_snapshot_after"] = (
                     self._required_budget_guard.snapshot()
                 )
+                run_config["budget_audit_after"] = (
+                    self._required_budget_guard.audit_snapshot()
+                )
         except Exception as exc:
             run_config["initial_request_attempts"] = [
                 attempt.model_dump(mode="json")
@@ -286,6 +289,11 @@ class FourConditionRunner:
             snapshot = getattr(self._required_budget_guard, "snapshot", None)
             if callable(snapshot):
                 run_config["budget_snapshot_on_failure"] = snapshot()
+            audit_snapshot = getattr(
+                self._required_budget_guard, "audit_snapshot", None
+            )
+            if callable(audit_snapshot):
+                run_config["budget_audit_on_failure"] = audit_snapshot()
             finished_at = datetime.now(timezone.utc).isoformat()
             try:
                 ledger.save_failure(
