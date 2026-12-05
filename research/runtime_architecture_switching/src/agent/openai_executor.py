@@ -255,6 +255,7 @@ class OpenAIC1StepExecutor:
                     phase="generation",
                     status="succeeded",
                     latency_ms=generation_latency_ms,
+                    reservation_id=reservation_id,
                 )
             )
         except Exception as exc:
@@ -266,6 +267,7 @@ class OpenAIC1StepExecutor:
                     phase="generation",
                     status="unknown",
                     latency_ms=generation_latency_ms,
+                    reservation_id=reservation_id,
                     error_type=type(exc).__name__,
                 )
             )
