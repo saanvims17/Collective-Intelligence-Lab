@@ -642,3 +642,4 @@ def test_executor_records_failed_generation_attempt():
     assert guard.snapshot()["pending_reservations"] == 1
     pending = guard.audit_snapshot()["pending_reservations"]
     assert pending[0]["max_input_tokens"] == 100
+    assert executor.request_attempts[1].reservation_id == pending[0]["reservation_id"]
