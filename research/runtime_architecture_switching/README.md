@@ -79,6 +79,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `scripts/inspect_musique_distribution.py`: full-split structural statistics; prints aggregate counts only and never prints task IDs or record contents.
 - `scripts/inspect_musique_hops.py`: aggregate-only decomposition-step counts for planning hop-stratified sampling; never prints decomposition content.
 - `scripts/sample_musique_stratified.py`: deterministic proportional hop-stratified sampler; writes a local ID-only manifest and requires explicit sample size and seed.
+- `scripts/run_technical_pilot.py`: configuration-driven pilot launcher. Its default mode validates config, hashes, prompts, task IDs, and resource arithmetic offline; live execution is blocked unless the config is explicitly approved and provider-side spend controls are verified.
 - `benchmark/musique_adapter.md`: adapter/checkpoint contract and leakage safeguards.
 - `src/budget/`: shared API spend guard, exact Responses input-token preflight, and thread-safe per-condition token pools for matched C/D resource ceilings.
 - `src/persistence/`: SQLite experiment ledger for run, condition, and agent records.
@@ -94,10 +95,10 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 1. Run the complete mock-only test suite, including the MuSiQue adapter-to-checkpoint integration tests.
 2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
 3. Run the synthetic oracle round-trip against the official MuSiQue evaluator; this validates format plumbing only, not model quality.
-4. Review and explicitly approve `benchmark/technical_pilot_protocol.md` before generating its three-task ID-only manifest; the methodological pilot and confirmatory N/r remain separate.
+4. Review `benchmark/technical_pilot_protocol.md` and the already-generated seed-42 ID-only manifest; the manifest's existence is not execution approval. Keep the methodological pilot and confirmatory N/r separate.
 5. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
 6. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
 7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
-8. Make no live API calls until the user explicitly authorizes the technical pilot after pricing, preflight billing, and provider-side spend controls are verified.
+8. Run `scripts/run_technical_pilot.py` in its default offline-validation mode against the local dev dataset. Make no live API calls until the user explicitly authorizes the technical pilot after pricing, preflight billing, and provider-side spend controls are verified.
 
-The current OpenAI adapter is a scaffold. Exact input-token preflight is implemented through the Responses input-token-count endpoint, with mocked tests only. No live count request, API smoke test, benchmark run, or empirical result has been performed by this repository change.
+The current OpenAI adapter and launcher remain subject to offline validation. Pilot v2 pins GPT-6 Luna reasoning effort to `medium`, reserves 2,000 output tokens per call (including reasoning tokens), and mirrors reasoning effort in the preflight count request. Exact input-token preflight is implemented through the Responses input-token-count endpoint, with mocked tests only. No live count request, API smoke test, benchmark run, or empirical result has been performed by this repository change.
