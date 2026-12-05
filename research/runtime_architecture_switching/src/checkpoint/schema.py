@@ -92,7 +92,7 @@ class RequestAttemptRecord(BaseModel):
     @field_validator("status")
     @classmethod
     def validate_status(cls, value: str) -> str:
-        if value not in {"succeeded", "failed"}:
+        if value not in {"succeeded", "failed", "unknown"}:
             raise ValueError("Invalid request-attempt status.")
         return value
 
@@ -105,8 +105,8 @@ class RequestAttemptRecord(BaseModel):
 
     @model_validator(mode="after")
     def validate_error_metadata(self) -> "RequestAttemptRecord":
-        if self.status == "failed" and not self.error_type:
-            raise ValueError("Failed attempts must record an error type.")
+        if self.status in {"failed", "unknown"} and not self.error_type:
+            raise ValueError("Failed or unknown attempts must record an error type.")
         if self.status == "succeeded" and self.error_type is not None:
             raise ValueError("Successful attempts cannot have an error type.")
         return self
