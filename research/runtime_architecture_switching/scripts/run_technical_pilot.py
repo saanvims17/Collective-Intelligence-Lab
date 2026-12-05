@@ -418,10 +418,61 @@ def execute_live_pilot(
             run_id=run_id,
             config=run_config,
         )
+        if (
+            result.condition_c.steps != 3 * execution["post_checkpoint_steps_per_d_agent"] + 1
+            or tuple(agent.steps for agent in result.condition_d_agents)
+            != (execution["post_checkpoint_steps_per_d_agent"],) * 3
+            or result.condition_d_aggregation.request_metrics is None
+        ):
+            raise RuntimeError("Completed run does not match the configured C/D call allocation.")
+
+        persisted_run = ledger.get_run(run_id)
+        if persisted_run is None:
+            raise RuntimeError("Experiment ledger did not return the persisted pilot run.")
+        persisted_config = persisted_run["config"]
+        initial_generation_attempts = sum(
+            item.get("phase") == "generation"
+            for item in persisted_config.get("initial_request_attempts", [])
+        )
+        branch_attempts = persisted_config.get("request_attempts", {})
+        post_checkpoint_generation_attempts = sum(
+            item.get("phase") == "generation"
+            for attempts in branch_attempts.values()
+            for item in attempts
+        )
+        expected_total_attempts = execution["generation_calls_per_task"]
+        if initial_generation_attempts + post_checkpoint_generation_attempts != expected_total_attempts:
+            raise RuntimeError("Persisted generation-attempt count differs from the pilot protocol.")
+
+        condition_pools = persisted_config.get("condition_token_budgets", {})
+        expected_calls = 3 * execution["post_checkpoint_steps_per_d_agent"] + 1
+        for condition in ("C", "D"):
+            snapshot = condition_pools.get(condition, {})
+            if (
+                snapshot.get("completed_calls") != expected_calls
+                or snapshot.get("pending_calls") != 0
+                or snapshot.get("halted") is not False
+                or snapshot.get("input_token_limit") != execution["condition_input_token_ceiling"]
+                or snapshot.get("output_token_limit") != execution["condition_output_token_ceiling"]
+            ):
+                raise RuntimeError(f"Persisted condition-{condition} token pool failed protocol validation.")
+
         c_predictions.append(_prediction(example.task_id, result.condition_c.state))
         d_predictions.append(_prediction(example.task_id, result.condition_d.state))
         gold_records.append(gold_record)
         run_ids.append(run_id)
+
+    expected_generation_calls = config["execution"]["total_generation_calls"]
+    global_budget_snapshot = budget_guard.snapshot()
+    if (
+        global_budget_snapshot["completed_calls"] != expected_generation_calls
+        or global_budget_snapshot["pending_reservations"] != 0
+        or global_budget_snapshot["halted"] is not False
+    ):
+        raise RuntimeError(
+            "Global spend-guard receipts do not reconcile with the configured "
+            "generation-call total; inspect the ledger and retained reservations."
+        )
 
     c_path = output_dir / "predictions_C_resume.jsonl"
     d_path = output_dir / "predictions_D_switch.jsonl"
