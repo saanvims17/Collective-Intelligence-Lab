@@ -21,7 +21,13 @@
     "provider": "OpenAI",
     "model_id": "gpt-6-luna",
     "temperature": null,
-    "top_p": null
+    "top_p": null,
+    "api_endpoint": "/v1/responses",
+    "reasoning_effort": "provider_default_not_explicitly_set",
+    "response_storage": {
+      "initial_c1_and_branch_agents": true,
+      "d_aggregator": false
+    }
   },
   "prompts": {
     "c1_developer_instructions_sha256": "a926fbd417f3096cbc87c232de50a53c4ae885c69478f3943e00d5785110d640",
@@ -47,7 +53,19 @@
       "C",
       "D"
     ],
-    "execution_order_randomized": false
+    "execution_order_randomized": false,
+    "post_checkpoint_steps_per_d_agent": 1,
+    "post_checkpoint_generation_calls_per_condition": 4,
+    "generation_call_breakdown_per_task": {
+      "initial_c1_checkpoint_generation": 1,
+      "A_continue": 1,
+      "B_restart": 1,
+      "C_resume": 4,
+      "D_agents": 3,
+      "D_aggregator": 1,
+      "total": 11
+    },
+    "configuration_binding": "This JSON is a declarative protocol record; the current FourConditionRunner does not automatically load it. The launcher must explicitly pass checkpoint_after_steps, post_checkpoint_steps_per_agent, model, per-call limits, timeout/retry settings, and the shared BudgetGuard, then persist this exact config with the run."
   },
   "budget": {
     "currency": "INR",
@@ -77,5 +95,9 @@
   "live_execution": {
     "approved": false,
     "generation_calls_made": 0
+  },
+  "checkpoint": {
+    "checkpoint_after_steps": 1,
+    "intervention_rule": "Capture immediately after exactly one initial C1 step, irrespective of provisional answer, confidence, uncertainty, or self-reported completion."
   }
 }
