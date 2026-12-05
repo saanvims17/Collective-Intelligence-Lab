@@ -2,6 +2,7 @@
 
 import json
 import os
+from time import perf_counter_ns
 from typing import Any
 
 from runtime_env import load_project_env
@@ -17,6 +18,7 @@ from budget.openai_token_counter import count_structured_input_tokens
 
 from .experiment_runner import AggregationResult
 from .aggregation_schema import AggregationOutput
+from .request_metrics import RequestMetrics
 
 
 AGGREGATOR_INSTRUCTIONS = """You are the centralized, independent aggregator for condition D
@@ -129,13 +131,23 @@ class OpenAICentralAggregator:
         ]
         reservation_id = None
         condition_reservation_id = None
+        preflight_latency_ms = 0.0
+        generation_latency_ms = 0.0
+        counted_input_tokens = 0
+        preflight_performed = False
         if self.budget_guard is not None or self.condition_budget is not None:
+            preflight_started_ns = perf_counter_ns()
             exact_input_tokens = count_structured_input_tokens(
                 client=self.client,
                 model=self.model,
                 request_input=request_input,
                 output_model=AggregationOutput,
             )
+            preflight_latency_ms = (
+                perf_counter_ns() - preflight_started_ns
+            ) / 1_000_000
+            counted_input_tokens = exact_input_tokens
+            preflight_performed = True
             if exact_input_tokens > self.max_input_tokens_per_call:
                 raise BudgetExceededError(
                     f"Counted {exact_input_tokens} input tokens for "
@@ -160,6 +172,7 @@ class OpenAICentralAggregator:
                         self.condition_budget.release(condition_reservation_id)
                     raise
 
+        generation_started_ns = perf_counter_ns()
         try:
             response = self.client.responses.parse(
                 model=self.model,
@@ -168,6 +181,9 @@ class OpenAICentralAggregator:
                 max_output_tokens=self.max_output_tokens,
                 store=False,
             )
+            generation_latency_ms = (
+                perf_counter_ns() - generation_started_ns
+            ) / 1_000_000
         except Exception:
             if reservation_id is not None:
                 self.budget_guard.retain_reservation(reservation_id)
@@ -283,8 +299,21 @@ class OpenAICentralAggregator:
         )
 
         usage = getattr(response, "usage", None)
+        input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
+        output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
+        request_metrics = None
+        if preflight_performed:
+            request_metrics = RequestMetrics(
+                preflight_latency_ms=preflight_latency_ms,
+                generation_latency_ms=generation_latency_ms,
+                counted_input_tokens=counted_input_tokens,
+                generation_input_tokens=input_tokens,
+                output_tokens=output_tokens,
+            )
+
         return AggregationResult(
             state=state,
-            input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
-            output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            request_metrics=request_metrics,
         )
