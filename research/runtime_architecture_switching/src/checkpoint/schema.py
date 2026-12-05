@@ -80,6 +80,7 @@ class RequestAttemptRecord(BaseModel):
     status: str
     latency_ms: float = Field(ge=0)
     counted_input_tokens: int | None = Field(default=None, ge=0, strict=True)
+    reservation_id: str | None = None
     error_type: str | None = None
 
     @field_validator("phase")
@@ -94,6 +95,13 @@ class RequestAttemptRecord(BaseModel):
     def validate_status(cls, value: str) -> str:
         if value not in {"succeeded", "failed", "unknown"}:
             raise ValueError("Invalid request-attempt status.")
+        return value
+
+    @field_validator("reservation_id")
+    @classmethod
+    def validate_reservation_id(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Reservation IDs must be non-empty when provided.")
         return value
 
     @field_validator("latency_ms")
