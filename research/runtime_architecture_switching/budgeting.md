@@ -132,7 +132,9 @@ retained and linked to the attempt by `reservation_id`.
 
 For every generation response with valid provider usage, the shared guard stores
 a per-call receipt containing the stage, requested and served model, input and
-output tokens, reservation ID, and calculated USD/INR cost. Audit snapshots also
+output tokens, reservation ID, and estimated USD/INR cost using the configured
+conservative rates. This is an experiment-side estimate, not an invoice amount.
+Audit snapshots also
 preserve the pricing policy, USD/INR conversion, and unresolved reservation
 details. Completed and failed checkpoint-backed runs persist this audit in the
 experiment ledger; initial C1 failures persist it alongside the independent
