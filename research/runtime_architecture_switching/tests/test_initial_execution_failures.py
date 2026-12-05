@@ -257,12 +257,13 @@ def test_initial_failure_persists_budget_audit_for_ambiguous_request(tmp_path):
             pricing={"offline-model": ModelPricing(0.10, 0.50)},
         )
     )
-    guard.reserve_call(
+    reservation_id = guard.reserve_call(
         stage="initial_c1",
         model="offline-model",
         max_input_tokens=100,
         max_output_tokens=50,
     )
+    guard.retain_reservation(reservation_id)
     executor = make_executor({
         1: ([succeeded_preflight(), unknown_generation()], RuntimeError("generation outcome unknown")),
     })
