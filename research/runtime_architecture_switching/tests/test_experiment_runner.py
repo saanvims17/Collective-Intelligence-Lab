@@ -628,6 +628,11 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
     assert [item["phase"] for item in request_attempts["A"]] == [
         "preflight", "generation"
     ]
+    a_generation = request_attempts["A"][1]
+    a_receipt = next(
+        item for item in budget_audit["receipts"] if item["stage"] == "A"
+    )
+    assert a_generation["reservation_id"] == a_receipt["reservation_id"]
     assert len(request_attempts["C"]) == 8
     assert all(
         item["status"] == "succeeded"
