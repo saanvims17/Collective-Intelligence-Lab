@@ -185,14 +185,19 @@ class ExperimentLedger:
         attempts_json = canonical_json(
             [attempt.model_dump(mode="json") for attempt in record.request_attempts]
         )
+        budget_audit_json = (
+            canonical_json(record.budget_audit)
+            if record.budget_audit is not None
+            else None
+        )
         with database_connection(self.database_path) as connection:
             connection.execute(
                 """
                 INSERT INTO initial_execution_failures (
                     run_id, task_id, model_id, model_version, prompt_version,
                     started_at, failed_at, failure_stage, request_attempts_json,
-                    exception_type, exception_message, exception_traceback
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    budget_audit_json, exception_type, exception_message, exception_traceback
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record.run_id,
@@ -204,6 +209,7 @@ class ExperimentLedger:
                     record.failed_at,
                     record.failure_stage,
                     attempts_json,
+                    budget_audit_json,
                     record.exception_type,
                     record.exception_message,
                     record.exception_traceback,
@@ -225,6 +231,10 @@ class ExperimentLedger:
 
         data = dict(row)
         data["request_attempts"] = json.loads(data.pop("request_attempts_json"))
+        budget_audit_json = data.pop("budget_audit_json", None)
+        data["budget_audit"] = (
+            json.loads(budget_audit_json) if budget_audit_json else None
+        )
         return data
 
     def count_initial_execution_failures(self) -> int:
