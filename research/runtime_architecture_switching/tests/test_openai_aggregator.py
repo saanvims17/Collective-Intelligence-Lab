@@ -275,6 +275,12 @@ def test_aggregator_reconciles_usage_with_shared_budget_guard():
     snapshot = guard.snapshot()
 
     assert result.state.provisional_answer == "Mysuru"
+    assert result.request_metrics is not None
+    assert result.request_metrics.counted_input_tokens == 1_000
+    assert result.request_metrics.generation_input_tokens == 300
+    assert result.request_metrics.output_tokens == 60
+    assert result.request_metrics.preflight_latency_ms >= 0
+    assert result.request_metrics.generation_latency_ms >= 0
     assert snapshot["completed_calls"] == 1
     assert snapshot["pending_reservations"] == 0
     assert snapshot["actual_spend_inr"] > 0
