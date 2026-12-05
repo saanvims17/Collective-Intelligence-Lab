@@ -174,6 +174,7 @@ class FourConditionRunner:
         # The guard is attached by run_and_persist; direct run() calls are
         # intentionally supported for mock executors without budget controls.
         self._required_budget_guard: Any | None = None
+        self._created_executors: list[tuple[str, StepExecutor]] = []
 
     def run_and_persist(
         self,
@@ -214,6 +215,7 @@ class FourConditionRunner:
                 self._required_budget_guard = original_guard
 
             self._condition_budgets = {}
+            self._created_executors = []
             result = self.run(
                 checkpoint=checkpoint,
                 original_executor=original_executor,
@@ -232,6 +234,13 @@ class FourConditionRunner:
                 metric.model_dump(mode="json")
                 for metric in checkpoint.metadata.request_metrics
             ]
+            run_config["initial_request_attempts"] = [
+                attempt.model_dump(mode="json")
+                for attempt in checkpoint.metadata.request_attempts
+            ]
+            run_config["request_attempts"] = self._collect_request_attempts(
+                original_executor, checkpoint
+            )
             run_config["request_metrics"] = {
                 "A": [asdict(metric) for metric in result.condition_a.request_metrics],
                 "B": [asdict(metric) for metric in result.condition_b.request_metrics],
@@ -255,6 +264,13 @@ class FourConditionRunner:
                     self._required_budget_guard.snapshot()
                 )
         except Exception as exc:
+            run_config["initial_request_attempts"] = [
+                attempt.model_dump(mode="json")
+                for attempt in checkpoint.metadata.request_attempts
+            ]
+            run_config["request_attempts_on_failure"] = (
+                self._collect_request_attempts(original_executor, checkpoint)
+            )
             if self._condition_budgets:
                 run_config["condition_token_budgets_on_failure"] = {
                     name: budget.snapshot()
@@ -296,9 +312,31 @@ class FourConditionRunner:
         )
         return resolved_run_id, result
 
+    def _collect_request_attempts(
+        self, original_executor: StepExecutor, checkpoint: Checkpoint
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Collect request attempts, including attempts from failed branches."""
+        collected: dict[str, list[dict[str, Any]]] = {}
+        initial_count = len(checkpoint.metadata.request_attempts)
+        original_attempts = getattr(original_executor, "request_attempts", ())
+        collected["A"] = [
+            asdict(attempt) for attempt in original_attempts[initial_count:]
+        ]
+        for stage, executor in self._created_executors:
+            collected[stage] = [
+                asdict(attempt)
+                for attempt in getattr(executor, "request_attempts", ())
+            ]
+        aggregator_attempts = getattr(self.aggregator, "request_attempts", ())
+        collected["D_aggregator"] = [
+            asdict(attempt) for attempt in aggregator_attempts
+        ]
+        return collected
+
     def _create_executor(self, stage: str) -> StepExecutor:
         """Create an isolated executor and label its budget stage when supported."""
         executor = self.executor_factory()
+        self._created_executors.append((stage, executor))
         executor_guard = getattr(executor, "budget_guard", None)
         if executor_guard is not None and self._required_budget_guard is None:
             raise ValueError(
