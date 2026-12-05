@@ -7,7 +7,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from agent import C1Agent, StepExecution  # noqa: E402
-from agent.request_metrics import RequestMetrics  # noqa: E402
+from agent.request_metrics import RequestAttempt, RequestMetrics  # noqa: E402
 from checkpoint.manager import load_checkpoint  # noqa: E402
 from checkpoint.schema import (  # noqa: E402
     CheckpointMetadata,
@@ -105,6 +105,10 @@ def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
     def fake_executor(received_task, previous_state, step_number):
         assert received_task == task
         observed_steps.append(step_number)
+        fake_executor.request_attempts.extend((
+            RequestAttempt("preflight", "succeeded", 2.0, counted_input_tokens=95),
+            RequestAttempt("generation", "succeeded", 40.0),
+        ))
         return StepExecution(
             state=ExecutionState(
                 status=CheckpointStatus.INCOMPLETE,
@@ -125,6 +129,7 @@ def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
             ),
         )
 
+    fake_executor.request_attempts = []
     checkpoint, path = agent.run_to_checkpoint(
         checkpoint_id="CK_FIXED_001",
         task_id="TASK_FIXED_001",
@@ -144,6 +149,9 @@ def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
     assert checkpoint.metadata.request_metrics[0].counted_input_tokens == 95
     assert checkpoint.metadata.request_metrics[0].generation_input_tokens == 100
     assert checkpoint.metadata.request_metrics[0].preflight_latency_ms == 2.5
+    assert len(checkpoint.metadata.request_attempts) == 6
+    assert checkpoint.metadata.request_attempts[0].phase == "preflight"
+    assert checkpoint.metadata.request_attempts[1].phase == "generation"
     assert load_checkpoint(path) == checkpoint
 
 
