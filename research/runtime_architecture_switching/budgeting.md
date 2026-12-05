@@ -113,3 +113,52 @@ The preflight count request is an additional network request, separate from
 generation. It does not create a model answer. The SDK requirement is
 `openai>=2.54.0,<3`. No live count request was made while implementing or
 testing this integration; adapter tests use mocked count responses.
+
+
+## Project-wide OpenAI spend monitor
+
+The separate read-only monitor queries the official organization Costs API and filters
+by `OPENAI_RESEARCH_PROJECT_ID`. It makes **no model-generation requests** and does
+not use the experiment runner's local ledger, so it can include other API usage
+attributed to the same dedicated OpenAI project.
+
+### One-time setup
+
+1. Create a dedicated OpenAI Platform project for this research and use its exact
+   `proj_...` Project ID.
+2. Create an organization Admin API key with access to the Costs API. Keep it only
+   in the local `.env`; never paste it into chat, source files, or Git.
+3. Copy `.env.example` to `.env` (or add the variables to the existing local file).
+4. Set `OPENAI_COSTS_START_DATE` to the UTC calendar date the dedicated project was
+   created. This establishes the start of the cumulative project-cost window.
+5. Keep `.env` private. The project `.gitignore` excludes it.
+
+### Run manually
+
+From the research project directory:
+
+```bash
+python scripts/check_project_spend.py
+```
+
+The script fetches all daily pages from the configured start date, sums USD costs
+attributed to the selected project, and displays cumulative reported spend. On macOS
+it sends a desktop notification when a threshold is first crossed:
+- $5: early warning
+- $10: high-spend warning
+- $12: experiment-spend ceiling; stop new experiments and review the budget
+
+Notification state is stored outside the repository in
+`~/.runtime_architecture_switching_cost_monitor.json`. To print alerts without
+desktop notifications, run with `--no-notify`.
+
+### Important interpretation
+
+- The Costs API supports daily buckets only; recent usage may not appear immediately.
+- This monitor is a read-only reporting and notification tool, not a provider-enforced
+  hard spending cap. Configure OpenAI project/org spend limits separately.
+- The project must be dedicated to this research. The monitor counts all costs
+  attributed to that project, not just requests launched by this repository.
+- The $12 alert is a stop-and-review signal, not an automatic way to cancel requests.
+- A successful monitor run confirms only that the Costs API could be queried. It does
+  not authorize or perform any model generation, benchmark run, or pilot.
