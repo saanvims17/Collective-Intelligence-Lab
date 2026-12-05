@@ -47,7 +47,11 @@ class RequestMetrics:
 
 @dataclass(frozen=True)
 class RequestAttempt:
-    """Outcome and latency for one preflight or generation HTTP attempt."""
+    """Outcome and latency for one preflight or generation HTTP attempt.
+
+    ``unknown`` means the client raised after dispatch may have begun, so the
+    provider may have processed and billed the generation request.
+    """
 
     phase: str
     status: str
@@ -58,8 +62,8 @@ class RequestAttempt:
     def __post_init__(self) -> None:
         if self.phase not in {"preflight", "generation"}:
             raise ValueError("Request phase must be preflight or generation.")
-        if self.status not in {"succeeded", "failed"}:
-            raise ValueError("Request status must be succeeded or failed.")
+        if self.status not in {"succeeded", "failed", "unknown"}:
+            raise ValueError("Request status must be succeeded, failed, or unknown.")
         if (
             not isinstance(self.latency_ms, (int, float))
             or isinstance(self.latency_ms, bool)
@@ -72,7 +76,7 @@ class RequestAttempt:
             or self.counted_input_tokens < 0
         ):
             raise ValueError("Counted input tokens must be a non-negative integer.")
-        if self.status == "failed" and not self.error_type:
-            raise ValueError("Failed attempts must record an error type.")
+        if self.status in {"failed", "unknown"} and not self.error_type:
+            raise ValueError("Failed or unknown attempts must record an error type.")
         if self.status == "succeeded" and self.error_type is not None:
             raise ValueError("Successful attempts cannot have an error type.")
