@@ -236,7 +236,7 @@ class OpenAIC1StepExecutor:
                     reservation_id = self.budget_guard.reserve_call(
                         stage=self.budget_stage,
                         model=self.model,
-                        max_input_tokens=self.max_input_tokens_per_call,
+                        max_input_tokens=exact_input_tokens,
                         max_output_tokens=self.max_output_tokens,
                     )
                 except Exception:
