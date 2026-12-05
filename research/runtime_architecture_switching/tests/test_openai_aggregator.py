@@ -265,9 +265,10 @@ def test_aggregator_reconciles_usage_with_shared_budget_guard():
     response = make_response(parsed, input_tokens=300, output_tokens=60)
     response.usage.output_tokens_details = SimpleNamespace(reasoning_tokens=19)
     response.model = "gpt-6-luna"
+    client = FakeClient(response)
     aggregator = OpenAICentralAggregator(
         model="gpt-6-luna",
-        client=FakeClient(response),
+        client=client,
         budget_guard=guard,
         max_input_tokens_per_call=20_000,
         reasoning_effort="medium",
