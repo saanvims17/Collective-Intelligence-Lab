@@ -285,6 +285,16 @@ class BudgetGuard:
         """
         with self._lock:
             return {
+                "policy": {
+                    "total_budget_inr": self.policy.total_budget_inr,
+                    "contingency_inr": self.policy.contingency_inr,
+                    "spend_limit_inr": self.policy.spend_limit_inr,
+                    "usd_to_inr": self.policy.usd_to_inr,
+                    "pricing": {
+                        model: asdict(price)
+                        for model, price in self.policy.pricing.items()
+                    },
+                },
                 "summary": self.snapshot(),
                 "receipts": [asdict(item) for item in self._receipts],
                 "pending_reservations": [
