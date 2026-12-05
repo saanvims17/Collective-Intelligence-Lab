@@ -357,6 +357,10 @@ def test_budget_audit_snapshot_preserves_receipts_and_pending_request_details():
     guard.retain_reservation(pending)
 
     audit = guard.audit_snapshot()
+    assert audit["policy"]["total_budget_inr"] == 1500.0
+    assert audit["policy"]["contingency_inr"] == 300.0
+    assert audit["policy"]["usd_to_inr"] == 100.0
+    assert audit["policy"]["pricing"]["gpt-6-luna"]["input_usd_per_million"] == 0.125
     assert audit["summary"]["completed_calls"] == 1
     assert audit["summary"]["pending_reservations"] == 1
     assert audit["receipts"][0]["stage"] == "initial_c1"
