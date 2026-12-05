@@ -90,8 +90,8 @@
     "latency": "Preflight request latency remains included in end-to-end runtime and separately recorded per request."
   },
   "source_control": {
-    "code_commit": "171c4c2edc8f4c04217ac2dd337ea4c83387b154",
-    "code_commit_url": "https://github.com/saanvims17/Collective-Intelligence-Lab/commit/171c4c2edc8f4c04217ac2dd337ea4c83387b154",
+    "code_commit": "0263d685613fc4ac9cc9e375454dd04661915d16",
+    "code_commit_url": "https://github.com/saanvims17/Collective-Intelligence-Lab/commit/0263d685613fc4ac9cc9e375454dd04661915d16",
     "note": "Implementation snapshot containing the configuration-driven launcher, pinned reasoning effort, exact preflight parity, and request-level reasoning-token accounting. Offline validation must pass before any live execution."
   },
   "live_execution": {
