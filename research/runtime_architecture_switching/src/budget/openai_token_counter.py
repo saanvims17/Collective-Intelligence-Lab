@@ -13,6 +13,7 @@ def count_structured_input_tokens(
     request_input: list[dict[str, Any]],
     output_model: type[BaseModel],
     previous_response_id: str | None = None,
+    reasoning_effort: str | None = None,
 ) -> int:
     """Count the input using the same strict schema as responses.parse.
 
@@ -50,6 +51,8 @@ def count_structured_input_tokens(
 
     if previous_response_id is not None:
         count_args["previous_response_id"] = previous_response_id
+    if reasoning_effort is not None:
+        count_args["reasoning"] = {"effort": reasoning_effort}
 
     result = count_method(**count_args)
     token_count = getattr(result, "input_tokens", None)
