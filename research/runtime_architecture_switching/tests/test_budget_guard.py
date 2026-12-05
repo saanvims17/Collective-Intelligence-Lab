@@ -336,3 +336,33 @@ def test_condition_token_budget_can_release_before_request_is_sent():
     assert snapshot["input_tokens_reserved"] == 0
     assert snapshot["output_tokens_reserved"] == 0
     assert snapshot["halted"] is False
+
+
+def test_budget_audit_snapshot_preserves_receipts_and_pending_request_details():
+    guard = make_guard()
+    completed = guard.reserve_call(
+        stage="initial_c1",
+        model="gpt-6-luna",
+        max_input_tokens=100,
+        max_output_tokens=50,
+    )
+    guard.record_usage(completed, input_tokens=80, output_tokens=20)
+
+    pending = guard.reserve_call(
+        stage="D2",
+        model="gpt-6-luna",
+        max_input_tokens=120,
+        max_output_tokens=40,
+    )
+    guard.retain_reservation(pending)
+
+    audit = guard.audit_snapshot()
+    assert audit["summary"]["completed_calls"] == 1
+    assert audit["summary"]["pending_reservations"] == 1
+    assert audit["receipts"][0]["stage"] == "initial_c1"
+    assert audit["receipts"][0]["input_tokens"] == 80
+    assert audit["receipts"][0]["output_tokens"] == 20
+    assert audit["receipts"][0]["cost_inr"] > 0
+    assert audit["pending_reservations"][0]["stage"] == "D2"
+    assert audit["pending_reservations"][0]["max_input_tokens"] == 120
+    assert audit["halted_reason"]
