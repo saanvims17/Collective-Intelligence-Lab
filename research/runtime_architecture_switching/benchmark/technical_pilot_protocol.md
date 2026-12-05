@@ -63,12 +63,12 @@ Per task:
 
 For three tasks: **33 generation calls**.
 
-The current per-call reservation settings are 20,000 input tokens and 350 output tokens. The standard input rate is $0.10 per 1M tokens and the output rate is $0.50 per 1M tokens. For the application reservation, all input tokens are conservatively priced at the $0.125 per 1M cache-write rate rather than assuming standard input pricing. The configured rates are recorded in `configs/budget.json`.
+The revised draft per-call reservation settings are 20,000 input tokens and 2,000 output tokens. GPT-6 Luna reasoning effort is explicitly set to `medium`. Responses `output_tokens` includes reasoning tokens, so reasoning tokens consume the same 2,000-token output allowance. The standard input rate is $0.10 per 1M tokens and the output rate is $0.50 per 1M tokens. For the application reservation, all input tokens are conservatively priced at the $0.125 per 1M cache-write rate rather than assuming standard input pricing. The configured rates are recorded in `configs/budget.json`.
 
 - Input reservation per call: 20,000 × $0.125 / 1,000,000 × ₹100 = ₹0.25.
-- Output reservation per call: 350 × $0.50 / 1,000,000 × ₹100 = ₹0.0175.
-- Maximum generation reservation per call: ₹0.2675.
-- Maximum generation reservation for 33 calls: **₹8.8275 (approximately ₹8.83)**.
+- Output reservation per call: 2,000 × $0.50 / 1,000,000 × ₹100 = ₹0.10.
+- Maximum generation reservation per call: ₹0.35.
+- Maximum generation reservation for 33 calls: **₹11.55**.
 
 This is a conservative reservation estimate under the stated price assumptions, not a guaranteed final bill or a guaranteed live quote. The Responses API input-token-count preflight endpoint has been verified as non-billable and does not consume normal inference quota; generation requests remain subject to normal token-based billing. The estimate excludes retries, taxes, foreign-exchange changes, provider-side charges not represented by the configured token rates, and any price/model mismatch. If model pricing or model identity cannot be verified at execution time, do not run.
 
