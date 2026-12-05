@@ -7,6 +7,7 @@ execution and therefore cannot access the earlier response chain.
 
 import json
 import os
+from time import perf_counter_ns
 from typing import Any
 
 from runtime_env import load_project_env
@@ -22,6 +23,7 @@ from budget.openai_token_counter import count_structured_input_tokens
 
 from .c1 import StepExecution
 from .output_schema import C1StepOutput
+from .request_metrics import RequestMetrics
 
 
 DEVELOPER_INSTRUCTIONS = """You are the single sequential executor (C1) in a controlled
@@ -175,9 +177,14 @@ class OpenAIC1StepExecutor:
 
         reservation_id = None
         condition_reservation_id = None
+        preflight_latency_ms = 0.0
+        generation_latency_ms = 0.0
+        counted_input_tokens = 0
+        preflight_performed = False
         if self.budget_guard is not None or self.condition_budget is not None:
             # Count the complete request, including structured-output schema and
             # server-side previous_response_id context, before reserving tokens.
+            preflight_started_ns = perf_counter_ns()
             exact_input_tokens = count_structured_input_tokens(
                 client=self.client,
                 model=self.model,
@@ -185,6 +192,11 @@ class OpenAIC1StepExecutor:
                 output_model=C1StepOutput,
                 previous_response_id=self._previous_response_id,
             )
+            preflight_latency_ms = (
+                perf_counter_ns() - preflight_started_ns
+            ) / 1_000_000
+            counted_input_tokens = exact_input_tokens
+            preflight_performed = True
             if exact_input_tokens > self.max_input_tokens_per_call:
                 raise BudgetExceededError(
                     f"Counted {exact_input_tokens} input tokens for "
@@ -209,8 +221,12 @@ class OpenAIC1StepExecutor:
                         self.condition_budget.release(condition_reservation_id)
                     raise
 
+        generation_started_ns = perf_counter_ns()
         try:
             response = self.client.responses.parse(**request_args)
+            generation_latency_ms = (
+                perf_counter_ns() - generation_started_ns
+            ) / 1_000_000
         except Exception:
             if reservation_id is not None:
                 self.budget_guard.retain_reservation(reservation_id)
@@ -322,8 +338,19 @@ class OpenAIC1StepExecutor:
         input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
         output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
 
+        request_metrics = None
+        if preflight_performed:
+            request_metrics = RequestMetrics(
+                preflight_latency_ms=preflight_latency_ms,
+                generation_latency_ms=generation_latency_ms,
+                counted_input_tokens=counted_input_tokens,
+                generation_input_tokens=input_tokens,
+                output_tokens=output_tokens,
+            )
+
         return StepExecution(
             state=parsed.to_execution_state(previous_state),
             input_tokens=input_tokens,
             output_tokens=output_tokens,
+            request_metrics=request_metrics,
         )
