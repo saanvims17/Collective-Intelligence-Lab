@@ -22,6 +22,7 @@ from checkpoint.schema import (
 )
 
 from .c1 import StepExecution, StepExecutor
+from .request_metrics import RequestMetrics
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class BranchResult:
     output_tokens: int
     steps: int
     elapsed_ms: float = 0.0
+    request_metrics: tuple[RequestMetrics, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,7 @@ class AgentResult:
     output_tokens: int
     steps: int
     elapsed_ms: float = 0.0
+    request_metrics: tuple[RequestMetrics, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,7 @@ class AggregationResult:
     input_tokens: int
     output_tokens: int
     elapsed_ms: float = 0.0
+    request_metrics: RequestMetrics | None = None
 
 
 @dataclass(frozen=True)
@@ -79,6 +83,15 @@ class ExperimentResult:
             elapsed_ms=self.condition_d_elapsed_ms or (
                 max(a.elapsed_ms for a in self.condition_d_agents)
                 + self.condition_d_aggregation.elapsed_ms
+            ),
+            request_metrics=tuple(
+                metric
+                for agent in self.condition_d_agents
+                for metric in agent.request_metrics
+            ) + (
+                (self.condition_d_aggregation.request_metrics,)
+                if self.condition_d_aggregation.request_metrics is not None
+                else ()
             ),
         )
 
@@ -111,6 +124,7 @@ def _run_steps(
     state = initial_state
     input_tokens = 0
     output_tokens = 0
+    request_metrics = []
 
     for step_number in range(first_step_number, first_step_number + steps):
         result = executor(task, state, step_number)
@@ -119,6 +133,8 @@ def _run_steps(
         state = result.state
         input_tokens += result.input_tokens
         output_tokens += result.output_tokens
+        if result.request_metrics is not None:
+            request_metrics.append(result.request_metrics)
 
     return BranchResult(
         condition="",
@@ -127,6 +143,7 @@ def _run_steps(
         output_tokens=output_tokens,
         steps=steps,
         elapsed_ms=(perf_counter_ns() - started_ns) / 1_000_000,
+        request_metrics=tuple(request_metrics),
     )
 
 
@@ -425,6 +442,7 @@ class FourConditionRunner:
                 output_tokens=result.output_tokens,
                 steps=result.steps,
                 elapsed_ms=result.elapsed_ms,
+                request_metrics=result.request_metrics,
             )
 
         with ThreadPoolExecutor(max_workers=3) as pool:
