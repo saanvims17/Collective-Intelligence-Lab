@@ -1,7 +1,8 @@
 """Thread-safe, reservation-based API spend guard.
 
-The guard reserves worst-case token allowances before each API call, then
-reconciles the reservation against provider-reported usage. It is an
+The guard reserves the verified input-token count and configured maximum
+output allowance before each generation call, then reconciles against
+provider-reported usage. It is an
 application-level safeguard, not a replacement for provider-side spend limits.
 """
 
@@ -110,7 +111,7 @@ def conservative_input_token_estimate(
 
 
 class BudgetGuard:
-    """Reserve call-level worst-case spend and reconcile actual token usage.
+    """Reserve verified input plus maximum output spend and reconcile usage.
 
     One instance must be shared by initial C1, A/B/C, all D agents, and the
     aggregator. Unknown model IDs fail closed; no price is guessed.
