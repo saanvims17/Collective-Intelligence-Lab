@@ -23,8 +23,8 @@ Pricing source: https://developers.openai.com/api/docs/models/gpt-6-luna
 
 1. Before each generation request, each adapter calls the Responses input-token-count endpoint with the same model, input, previous-response context (when present), and strict structured-output JSON schema.
 2. The adapter blocks locally if the API-reported input-token count exceeds its configured per-call input allowance.
-3. Before generation, the adapter reserves the configured maximum input allowance and `max_output_tokens` against the shared experiment spend ceiling; the condition pool reserves the API-reported input count and maximum output allowance.
-4. The generation response's provider-reported input and output usage reconciles both reservations. The preflight count is not substituted for actual usage.
+3. Before generation, the adapter reserves the API-reported input-token count and `max_output_tokens` against the shared experiment spend ceiling; the condition pool reserves the same input count and maximum output allowance.
+4. The generation response's provider-reported input and output usage reconciles both reservations. The preflight count is an admission-control value, not a substitute for actual usage.
 5. An unknown model, missing usage record, changed served model, or ambiguous transport failure fails closed. Ambiguous requests retain their reservation instead of assuming they were free.
 6. A single `BudgetGuard` instance must be shared by initial C1, the original A executor, the B/C/D executors, and the D aggregator. `run_and_persist()` validates that the original executor, aggregator, and every fresh branch executor share the same guard before condition A makes an API call. The runner labels fresh executors with their condition names for accounting.
 
@@ -93,7 +93,7 @@ Live OpenAI SDK clients cannot be created by either adapter without a `BudgetGua
 
 - This is a local application-level safeguard, not a provider-enforced billing ceiling.
 - The Responses input-token-count endpoint is called before generation and includes the supplied structured-output schema and `previous_response_id` context. The generation response's own usage remains authoritative for reconciliation. If actual generation usage exceeds its reservation, the guard records the overrun and blocks subsequent calls, but cannot reverse the already completed call.
-- Each generation request now incurs an additional preflight input-token-count API request. It is not a model generation call; record its request/latency overhead separately if reporting end-to-end runtime. Do not assume it is free without checking the applicable API terms and billing information.
+- Each budget-controlled generation request is preceded by an additional input-token-count API request. OpenAI currently documents this endpoint as free and says it does not consume normal model inference quota. It is still a separate network operation, so record its attempt and latency separately when reporting end-to-end runtime.
 - The per-call allowance and output cap must be conservative enough for the full prompt, including response-chain context and structured-output schema.
 - Use the OpenAI project's own usage/spend controls as an additional outer safeguard. Do not treat this local guard as a substitute.
 - The guard uses a conservative input rate equal to the published cache-write rate and standard output pricing. It does not model tool-call fees, regional/Fast processing uplifts, or other modalities. Those features must remain disabled or be added to the pricing policy before use.
@@ -109,11 +109,34 @@ includes the exact input messages, model, structured-output JSON schema, and
 count fails closed; the byte-based helper remains only for offline byte-accounting
 tests and is not used to enforce live input-token ceilings.
 
-The preflight count request is an additional network request, separate from
-generation. It does not create a model answer. The SDK requirement is
-`openai>=2.54.0,<3`. No live count request was made while implementing or
-testing this integration; adapter tests use mocked count responses.
+The preflight count request is a separate network operation and does not create
+a model answer. OpenAI documents the Responses input-token counting endpoint as
+free and states that it does not consume normal model inference quota; the later
+generation request is billed separately. The endpoint's latency is still part of
+end-to-end runtime, but its token count must not be added to generation usage or
+model spend. See
+https://help.openai.com/en/articles/4936856-understanding-and-counting-tokens.
+The SDK requirement is `openai>=2.54.0,<3`. No live count request was made
+while implementing or testing this integration; adapter tests use mocked count
+responses.
 
+
+## Request-level accounting and audit records
+
+Each preflight and generation attempt is recorded separately. Preflight attempts
+include the exact counted input-token value but do not create spend receipts because
+the counting endpoint is free. A generation exception is recorded as
+`unknown`, not simply `failed`, because a timeout or client-side parsing error
+does not prove that the provider did not process the request. Its reservation is
+retained and linked to the attempt by `reservation_id`.
+
+For every generation response with valid provider usage, the shared guard stores
+a per-call receipt containing the stage, requested and served model, input and
+output tokens, reservation ID, and calculated USD/INR cost. Audit snapshots also
+preserve the pricing policy, USD/INR conversion, and unresolved reservation
+details. Completed and failed checkpoint-backed runs persist this audit in the
+experiment ledger; initial C1 failures persist it alongside the independent
+failure record when the executor has a shared budget guard.
 
 ## Project-wide OpenAI spend monitor
 
