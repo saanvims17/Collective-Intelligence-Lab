@@ -110,7 +110,7 @@ class C1Agent:
         starting_attempt_count: int,
     ) -> tuple[RequestAttemptRecord, ...]:
         """Copy every attempt made during this C1 run, including failed calls."""
-        attempts = getattr(step_executor, "request_attempts", ())
+        attempts = getattr(step_executor, "request_attempts", ()) or ()
         return tuple(
             RequestAttemptRecord(**asdict(attempt))
             for attempt in attempts[starting_attempt_count:]
@@ -147,7 +147,7 @@ class C1Agent:
         """
         started_at = datetime.now(timezone.utc).isoformat()
         resolved_run_id = run_id or f"C1FAIL_{uuid4().hex}"
-        executor_attempts_at_start = getattr(step_executor, "request_attempts", ())
+        executor_attempts_at_start = getattr(step_executor, "request_attempts", ()) or ()
         starting_attempt_count = len(executor_attempts_at_start)
         current_stage = "c1_configuration_validation"
 
@@ -176,7 +176,7 @@ class C1Agent:
                     request_metrics.append(
                         RequestMetricsRecord(**asdict(result.request_metrics))
                     )
-                executor_attempts = getattr(step_executor, "request_attempts", ())
+                executor_attempts = getattr(step_executor, "request_attempts", ()) or ()
                 for attempt in executor_attempts[observed_attempt_count:]:
                     request_attempts.append(
                         RequestAttemptRecord(**asdict(attempt))
