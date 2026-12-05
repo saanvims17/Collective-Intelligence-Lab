@@ -18,7 +18,7 @@ from budget.openai_token_counter import count_structured_input_tokens
 
 from .experiment_runner import AggregationResult
 from .aggregation_schema import AggregationOutput
-from .request_metrics import RequestMetrics
+from .request_metrics import RequestAttempt, RequestMetrics
 
 
 AGGREGATOR_INSTRUCTIONS = """You are the centralized, independent aggregator for condition D
@@ -95,6 +95,7 @@ class OpenAICentralAggregator:
             client = OpenAI(max_retries=0, timeout=60.0)
 
         self.client = client
+        self.request_attempts: list[RequestAttempt] = []
 
     def __call__(
         self,
@@ -137,16 +138,38 @@ class OpenAICentralAggregator:
         preflight_performed = False
         if self.budget_guard is not None or self.condition_budget is not None:
             preflight_started_ns = perf_counter_ns()
-            exact_input_tokens = count_structured_input_tokens(
-                client=self.client,
-                model=self.model,
-                request_input=request_input,
-                output_model=AggregationOutput,
-            )
+            try:
+                exact_input_tokens = count_structured_input_tokens(
+                    client=self.client,
+                    model=self.model,
+                    request_input=request_input,
+                    output_model=AggregationOutput,
+                )
+            except Exception as exc:
+                preflight_latency_ms = (
+                    perf_counter_ns() - preflight_started_ns
+                ) / 1_000_000
+                self.request_attempts.append(
+                    RequestAttempt(
+                        phase="preflight",
+                        status="failed",
+                        latency_ms=preflight_latency_ms,
+                        error_type=type(exc).__name__,
+                    )
+                )
+                raise
             preflight_latency_ms = (
                 perf_counter_ns() - preflight_started_ns
             ) / 1_000_000
             counted_input_tokens = exact_input_tokens
+            self.request_attempts.append(
+                RequestAttempt(
+                    phase="preflight",
+                    status="succeeded",
+                    latency_ms=preflight_latency_ms,
+                    counted_input_tokens=exact_input_tokens,
+                )
+            )
             preflight_performed = True
             if exact_input_tokens > self.max_input_tokens_per_call:
                 raise BudgetExceededError(
@@ -184,7 +207,25 @@ class OpenAICentralAggregator:
             generation_latency_ms = (
                 perf_counter_ns() - generation_started_ns
             ) / 1_000_000
-        except Exception:
+            self.request_attempts.append(
+                RequestAttempt(
+                    phase="generation",
+                    status="succeeded",
+                    latency_ms=generation_latency_ms,
+                )
+            )
+        except Exception as exc:
+            generation_latency_ms = (
+                perf_counter_ns() - generation_started_ns
+            ) / 1_000_000
+            self.request_attempts.append(
+                RequestAttempt(
+                    phase="generation",
+                    status="failed",
+                    latency_ms=generation_latency_ms,
+                    error_type=type(exc).__name__,
+                )
+            )
             if reservation_id is not None:
                 self.budget_guard.retain_reservation(reservation_id)
             if condition_reservation_id is not None:
