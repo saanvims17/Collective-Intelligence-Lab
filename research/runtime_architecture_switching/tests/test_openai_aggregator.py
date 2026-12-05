@@ -542,6 +542,8 @@ def test_aggregator_records_failed_generation_attempt():
         "preflight", "generation"
     ]
     assert aggregator.request_attempts[0].status == "succeeded"
-    assert aggregator.request_attempts[1].status == "failed"
+    assert aggregator.request_attempts[1].status == "unknown"
     assert aggregator.request_attempts[1].error_type == "TimeoutError"
     assert guard.snapshot()["pending_reservations"] == 1
+    pending = guard.audit_snapshot()["pending_reservations"]
+    assert pending[0]["max_input_tokens"] == 1_000
