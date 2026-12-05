@@ -476,3 +476,72 @@ def test_aggregator_rejects_parsed_payload_when_api_status_is_incomplete():
 
     with pytest.raises(RuntimeError, match="did not complete"):
         aggregator(checkpoint, agents)
+
+
+
+def test_aggregator_records_failed_preflight_attempt():
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+
+    checkpoint, agents = make_inputs()
+    client = FakeClient(None)
+    def fail_count(**kwargs):
+        raise TimeoutError("preflight timeout")
+    client.responses.input_tokens.count = fail_count
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=10,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.10, 0.50)},
+        )
+    )
+    aggregator = OpenAICentralAggregator(
+        model="gpt-6-luna",
+        client=client,
+        budget_guard=guard,
+    )
+
+    with pytest.raises(TimeoutError):
+        aggregator(checkpoint, agents)
+
+    assert len(aggregator.request_attempts) == 1
+    attempt = aggregator.request_attempts[0]
+    assert attempt.phase == "preflight"
+    assert attempt.status == "failed"
+    assert attempt.error_type == "TimeoutError"
+    assert attempt.latency_ms >= 0
+    assert client.responses.calls == []
+
+
+def test_aggregator_records_failed_generation_attempt():
+    from budget.guard import BudgetGuard, BudgetPolicy, ModelPricing
+
+    checkpoint, agents = make_inputs()
+    client = FakeClient(None)
+    def fail_parse(**kwargs):
+        raise TimeoutError("generation timeout")
+    client.responses.parse = fail_parse
+    guard = BudgetGuard(
+        BudgetPolicy(
+            total_budget_inr=10,
+            contingency_inr=0,
+            usd_to_inr=100,
+            pricing={"gpt-6-luna": ModelPricing(0.10, 0.50)},
+        )
+    )
+    aggregator = OpenAICentralAggregator(
+        model="gpt-6-luna",
+        client=client,
+        budget_guard=guard,
+    )
+
+    with pytest.raises(TimeoutError):
+        aggregator(checkpoint, agents)
+
+    assert [item.phase for item in aggregator.request_attempts] == [
+        "preflight", "generation"
+    ]
+    assert aggregator.request_attempts[0].status == "succeeded"
+    assert aggregator.request_attempts[1].status == "failed"
+    assert aggregator.request_attempts[1].error_type == "TimeoutError"
+    assert guard.snapshot()["pending_reservations"] == 1
