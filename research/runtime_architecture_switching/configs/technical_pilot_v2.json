@@ -23,7 +23,7 @@
     "temperature": null,
     "top_p": null,
     "api_endpoint": "/v1/responses",
-    "reasoning_effort": "provider_default_not_explicitly_set",
+    "reasoning_effort": "medium",
     "response_storage": {
       "initial_c1_and_branch_agents": true,
       "d_aggregator": false
@@ -44,7 +44,7 @@
     "generation_calls_per_task": 11,
     "total_generation_calls": 33,
     "max_input_tokens_per_call": 20000,
-    "max_output_tokens_per_call": 350,
+    "max_output_tokens_per_call": 2000,
     "retry_policy": "max_retries=0; no automatic retries",
     "timeout_seconds": 60,
     "execution_order": [
@@ -65,7 +65,9 @@
       "D_aggregator": 1,
       "total": 11
     },
-    "configuration_binding": "This JSON is a declarative protocol record; the current FourConditionRunner does not automatically load it. The launcher must explicitly pass checkpoint_after_steps, post_checkpoint_steps_per_agent, model, per-call limits, timeout/retry settings, and the shared BudgetGuard, then persist this exact config with the run."
+    "configuration_binding": "This JSON is a declarative protocol record; the current FourConditionRunner does not automatically load it. The launcher must explicitly pass checkpoint_after_steps, post_checkpoint_steps_per_agent, model, per-call limits, timeout/retry settings, and the shared BudgetGuard, then persist this exact config with the run.",
+    "condition_output_token_ceiling": 8000,
+    "condition_input_token_ceiling": 80000
   },
   "budget": {
     "currency": "INR",
@@ -75,9 +77,9 @@
     "usd_to_inr_assumption": 100,
     "input_usd_per_million": 0.125,
     "output_usd_per_million": 0.5,
-    "maximum_reserved_cost_usd": 0.088275,
-    "maximum_reserved_cost_inr": 8.8275,
-    "note": "Reservation estimate only; excludes retries, taxes, FX variation and unmodelled provider charges. Application budget guard is not a provider-enforced hard cap."
+    "maximum_reserved_cost_usd": 0.1155,
+    "maximum_reserved_cost_inr": 11.55,
+    "note": "Reservation estimate for 33 generation calls at 20,000 input and 2,000 output tokens per call, pricing input conservatively at $0.125/1M and output at $0.50/1M with USD/INR 100. Excludes taxes, FX variation and unmodelled provider charges. Reasoning tokens are included in provider-reported output_tokens and therefore consume this output allowance. Application budget guard is not a provider-enforced hard cap."
   },
   "preflight_verification": {
     "endpoint": "POST /v1/responses/input_tokens",
