@@ -69,10 +69,10 @@ def validate_config_and_manifest(
     manifest = load_json(manifest_path)
 
     _require(config.get("config_id") == "technical_pilot_v2", "Unexpected pilot config_id.")
-    _require(config.get("status") == "draft_pending_review_and_live_execution_approval",
-             "This launcher expects the reviewed draft config status.")
-    _require(config.get("live_execution", {}).get("approved") is False,
-             "Draft validation expects live_execution.approved=false.")
+    _require(config.get("status") in {
+        "draft_pending_review_and_live_execution_approval",
+        "approved_for_live_execution",
+    }, "Unexpected pilot configuration status.")
     _require(dataset_path.is_file(), f"Dataset file not found: {dataset_path}")
     _require(manifest_path.is_file(), f"Manifest file not found: {manifest_path}")
 
@@ -227,6 +227,18 @@ def validate_config_and_manifest(
              storage.get("d_aggregator") is False,
              "Response storage settings differ from adapter behavior.")
 
+    expected_code_commit = config.get("source_control", {}).get("code_commit")
+    if expected_code_commit:
+        ancestry = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", expected_code_commit, "HEAD"],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        _require(ancestry.returncode == 0,
+                 "Configured source-control commit is not an ancestor of the current HEAD.")
+
     return config, manifest, [selected[item] for item in task_ids]
 
 
@@ -301,6 +313,15 @@ def execute_live_pilot(
         )
     if not os.getenv("OPENAI_API_KEY"):
         raise SystemExit("OPENAI_API_KEY is missing; no API request was made.")
+    git_status = subprocess.run(
+        ["git", "status", "--porcelain"],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    if git_status.strip():
+        raise SystemExit("LIVE EXECUTION BLOCKED: commit or discard all local changes first.")
 
     # A persistent one-shot lock prevents an accidental second execution of
     # this three-task technical pilot after the first live launch.
@@ -416,6 +437,10 @@ def execute_live_pilot(
         "checkpoint_sha256": checkpoint_hashes,
         "model_id": model,
         "reasoning_effort": reasoning_effort,
+        "source_commit": subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=PROJECT_ROOT,
+            capture_output=True, text=True, check=True
+        ).stdout.strip(),
         "predictions": {
             "C_resume": str(c_path),
             "D_switch": str(d_path),
