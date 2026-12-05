@@ -6,7 +6,7 @@ executor, or the checkpoint schema.
 """
 
 from pathlib import Path
-from typing import Union
+from typing import Any, Union
 
 from agent.c1 import C1Agent, StepExecutor
 from checkpoint.schema import Checkpoint
@@ -27,12 +27,14 @@ def run_musique_example_to_checkpoint(
     model_id: str,
     model_version: str | None = None,
     prompt_version: str | None = None,
+    failure_ledger: Any | None = None,
+    run_id: str | None = None,
 ) -> tuple[Checkpoint, Path]:
-    """Run mock or real C1 steps using only the example's agent-facing view.
+    """Run C1 using only the example's agent-facing view.
 
-    The function accepts the adapter's separated example for convenience,
-    but only example.task_id and example.agent_task cross the C1 boundary.
-    In particular, example.evaluation_only is not inspected, serialized, or
+    The optional failure ledger records an initial C1 failure without changing
+    the evaluator boundary. Only example.task_id and example.agent_task cross
+    into C1; example.evaluation_only is never inspected, serialized, or
     forwarded.
     """
     return c1_agent.run_to_checkpoint(
@@ -44,4 +46,6 @@ def run_musique_example_to_checkpoint(
         model_id=model_id,
         model_version=model_version,
         prompt_version=prompt_version,
+        failure_ledger=failure_ledger,
+        run_id=run_id,
     )
