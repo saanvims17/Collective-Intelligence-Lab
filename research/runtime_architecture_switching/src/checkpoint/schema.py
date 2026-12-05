@@ -127,6 +127,7 @@ class InitialExecutionFailureRecord(BaseModel):
     failure_stage: str
 
     request_attempts: tuple[RequestAttemptRecord, ...] = ()
+    budget_audit: dict[str, object] | None = None
 
     exception_type: str
     exception_message: str
