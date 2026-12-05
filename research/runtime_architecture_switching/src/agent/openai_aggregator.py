@@ -148,6 +148,7 @@ class OpenAICentralAggregator:
                     model=self.model,
                     request_input=request_input,
                     output_model=AggregationOutput,
+                    reasoning_effort=self.reasoning_effort,
                 )
             except Exception as exc:
                 preflight_latency_ms = (
