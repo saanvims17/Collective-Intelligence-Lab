@@ -25,6 +25,7 @@ from checkpoint.schema import (  # noqa: E402
     ExecutionState,
     TaskData,
     RequestMetricsRecord,
+    RequestAttemptRecord,
 )
 
 
@@ -203,3 +204,36 @@ def test_checkpoint_load_remains_compatible_with_pre_metrics_schema(
 
     assert loaded == sample_checkpoint
     assert loaded.metadata.request_metrics == ()
+
+
+
+def test_request_attempt_record_validates_failure_metadata() -> None:
+    failed = RequestAttemptRecord(
+        phase="preflight",
+        status="failed",
+        latency_ms=12.5,
+        error_type="TimeoutError",
+    )
+    assert failed.error_type == "TimeoutError"
+    assert failed.counted_input_tokens is None
+
+    with pytest.raises(ValidationError):
+        RequestAttemptRecord(
+            phase="generation",
+            status="failed",
+            latency_ms=1.0,
+        )
+
+    with pytest.raises(ValidationError):
+        RequestAttemptRecord(
+            phase="unknown",
+            status="succeeded",
+            latency_ms=1.0,
+        )
+
+    with pytest.raises(ValidationError):
+        RequestAttemptRecord(
+            phase="preflight",
+            status="succeeded",
+            latency_ms=float("inf"),
+        )
