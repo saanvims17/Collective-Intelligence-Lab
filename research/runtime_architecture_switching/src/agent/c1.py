@@ -130,6 +130,7 @@ class C1Agent:
         total_output_tokens = 0
         request_metrics: list[RequestMetricsRecord] = []
         request_attempts: list[RequestAttemptRecord] = []
+        observed_attempt_count = 0
 
         for step_number in range(1, checkpoint_after_steps + 1):
             result = step_executor(task, state, step_number)
@@ -142,10 +143,12 @@ class C1Agent:
                 request_metrics.append(
                     RequestMetricsRecord(**asdict(result.request_metrics))
                 )
-            for attempt in getattr(step_executor, "request_attempts", ()):
-                attempt_data = asdict(attempt)
-                if attempt_data not in [item.model_dump() for item in request_attempts]:
-                    request_attempts.append(RequestAttemptRecord(**attempt_data))
+            executor_attempts = getattr(step_executor, "request_attempts", ())
+            for attempt in executor_attempts[observed_attempt_count:]:
+                request_attempts.append(
+                    RequestAttemptRecord(**asdict(attempt))
+                )
+            observed_attempt_count = len(executor_attempts)
 
         metadata = CheckpointMetadata(
             model_id=model_id,
