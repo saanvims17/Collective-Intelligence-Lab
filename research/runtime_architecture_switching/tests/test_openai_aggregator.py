@@ -284,6 +284,7 @@ def test_aggregator_reconciles_usage_with_shared_budget_guard():
     assert result.request_metrics.output_tokens == 60
     assert result.request_metrics.reasoning_tokens == 19
     assert client.responses.calls[0]["reasoning"] == {"effort": "medium"}
+    assert client.responses.input_tokens.calls[0]["reasoning"] == {"effort": "medium"}
     assert result.request_metrics.preflight_latency_ms >= 0
     assert result.request_metrics.generation_latency_ms >= 0
     assert snapshot["completed_calls"] == 1
