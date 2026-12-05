@@ -13,6 +13,7 @@ class RequestMetrics:
     counted_input_tokens: int
     generation_input_tokens: int
     output_tokens: int
+    reasoning_tokens: int | None = None
 
     def __post_init__(self) -> None:
         latencies = (
@@ -37,6 +38,10 @@ class RequestMetrics:
 
         if any(type(value) is not int or value < 0 for value in token_counts):
             raise ValueError("Request token counts must be non-negative integers.")
+        if self.reasoning_tokens is not None and (
+            type(self.reasoning_tokens) is not int or self.reasoning_tokens < 0
+        ):
+            raise ValueError("Reasoning tokens must be a non-negative integer when available.")
 
     @property
     def total_request_latency_ms(self) -> float:
