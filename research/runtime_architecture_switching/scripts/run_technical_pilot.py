@@ -33,6 +33,7 @@ from budget import BudgetGuard, load_budget_policy  # noqa: E402
 from checkpoint.manager import calculate_checkpoint_hash  # noqa: E402
 from agent.c1 import C1Agent  # noqa: E402
 from persistence import ExperimentLedger  # noqa: E402
+from runtime_env import load_project_env  # noqa: E402
 
 
 def sha256_file(path: Path) -> str:
@@ -311,6 +312,7 @@ def execute_live_pilot(
             "LIVE EXECUTION BLOCKED: config status, explicit approval, and "
             "provider-side spend-limit verification must all be approved."
         )
+    load_project_env()
     if not os.getenv("OPENAI_API_KEY"):
         raise SystemExit("OPENAI_API_KEY is missing; no API request was made.")
     git_status = subprocess.run(
@@ -400,6 +402,10 @@ def execute_live_pilot(
         run_config = {
             "pilot_config_id": config["config_id"],
             "pilot_config_sha256": sha256_file(config_path),
+            "source_commit": subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=PROJECT_ROOT,
+                capture_output=True, text=True, check=True
+            ).stdout.strip(),
             "manifest_sha256": sha256_file(manifest_path),
             "dataset_sha256": sha256_file(dataset_path),
             "model_id": model,
