@@ -588,6 +588,13 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
     assert stages.count("D_aggregator") == 1
     saved = ledger.get_run(run_id)
     assert saved["initial_input_tokens"] == 120
+    request_metrics = saved["config"]["request_metrics"]
+    assert set(request_metrics) == {"A", "B", "C", "D1", "D2", "D3", "D_aggregator"}
+    assert len(request_metrics["A"]) == 1
+    assert len(request_metrics["B"]) == 1
+    assert len(request_metrics["C"]) == 4
+    assert all(len(request_metrics[name]) == 1 for name in ("D1", "D2", "D3"))
+    assert request_metrics["D_aggregator"]["counted_input_tokens"] == 1_000
     assert saved["config"]["budget_snapshot_after"]["completed_calls"] == 11
     assert saved["config"]["budget_snapshot_after"]["pending_reservations"] == 0
     matched = saved["config"]["condition_token_budgets"]
