@@ -5,6 +5,7 @@ evaluator-only labels must never be included in a checkpoint.
 """
 
 from enum import Enum
+import math
 import re
 from typing import Optional
 
@@ -51,6 +52,25 @@ class ExecutionState(BaseModel):
     observable_history: tuple[str, ...] = ()
 
 
+class RequestMetricsRecord(BaseModel):
+    """Validated measurements for one initial C1 API request."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    preflight_latency_ms: float = Field(ge=0)
+    generation_latency_ms: float = Field(ge=0)
+    counted_input_tokens: int = Field(ge=0, strict=True)
+    generation_input_tokens: int = Field(ge=0, strict=True)
+    output_tokens: int = Field(ge=0, strict=True)
+
+    @field_validator("preflight_latency_ms", "generation_latency_ms")
+    @classmethod
+    def validate_finite_latency(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("Request latencies must be finite.")
+        return value
+
+
 class CheckpointMetadata(BaseModel):
     """Provenance and resource metadata for reproducibility."""
 
@@ -61,6 +81,7 @@ class CheckpointMetadata(BaseModel):
     prompt_version: Optional[str] = None
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
+    request_metrics: tuple[RequestMetricsRecord, ...] = ()
     checkpoint_version: str = "1.0"
 
 
