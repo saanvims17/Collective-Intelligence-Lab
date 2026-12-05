@@ -99,3 +99,17 @@ def test_count_rejects_invalid_token_counts(invalid_count):
             request_input=[],
             output_model=C1StepOutput,
         )
+
+
+
+def test_count_includes_reasoning_effort_in_preflight_request():
+    client = make_client(input_tokens=23)
+    count = count_structured_input_tokens(
+        client=client,
+        model="gpt-6-luna",
+        request_input=[{"role": "user", "content": "Question"}],
+        output_model=OutputSchema,
+        reasoning_effort="medium",
+    )
+    assert count == 23
+    assert client.responses.input_tokens.calls[0]["reasoning"] == {"effort": "medium"}
