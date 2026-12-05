@@ -221,7 +221,7 @@ class OpenAICentralAggregator:
             self.request_attempts.append(
                 RequestAttempt(
                     phase="generation",
-                    status="failed",
+                    status="unknown",
                     latency_ms=generation_latency_ms,
                     error_type=type(exc).__name__,
                 )
