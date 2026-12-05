@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Protocol, Union
 
 from checkpoint.manager import save_checkpoint
+from .request_metrics import RequestMetrics
 from checkpoint.schema import (
     Checkpoint,
     CheckpointMetadata,
@@ -29,6 +30,7 @@ class StepExecution:
     state: ExecutionState
     input_tokens: int = 0
     output_tokens: int = 0
+    request_metrics: RequestMetrics | None = None
 
     def __post_init__(self) -> None:
         if self.input_tokens < 0 or self.output_tokens < 0:
