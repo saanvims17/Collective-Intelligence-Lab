@@ -1,4 +1,4 @@
-"""Transactional SQLite persistence for four-condition experiment results."""
+"""Transactional SQLite persistence for experiment results and early failures."""
 
 import json
 import sqlite3
@@ -7,13 +7,13 @@ from typing import Any
 
 from agent.experiment_runner import ExperimentResult
 from checkpoint.manager import calculate_checkpoint_hash
-from checkpoint.schema import Checkpoint
+from checkpoint.schema import Checkpoint, InitialExecutionFailureRecord
 
 from .database import canonical_json, database_connection, initialize_database
 
 
 class ExperimentLedger:
-    """Persist run metadata, four condition outcomes, and D-agent outcomes."""
+    """Persist run metadata, four condition outcomes, and execution failures."""
 
     def __init__(self, database_path: str | Path = "data/experiments.sqlite3"):
         self.database_path = str(database_path)
@@ -138,11 +138,7 @@ class ExperimentLedger:
         finished_at: str,
         error: dict[str, Any],
     ) -> None:
-        """Persist a failed run when execution aborts before full results exist.
-
-        Failed records intentionally have no condition rows unless a later
-        extension adds explicit partial-branch persistence.
-        """
+        """Persist a failed run after a checkpoint has already been created."""
         if not run_id or not run_id.strip():
             raise ValueError("run_id must be a non-empty string.")
         with database_connection(self.database_path) as connection:
@@ -172,8 +168,75 @@ class ExperimentLedger:
                 ),
             )
 
+    def save_initial_execution_failure(
+        self,
+        record: InitialExecutionFailureRecord,
+    ) -> None:
+        """Persist a C1 failure that occurred before any checkpoint existed.
+
+        This record is deliberately stored outside experiment_runs because an
+        initial execution failure has no checkpoint ID or checkpoint hash.
+        """
+        if not isinstance(record, InitialExecutionFailureRecord):
+            raise TypeError(
+                "record must be an InitialExecutionFailureRecord instance."
+            )
+
+        attempts_json = canonical_json(
+            [attempt.model_dump(mode="json") for attempt in record.request_attempts]
+        )
+        with database_connection(self.database_path) as connection:
+            connection.execute(
+                """
+                INSERT INTO initial_execution_failures (
+                    run_id, task_id, model_id, model_version, prompt_version,
+                    started_at, failed_at, failure_stage, request_attempts_json,
+                    exception_type, exception_message, exception_traceback
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    record.run_id,
+                    record.task_id,
+                    record.model_id,
+                    record.model_version,
+                    record.prompt_version,
+                    record.started_at,
+                    record.failed_at,
+                    record.failure_stage,
+                    attempts_json,
+                    record.exception_type,
+                    record.exception_message,
+                    record.exception_traceback,
+                ),
+            )
+
+    def get_initial_execution_failure(
+        self,
+        run_id: str,
+    ) -> dict[str, Any] | None:
+        """Return one checkpoint-independent C1 failure with decoded attempts."""
+        with database_connection(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT * FROM initial_execution_failures WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+        if row is None:
+            return None
+
+        data = dict(row)
+        data["request_attempts"] = json.loads(data.pop("request_attempts_json"))
+        return data
+
+    def count_initial_execution_failures(self) -> int:
+        """Return the number of C1 failures persisted before checkpoint creation."""
+        with database_connection(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS count FROM initial_execution_failures"
+            ).fetchone()
+        return int(row["count"])
+
     def get_run(self, run_id: str) -> dict[str, Any] | None:
-        """Return one run with decoded configuration, conditions, and agents."""
+        """Return one checkpoint-backed run with decoded conditions and agents."""
         with database_connection(self.database_path) as connection:
             run = connection.execute(
                 "SELECT * FROM experiment_runs WHERE run_id = ?", (run_id,)
@@ -224,7 +287,7 @@ class ExperimentLedger:
         return data
 
     def count_runs(self) -> int:
-        """Return the number of persisted experiment runs."""
+        """Return the number of persisted checkpoint-backed experiment runs."""
         with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT COUNT(*) AS count FROM experiment_runs"
