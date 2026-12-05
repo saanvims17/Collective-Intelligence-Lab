@@ -53,10 +53,10 @@ def failed_preflight():
     )
 
 
-def failed_generation():
+def unknown_generation():
     return RequestAttempt(
         phase="generation",
-        status="failed",
+        status="unknown",
         latency_ms=40.0,
         error_type="APIConnectionError",
     )
@@ -124,7 +124,7 @@ def test_generation_failure_preserves_successful_preflight_attempt(tmp_path):
     ledger = ExperimentLedger(tmp_path / "experiments.sqlite3")
     executor = make_executor({
         1: (
-            [succeeded_preflight(), failed_generation()],
+            [succeeded_preflight(), unknown_generation()],
             RuntimeError("offline generation failed"),
         ),
     })
@@ -149,7 +149,7 @@ def test_generation_failure_preserves_successful_preflight_attempt(tmp_path):
     ]
     assert [attempt["status"] for attempt in failure["request_attempts"]] == [
         "succeeded",
-        "failed",
+        "unknown",
     ]
     assert failure["exception_message"] == "offline generation failed"
     assert "RuntimeError: offline generation failed" in failure["exception_traceback"]
@@ -160,7 +160,7 @@ def test_later_step_failure_preserves_attempts_from_earlier_successful_step(tmp_
     executor = make_executor({
         1: ([succeeded_preflight(), succeeded_generation()], None),
         2: (
-            [succeeded_preflight(), failed_generation()],
+            [succeeded_preflight(), unknown_generation()],
             RuntimeError("second C1 step failed"),
         ),
     })
@@ -190,7 +190,7 @@ def test_later_step_failure_preserves_attempts_from_earlier_successful_step(tmp_
         "succeeded",
         "succeeded",
         "succeeded",
-        "failed",
+        "unknown",
     ]
     assert failure["exception_message"] == "second C1 step failed"
     assert ledger.count_initial_execution_failures() == 1
