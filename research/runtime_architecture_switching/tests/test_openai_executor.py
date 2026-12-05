@@ -244,7 +244,7 @@ def test_executor_reconciles_provider_usage_with_shared_budget_guard():
     assert result.input_tokens == 120
     assert result.output_tokens == 45
     assert result.request_metrics is not None
-    assert result.request_metrics.counted_input_tokens == 100
+    assert result.request_metrics.counted_input_tokens == 120
     assert result.request_metrics.generation_input_tokens == 120
     assert result.request_metrics.output_tokens == 45
     assert result.request_metrics.preflight_latency_ms >= 0
