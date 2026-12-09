@@ -40,6 +40,10 @@ class ControlledRecoveryExecution:
     predicted_plan_success_probability: float | None = None
     predicted_all_artifact_success_probability: float | None = None
     reliability_target: float | None = None
+    expected_recovery_cost: float | None = None
+    optimizer_version: str | None = None
+    evaluated_combinations: int = 0
+    feasible_combinations: int = 0
     posterior_state_count: int = 0
     validity_model_version: str | None = None
     recovery_model_version: str | None = None
@@ -221,6 +225,10 @@ def run_controlled_recovery(
                         conditioned_result.predicted_all_artifact_success_probability
                     )
                     conditioned_reliability_target = conditioned_result.reliability_target
+                    expected_recovery_cost = conditioned_result.expected_recovery_cost
+                    optimizer_version = conditioned_result.optimizer_version
+                    evaluated_combinations = conditioned_result.evaluated_combinations
+                    feasible_combinations = conditioned_result.feasible_combinations
                     posterior_state_count = len(conditioned_result.assessment.joint_states)
                     validity_model_version = conditioned_result.assessment.estimator_version
                     recovery_model_version = conditioned_result.recovery_model_version
@@ -236,6 +244,10 @@ def run_controlled_recovery(
                     predicted_plan_success_probability = None
                     predicted_all_artifact_success_probability = None
                     conditioned_reliability_target = None
+                    expected_recovery_cost = None
+                    optimizer_version = None
+                    evaluated_combinations = 0
+                    feasible_combinations = 0
                     posterior_state_count = 0
                     validity_model_version = None
                     recovery_model_version = None
@@ -275,6 +287,10 @@ def run_controlled_recovery(
                     predicted_plan_success_probability=predicted_plan_success_probability,
                     predicted_all_artifact_success_probability=predicted_all_artifact_success_probability,
                     reliability_target=conditioned_reliability_target,
+                    expected_recovery_cost=expected_recovery_cost,
+                    optimizer_version=optimizer_version,
+                    evaluated_combinations=evaluated_combinations,
+                    feasible_combinations=feasible_combinations,
                     posterior_state_count=posterior_state_count,
                     validity_model_version=validity_model_version,
                     recovery_model_version=recovery_model_version,
@@ -306,6 +322,10 @@ def write_recovery_executions(
             "predicted_plan_success_probability": execution.predicted_plan_success_probability,
             "predicted_all_artifact_success_probability": execution.predicted_all_artifact_success_probability,
             "reliability_target": execution.reliability_target,
+            "expected_recovery_cost": execution.expected_recovery_cost,
+            "optimizer_version": execution.optimizer_version,
+            "evaluated_combinations": execution.evaluated_combinations,
+            "feasible_combinations": execution.feasible_combinations,
             "posterior_state_count": execution.posterior_state_count,
             "validity_model_version": execution.validity_model_version,
             "recovery_model_version": execution.recovery_model_version,
