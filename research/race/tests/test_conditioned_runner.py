@@ -193,3 +193,22 @@ def test_runner_does_not_read_oracle_until_after_policy_returns(monkeypatch):
     )
     assert len(result) == 1
     assert state["decision_returned"] is True
+
+
+def test_conditioned_model_uses_overridden_prior_in_posterior():
+    scenario = next(item for item in _scenarios() if not item.fault_types)
+    context = _context(scenario)
+    default = PosteriorConditionedRecoveryStrategy().decide(context)
+    lower = PosteriorConditionedRecoveryStrategy(
+        prior_probability_valid=0.95
+    ).decide(context)
+    default_root = next(
+        item for item in default.assessment.artifact_estimates
+        if item.artifact_id == "requirements"
+    )
+    lower_root = next(
+        item for item in lower.assessment.artifact_estimates
+        if item.artifact_id == "requirements"
+    )
+    assert default_root.probability_valid == pytest.approx(0.999)
+    assert lower_root.probability_valid == pytest.approx(0.95)
