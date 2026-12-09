@@ -77,8 +77,8 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 3. Bayesian evidence-based validity baseline — implemented; 38 tests passed before Phase 4.
 4. Common-cause-aware dependency validity — implemented; 49 tests passed.
 5. Selective recovery planning — implemented and locally verified (60 tests passed across Phases 1–5).
-6. Reliability-constrained recovery optimization — implemented baseline; Phase 6 local verification pending.
-7. Calibration, held-out benchmark evaluation, and CIL integration.
+6. Reliability-constrained recovery optimization — implemented and locally verified; 74 cumulative tests passed.
+7. Calibration metrics, group-level split utilities, and benchmark protocol implemented; evaluation runs pending.
 
 ## Research integrity
 
@@ -312,3 +312,24 @@ The optimizer is exact only over the supplied finite candidate set.
 
 The Phase 6 tests are authored. Run the full RACE test command locally before
 considering this phase verified.
+
+
+## Phase 7 — Calibration metrics and benchmark protocol (implementation pending local verification)
+
+See [evaluation_protocol.md](evaluation_protocol.md) for the predeclared
+evaluation design, data isolation requirements, baselines, metrics, statistical
+analysis, ablations, and claim policy.
+
+Implemented:
+- `src/race/evaluation/metrics.py`: Brier score, log loss, ECE/MCE,
+  AUROC, average precision, and threshold classification metrics.
+- `src/race/evaluation/splits.py`: deterministic group-level train,
+  calibration, and test partition assignment.
+- `tests/test_evaluation_metrics.py`: metric edge cases and split integrity.
+
+These utilities evaluate supplied predictions and create leakage-resistant
+group partitions. They do not train a validity model, fit a calibration map,
+run a benchmark, calculate paired confidence intervals, or establish
+performance improvement. The current synthetic workflow remains a limited
+scaffold. Run the full test suite locally before treating Phase 7's code as
+verified.
