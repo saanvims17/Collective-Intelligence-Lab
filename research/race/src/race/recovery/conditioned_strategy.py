@@ -36,7 +36,10 @@ class ConditionedStrategyResult:
     # Backward-compatible alias: plan success continues to mean all artifacts valid.
     predicted_plan_success_probability: float
     predicted_task_success_probability: float
+    predicted_objective_success_probability: float
     predicted_all_artifact_success_probability: float
+    objective_artifact_ids: tuple[str, ...]
+    objective_reliability_margin: float
     reliability_target: float
     selected_option_ids: tuple[str, ...]
     optimizer_version: str
@@ -50,7 +53,7 @@ class ConditionedStrategyResult:
 class PosteriorConditionedRecoveryStrategy:
     """Small-graph conditioned policy with explicit synthetic assumptions."""
 
-    VERSION = "posterior-conditioned-race-0.2.0"
+    VERSION = "posterior-conditioned-race-0.3.0"
     PRIOR_PROBABILITY_VALID = 0.999
     BASE_CONDITIONAL_FAILURE = 0.001
     PROPAGATED_FAILURE = 0.99
@@ -63,6 +66,7 @@ class PosteriorConditionedRecoveryStrategy:
         self,
         *,
         reliability_target: float = 0.90,
+        objective_artifact_ids: tuple[str, ...] | None = None,
         prior_probability_valid: float = PRIOR_PROBABILITY_VALID,
         base_conditional_failure: float = BASE_CONDITIONAL_FAILURE,
         propagated_failure: float = PROPAGATED_FAILURE,
@@ -103,7 +107,17 @@ class PosteriorConditionedRecoveryStrategy:
             or failure_impact_cost < 0
         ):
             raise ValueError("failure_impact_cost must be finite and non-negative")
+        if objective_artifact_ids is not None and (
+            not objective_artifact_ids
+            or len(set(objective_artifact_ids)) != len(objective_artifact_ids)
+        ):
+            raise ValueError("objective_artifact_ids must be unique and non-empty when supplied")
         self.reliability_target = float(reliability_target)
+        self.objective_artifact_ids = (
+            tuple(objective_artifact_ids)
+            if objective_artifact_ids is not None
+            else None
+        )
         self.prior_probability_valid = float(prior_probability_valid)
         self.base_conditional_failure = float(base_conditional_failure)
         self.propagated_failure = float(propagated_failure)
@@ -188,6 +202,13 @@ class PosteriorConditionedRecoveryStrategy:
             raise ValueError("Observed artifact dependencies must resolve within the task")
         if set(context.required_artifact_ids) - known:
             raise ValueError("Required artifact IDs must exist in the observed task")
+        objective_artifact_ids = (
+            self.objective_artifact_ids
+            if self.objective_artifact_ids is not None
+            else context.required_artifact_ids
+        )
+        if set(objective_artifact_ids) - known:
+            raise ValueError("Objective artifact IDs must exist in the observed task")
         for parent, child in context.semantic_dependency_pairs:
             if parent not in known or child not in known:
                 raise ValueError("Semantic dependency pairs must reference observed artifacts")
@@ -249,6 +270,7 @@ class PosteriorConditionedRecoveryStrategy:
             semantic_dependency_pairs=context.semantic_dependency_pairs,
             required_artifact_ids=context.required_artifact_ids,
             target_reliability=self.reliability_target,
+            objective_artifact_ids=objective_artifact_ids,
         )
         decisions = tuple(
             RecoveryDecision(
@@ -267,14 +289,18 @@ class PosteriorConditionedRecoveryStrategy:
                 "Unmarked payloads yield INCONCLUSIVE evidence, not a PASS.",
                 f"Root validity prior={self.prior_probability_valid}; base conditional failure={self.base_conditional_failure}; propagated failure={self.propagated_failure}. These are caller-supplied synthetic assumptions, not learned or calibrated.",
                 "Recomputation succeeds when semantic prerequisites are valid after their selected actions; valid prerequisites may be preserved.",
-                "Required-task reliability and all-artifact reliability are evaluated separately over the complete posterior joint states.",
+                "Required-task, declared objective-scope, and all-artifact reliability are evaluated separately over the complete posterior joint states.",
+                f"Reliability target is enforced over objective artifacts: {tuple(objective_artifact_ids)}.",
                 "The transition model assumes deterministic recomputation success conditional on valid semantic prerequisites; it is synthetic and uncalibrated.",
                 "Legacy recomputation-residual-risk and failure-impact parameters are retained for constructor compatibility but are not used by the transition optimizer.",
             ),
             assessment=assessment,
             predicted_plan_success_probability=plan.predicted_all_artifact_success_probability,
             predicted_task_success_probability=plan.predicted_task_success_probability,
+            predicted_objective_success_probability=plan.predicted_objective_success_probability,
             predicted_all_artifact_success_probability=plan.predicted_all_artifact_success_probability,
+            objective_artifact_ids=plan.objective_artifact_ids,
+            objective_reliability_margin=plan.objective_reliability_margin,
             reliability_target=plan.target_reliability,
             selected_option_ids=tuple(item.option_id for item in plan.selected_options),
             optimizer_version=plan.optimizer_version,
