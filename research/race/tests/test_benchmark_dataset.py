@@ -100,6 +100,8 @@ def test_writer_refuses_to_overwrite_existing_dataset(tmp_path):
         {"seeds": [1], "max_faults_per_scenario": 0},
         {"seeds": [1], "fault_types": [], "include_clean_control": False},
         {"seeds": [1], "fault_types": [FaultType.SCHEMA_ERROR, FaultType.SCHEMA_ERROR]},
+        {"seeds": [1], "fault_types": ["schema_error"]},
+        {"seeds": [1], "split_seed": True},
     ],
 )
 def test_generator_rejects_invalid_configuration(kwargs):
