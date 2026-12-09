@@ -476,7 +476,9 @@ COMPENSATE.
 The runner emits `ControlledRecoveryExecution` objects containing a Phase 7E
 `RecoveryRun`, policy version, decisions, and strategy notes. The writer
 serializes these as evaluator-side records. Do not provide the resulting
-execution JSON to an agent as input.
+execution JSON to an agent as input. Because these adapters are deterministic,
+the runner permits only one replicate ID; duplicating identical runs would
+create pseudo-replication rather than independent stochastic observations.
 
 ### Current synthetic shortcuts
 
