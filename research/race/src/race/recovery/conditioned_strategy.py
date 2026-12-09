@@ -1,0 +1,263 @@
+"""Posterior-conditioned RACE policy for the controlled synthetic benchmark.
+
+This adapter consumes only StrategyContext. It constructs an explicit synthetic
+marker-verifier observation, a task-semantic Bayesian network, and a finite
+recovery problem. The marker detector and all probabilities are benchmark
+assumptions, not learned or calibrated parameters.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from itertools import product
+
+from race.artifacts.models import VerificationResult
+from race.recovery.conditioned import (
+    ConditionedOptionSuccessRule,
+    optimize_conditioned_recovery,
+)
+from race.recovery.methods import RecoveryMethod
+from race.recovery.planner import RecoveryAction, RecoveryActionOption, RecoveryProblem
+from race.validity.conditioned import (
+    ConditionalFailureRow,
+    ConditionalFailureTable,
+    DependencyConditionedAssessment,
+    DependencyConditionedEvidenceEstimator,
+)
+from race.validity.evidence import EvidenceObservation
+from race.validity.observations import ArtifactObservationBatch, build_observation_batch
+from race.recovery.strategies import (
+    SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS,
+    RecoveryDecision,
+    StrategyContext,
+)
+
+
+@dataclass(frozen=True)
+class ConditionedStrategyResult:
+    method: RecoveryMethod
+    decisions: tuple[RecoveryDecision, ...]
+    policy_version: str
+    notes: tuple[str, ...]
+    assessment: DependencyConditionedAssessment
+    predicted_plan_success_probability: float
+    reliability_target: float
+    selected_option_ids: tuple[str, ...]
+
+
+class PosteriorConditionedRecoveryStrategy:
+    """Small-graph conditioned policy with explicit synthetic assumptions."""
+
+    VERSION = "posterior-conditioned-race-0.1.0"
+    PRIOR_PROBABILITY_VALID = 0.999
+    BASE_CONDITIONAL_FAILURE = 0.001
+    PROPAGATED_FAILURE = 0.99
+    VERIFIER_SENSITIVITY = 0.9999
+    VERIFIER_SPECIFICITY = 0.9999
+    RECOMPUTE_RESIDUAL_FAILURE = 0.001
+    FAILURE_IMPACT_COST = 10.0
+
+    def __init__(self, *, reliability_target: float = 0.90) -> None:
+        if not 0.0 < reliability_target <= 1.0:
+            raise ValueError("reliability_target must be in (0, 1]")
+        self.reliability_target = reliability_target
+
+    @staticmethod
+    def _evidence(context: StrategyContext) -> dict[str, tuple[EvidenceObservation, ...]]:
+        evidence: dict[str, tuple[EvidenceObservation, ...]] = {}
+        for artifact_id, artifact in context.artifacts.items():
+            # Absence of the marker is not treated as proof of validity.
+            result = (
+                VerificationResult.FAIL
+                if "-observed-result-" in artifact.payload
+                else VerificationResult.INCONCLUSIVE
+            )
+            evidence[artifact_id] = (
+                EvidenceObservation(
+                    evidence_id=f"synthetic-marker-check:{artifact_id}",
+                    verifier_id="synthetic-visible-marker-detector",
+                    verifier_family="synthetic-deterministic-detector",
+                    verification_type="visible-fault-marker",
+                    result=result,
+                    dependence_group="synthetic-marker-detector-v1",
+                    assumed_sensitivity=PosteriorConditionedRecoveryStrategy.VERIFIER_SENSITIVITY,
+                    assumed_specificity=PosteriorConditionedRecoveryStrategy.VERIFIER_SPECIFICITY,
+                    source_artifact_ids=(artifact_id,),
+                ),
+            )
+        return evidence
+
+    @staticmethod
+    def _conditional_tables(
+        context: StrategyContext,
+    ) -> tuple[ConditionalFailureTable, ...]:
+        semantic_parents: dict[str, set[str]] = {
+            artifact_id: set() for artifact_id in context.artifacts
+        }
+        for parent, child in context.semantic_dependency_pairs:
+            semantic_parents[child].add(parent)
+
+        tables = []
+        for artifact_id, artifact in sorted(context.artifacts.items()):
+            parent_ids = tuple(sorted(artifact.dependencies))
+            if not parent_ids:
+                continue
+            rows = []
+            for parent_states in product((False, True), repeat=len(parent_ids)):
+                invalid_parents = tuple(
+                    parent_id
+                    for parent_id, is_invalid in zip(parent_ids, parent_states)
+                    if is_invalid
+                )
+                has_invalid_semantic_parent = bool(
+                    set(invalid_parents) & semantic_parents[artifact_id]
+                )
+                rows.append(ConditionalFailureRow(
+                    parent_invalid_ids=invalid_parents,
+                    probability_invalid=(
+                        PosteriorConditionedRecoveryStrategy.PROPAGATED_FAILURE
+                        if has_invalid_semantic_parent
+                        else PosteriorConditionedRecoveryStrategy.BASE_CONDITIONAL_FAILURE
+                    ),
+                ))
+            tables.append(ConditionalFailureTable(
+                artifact_id=artifact_id,
+                parent_artifact_ids=parent_ids,
+                rows=tuple(rows),
+            ))
+        return tuple(tables)
+
+    def decide(self, context: StrategyContext) -> ConditionedStrategyResult:
+        if not context.task_id or not context.artifacts:
+            raise ValueError("Strategy context needs a task ID and observed artifacts")
+        if any(key != value.artifact_id for key, value in context.artifacts.items()):
+            raise ValueError("Artifact mapping keys must match observed artifact IDs")
+        known = set(context.artifacts)
+        if any(
+            set(item.dependencies) - known
+            for item in context.artifacts.values()
+        ):
+            raise ValueError("Observed artifact dependencies must resolve within the task")
+        if set(context.required_artifact_ids) - known:
+            raise ValueError("Required artifact IDs must exist in the observed task")
+        if any(
+            parent not in known or child not in known
+            for parent, child in context.semantic_dependency_pairs
+        ):
+            raise ValueError("Semantic dependency pairs must reference observed artifacts")
+
+        evidence = self._evidence(context)
+        priors = {
+            artifact_id: self.PRIOR_PROBABILITY_VALID
+            for artifact_id in context.artifacts
+        }
+        batch: ArtifactObservationBatch = build_observation_batch(
+            task_id=context.task_id,
+            artifacts=context.artifacts,
+            evidence_by_artifact=evidence,
+            prior_probabilities=priors,
+        )
+        assessment = DependencyConditionedEvidenceEstimator().assess(
+            batch=batch,
+            conditional_tables=self._conditional_tables(context),
+            include_pairwise=False,
+        )
+
+        artifact_ids = tuple(sorted(context.artifacts))
+        semantic_parents: dict[str, set[str]] = {
+            artifact_id: set() for artifact_id in artifact_ids
+        }
+        for parent, child in context.semantic_dependency_pairs:
+            semantic_parents[child].add(parent)
+
+        marginal_invalidity = {
+            item.artifact_id: item.probability_invalid
+            for item in assessment.artifact_estimates
+        }
+        options = []
+        for artifact_id in artifact_ids:
+            preserve_id = f"{artifact_id}:preserve"
+            recompute_id = f"{artifact_id}:recompute"
+            options.extend((
+                RecoveryActionOption(
+                    option_id=preserve_id,
+                    artifact_id=artifact_id,
+                    action=RecoveryAction.PRESERVE,
+                    direct_cost=0.0,
+                    residual_failure_probability=marginal_invalidity[artifact_id],
+                    failure_impact_cost=self.FAILURE_IMPACT_COST,
+                ),
+                RecoveryActionOption(
+                    option_id=recompute_id,
+                    artifact_id=artifact_id,
+                    action=RecoveryAction.RECOMPUTE,
+                    direct_cost=1.0,
+                    residual_failure_probability=self.RECOMPUTE_RESIDUAL_FAILURE,
+                    failure_impact_cost=self.FAILURE_IMPACT_COST,
+                    # Conservative compositional semantics: recomputing a
+                    # dependent artifact requires recomputing every semantic
+                    # prerequisite. This avoids assuming a preserved parent
+                    # will be valid in every posterior state.
+                    requires_option_ids=tuple(
+                        f"{parent_id}:recompute"
+                        for parent_id in sorted(semantic_parents[artifact_id])
+                    ),
+                ),
+            ))
+
+        problem = RecoveryProblem(
+            artifact_ids=artifact_ids,
+            options=tuple(options),
+        )
+        all_states = tuple(
+            tuple(state.invalid_artifact_ids)
+            for state in assessment.joint_states
+        )
+        rules = []
+        for artifact_id in artifact_ids:
+            preserve_success = tuple(
+                state for state in all_states if artifact_id not in state
+            )
+            rules.extend((
+                ConditionedOptionSuccessRule(
+                    option_id=f"{artifact_id}:preserve",
+                    successful_invalid_states=preserve_success,
+                ),
+                # A recompute action is modeled as successful in any initial
+                # state, conditional on the required semantic parents also
+                # being recomputed (enforced by the action-option constraints).
+                ConditionedOptionSuccessRule(
+                    option_id=f"{artifact_id}:recompute",
+                    successful_invalid_states=all_states,
+                ),
+            ))
+
+        plan = optimize_conditioned_recovery(
+            assessment,
+            problem,
+            tuple(rules),
+            target_reliability=self.reliability_target,
+        )
+        decisions = tuple(
+            RecoveryDecision(
+                artifact_id=item.artifact_id,
+                action=item.action,
+            )
+            for item in plan.selected_options
+        )
+        return ConditionedStrategyResult(
+            method=RecoveryMethod.CONDITIONED_RACE,
+            decisions=decisions,
+            policy_version=self.VERSION,
+            notes=(
+                "Uses only StrategyContext; no manifest or oracle labels are supplied.",
+                "Visible marker detector is a synthetic verifier with assumed 0.9999 sensitivity and specificity.",
+                "Unmarked payloads yield INCONCLUSIVE evidence, not a PASS.",
+                "Root validity priors and conditional failure tables are synthetic assumptions, not learned or calibrated.",
+                "Recomputation requires recomputing all semantic prerequisites; this is conservative and may over-recompute.",
+                "The reliability target applies to the joint success of all selected artifact actions, not a formal task-level guarantee.",
+            ),
+            assessment=assessment,
+            predicted_plan_success_probability=plan.estimated_task_success_probability,
+            reliability_target=plan.target_reliability,
+            selected_option_ids=tuple(item.option_id for item in plan.selected_options),
+        )
