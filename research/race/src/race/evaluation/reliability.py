@@ -202,7 +202,7 @@ def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> R
         target_eligible_failures=failure_count,
         target_eligible_failure_rate=failure_rate,
         target_eligible_failure_wilson_95=_wilson_interval(
-            eligible_count - failure_count, eligible_count
+            failure_count, eligible_count
         ),
         task_success_rate=sum(task_successes) / count,
         mean_total_cost=sum(costs) / count,
