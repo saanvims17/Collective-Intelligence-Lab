@@ -521,3 +521,49 @@ Freeze strategy parameters before test-split evaluation. Do not use the
 evaluator's oracle labels for strategy selection or tune the fixed reliability
 model on the test split. No superiority or calibrated reliability claim is
 supported by the runner alone.
+
+
+## 15. Phase 7G-D — Dependency-conditioned evidence inference
+
+The implementation in `src/race/validity/conditioned.py` provides an exact
+binary Bayesian-network baseline. Root priors are supplied through the
+observation batch. Every non-root node requires a complete conditional failure
+table covering every joint invalid/valid state of its declared parents.
+Evidence is applied as a local likelihood factor using explicit verifier
+sensitivity/specificity assumptions. The posterior is calculated by exact
+enumeration for small DAGs.
+
+The implementation returns marginal invalidity and optional pairwise joint
+invalidity/correlation. It retains the Phase 3 within-dependence-group
+strongest-evidence approximation. Shared latent causes can be represented as
+explicit parent nodes in the network.
+
+### Evaluation requirements
+
+- Compare against the independent local Bayesian estimator (Phase 3/7G-B)
+  and the Phase 7G-C Monte Carlo dependency composition.
+- Include no-dependency controls, known conditional propagation cases,
+  multi-parent interactions, shared latent causes, and evidence on upstream
+  nodes that changes downstream beliefs.
+- Evaluate marginal probabilities with Brier score, log loss, ECE/MCE, AUROC,
+  and average precision on held-out task groups.
+- Evaluate pairwise joint probabilities separately where ground truth can be
+  generated or observed; marginal calibration does not establish joint
+  calibration.
+- Report exact-inference graph size and runtime. The state space grows as
+  (2^N); do not extrapolate small-graph results to large repositories.
+- Estimate CPTs and verifier parameters only on training/calibration groups.
+  Keep task/repository groups disjoint across train, calibration, and test.
+- Compare the dependence-group approximation with alternative evidence
+  dependence models in an ablation.
+
+### Scope and limitations
+
+CPTs are caller-supplied; the current code does not learn their parameters,
+derive them from Phase 7G-C edge probabilities, or propagate common-cause
+Monte Carlo samples into this joint model. A shared cause must be explicitly
+represented as a latent/root node with its own prior and child CPTs. Evidence
+source artifact IDs are provenance only and do not create cross-artifact
+likelihood factors. Exact inference is exponential and bounded by a configured
+artifact limit. All outputs remain uncalibrated until held-out empirical
+evaluation supports a calibration claim.
