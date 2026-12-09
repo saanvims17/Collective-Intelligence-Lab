@@ -37,7 +37,9 @@ class ControlledRecoveryExecution:
     policy_version: str
     decisions: tuple[RecoveryDecision, ...]
     strategy_notes: tuple[str, ...]
+    # Backward-compatible plan metric remains all-artifact success.
     predicted_plan_success_probability: float | None = None
+    predicted_task_success_probability: float | None = None
     predicted_all_artifact_success_probability: float | None = None
     reliability_target: float | None = None
     expected_recovery_cost: float | None = None
@@ -221,6 +223,9 @@ def run_controlled_recovery(
                     predicted_plan_success_probability = (
                         conditioned_result.predicted_plan_success_probability
                     )
+                    predicted_task_success_probability = (
+                        conditioned_result.predicted_task_success_probability
+                    )
                     predicted_all_artifact_success_probability = (
                         conditioned_result.predicted_all_artifact_success_probability
                     )
@@ -242,6 +247,7 @@ def run_controlled_recovery(
                     policy_version = result.policy_version
                     strategy_notes = result.notes
                     predicted_plan_success_probability = None
+                    predicted_task_success_probability = None
                     predicted_all_artifact_success_probability = None
                     conditioned_reliability_target = None
                     expected_recovery_cost = None
@@ -285,6 +291,7 @@ def run_controlled_recovery(
                     decisions=decisions,
                     strategy_notes=strategy_notes,
                     predicted_plan_success_probability=predicted_plan_success_probability,
+                    predicted_task_success_probability=predicted_task_success_probability,
                     predicted_all_artifact_success_probability=predicted_all_artifact_success_probability,
                     reliability_target=conditioned_reliability_target,
                     expected_recovery_cost=expected_recovery_cost,
@@ -320,6 +327,7 @@ def write_recovery_executions(
             ],
             "strategy_notes": list(execution.strategy_notes),
             "predicted_plan_success_probability": execution.predicted_plan_success_probability,
+            "predicted_task_success_probability": execution.predicted_task_success_probability,
             "predicted_all_artifact_success_probability": execution.predicted_all_artifact_success_probability,
             "reliability_target": execution.reliability_target,
             "expected_recovery_cost": execution.expected_recovery_cost,
