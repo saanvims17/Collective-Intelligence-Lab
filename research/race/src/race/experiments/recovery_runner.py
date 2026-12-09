@@ -45,6 +45,8 @@ class ControlledRecoveryExecution:
     objective_scope_id: str = "TASK_ONLY"
     objective_artifact_ids: tuple[str, ...] = ("final_result",)
     objective_reliability_margin: float | None = None
+    minimum_all_artifact_reliability: float | None = None
+    all_artifact_reliability_margin: float | None = None
     reliability_target: float | None = None
     expected_recovery_cost: float | None = None
     optimizer_version: str | None = None
@@ -207,7 +209,7 @@ def run_controlled_recovery(
 
     conditioned_kwargs = dict(conditioned_strategy_kwargs or {})
     allowed_conditioned_kwargs = {
-        "prior_probability_valid", "base_conditional_failure",
+        "minimum_all_artifact_reliability", "prior_probability_valid", "base_conditional_failure",
         "propagated_failure", "verifier_sensitivity", "verifier_specificity",
         "recompute_residual_failure", "failure_impact_cost",
     }
@@ -255,6 +257,8 @@ def run_controlled_recovery(
                         conditioned_result.predicted_objective_success_probability
                     )
                     objective_reliability_margin = conditioned_result.objective_reliability_margin
+                    minimum_all_artifact_reliability = conditioned_result.minimum_all_artifact_reliability
+                    all_artifact_reliability_margin = conditioned_result.all_artifact_reliability_margin
                     predicted_all_artifact_success_probability = (
                         conditioned_result.predicted_all_artifact_success_probability
                     )
@@ -279,6 +283,8 @@ def run_controlled_recovery(
                     predicted_task_success_probability = None
                     predicted_objective_success_probability = None
                     objective_reliability_margin = None
+                    minimum_all_artifact_reliability = None
+                    all_artifact_reliability_margin = None
                     predicted_all_artifact_success_probability = None
                     conditioned_reliability_target = None
                     expected_recovery_cost = None
@@ -328,6 +334,8 @@ def run_controlled_recovery(
                     objective_scope_id=objective_scope_id,
                     objective_artifact_ids=objective_ids,
                     objective_reliability_margin=objective_reliability_margin,
+                    minimum_all_artifact_reliability=minimum_all_artifact_reliability,
+                    all_artifact_reliability_margin=all_artifact_reliability_margin,
                     reliability_target=conditioned_reliability_target,
                     expected_recovery_cost=expected_recovery_cost,
                     optimizer_version=optimizer_version,
@@ -368,6 +376,8 @@ def write_recovery_executions(
             "objective_scope_id": execution.objective_scope_id,
             "objective_artifact_ids": list(execution.objective_artifact_ids),
             "objective_reliability_margin": execution.objective_reliability_margin,
+            "minimum_all_artifact_reliability": execution.minimum_all_artifact_reliability,
+            "all_artifact_reliability_margin": execution.all_artifact_reliability_margin,
             "reliability_target": execution.reliability_target,
             "expected_recovery_cost": execution.expected_recovery_cost,
             "optimizer_version": execution.optimizer_version,
