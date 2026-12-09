@@ -132,3 +132,22 @@ def test_conditioned_runner_does_not_serialize_oracle_labels(tmp_path):
     assert '"posterior_state_count"' in content
     assert '"recovery_model_version"' in content
     assert '"realized_plan_success"' in content
+
+
+def test_conditioned_race_is_paired_against_existing_race_on_same_groups():
+    from race.evaluation.recovery import compare_recovery_methods
+
+    scenarios = _scenarios()
+    executions = run_controlled_recovery(
+        scenarios,
+        methods=(RecoveryMethod.RACE, RecoveryMethod.CONDITIONED_RACE),
+    )
+    comparison = compare_recovery_methods(
+        (item.run for item in executions),
+        baseline_method=RecoveryMethod.RACE,
+        candidate_method=RecoveryMethod.CONDITIONED_RACE,
+        bootstrap_replicates=100,
+        seed=41,
+    )
+    assert comparison.matched_execution_count == len(scenarios)
+    assert comparison.candidate_method == RecoveryMethod.CONDITIONED_RACE.value
