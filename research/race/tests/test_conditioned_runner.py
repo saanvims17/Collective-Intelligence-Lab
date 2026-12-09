@@ -105,6 +105,7 @@ def test_controlled_runner_adds_conditioned_method_and_records_prediction():
     assert all(item.predicted_plan_success_probability is not None for item in executions)
     assert all(item.posterior_state_count > 0 for item in executions)
     assert all(item.recovery_model_version for item in executions)
+    assert all(item.conditioned_model_parameters for item in executions)
     assert all(
         item.predicted_plan_success_probability >= 0.90
         for item in executions
@@ -131,6 +132,7 @@ def test_conditioned_runner_does_not_serialize_oracle_labels(tmp_path):
     assert '"predicted_plan_success_probability"' in content
     assert '"posterior_state_count"' in content
     assert '"recovery_model_version"' in content
+    assert '"conditioned_model_parameters"' in content
     assert '"realized_plan_success"' in content
 
 
