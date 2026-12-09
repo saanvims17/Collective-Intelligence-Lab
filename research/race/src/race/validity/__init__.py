@@ -12,6 +12,7 @@ from race.validity.dependency import (
 from race.validity.evidence import EvidenceObservation
 from race.validity.conditioned import (
     ConditionedArtifactEstimate,
+    ConditionedJointState,
     ConditionedPairwiseEstimate,
     ConditionalFailureRow,
     ConditionalFailureTable,
@@ -38,6 +39,7 @@ from race.validity.observations import (
 __all__ = [
     "ArtifactObservationBatch",
     "ConditionedArtifactEstimate",
+    "ConditionedJointState",
     "ConditionedPairwiseEstimate",
     "ConditionalFailureRow",
     "ConditionalFailureTable",
