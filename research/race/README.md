@@ -35,10 +35,18 @@ research/race/
 │   │   ├── __init__.py
 │   │   ├── models.py
 │   │   └── registry.py
-│   └── graph/
-│       └── __init__.py
+│   ├── graph/
+│   │   └── __init__.py
+│   ├── experiments/
+│   │   ├── workflow.py
+│   │   └── runner.py
+│   └── faults/
+│       ├── models.py
+│       └── injector.py
 └── tests/
-    └── test_artifact_registry.py
+    ├── test_artifact_registry.py
+    ├── test_synthetic_workflow.py
+    └── test_fault_injection.py
 ```
 
 ## Local setup
@@ -54,8 +62,8 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 
 ## Implementation sequence
 
-1. Artifact model and persistent registry — current milestone.
-2. Typed execution dependency graph and fault-injection ground truth.
+1. Artifact model and persistent registry — implemented and locally tested.
+2. Synthetic workflow and seeded fault-injection scaffold — implemented; local tests pending.
 3. Validity estimation and calibration.
 4. Selective recovery planning.
 5. Cost/reliability-constrained optimization.
