@@ -25,11 +25,7 @@ from race.validity.conditioned import (
 )
 from race.validity.evidence import EvidenceObservation
 from race.validity.observations import ArtifactObservationBatch, build_observation_batch
-from race.recovery.strategies import (
-    SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS,
-    RecoveryDecision,
-    StrategyContext,
-)
+from race.recovery.strategies import RecoveryDecision, StrategyContext
 
 
 @dataclass(frozen=True)
