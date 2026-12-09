@@ -825,3 +825,14 @@ python research/race/scripts/run_phase_7g_g_validation.py
 The pilot uses 200 workflow-seed groups, all eight fault types, clean controls, and up to two simultaneous fault types. Group splits are fixed by split seed 2026. The script requires at least 30 independent held-out groups and writes four JSON reports plus an experiment manifest under `research/race/outputs/`. It refuses to overwrite an existing result folder.
 
 The pilot intentionally compares the original RACE adapter with posterior-conditioned RACE on identical scenarios. Interpret all outcomes as synthetic only: one fixed workflow topology, marker-visible fault evidence, hand-authored probability assumptions, deterministic recovery semantics and synthetic costs. The script does not itself fit a calibrator or establish generalization to real repositories.
+
+
+## Phase 7G-H — Recovery efficiency and comparative reliability (design frozen)
+
+The Phase 7G-G pilot found that CONDITIONED_RACE matched RACE task success while using higher synthetic cost. Code inspection identified an unconditional prerequisite-recomputation constraint in the conditioned policy: recomputing a dependent artifact requires recomputing every semantic prerequisite, even when a prerequisite may already be valid.
+
+The next design replaces unconditional action-ID prerequisite constraints with state-dependent transition evaluation over the complete posterior joint validity distribution. It separately evaluates required-task reliability and all-artifact reliability, and optimizes expected recovery cost subject to the required-task reliability target.
+
+The formal decision model, exact small-instance algorithm, oracle-isolation requirements, diagnostic fields, fair comparison protocol, tests, acceptance criteria, and limitations are specified in [phase_7g_h_design.md](phase_7g_h_design.md).
+
+**Status:** Design frozen; implementation and new held-out validation are pending. The existing Phase 7G-G results and Phase 6 optimizer contract must remain unchanged.
