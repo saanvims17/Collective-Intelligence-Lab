@@ -53,10 +53,10 @@ class PosteriorTransitionRecoveryOptimizer:
         small number of table lookups instead of scanning every posterior
         state for every candidate.
         """
-        chunk_size = 1 << cls._PROBABILITY_CHUNK_BITS
+        chunk_width = cls._PROBABILITY_CHUNK_BITS
         tables = []
-        for start in range(0, len(probabilities), chunk_size):
-            block = probabilities[start:start + chunk_size]
+        for start in range(0, len(probabilities), chunk_width):
+            block = probabilities[start:start + chunk_width]
             table = [0.0] * (1 << len(block))
             for subset in range(1, len(table)):
                 least_bit = subset & -subset
