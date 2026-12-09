@@ -1,0 +1,242 @@
+"""Posterior-state transition optimizer for selective artifact recovery.
+
+Unlike action-ID prerequisite constraints, this optimizer evaluates the
+post-recovery validity of semantic prerequisites in each posterior state.
+It is exact only over the supplied finite action set and posterior scenarios.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from itertools import product
+import math
+from typing import Mapping
+
+from race.recovery.planner import (
+    RecoveryAction,
+    RecoveryActionOption,
+    RecoveryInteraction,
+    RecoveryProblem,
+)
+from race.validity.conditioned import DependencyConditionedAssessment
+
+
+@dataclass(frozen=True)
+class PosteriorTransitionPlan:
+    selected_options: tuple[RecoveryActionOption, ...]
+    expected_cost: float
+    predicted_task_success_probability: float
+    predicted_all_artifact_success_probability: float
+    target_reliability: float
+    reliability_margin: float
+    evaluated_combinations: int
+    feasible_combinations: int
+    reliability_feasible_combinations: int
+    optimizer_version: str
+    posterior_state_count: int
+    assumptions: tuple[str, ...]
+
+
+class PosteriorTransitionRecoveryOptimizer:
+    """Exact small-instance optimizer with state-dependent action semantics."""
+
+    VERSION = "posterior-transition-exact-0.1.0"
+
+    @staticmethod
+    def _topological_order(
+        artifact_ids: tuple[str, ...],
+        semantic_dependency_pairs: tuple[tuple[str, str], ...],
+    ) -> tuple[str, ...]:
+        known = set(artifact_ids)
+        children: dict[str, set[str]] = {item: set() for item in artifact_ids}
+        indegree = {item: 0 for item in artifact_ids}
+        seen_edges: set[tuple[str, str]] = set()
+        for parent, child in semantic_dependency_pairs:
+            if parent not in known or child not in known:
+                raise ValueError("Semantic dependency edges must reference known artifacts")
+            if parent == child or (parent, child) in seen_edges:
+                raise ValueError("Semantic dependency edges must be unique and non-reflexive")
+            seen_edges.add((parent, child))
+            children[parent].add(child)
+            indegree[child] += 1
+        ready = sorted(item for item, degree in indegree.items() if degree == 0)
+        order: list[str] = []
+        while ready:
+            current = ready.pop(0)
+            order.append(current)
+            for child in sorted(children[current]):
+                indegree[child] -= 1
+                if indegree[child] == 0:
+                    ready.append(child)
+                    ready.sort()
+        if len(order) != len(artifact_ids):
+            raise ValueError("Semantic dependency graph must be acyclic")
+        return tuple(order)
+
+    @staticmethod
+    def _transition(
+        invalid_initial: frozenset[str],
+        selected_by_artifact: Mapping[str, RecoveryActionOption],
+        order: tuple[str, ...],
+        semantic_parents: Mapping[str, set[str]],
+    ) -> dict[str, bool]:
+        final_valid: dict[str, bool] = {}
+        for artifact_id in order:
+            action = selected_by_artifact[artifact_id].action
+            if action == RecoveryAction.PRESERVE:
+                final_valid[artifact_id] = artifact_id not in invalid_initial
+            elif action == RecoveryAction.RECOMPUTE:
+                final_valid[artifact_id] = all(
+                    final_valid[parent] for parent in semantic_parents[artifact_id]
+                )
+            else:
+                raise ValueError(
+                    "Posterior transition optimizer currently supports PRESERVE and RECOMPUTE only"
+                )
+        return final_valid
+
+    def optimize(
+        self,
+        assessment: DependencyConditionedAssessment,
+        problem: RecoveryProblem,
+        *,
+        semantic_dependency_pairs: tuple[tuple[str, str], ...],
+        required_artifact_ids: tuple[str, ...],
+        target_reliability: float,
+        max_combinations: int = 100_000,
+    ) -> PosteriorTransitionPlan:
+        if not math.isfinite(target_reliability) or not 0.0 < target_reliability <= 1.0:
+            raise ValueError("target_reliability must be finite and in (0, 1]")
+        if max_combinations <= 0:
+            raise ValueError("max_combinations must be greater than zero")
+        artifact_ids = tuple(problem.artifact_ids)
+        known = set(artifact_ids)
+        if set(required_artifact_ids) - known or not required_artifact_ids:
+            raise ValueError("Required artifact IDs must be a non-empty subset of the problem")
+        assessed = {item.artifact_id for item in assessment.artifact_estimates}
+        if assessed != known:
+            raise ValueError("Assessment and recovery problem must cover identical artifacts")
+        if not assessment.joint_states:
+            raise ValueError("Assessment must contain posterior joint states")
+
+        states: list[tuple[frozenset[str], float]] = []
+        seen_states: set[frozenset[str]] = set()
+        for state in assessment.joint_states:
+            invalid = frozenset(state.invalid_artifact_ids)
+            if not invalid.issubset(known) or invalid in seen_states:
+                raise ValueError("Posterior states must be unique and reference known artifacts")
+            if not math.isfinite(state.probability) or state.probability <= 0.0:
+                raise ValueError("Posterior state probabilities must be finite and positive")
+            seen_states.add(invalid)
+            states.append((invalid, state.probability))
+        if not math.isclose(sum(p for _, p in states), 1.0, rel_tol=0.0, abs_tol=1e-9):
+            raise ValueError("Posterior state probabilities must sum to one")
+
+        order = self._topological_order(artifact_ids, semantic_dependency_pairs)
+        semantic_parents: dict[str, set[str]] = {item: set() for item in artifact_ids}
+        for parent, child in semantic_dependency_pairs:
+            semantic_parents[child].add(parent)
+
+        options_by_artifact: dict[str, tuple[RecoveryActionOption, ...]] = {}
+        for artifact_id in artifact_ids:
+            candidates = tuple(sorted(
+                (item for item in problem.options if item.artifact_id == artifact_id),
+                key=lambda item: item.option_id,
+            ))
+            if not candidates:
+                raise ValueError(f"Artifact {artifact_id} has no action candidates")
+            if any(item.action not in {RecoveryAction.PRESERVE, RecoveryAction.RECOMPUTE} for item in candidates):
+                raise ValueError("Only PRESERVE and RECOMPUTE actions are supported")
+            options_by_artifact[artifact_id] = candidates
+
+        combination_count = math.prod(len(items) for items in options_by_artifact.values())
+        if combination_count > max_combinations:
+            raise ValueError(
+                f"Candidate space has {combination_count} combinations; limit is {max_combinations}"
+            )
+        option_ids = {item.option_id for item in problem.options}
+        interactions: dict[tuple[str, str], RecoveryInteraction] = {
+            tuple(sorted((item.option_a, item.option_b))): item
+            for item in problem.interactions
+        }
+        best_key: tuple[float, tuple[str, ...]] | None = None
+        best_selection: tuple[RecoveryActionOption, ...] | None = None
+        best_task_reliability = 0.0
+        best_all_reliability = 0.0
+        best_cost = 0.0
+        evaluated = feasible_count = reliability_feasible_count = 0
+
+        for combination in product(*(options_by_artifact[item] for item in artifact_ids)):
+            evaluated += 1
+            selected_ids = {item.option_id for item in combination}
+            selected_by_artifact = {item.artifact_id: item for item in combination}
+            if any(
+                not set(item.requires_option_ids).issubset(selected_ids)
+                or bool(set(item.conflicts_with_option_ids) & selected_ids)
+                for item in combination
+            ):
+                continue
+            interaction_cost = 0.0
+            compatible = True
+            for index, left in enumerate(combination):
+                for right in combination[index + 1:]:
+                    interaction = interactions.get(tuple(sorted((left.option_id, right.option_id))))
+                    if interaction:
+                        if not interaction.compatible:
+                            compatible = False
+                            break
+                        interaction_cost += interaction.additional_cost
+                if not compatible:
+                    break
+            if not compatible:
+                continue
+            feasible_count += 1
+
+            task_reliability = 0.0
+            all_reliability = 0.0
+            for invalid_initial, probability in states:
+                final_valid = self._transition(
+                    invalid_initial, selected_by_artifact, order, semantic_parents
+                )
+                if all(final_valid[item] for item in required_artifact_ids):
+                    task_reliability += probability
+                if all(final_valid.values()):
+                    all_reliability += probability
+            if task_reliability + 1e-12 < target_reliability:
+                continue
+            reliability_feasible_count += 1
+            cost = sum(item.direct_cost for item in combination) + interaction_cost
+            tie_break = tuple(item.option_id for item in combination)
+            key = (cost, tie_break)
+            if best_key is None or key < best_key:
+                best_key = key
+                best_selection = tuple(combination)
+                best_task_reliability = task_reliability
+                best_all_reliability = all_reliability
+                best_cost = cost
+
+        if best_selection is None:
+            raise ValueError(
+                f"No action plan meets required-task reliability target {target_reliability:.6f}"
+            )
+        return PosteriorTransitionPlan(
+            selected_options=best_selection,
+            expected_cost=best_cost,
+            predicted_task_success_probability=best_task_reliability,
+            predicted_all_artifact_success_probability=best_all_reliability,
+            target_reliability=target_reliability,
+            reliability_margin=best_task_reliability - target_reliability,
+            evaluated_combinations=evaluated,
+            feasible_combinations=feasible_count,
+            reliability_feasible_combinations=reliability_feasible_count,
+            optimizer_version=self.VERSION,
+            posterior_state_count=len(states),
+            assumptions=(
+                "Posterior joint states and probabilities are supplied by the conditioned validity estimator.",
+                "PRESERVE retains the artifact's initial validity in each posterior state.",
+                "RECOMPUTE succeeds exactly when all declared semantic prerequisites are valid after their selected actions.",
+                "Recomputation has deterministic synthetic outcomes; stochastic action failures are not modeled.",
+                "Expected cost is the sum of selected direct action costs and explicit pairwise interaction costs.",
+                "Required-task reliability and all-artifact reliability are distinct posterior-weighted quantities.",
+                "The plan is exact only within the finite candidate set and is not calibrated without held-out validation.",
+            ),
+        )
