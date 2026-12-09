@@ -64,7 +64,7 @@ research/race/
     ├── test_artifact_registry.py
     ├── test_synthetic_workflow.py
     ├── test_fault_injection.py
-    ├── test_validity_estimator.py
+    ├── test_validity_observations.py\n    ├── test_validity_estimator.py
     ├── test_dependency_validity.py
     ├── test_recovery_planner.py
     ├── test_recovery_optimizer.py
@@ -529,3 +529,25 @@ print(report.to_dict())
 Only treat the resulting records as a controlled synthetic pilot. Passing tests
 does not establish strategy superiority, calibration, or real-world
 recoverability.
+
+
+## Phase 7G-A — Shared artifact observation contract
+
+Implemented in `src/race/validity/observations.py`.
+
+The new `ArtifactValidityInput` and `ArtifactObservationBatch` types provide
+a common task-scoped contract for artifact identity, observed dependency IDs,
+explicit prior validity probabilities, and typed `EvidenceObservation`
+records. `build_observation_batch()` adapts the agent-visible artifact view
+into this contract while accepting evidence and priors only as explicit inputs.
+
+Validation rejects duplicate artifact/evidence IDs, unknown dependency or
+evidence-source references, self-dependencies, and evidence/priors supplied
+for unknown artifacts. Missing evidence defaults to no observations and a
+missing prior defaults to 0.5. The builder does not inspect payload text to
+infer faults and does not accept manifest or oracle-label objects.
+
+This phase creates the shared input boundary only. It does not yet invoke the
+Bayesian estimator, construct dependency-risk probabilities, calibrate
+evidence quality, or alter recovery decisions. The defaults are neutral
+software defaults, not empirical priors.
