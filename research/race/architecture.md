@@ -194,3 +194,23 @@ held-out calibration.
 Compare raw and calibrated scores on untouched test groups using Brier score,
 log loss, ECE, and ranking metrics. Calibration fitting itself is not evidence
 of calibration quality or benchmark improvement.
+
+
+### Phase 7C — Benchmark dataset generation
+
+The benchmark generator enumerates clean controls, single faults, and
+compound-fault combinations over reproducible workflow seeds. The workflow
+seed is the grouping unit: every scenario variant from one seed is assigned
+to the same deterministic train/calibration/test partition. This is stricter
+than assigning each scenario independently and reduces leakage between
+closely related fault variants.
+
+The dataset writer creates an evaluator-side root manifest and three files per
+scenario. Agent observations, scenario metadata, and oracle labels remain
+separate. Only `agent_view.json` is an admissible agent input.
+
+The generator currently reuses the fixed ten-artifact synthetic DAG and
+explicit semantic-propagation rules. It does not generate diverse task
+topologies, execute agents, model fault timing/severity, or measure recovery
+outcomes. Split sizes are hash-based and may be uneven; the realized split
+summary must be inspected before experiments.
