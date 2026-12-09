@@ -242,7 +242,7 @@ Implemented in Phase 7D:
   with within-group averaging for repeated observations.
 
 Still not implemented:
-- a recovery and task-level cost/outcome evaluator;
+- adapters that turn current validity/dependency estimates into recovery predictions and candidate action sets;
 - adapters that generate predictions from the current Bayesian/dependency
   estimators;
 - real repository tasks or live agent integration.
@@ -341,3 +341,76 @@ multiple-comparison correction, cluster hierarchies beyond the supplied group
 ID, or inadequate numbers of independent groups. A confidence interval that
 excludes zero is not by itself proof of practical significance or causality.
 The current generator still uses one fixed synthetic workflow template.
+
+
+## 14. Phase 7E — Task-level recovery outcome evaluator
+
+Implemented in `src/race/evaluation/recovery.py`.
+
+### Evaluation input contract
+
+The evaluator consumes one `RecoveryRun` per method/task/replicate. A run
+contains a task and independent group ID, replicate ID, method label, fault
+types, required artifact IDs, evaluator-side before/after artifact validity,
+the selected action per artifact, and a measured `RecoveryCost` ledger.
+
+The module does not execute recovery methods or infer ground truth. A runner
+must separately execute each strategy and join evaluator-only validity labels
+after the strategy has made its decisions. The agent must never receive the
+oracle labels. `task_success` is true only when every declared required
+artifact is finally valid.
+
+Six method identifiers are standardized for reporting:
+`preserve_all`, `regenerate_all`, `reachability_rollback`,
+`independent_validity`, `expected_loss`, and `race`. These are method
+labels, not implementations of the corresponding strategies.
+
+### Outcome metrics
+
+`evaluate_recovery_runs` reports per-method:
+- task success rate;
+- mean and median total cost;
+- mean latency, token counts, model calls, tool calls, verification runs,
+  and human interventions;
+- false-preservation rate;
+- false-invalidation rate;
+- preservation ratio;
+- mean artifacts per run and summed cost components.
+
+Operational definitions used by this implementation:
+- False preservation = initially invalid artifacts assigned PRESERVE and still
+  invalid, divided by all initially invalid artifacts.
+- False invalidation = initially valid artifacts that are finally invalid,
+  divided by all initially valid artifacts.
+- Preservation ratio = initially valid artifacts assigned PRESERVE and still
+  valid, divided by all initially valid artifacts.
+- Total cost = sum of declared non-overlapping cost components in one
+  caller-declared unit. Tokens, call counts, and latency are separate counters
+  and are not added to total cost.
+
+These are explicit benchmark operationalizations. Report the denominators and
+also provide per-fault slices in downstream analysis. A valid artifact
+recomputed successfully is not counted as falsely invalidated by this
+implementation; the metric measures final validity loss, not unnecessary
+action selection.
+
+### Paired method comparisons
+
+`compare_recovery_methods` matches baseline and candidate runs by task ID and
+replicate ID, checks that paired records share a group ID, and computes
+candidate-minus-baseline differences for task success and total cost. It uses
+the Phase 7D paired group bootstrap, which averages paired observations within
+each independent group before resampling. At least two independent groups are
+required by the bootstrap. The bootstrap probability-candidate-better value
+remains descriptive, not a p-value.
+
+### Limits
+
+Phase 7E is an evaluator contract, not a live benchmark runner. It does not
+implement the six strategies, generate candidate actions, call an LLM, execute
+tools, measure cloud billing automatically, or derive before/after truth
+labels. The current synthetic benchmark also does not yet contain post-action
+outcomes. No recovery performance result follows from this implementation or
+its unit tests. A subsequent phase must implement deterministic baseline
+adapters and a controlled runner that emits these records without leaking
+oracle state to the strategy under test.
