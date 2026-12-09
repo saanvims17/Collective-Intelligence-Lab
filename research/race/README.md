@@ -39,7 +39,8 @@ research/race/
 │   │   └── __init__.py
 │   ├── experiments/
 │   │   ├── workflow.py
-│   │   └── runner.py
+│   │   ├── runner.py
+│   │   └── recovery_runner.py
 │   ├── faults/
 │   │   ├── models.py
 │   │   └── injector.py
@@ -49,13 +50,16 @@ research/race/
 │   │   └── dependency.py
 │   ├── recovery/
 │   │   ├── __init__.py
+│   │   ├── methods.py
 │   │   ├── planner.py
-│   │   └── optimizer.py
+│   │   ├── optimizer.py
+│   │   └── strategies.py
 │   └── evaluation/
 │       ├── __init__.py
 │       ├── metrics.py
 │       ├── calibration.py
-│       └── splits.py
+│       ├── splits.py
+│       └── recovery.py
 └── tests/
     ├── test_artifact_registry.py
     ├── test_synthetic_workflow.py
