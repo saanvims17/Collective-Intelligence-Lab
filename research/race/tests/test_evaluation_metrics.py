@@ -54,7 +54,7 @@ def test_average_precision_handles_tied_scores_as_threshold_groups():
         pred("t1", "b", 0.8, False),
         pred("t1", "c", 0.2, True),
     ])
-    assert result.average_precision == pytest.approx((0.5 + 1.0) / 2)
+    assert result.average_precision == pytest.approx(7.0 / 12.0)
 
 
 def test_single_class_labels_return_undefined_ranking_metrics():
