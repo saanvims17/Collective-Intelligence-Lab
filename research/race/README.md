@@ -56,7 +56,7 @@ research/race/
     ├── test_fault_injection.py
     ├── test_validity_estimator.py
     ├── test_dependency_validity.py
-    └── test_recovery_planner.py
+    ├── test_recovery_planner.py\n    └── test_recovery_optimizer.py
 ```
 
 ## Local setup
