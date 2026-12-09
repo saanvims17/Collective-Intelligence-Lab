@@ -151,3 +151,43 @@ def test_conditioned_race_is_paired_against_existing_race_on_same_groups():
     )
     assert comparison.matched_execution_count == len(scenarios)
     assert comparison.candidate_method == RecoveryMethod.CONDITIONED_RACE.value
+
+
+def test_runner_does_not_read_oracle_until_after_policy_returns(monkeypatch):
+    from dataclasses import replace
+
+    import race.experiments.recovery_runner as runner
+    from race.recovery.strategies import build_recovery_strategy
+
+    scenario = next(item for item in _scenarios() if item.fault_types)
+    original_record = scenario.record
+    state = {"decision_returned": False}
+
+    class GuardedRecord:
+        @property
+        def agent_view(self):
+            return original_record.agent_view
+
+        @property
+        def oracle(self):
+            assert state["decision_returned"], "oracle accessed before policy decision"
+            return original_record.oracle
+
+    class GuardedStrategy:
+        def decide(self, context):
+            result = build_recovery_strategy(RecoveryMethod.RACE).decide(context)
+            state["decision_returned"] = True
+            return result
+
+    monkeypatch.setattr(
+        runner,
+        "build_recovery_strategy",
+        lambda *args, **kwargs: GuardedStrategy(),
+    )
+    guarded_scenario = replace(scenario, record=GuardedRecord())
+    result = runner.run_controlled_recovery(
+        (guarded_scenario,),
+        methods=(RecoveryMethod.RACE,),
+    )
+    assert len(result) == 1
+    assert state["decision_returned"] is True
