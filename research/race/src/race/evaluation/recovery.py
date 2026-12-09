@@ -12,6 +12,7 @@ from enum import StrEnum
 import math
 from typing import Iterable
 
+from race.evaluation.statistics import PairedBootstrapResult, PairedMetricObservation, paired_group_bootstrap
 from race.recovery.planner import RecoveryAction
 
 
@@ -32,6 +33,14 @@ class ArtifactRecoveryOutcome:
     initially_valid: bool
     action: RecoveryAction
     finally_valid: bool
+
+    def __post_init__(self) -> None:
+        if not self.artifact_id:
+            raise ValueError("artifact_id must be non-empty")
+        if not isinstance(self.action, RecoveryAction):
+            raise ValueError("action must be a RecoveryAction")
+        if not isinstance(self.initially_valid, bool) or not isinstance(self.finally_valid, bool):
+            raise ValueError("Validity labels must be booleans")
 
 
 @dataclass(frozen=True)
@@ -66,7 +75,7 @@ class RecoveryCost:
             self.recovery_cost, self.compensation_cost,
             self.human_intervention_cost, self.latency_seconds,
         )
-        if any(not math.isfinite(value) or value < 0 for value in numeric_costs):
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 for value in numeric_costs):
             raise ValueError("Costs and latency must be finite and non-negative")
         counters = (
             self.llm_input_tokens, self.llm_output_tokens, self.model_calls,
@@ -99,6 +108,14 @@ class RecoveryRun:
     cost: RecoveryCost
 
     def __post_init__(self) -> None:
+        if not isinstance(self.method, RecoveryMethod):
+            raise ValueError("method must be a RecoveryMethod")
+        if not isinstance(self.cost, RecoveryCost):
+            raise ValueError("cost must be a RecoveryCost")
+        if any(not isinstance(item, str) or not item for item in self.fault_types):
+            raise ValueError("fault_types must contain non-empty strings")
+        if len(set(self.fault_types)) != len(self.fault_types):
+            raise ValueError("fault_types must be unique")
         if not self.task_id or not self.group_id or not self.replicate_id:
             raise ValueError("task_id, group_id, and replicate_id must be non-empty")
         if not self.required_artifact_ids:
@@ -166,8 +183,8 @@ class RecoveryMethodComparison:
     matched_execution_count: int
     task_success_rate_difference: float
     total_cost_difference: float
-    task_success_bootstrap: object
-    total_cost_bootstrap: object
+    task_success_bootstrap: PairedBootstrapResult
+    total_cost_bootstrap: PairedBootstrapResult
 
 
 def _median(values: list[float]) -> float:
@@ -274,12 +291,10 @@ def compare_recovery_methods(
     seed: int = 0,
 ):
     """Paired task/replicate comparison with uncertainty resampled by group."""
-    from race.evaluation.statistics import (
-        PairedMetricObservation,
-        paired_group_bootstrap,
-    )
-
     records = tuple(runs)
+    evaluate_recovery_runs(records)
+    if baseline_method == candidate_method:
+        raise ValueError("baseline_method and candidate_method must differ")
     baseline = {
         (item.task_id, item.replicate_id): item
         for item in records if item.method == baseline_method
