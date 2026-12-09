@@ -70,3 +70,79 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 - Keep gold labels and evaluator-only annotations out of agent-visible artifacts.
 - Store observable execution state; do not require hidden chain-of-thought.
 - Preserve raw experimental records and record configuration/version information.
+
+
+## Phase 2 — Synthetic fault injection (implemented scaffold)
+
+The current synthetic workflow contains ten artifact stages: requirements,
+retrieval evidence, planning, schema, backend code, tool output, test suite,
+verification report, execution state, and final result.
+
+Supported single-fault types:
+- Requirements corruption
+- Retrieval contamination
+- Planning error
+- Schema error
+- Code-generation defect
+- Tool-output corruption
+- Test-oracle defect
+- Execution-state drift
+
+Faults are selected and applied with a deterministic seed. Multiple distinct
+fault types can be combined in one run. The generated payloads, selected fault
+targets, and labels are reproducible for a fixed seed and fault list.
+
+### Three separate impact sets
+
+1. **Directly corrupted:** artifact(s) directly modified by the injector.
+2. **Potentially affected:** all graph descendants, irrespective of semantic
+   propagation.
+3. **Actually invalid:** directly corrupted artifacts plus descendants reached
+   through edges whose benchmark semantics declare invalidity propagation.
+
+The propagation flags are explicit synthetic-oracle assumptions, not learned
+probabilities or claims about all real software workflows. They must be
+validated and varied in later benchmark design. A dependency edge alone does
+not imply semantic invalidity.
+
+### Ground-truth isolation and output
+
+The experiment record keeps three distinct views:
+- agent_view: artifact IDs, stage, observed payload, and dependencies only.
+- manifest: seed, fault types/targets, and potentially affected artifacts.
+- oracle: evaluator-only direct-corruption and actual-invalidity labels.
+
+Persist them separately with write_experiment_record(record, output_dir).
+Only provide the generated agent_view.json to an agent; do not place
+manifest.json or oracle_labels.json in the agent's context.
+
+Example from the repository root (with the backend virtual environment active):
+
+~~~bash
+cd backend
+python - <<'PY'
+from race.experiments.runner import run_synthetic_experiment, write_experiment_record
+from race.faults.models import FaultType
+
+record = run_synthetic_experiment(
+    seed=42,
+    fault_types=[
+        FaultType.RETRIEVAL_CONTAMINATION,
+        FaultType.TOOL_OUTPUT_CORRUPTION,
+    ],
+)
+paths = write_experiment_record(record, "../research/race/outputs")
+print(paths)
+PY
+~~~
+
+Run all RACE tests:
+
+~~~bash
+cd backend
+python -m pytest ../research/race/tests -v
+~~~
+
+The scaffold is not yet a benchmark result. It does not contain a learned
+validity estimator, agent-facing recovery policy, empirical fault rates,
+calibrated probabilities, or measured recovery-cost improvements.
