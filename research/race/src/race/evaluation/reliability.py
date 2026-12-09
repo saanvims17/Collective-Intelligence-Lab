@@ -9,9 +9,10 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 import math
-from typing import Iterable
+from typing import Iterable, TYPE_CHECKING
 
-from race.experiments.recovery_runner import ControlledRecoveryExecution
+if TYPE_CHECKING:
+    from race.experiments.recovery_runner import ControlledRecoveryExecution
 from race.recovery.methods import RecoveryMethod
 from race.recovery.planner import RecoveryAction
 
