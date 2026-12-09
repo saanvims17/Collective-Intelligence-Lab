@@ -100,7 +100,8 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 7G-A. Shared artifact observation/evidence interface — locally verified.
 7G-B. Bayesian semantic-validity integration — locally verified.
 7G-C. Bayesian and dependency-aware validity composition — 187 cumulative tests passed locally on 2026-12-09.
-7G-A–7G-F. Artifact observation, Bayesian/dependency-conditioned validity, recovery integration, and controlled conditioned RACE — locally verified (219 cumulative tests passed before Phase 7G-G).\n7G-G. Predicted-versus-realized reliability diagnostics and sensitivity grid — implemented; local verification pending.
+7G-A–7G-F. Artifact observation, Bayesian/dependency-conditioned validity, recovery integration, and controlled conditioned RACE — locally verified (219 cumulative tests passed before Phase 7G-G).
+7G-G. Predicted-versus-realized reliability diagnostics and sensitivity grid — implemented; local verification pending.
 
 ## Research integrity
 
