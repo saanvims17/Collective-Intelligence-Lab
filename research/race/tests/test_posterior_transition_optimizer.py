@@ -103,9 +103,16 @@ def test_recomputing_parent_and_child_meets_higher_reliability_target():
 
 
 def test_required_task_and_all_artifact_reliability_are_separate():
+    problem = RecoveryProblem(
+        artifact_ids=("parent", "child"),
+        options=tuple(
+            item for item in _problem().options
+            if item.option_id != "parent:preserve"
+        ),
+    )
     plan = PosteriorTransitionRecoveryOptimizer().optimize(
         _assessment(),
-        _problem(),
+        problem,
         semantic_dependency_pairs=(("parent", "child"),),
         required_artifact_ids=("parent",),
         target_reliability=0.7,
