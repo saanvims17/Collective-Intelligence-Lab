@@ -171,3 +171,12 @@ def test_runner_rejects_duplicate_methods_and_replicates():
             dataset.scenarios[:1],
             replicate_ids=("rep-0", "rep-0"),
         )
+
+
+def test_deterministic_runner_rejects_duplicate_replicate_experiments():
+    with pytest.raises(ValueError, match="supports one replicate"):
+        run_controlled_recovery(
+            _dataset().scenarios[:1],
+            methods=(RecoveryMethod.RACE,),
+            replicate_ids=("rep-0", "rep-1"),
+        )
