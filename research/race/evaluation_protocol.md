@@ -128,9 +128,18 @@ as an executable baseline.
 - Calibration/reliability diagrams with counts per bin.
 
 The Phase 7 `evaluate_validity_predictions` function computes these metrics.
-It evaluates predictions; it does not fit a calibration map. ECE depends on
-binning and sample size, so report bin configuration and preferably add
-reliability diagrams and uncertainty intervals in the analysis.
+The evaluation package also provides Platt logistic scaling and isotonic
+regression through `fit_probability_calibrator`. Fit these mappings using
+calibration-partition predictions and labels only; apply the fitted mapping
+to test probabilities without supplying test labels to the calibrator.
+
+The fitter requires a minimum sample count and examples from both classes.
+Isotonic regression additionally requires at least two distinct input scores.
+These safeguards do not guarantee adequate calibration sample size, stable
+calibration, or improved held-out performance. Compare raw and calibrated
+Brier/log loss/ECE on a separate test partition, and retain the raw scores.
+ECE depends on binning and sample size, so report bin configuration and
+preferably add reliability diagrams and uncertainty intervals in the analysis.
 
 ### Contamination and recovery
 - Direct-corruption detection precision/recall.
@@ -213,6 +222,7 @@ Report per-fault and compound-fault slices, not only a single aggregate.
 
 Implemented in Phase 7:
 - deterministic group-level split assignment;
+- Platt logistic and isotonic calibration fitted from designated calibration data;
 - validity prediction records;
 - Brier score, log loss, ECE/MCE, AUROC, average precision, and threshold
   classification metrics;
@@ -220,7 +230,7 @@ Implemented in Phase 7:
 
 Not yet implemented:
 - dataset manifest / multi-scenario benchmark generator;
-- calibration model selection, uncertainty intervals, and automated calibration diagnostics;
+- uncertainty intervals and automated calibration diagnostics;
 - bootstrap confidence intervals and paired statistical tests;
 - recovery and task-level cost/outcome evaluator;
 - adapters that generate predictions from the current Bayesian/dependency
