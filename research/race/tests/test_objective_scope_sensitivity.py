@@ -60,3 +60,98 @@ def test_invalid_reliability_target_is_rejected():
             (SimpleNamespace(scenario_id="s1", group_id="g1"),),
             reliability_targets=(0.0,),
         )
+
+def test_sensitivity_invokes_conditioned_race_only(monkeypatch):
+    from race.experiments import objective_scope_sensitivity as sensitivity
+    from race.recovery.methods import RecoveryMethod
+    from race.recovery.planner import RecoveryAction
+
+    calls = []
+
+    def fake_run_controlled_recovery(scenarios, **kwargs):
+        calls.append(kwargs["methods"])
+        execution = SimpleNamespace(
+            decisions=(
+                SimpleNamespace(
+                    artifact_id="final_result",
+                    action=RecoveryAction.PRESERVE,
+                ),
+            ),
+            predicted_objective_success_probability=0.99,
+            predicted_task_success_probability=0.99,
+            predicted_all_artifact_success_probability=0.90,
+            run=SimpleNamespace(
+                task_success=True,
+                cost=SimpleNamespace(total_cost=1.0),
+            ),
+            realized_objective_success=True,
+            realized_plan_success=False,
+            objective_reliability_margin=0.01,
+        )
+        return (execution,)
+
+    monkeypatch.setattr(
+        sensitivity, "OBJECTIVE_SCOPE_CONFIGS", {"TASK_ONLY": ("final_result",)}
+    )
+    monkeypatch.setattr(
+        sensitivity, "run_controlled_recovery", fake_run_controlled_recovery
+    )
+
+    rows = sensitivity.run_reliability_target_sensitivity(
+        (SimpleNamespace(scenario_id="s1", group_id="g1"),),
+        reliability_targets=(0.90,),
+    )
+
+    assert calls == [(RecoveryMethod.CONDITIONED_RACE,)]
+    assert len(rows) == 1
+    assert rows[0].feasible is True
+
+
+def test_conditioned_optimizer_infeasibility_is_recorded(monkeypatch):
+    from race.experiments import objective_scope_sensitivity as sensitivity
+    from race.recovery.methods import RecoveryMethod
+
+    def fake_run_controlled_recovery(scenarios, **kwargs):
+        assert kwargs["methods"] == (RecoveryMethod.CONDITIONED_RACE,)
+        raise ValueError(
+            "No action plan meets objective reliability target 0.975000"
+        )
+
+    monkeypatch.setattr(
+        sensitivity, "OBJECTIVE_SCOPE_CONFIGS", {"TASK_ONLY": ("final_result",)}
+    )
+    monkeypatch.setattr(
+        sensitivity, "run_controlled_recovery", fake_run_controlled_recovery
+    )
+
+    rows = sensitivity.run_reliability_target_sensitivity(
+        (SimpleNamespace(scenario_id="s1", group_id="g1"),),
+        reliability_targets=(0.975,),
+    )
+
+    assert len(rows) == 1
+    assert rows[0].feasible is False
+    assert "0.975000" in rows[0].failure_reason
+
+
+def test_unrelated_value_error_is_not_swallowed(monkeypatch):
+    from race.experiments import objective_scope_sensitivity as sensitivity
+    from race.recovery.methods import RecoveryMethod
+
+    def fake_run_controlled_recovery(scenarios, **kwargs):
+        assert kwargs["methods"] == (RecoveryMethod.CONDITIONED_RACE,)
+        raise ValueError("Unexpected malformed scenario")
+
+    monkeypatch.setattr(
+        sensitivity, "OBJECTIVE_SCOPE_CONFIGS", {"TASK_ONLY": ("final_result",)}
+    )
+    monkeypatch.setattr(
+        sensitivity, "run_controlled_recovery", fake_run_controlled_recovery
+    )
+
+    with pytest.raises(ValueError, match="Unexpected malformed scenario"):
+        sensitivity.run_reliability_target_sensitivity(
+            (SimpleNamespace(scenario_id="s1", group_id="g1"),),
+            reliability_targets=(0.90,),
+        )
+
