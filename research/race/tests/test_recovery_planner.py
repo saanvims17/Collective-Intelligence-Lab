@@ -93,17 +93,17 @@ def test_required_action_option_must_be_selected():
         artifact_ids=("a", "b"),
         options=(
             option(
-                "a-recompute", "a", RecoveryAction.RECOMPUTE, 1, 0, 1,
+                "a-recompute", "a", RecoveryAction.RECOMPUTE, 0, 0, 1,
                 requires_option_ids=("b-verify",),
             ),
-            option("a-preserve", "a", RecoveryAction.PRESERVE, 0, 0.5, 1),
-            option("b-verify", "b", RecoveryAction.VERIFY, 2, 0.1, 1),
-            option("b-preserve", "b", RecoveryAction.PRESERVE, 0, 0.5, 1),
+            option("a-preserve", "a", RecoveryAction.PRESERVE, 10, 0.5, 1),
+            option("b-verify", "b", RecoveryAction.VERIFY, 0, 0, 1),
+            option("b-preserve", "b", RecoveryAction.PRESERVE, 10, 0.5, 1),
         ),
     )
     result = RecoveryPlanner().plan(problem)
     selected = {item.option_id for item in result.selected_options}
-    assert "a-recompute" not in selected or "b-verify" in selected
+    assert selected == {"a-recompute", "b-verify"}
 
 
 def test_ties_are_broken_deterministically_by_option_id():
