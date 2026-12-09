@@ -12,10 +12,7 @@ from itertools import product
 import math
 
 from race.artifacts.models import VerificationResult
-from race.recovery.conditioned import (
-    ConditionedOptionSuccessRule,
-    optimize_conditioned_recovery,
-)
+from race.recovery.posterior_transition import PosteriorTransitionRecoveryOptimizer
 from race.recovery.methods import RecoveryMethod
 from race.recovery.planner import RecoveryAction, RecoveryActionOption, RecoveryProblem
 from race.validity.conditioned import (
@@ -37,8 +34,13 @@ class ConditionedStrategyResult:
     notes: tuple[str, ...]
     assessment: DependencyConditionedAssessment
     predicted_plan_success_probability: float
+    predicted_all_artifact_success_probability: float
     reliability_target: float
     selected_option_ids: tuple[str, ...]
+    optimizer_version: str
+    expected_recovery_cost: float
+    evaluated_combinations: int
+    feasible_combinations: int
     recovery_model_version: str
     model_parameters: dict[str, float]
 
@@ -46,7 +48,7 @@ class ConditionedStrategyResult:
 class PosteriorConditionedRecoveryStrategy:
     """Small-graph conditioned policy with explicit synthetic assumptions."""
 
-    VERSION = "posterior-conditioned-race-0.1.0"
+    VERSION = "posterior-conditioned-race-0.2.0"
     PRIOR_PROBABILITY_VALID = 0.999
     BASE_CONDITIONAL_FAILURE = 0.001
     PROPAGATED_FAILURE = 0.99
@@ -210,23 +212,15 @@ class PosteriorConditionedRecoveryStrategy:
         )
 
         artifact_ids = tuple(sorted(context.artifacts))
-        semantic_parents: dict[str, set[str]] = {
-            artifact_id: set() for artifact_id in artifact_ids
-        }
-        for parent, child in context.semantic_dependency_pairs:
-            semantic_parents[child].add(parent)
-
         marginal_invalidity = {
             item.artifact_id: item.probability_invalid
             for item in assessment.artifact_estimates
         }
         options = []
         for artifact_id in artifact_ids:
-            preserve_id = f"{artifact_id}:preserve"
-            recompute_id = f"{artifact_id}:recompute"
             options.extend((
                 RecoveryActionOption(
-                    option_id=preserve_id,
+                    option_id=f"{artifact_id}:preserve",
                     artifact_id=artifact_id,
                     action=RecoveryAction.PRESERVE,
                     direct_cost=0.0,
@@ -234,20 +228,12 @@ class PosteriorConditionedRecoveryStrategy:
                     failure_impact_cost=self.failure_impact_cost,
                 ),
                 RecoveryActionOption(
-                    option_id=recompute_id,
+                    option_id=f"{artifact_id}:recompute",
                     artifact_id=artifact_id,
                     action=RecoveryAction.RECOMPUTE,
                     direct_cost=1.0,
                     residual_failure_probability=self.recompute_residual_failure,
                     failure_impact_cost=self.failure_impact_cost,
-                    # Conservative compositional semantics: recomputing a
-                    # dependent artifact requires recomputing every semantic
-                    # prerequisite. This avoids assuming a preserved parent
-                    # will be valid in every posterior state.
-                    requires_option_ids=tuple(
-                        f"{parent_id}:recompute"
-                        for parent_id in sorted(semantic_parents[artifact_id])
-                    ),
                 ),
             ))
 
@@ -255,33 +241,11 @@ class PosteriorConditionedRecoveryStrategy:
             artifact_ids=artifact_ids,
             options=tuple(options),
         )
-        all_states = tuple(
-            tuple(state.invalid_artifact_ids)
-            for state in assessment.joint_states
-        )
-        rules = []
-        for artifact_id in artifact_ids:
-            preserve_success = tuple(
-                state for state in all_states if artifact_id not in state
-            )
-            rules.extend((
-                ConditionedOptionSuccessRule(
-                    option_id=f"{artifact_id}:preserve",
-                    successful_invalid_states=preserve_success,
-                ),
-                # A recompute action is modeled as successful in any initial
-                # state, conditional on the required semantic parents also
-                # being recomputed (enforced by the action-option constraints).
-                ConditionedOptionSuccessRule(
-                    option_id=f"{artifact_id}:recompute",
-                    successful_invalid_states=all_states,
-                ),
-            ))
-
-        plan = optimize_conditioned_recovery(
+        plan = PosteriorTransitionRecoveryOptimizer().optimize(
             assessment,
             problem,
-            tuple(rules),
+            semantic_dependency_pairs=context.semantic_dependency_pairs,
+            required_artifact_ids=context.required_artifact_ids,
             target_reliability=self.reliability_target,
         )
         decisions = tuple(
@@ -300,15 +264,23 @@ class PosteriorConditionedRecoveryStrategy:
                 f"Visible marker detector uses assumed sensitivity={self.verifier_sensitivity} and specificity={self.verifier_specificity}.",
                 "Unmarked payloads yield INCONCLUSIVE evidence, not a PASS.",
                 f"Root validity prior={self.prior_probability_valid}; base conditional failure={self.base_conditional_failure}; propagated failure={self.propagated_failure}. These are caller-supplied synthetic assumptions, not learned or calibrated.",
-                "Recomputation requires recomputing all semantic prerequisites; this is conservative and may over-recompute.",
-                "The reliability target applies to the joint success of all selected artifact actions, not a formal task-level guarantee.",
-                "The recomputation residual-risk input affects the expected-loss cost proxy but is not sampled in the deterministic reliability scenarios.",
+                "Recomputation succeeds when semantic prerequisites are valid after their selected actions; valid prerequisites may be preserved.",
+                "Required-task reliability and all-artifact reliability are evaluated separately over the complete posterior joint states.",
+                "The transition model assumes deterministic recomputation success conditional on valid semantic prerequisites; it is synthetic and uncalibrated.",
+                "Legacy recomputation-residual-risk and failure-impact parameters are retained for constructor compatibility but are not used by the transition optimizer.",
             ),
             assessment=assessment,
-            predicted_plan_success_probability=plan.estimated_task_success_probability,
+            predicted_plan_success_probability=plan.predicted_task_success_probability,
+            predicted_all_artifact_success_probability=plan.predicted_all_artifact_success_probability,
             reliability_target=plan.target_reliability,
             selected_option_ids=tuple(item.option_id for item in plan.selected_options),
-            recovery_model_version=plan.reliability_model_version,
+            optimizer_version=plan.optimizer_version,
+            expected_recovery_cost=plan.expected_cost,
+            evaluated_combinations=plan.evaluated_combinations,
+            feasible_combinations=plan.feasible_combinations,
+            recovery_model_version=(
+                f"{plan.optimizer_version}:{assessment.estimator_version}"
+            ),
             model_parameters={
                 "prior_probability_valid": self.prior_probability_valid,
                 "base_conditional_failure": self.base_conditional_failure,
