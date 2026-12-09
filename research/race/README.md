@@ -65,7 +65,8 @@ research/race/
     ├── test_recovery_planner.py
     ├── test_recovery_optimizer.py
     ├── test_evaluation_metrics.py
-    ├── test_evaluation_calibration.py\n    └── test_benchmark_dataset.py
+    ├── test_evaluation_calibration.py
+    └── test_benchmark_dataset.py
 ```
 
 ## Local setup
