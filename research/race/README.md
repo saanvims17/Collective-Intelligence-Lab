@@ -160,7 +160,7 @@ validity estimator, agent-facing recovery policy, empirical fault rates,
 calibrated probabilities, or measured recovery-cost improvements.
 
 
-## Phase 3 — Semantic validity baseline (implemented; local tests pending)
+## Phase 3 — Semantic validity baseline (implemented and locally verified: 38 tests passed)
 
 The first estimator is an explicit Bayesian evidence-updating baseline. It is not a trained model and its output is not claimed to be calibrated.
 
