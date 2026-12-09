@@ -91,7 +91,7 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; 105 cumulative tests passed locally.
 8. Reproducible clean/single/compound-fault benchmark dataset generator implemented and locally verified; 121 cumulative tests passed.
 9. Phase 7D benchmark integrity audits and paired group-bootstrap confidence intervals implemented; 138 cumulative tests passed locally on 2026-12-09.
-10. Phase 7E task-level recovery outcome and cost evaluator implemented; local verification pending.
+10. Phase 7E task-level recovery outcome and cost evaluator implemented; 147 cumulative tests passed locally on 2026-12-09.\n11. Phase 7F deterministic strategy adapters and controlled synthetic recovery runner implemented; local verification pending.
 
 ## Research integrity
 
@@ -459,3 +459,67 @@ benchmark runner have been implemented.
 measure costs automatically. A controlled runner must produce the records
 and keep oracle labels outside the agent's view. No empirical recovery
 improvement or reliability claim follows from this evaluator or its tests.
+
+
+## Phase 7F — Baseline strategy adapters and controlled recovery runner
+
+Implemented:
+- `src/race/recovery/strategies.py`: deterministic adapters for preserve-all,
+  regenerate-all, reachability rollback, independent-validity heuristic,
+  expected-loss planning, and the provisional RACE constrained policy.
+- `src/race/experiments/recovery_runner.py`: runs selected strategies on the
+  same benchmark scenarios and replicates, simulates action outcomes in
+  dependency order, and emits `RecoveryRun` records compatible with Phase 7E.
+- `tests/test_recovery_runner.py`: adapter, outcome, paired-comparison, and
+  serialization tests.
+
+The strategy API receives the scenario's agent-visible artifact mapping and
+predeclared synthetic task-semantic dependency pairs. It does not receive the
+scenario manifest, fault type, directly corrupted IDs, or oracle validity
+labels. The runner reads oracle labels only after a strategy has returned its
+complete action set, to simulate evaluator-side initial and final validity.
+
+### Explicit synthetic assumptions and limits
+
+- The current injector's fault signature is directly detectable in observed
+  payload text (`-observed-result-`). This makes direct fault identification
+  intentionally easy and is not representative of stealthy or ambiguous
+  failures.
+- The RACE adapter uses a predeclared task-semantic dependency map that mirrors
+  the fixed synthetic workflow's declared propagation semantics. It is task
+  metadata supplied before fault injection, not a per-scenario oracle label;
+  nevertheless, it is an optimistic known-schema assumption and is not a
+  learned semantic dependency estimator.
+- The RACE adapter currently uses a fixed two-state joint reliability model
+  (0.95 nominal / 0.05 degraded) and a default 0.90 target. These probabilities
+  are illustrative inputs, not empirically estimated or calibrated.
+- The expected-loss baseline uses independent local fault-marker evidence and
+  an additive cost proxy.
+- The reachability rollback action is simulated as rebuilding the affected
+  artifact from its semantic prerequisites because this synthetic workflow
+  has no versioned checkpoints. It is not a real checkpoint rollback.
+- VERIFY leaves artifact content unchanged; COMPENSATE has no modeled external
+  side effect in this workflow. Neither action is selected by the current six
+  policies.
+- Costs and latency are deterministic synthetic units. No LLM, tool, external
+  service, repository, billing, or human intervention is executed or measured.
+- The runner is not yet a real autonomous agent benchmark. It does not yet
+  connect the Bayesian validity estimator or dependency Monte Carlo estimator
+  to RACE action selection.
+
+Example:
+
+~~~python
+from race.evaluation.recovery import RecoveryMethod, evaluate_recovery_runs
+from race.experiments.benchmark import generate_benchmark_dataset
+from race.experiments.recovery_runner import run_controlled_recovery
+
+dataset = generate_benchmark_dataset(seeds=range(100, 120))
+executions = run_controlled_recovery(dataset.scenarios)
+report = evaluate_recovery_runs(item.run for item in executions)
+print(report.to_dict())
+~~~
+
+Only treat the resulting records as a controlled synthetic pilot. Passing tests
+does not establish strategy superiority, calibration, or real-world
+recoverability.
