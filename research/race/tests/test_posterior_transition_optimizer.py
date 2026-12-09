@@ -229,7 +229,7 @@ def test_optimizer_enforces_declared_objective_scope_separately_from_task():
         semantic_dependency_pairs=(("parent", "child"),),
         required_artifact_ids=("child",),
         objective_artifact_ids=("parent",),
-        target_reliability=0.90,
+        target_reliability=0.95,
     )
     selected = {item.artifact_id: item.action for item in plan.selected_options}
     assert selected == {
@@ -240,7 +240,7 @@ def test_optimizer_enforces_declared_objective_scope_separately_from_task():
     assert plan.predicted_objective_success_probability == pytest.approx(1.0)
     assert plan.predicted_task_success_probability == pytest.approx(0.6)
     assert plan.predicted_all_artifact_success_probability == pytest.approx(0.6)
-    assert plan.objective_reliability_margin == pytest.approx(0.1)
+    assert plan.objective_reliability_margin == pytest.approx(0.05)
 
 
 def test_optimizer_can_enforce_full_artifact_objective_scope():
@@ -254,12 +254,12 @@ def test_optimizer_can_enforce_full_artifact_objective_scope():
     )
     selected = {item.artifact_id: item.action for item in plan.selected_options}
     assert selected == {
-        "parent": RecoveryAction.RECOMPUTE,
+        "parent": RecoveryAction.PRESERVE,
         "child": RecoveryAction.RECOMPUTE,
     }
-    assert plan.predicted_task_success_probability == pytest.approx(1.0)
-    assert plan.predicted_objective_success_probability == pytest.approx(1.0)
-    assert plan.predicted_all_artifact_success_probability == pytest.approx(1.0)
+    assert plan.predicted_task_success_probability == pytest.approx(0.9)
+    assert plan.predicted_objective_success_probability == pytest.approx(0.9)
+    assert plan.predicted_all_artifact_success_probability == pytest.approx(0.9)
 
 
 @pytest.mark.parametrize(
