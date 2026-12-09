@@ -723,3 +723,88 @@ posterior state count, and model version. Its synthetic verifier and CPT/action
 parameters are hand-authored assumptions, not learned or calibrated. See
 evaluation_protocol.md for the action semantics, conservative prerequisite
 recomputation constraint, information boundary, and interpretation limits.
+
+
+## Phase 7G-G — Predicted-versus-realized reliability validation
+
+Implemented:
+- `evaluation/reliability.py`: scores the conditioned policy's predicted joint
+  all-artifact action-plan success probability against the evaluator's realized
+  all-artifact outcome. It reports Brier score, log loss, calibration gap,
+  10-bin ECE/MCE, target-eligible failure rate with a descriptive Wilson
+  interval, required-artifact task success, mean cost, false preservation,
+  unnecessary recomputation, false invalidation, and fault-type slices.
+- `experiments/recovery_sensitivity.py`: reruns the same scenarios over
+  predeclared priors, conditional-failure CPT values, verifier sensitivity /
+  specificity, recomputation residual-risk inputs, cost assumptions, and
+  reliability targets.
+- `tests/test_reliability_validation.py`: validates the diagnostics,
+  fault slices, sensitivity grid, and model-parameter checks.
+
+Run a held-out synthetic evaluation from the repository root:
+
+```python
+from race.evaluation.reliability import evaluate_conditioned_reliability
+from race.experiments.benchmark import generate_benchmark_dataset
+from race.experiments.recovery_runner import run_controlled_recovery
+from race.recovery.methods import RecoveryMethod
+
+dataset = generate_benchmark_dataset(
+    seeds=range(100, 300),
+    max_faults_per_scenario=2,
+    include_clean_control=True,
+    split_seed=2026,
+)
+test_scenarios = tuple(s for s in dataset.scenarios if s.split == "test")
+executions = run_controlled_recovery(
+    test_scenarios,
+    methods=(RecoveryMethod.CONDITIONED_RACE,),
+)
+report = evaluate_conditioned_reliability(executions)
+print(report.to_dict())
+```
+
+For a predeclared sensitivity sweep on the same held-out scenario groups:
+
+```python
+from race.experiments.recovery_sensitivity import (
+    run_conditioned_sensitivity_grid,
+    sensitivity_grid_summary,
+)
+
+grid = run_conditioned_sensitivity_grid(
+    test_scenarios,
+    parameter_sets={
+        "default": {},
+        "lower_prior": {"prior_probability_valid": 0.95},
+        "weaker_verifier": {
+            "verifier_sensitivity": 0.90,
+            "verifier_specificity": 0.90,
+        },
+        "stronger_propagation": {"propagated_failure": 0.999},
+    },
+    reliability_targets=(0.80, 0.90, 0.95),
+)
+for cell in grid:
+    print(cell.configuration_id, cell.reliability_target)
+    print(evaluate_conditioned_reliability(cell.executions).to_dict())
+print(sensitivity_grid_summary(grid))
+```
+
+Important interpretation rules:
+- A run is target-eligible when its predicted plan-success probability is
+  greater than or equal to its target. Report its realized failure fraction;
+  a target of 0.90 corresponds to a nominal failure budget of at most 0.10
+  only if the probability model is valid. The Wilson interval here is
+  descriptive and ignores clustering; use independent task/repository groups
+  for inferential uncertainty.
+- The predicted joint plan outcome requires every selected artifact action to
+  succeed. It is not the same event as the task-level `final_result` metric.
+- ECE/MCE use ten fixed-width bins and are unstable for small test sets.
+- Unnecessary recomputation is an action-efficiency proxy: it counts initially
+  valid artifacts assigned RECOMPUTE. It is not automatically wasted work.
+- Sensitivity-grid cells are deterministic parameter conditions, not
+  independent replicates. Never pool them as if they increased sample size.
+- The generator still uses a single ten-artifact synthetic workflow. The
+  marker detector and model parameters are hand-authored. No calibration,
+  real-world reliability, or superiority claim follows from these diagnostics.
