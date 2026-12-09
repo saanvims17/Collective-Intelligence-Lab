@@ -28,7 +28,7 @@ class ArtifactValidityAssessmentBatch:
         if len(artifact_ids) != len(set(artifact_ids)):
             raise ValueError("Assessment artifact IDs must be unique")
         if any(item.estimator_version != self.estimator_version for item in self.assessments):
-            raise ValueError("All assessments must use the batch estimator version")
+            raise ValueError("All assessments must use the same batch estimator version")
 
     def by_artifact_id(self) -> dict[str, ValidityAssessment]:
         """Return a fresh artifact-ID lookup."""
