@@ -150,6 +150,7 @@ class DependencyAwareValidityEstimator:
         common_causes: Iterable[CommonCauseEvent] = (),
         samples: int = 20_000,
         seed: int = 0,
+        include_pairwise: bool = True,
     ) -> DependencyValidityAssessment:
         if samples <= 0:
             raise ValueError("samples must be greater than zero")
@@ -182,7 +183,10 @@ class DependencyAwareValidityEstimator:
 
         rng = random.Random(seed)
         invalid_counts = {item: 0 for item in graph.artifact_ids}
-        pair_counts = {pair: 0 for pair in combinations(sorted(graph.artifact_ids), 2)}
+        pair_counts = (
+            {pair: 0 for pair in combinations(sorted(graph.artifact_ids), 2)}
+            if include_pairwise else {}
+        )
 
         for _ in range(samples):
             failed = {
