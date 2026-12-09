@@ -251,3 +251,19 @@ initialization defaults, not learned estimates or calibrated beliefs.
 
 Phase 7G-A establishes data contracts only. Bayesian inference and
 dependency-risk integration into recovery selection are subsequent steps.
+
+
+## Phase 7G-B — Task-level Bayesian assessment adapter
+
+`assess_observation_batch()` applies the Phase 3
+`BayesianEvidenceEstimator` to each artifact's explicit prior and typed
+evidence observations. It returns an immutable task-scoped collection of
+`ValidityAssessment` records and can convert them to registry
+`ValidityEstimate` metadata. Correlated evidence within a dependence group
+continues to use the strongest absolute log-likelihood contribution.
+
+This is a local evidence update, not dependency propagation. Dependency
+relationships are retained but not yet used in the posterior. Assessments
+remain `calibrated=False`; supplied verifier sensitivity/specificity and
+priors remain assumptions. No evaluator-side labels or manifests enter the
+adapter.
