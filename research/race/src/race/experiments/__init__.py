@@ -1,11 +1,12 @@
-"""Reproducible synthetic experiment fixtures and benchmark generation."""
+"""Reproducible synthetic experiment fixtures and benchmark generation.
 
-from race.experiments.benchmark import (
-    BenchmarkDataset,
-    BenchmarkScenario,
-    generate_benchmark_dataset,
-    write_benchmark_dataset,
-)
+Benchmark generation imports the experiment runner, which itself depends on
+workflow and fault-injection modules. Resolve benchmark exports lazily so
+importing the lower-level workflow package cannot recurse into the runner.
+"""
+from __future__ import annotations
+
+from typing import Any
 
 __all__ = [
     "BenchmarkDataset",
@@ -13,3 +14,11 @@ __all__ = [
     "generate_benchmark_dataset",
     "write_benchmark_dataset",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    if name in __all__:
+        from race.experiments import benchmark
+
+        return getattr(benchmark, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
