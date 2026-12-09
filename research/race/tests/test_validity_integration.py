@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
 
 import pytest
 from pydantic import ValidationError
@@ -71,7 +70,7 @@ def test_no_edges_preserves_local_failure_marginals_within_mc_error():
 def test_certain_semantic_propagation_invalidates_dependent():
     batch = _assessments()
     risks = tuple(
-        replace(item, probability_invalid=1.0 if item.artifact_id == "root" else 0.0)
+        item.model_copy(update={"probability_invalid": 1.0 if item.artifact_id == "root" else 0.0})
         for item in _local_risks(batch)
     )
     graph = DependencyRiskGraph(
@@ -113,7 +112,7 @@ def test_zero_edge_probability_does_not_propagate_local_failure():
 
 def test_common_cause_is_preserved_as_joint_risk_not_marginal_product():
     batch = _assessments()
-    risks = tuple(replace(item, probability_invalid=0.0) for item in _local_risks(batch))
+    risks = tuple(item.model_copy(update={"probability_invalid": 0.0}) for item in _local_risks(batch))
     cause = CommonCauseEvent(
         cause_id="shared-requirement-source",
         event_probability=0.35,
@@ -199,7 +198,7 @@ def test_local_risk_rejects_out_of_range_probability():
 def test_local_risk_provenance_must_match_assessment_batch_version():
     batch = _assessments()
     risks = list(_local_risks(batch))
-    risks[0] = replace(risks[0], source_estimator_version="unrelated-version")
+    risks[0] = risks[0].model_copy(update={"source_estimator_version": "unrelated-version"})
     with pytest.raises(ValueError, match="source versions must match"):
         assess_dependency_integrated_validity(
             local_assessments=batch,
