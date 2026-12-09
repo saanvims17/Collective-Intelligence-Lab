@@ -1,0 +1,246 @@
+# RACE Phase 7 — Calibration and Benchmark Evaluation Protocol
+
+**Status:** Protocol specification and metric utilities implemented. No benchmark
+has been executed by this commit. No empirical performance, calibration, or
+novelty claim is made.
+
+## 1. Evaluation objectives
+
+The evaluation must separately test:
+
+- **RQ1 — validity estimation:** do predicted artifact-validity probabilities
+  agree with evaluator-only semantic-validity labels?
+- **RQ2 — contamination identification:** can methods identify actually
+  invalid descendants without treating every reachable descendant as invalid?
+- **RQ3 — selective recovery:** does selective recovery preserve valid work
+  while repairing invalid work, and how does it affect task completion?
+- **RQ4 — reliability/cost trade-off:** at matched target reliability, does
+  RACE reduce measured recovery cost relative to baselines?
+- **RQ5 — generalization:** do results transfer to held-out tasks, fault
+  combinations, repositories, and model/tool configurations?
+
+These are evaluation questions, not claims that the current implementation
+already answers them.
+
+## 2. Experimental unit and data provenance
+
+The primary independent unit is a **task execution**, not an individual
+artifact. Artifacts from the same task share requirements, execution context,
+and fault causes; treating them as independent samples would inflate the
+effective sample size.
+
+Every record must carry at least:
+- task and execution IDs;
+- repository/project group ID (when applicable);
+- workflow and artifact IDs;
+- fault scenario and injected-fault configuration;
+- model, agent, tool, prompt/configuration, and code versions;
+- random seed;
+- artifact-level prediction and evaluator-only label;
+- action plan and realized action outcomes;
+- measured cost components and final task outcome.
+
+The current synthetic workflow is a controlled unit-test scaffold with ten
+artifact stages. It is not yet a representative software-engineering benchmark.
+Before making external-validity claims, expand it with multiple workflow
+topologies, task templates, fault severities, propagation regimes, and
+repository-backed tasks.
+
+## 3. Ground truth and leakage prevention
+
+1. Generate the task and clean reference state.
+2. Inject fault(s) with a recorded seed and fault specification.
+3. Derive artifact labels from a separately maintained evaluator oracle.
+4. Generate agent-visible observations without manifest/oracle fields.
+5. Freeze the agent input before predictions or recovery decisions are made.
+6. Store predictions, action choices, realized outcomes, and costs separately.
+7. Join predictions to labels only in the evaluator.
+
+Direct corruption, potential graph impact, and actual semantic invalidity are
+distinct labels. A reachable descendant is not automatically invalid. The
+current injector's propagation flags are synthetic oracle assumptions; they
+must be varied and audited rather than treated as universal semantics.
+
+Do not expose fault type, target IDs, actual-invalid labels, scenario IDs that
+encode the answer, or oracle-derived propagation annotations to the agent.
+Do not use test-set labels to select thresholds, verifier reliability values,
+model features, or action costs.
+
+## 4. Split protocol
+
+Use group-level train/calibration/test partitions. All artifacts and repeated
+runs belonging to one task group must remain in one partition. If repository
+generalization is being tested, group by repository, not merely task ID.
+
+The implemented `assign_group_split` and `split_groups` utilities provide
+deterministic hash-based assignment. Defaults are 60% train, 20% calibration,
+20% test. These are hash-space proportions, not guaranteed exact counts.
+Inspect realized group counts, class balance, fault-type balance, and scenario
+coverage before analysis. If any partition is empty or lacks a class needed
+for a metric, expand the dataset or report that metric as undefined; do not
+silently reassign individual artifacts across splits.
+
+Recommended nested separation:
+- **Train:** fit model parameters and learn verifier/action-cost models.
+- **Calibration:** calibrate probability outputs and select operating
+  thresholds / reliability targets.
+- **Test:** one-time final evaluation after all choices are frozen.
+
+For cross-repository generalization, reserve entire repositories for test.
+For cross-model generalization, reserve model families or versions. Report
+both in-domain held-out and out-of-domain results where feasible.
+
+## 5. Baselines
+
+Compare all methods on the same task/fault instances, with the same
+agent-visible information and the same allowed action set.
+
+1. **Preserve-all:** retain all existing artifacts; no proactive verification
+   or recomputation. Report task failure and cost, not only cheap execution.
+2. **Regenerate-all:** recompute all artifacts from the earliest relevant
+   point (and report the exact restart boundary). This is the conservative
+   high-cost reference.
+3. **Reachability rollback:** invalidate/recompute all graph descendants of
+   directly detected faults, irrespective of semantic propagation.
+4. **Independent-validity heuristic:** score each artifact independently
+   from local evidence; do not model dependency/common-cause correlations.
+5. **Phase 5 expected-loss planner:** use supplied per-action expected-loss
+   estimates without the Phase 6 reliability constraint.
+6. **RACE constrained:** use the validity/dependency estimate and Phase 6
+   optimizer, with all model inputs learned or calibrated only on train and
+   calibration partitions.
+
+Where a baseline cannot be implemented for a scenario, state why and exclude
+that paired comparison rather than silently substituting another method.
+Include an oracle upper-bound diagnostic only as a clearly labeled
+non-deployable reference; it may use ground truth and must never be presented
+as an executable baseline.
+
+## 6. Required metrics
+
+### Artifact validity
+- Brier score and log loss (proper probability scoring rules; lower is better).
+- ECE and MCE, with bin count and binning strategy stated.
+- AUROC and average precision (ranking; undefined when required classes are
+  absent).
+- Precision, recall, specificity, F1, and balanced accuracy at a threshold
+  selected on the calibration partition.
+- Calibration/reliability diagrams with counts per bin.
+
+The Phase 7 `evaluate_validity_predictions` function computes these metrics.
+It evaluates predictions; it does not fit a calibration map. ECE depends on
+binning and sample size, so report bin configuration and preferably add
+reliability diagrams and uncertainty intervals in the analysis.
+
+### Contamination and recovery
+- Direct-corruption detection precision/recall.
+- Actual-invalid artifact precision/recall/F1.
+- False-preservation rate: invalid artifacts preserved / all actually invalid
+  artifacts (define denominator explicitly).
+- False-invalidation rate: valid artifacts unnecessarily invalidated or
+  recomputed / all actually valid artifacts.
+- Artifact preservation ratio: valid artifacts retained / all actually valid
+  artifacts.
+- Recovery success and final task success, judged by task-specific acceptance
+  criteria, not solely by internal test pass rates.
+
+### Cost and efficiency
+Measure rather than infer:
+- LLM input/output tokens and model calls;
+- tool/API calls and verification executions;
+- CPU/GPU time and compute charges where available;
+- wall-clock latency;
+- recomputation and rollback/compensation costs;
+- human intervention and failed compensation;
+- total cost using a documented unit conversion/pricing snapshot.
+
+Report component costs as well as total cost. Do not combine latency and
+monetary/compute cost into one score without an explicit utility model.
+
+### Reliability constraint
+Report realized test-set task success and its confidence interval at each
+predeclared target ρ. The optimizer's supplied scenario probability is a
+model estimate, not a measured guarantee. Compare predicted reliability with
+empirical success frequency and quantify calibration / constraint violations.
+Do not tune ρ on the test set.
+
+## 7. Statistical analysis
+
+- Use paired comparisons on identical task/fault seeds.
+- Aggregate uncertainty at the task (or repository) group level, not by
+  treating artifacts as independent.
+- Use a paired bootstrap over task groups for confidence intervals on
+  differences in task success, cost, and artifact metrics.
+- Report sample size, number of groups, number of faults, class prevalence,
+  and confidence-interval method.
+- Predeclare primary outcomes and comparisons before final test evaluation.
+- Correct or clearly label exploratory multiple comparisons.
+- Repeat stochastic agent runs with multiple seeds; retain all runs and report
+  variance rather than selecting the best run.
+
+A sample-size/power analysis should be conducted after pilot estimates of
+between-task variance and the minimum practically important effect are
+available. Do not invent a fixed sample size without those inputs.
+
+## 8. Ablations
+
+At minimum evaluate:
+- no semantic-validity estimator (reachability only);
+- no common-cause/dependency modeling;
+- independent evidence aggregation instead of dependence grouping;
+- no reliability constraint (Phase 5 planner);
+- no action interaction costs;
+- remove provenance/context features once those features are implemented.
+
+Ablations should change one component at a time while keeping data splits,
+candidate actions, and cost accounting fixed.
+
+## 9. Required reporting table
+
+For every method and test condition, report:
+- task success rate (95% CI);
+- target reliability and empirical constraint violation rate;
+- Brier, ECE, AUROC, AUPRC/AP where applicable;
+- false-preservation and false-invalidation rates;
+- preservation ratio;
+- mean/median total recovery cost and component breakdown;
+- LLM tokens, tool calls, and latency;
+- task/group count and fault prevalence.
+
+Report per-fault and compound-fault slices, not only a single aggregate.
+
+## 10. Current implementation boundary and next engineering tasks
+
+Implemented in Phase 7:
+- deterministic group-level split assignment;
+- validity prediction records;
+- Brier score, log loss, ECE/MCE, AUROC, average precision, and threshold
+  classification metrics;
+- unit tests for edge cases, ties, missing classes, and split integrity.
+
+Not yet implemented:
+- dataset manifest / multi-scenario benchmark generator;
+- probability calibration methods (e.g. Platt/logistic or isotonic fit);
+- bootstrap confidence intervals and paired statistical tests;
+- recovery and task-level cost/outcome evaluator;
+- adapters that generate predictions from the current Bayesian/dependency
+  estimators;
+- real repository tasks or live agent integration.
+
+The present synthetic injector supports one target per fault type and a
+limited fixed workflow. It cannot substantiate broad claims about repository
+generalization or real-world agent recovery.
+
+## 11. Claim policy
+
+A result may be described as:
+- **unit-tested** when deterministic tests pass;
+- **evaluated** when a documented benchmark run has been completed;
+- **calibrated** only when a calibration procedure is fit on a separate
+  calibration set and assessed on held-out data;
+- **reliable at target ρ** only when held-out task-level outcomes support
+  the claim with uncertainty bounds and predeclared criteria;
+- **novel** only after a current, systematic comparison with the closest
+  prior work and a clear statement of what existing systems do not provide.
+
+Passing implementation tests is not evidence of benchmark superiority.
