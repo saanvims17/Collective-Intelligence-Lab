@@ -204,16 +204,20 @@ class PosteriorTransitionRecoveryOptimizer:
                 continue
             feasible_count += 1
 
-            task_reliability = 0.0
-            all_reliability = 0.0
+            task_event_probabilities = []
+            all_artifact_event_probabilities = []
             for invalid_initial, probability in states:
                 final_valid = self._transition(
                     invalid_initial, selected_by_artifact, order, semantic_parents
                 )
                 if all(final_valid[item] for item in required_artifact_ids):
-                    task_reliability += probability
+                    task_event_probabilities.append(probability)
                 if all(final_valid.values()):
-                    all_reliability += probability
+                    all_artifact_event_probabilities.append(probability)
+            # fsum minimizes accumulation error; clamp only the final ulp-level
+            # boundary drift possible for a probability over normalized mass.
+            task_reliability = min(1.0, math.fsum(task_event_probabilities))
+            all_reliability = min(1.0, math.fsum(all_artifact_event_probabilities))
             if task_reliability + 1e-12 < target_reliability:
                 continue
             reliability_feasible_count += 1
