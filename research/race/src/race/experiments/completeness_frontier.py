@@ -14,6 +14,7 @@ from typing import Iterable
 from race.experiments.objective_scope import OBJECTIVE_SCOPE_CONFIGS
 from race.experiments.recovery_runner import run_controlled_recovery
 from race.recovery.methods import RecoveryMethod
+from race.recovery.planner import RecoveryAction
 
 
 DEFAULT_OBJECTIVE_TARGETS = (0.95, 0.99, 0.999)
