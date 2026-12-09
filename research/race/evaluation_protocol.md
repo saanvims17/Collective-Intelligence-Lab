@@ -414,3 +414,108 @@ outcomes. No recovery performance result follows from this implementation or
 its unit tests. A subsequent phase must implement deterministic baseline
 adapters and a controlled runner that emits these records without leaking
 oracle state to the strategy under test.
+
+
+## 15. Phase 7F — Strategy adapters and controlled recovery runner
+
+### Strategy interface and information boundary
+
+`recovery/strategies.py` defines a common strategy context containing:
+- task identifier;
+- agent-visible artifact IDs, stages, payloads, and dependency references;
+- predeclared synthetic task-semantic dependency pairs;
+- required artifact IDs.
+
+The strategy context does not contain the scenario manifest, fault type,
+directly corrupted artifact IDs, or evaluator-only validity labels. Every
+strategy returns exactly one action per artifact. The controlled runner checks
+that the returned action set covers the same observed artifact set.
+
+The fixed synthetic task-semantic dependency map is supplied as task metadata
+before fault injection. It mirrors the fixed workflow's semantic propagation
+rules. This is an optimistic known-schema assumption, not a learned semantic
+validity model and not a claim of generalization. The fault injector's
+per-scenario oracle labels remain outside the strategy API.
+
+### Implemented strategy adapters
+
+1. `preserve_all`: PRESERVE every artifact.
+2. `regenerate_all`: RECOMPUTE every artifact.
+3. `reachability_rollback`: ROLLBACK directly suspicious artifacts and all
+   ordinary dependency descendants.
+4. `independent_validity`: RECOMPUTE artifacts whose local observed payload
+   contains the synthetic fault marker; PRESERVE others.
+5. `expected_loss`: construct independent per-artifact PRESERVE/RECOMPUTE
+   candidates and invoke the Phase 5 exact expected-loss planner.
+6. `race`: identify directly suspicious artifacts, extend the affected set
+   over the declared semantic dependency map, and invoke the Phase 6
+   reliability-constrained optimizer.
+
+The current RACE adapter's joint reliability distribution is a fixed
+illustrative two-state model (0.95 nominal, 0.05 degraded) with default target
+0.90. These values are not learned from train/calibration data and must not be
+reported as calibrated reliability.
+
+### Controlled execution semantics
+
+`experiments/recovery_runner.py` builds one strategy context per scenario and
+uses it for all methods. It obtains evaluator-only initial validity only after
+the strategy has returned its decisions. The synthetic executor then applies
+actions in topological order:
+- PRESERVE, VERIFY, and COMPENSATE leave artifact content validity unchanged;
+- RECOMPUTE and ROLLBACK rebuild from declared semantic prerequisites;
+- a rebuilt artifact is valid only if all its semantic prerequisites are
+  finally valid.
+
+This is a deterministic simulator. The current workflow has no versioned
+checkpoints, so ROLLBACK is represented by a rebuild surrogate, not a real
+checkpoint restore. No external side effects are modeled; COMPENSATE is a
+no-op for artifact validity. Current policies do not select VERIFY or
+COMPENSATE.
+
+The runner emits `ControlledRecoveryExecution` objects containing a Phase 7E
+`RecoveryRun`, policy version, decisions, and strategy notes. The writer
+serializes these as evaluator-side records. Do not provide the resulting
+execution JSON to an agent as input.
+
+### Current synthetic shortcuts
+
+- The synthetic fault marker (`-observed-result-`) is visible in payloads,
+  making direct fault detection trivial. Add stealthy corruptions, plausible
+  but wrong outputs, noisy verifiers, and ambiguous evidence before drawing
+  conclusions about semantic validity.
+- The expected-loss baseline uses fixed hand-authored residual risks and costs.
+- The RACE adapter does not yet consume the Phase 3 Bayesian estimator or
+  Phase 4 dependency Monte Carlo estimator. Its semantic closure is a
+  predeclared task-schema heuristic.
+- The joint reliability probabilities are fixed assumptions.
+- Cost and latency values are deterministic synthetic units; no actual model,
+  API, compute, repository, billing, or human resources are measured.
+- The benchmark remains one fixed ten-artifact DAG with synthetic actions;
+  no real repository task or autonomous agent is run.
+
+### Reproducible pilot
+
+Use the same generated scenario tuple for all methods:
+
+```python
+from race.evaluation.recovery import evaluate_recovery_runs
+from race.experiments.benchmark import generate_benchmark_dataset
+from race.experiments.recovery_runner import run_controlled_recovery
+
+dataset = generate_benchmark_dataset(
+    seeds=range(100, 120),
+    max_faults_per_scenario=2,
+    include_clean_control=True,
+    split_seed=2026,
+)
+executions = run_controlled_recovery(dataset.scenarios)
+report = evaluate_recovery_runs(item.run for item in executions)
+print(report.to_dict())
+```
+
+This pilot is for pipeline validation and descriptive synthetic comparison.
+Freeze strategy parameters before test-split evaluation. Do not use the
+evaluator's oracle labels for strategy selection or tune the fixed reliability
+model on the test split. No superiority or calibrated reliability claim is
+supported by the runner alone.
