@@ -136,3 +136,34 @@ def test_probability_matches_bayes_rule_for_single_pass():
     )
     assert assessment.probability_valid == pytest.approx(expected)
     assert math.isfinite(assessment.log_odds)
+
+
+
+def test_assessment_can_be_stored_in_artifact_validity_model():
+    from race.artifacts.models import ValidityEstimate
+
+    assessment = BayesianEvidenceEstimator().assess(
+        artifact_id="artifact-1",
+        evidence=[observation("pass-1", VerificationResult.PASS)],
+    )
+    stored = assessment.to_artifact_estimate()
+    assert isinstance(stored, ValidityEstimate)
+    assert stored.probability_valid == pytest.approx(assessment.probability_valid)
+    assert stored.evidence_ids == ["pass-1"]
+    assert stored.calibrated is False
+
+
+def test_invalid_verifier_reliability_assumptions_are_rejected():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        EvidenceObservation(
+            evidence_id="bad",
+            verifier_id="v1",
+            verifier_family="tests",
+            verification_type="unit_test",
+            result=VerificationResult.PASS,
+            dependence_group="group-1",
+            assumed_sensitivity=1.0,
+            assumed_specificity=0.9,
+        )
