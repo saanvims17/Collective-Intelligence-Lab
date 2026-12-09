@@ -711,3 +711,15 @@ reference implementation, not yet a scalable repository-wide inference
 solution. No RACE strategy adapter or controlled runner is silently switched
 to this new model; integration is exposed as an explicit API so assumptions
 can be inspected and frozen before benchmark use.
+
+### Phase 7G-F: posterior-conditioned controlled recovery
+
+The controlled runner now exposes conditioned_race as a separate method
+beside the existing fixed-assumption race adapter. The conditioned method
+uses agent-visible marker observations, explicit synthetic Bayesian-network
+CPTs, the joint artifact-validity posterior, and the Phase 7G-E reliability
+adapter. It records predicted joint action-plan success, reliability target,
+posterior state count, and model version. Its synthetic verifier and CPT/action
+parameters are hand-authored assumptions, not learned or calibrated. See
+evaluation_protocol.md for the action semantics, conservative prerequisite
+recomputation constraint, information boundary, and interpretation limits.
