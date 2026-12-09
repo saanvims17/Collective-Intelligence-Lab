@@ -18,6 +18,16 @@ from race.recovery.planner import RecoveryAction
 
 
 @dataclass(frozen=True)
+class ReliabilityCalibrationBin:
+    lower_bound: float
+    upper_bound: float
+    count: int
+    mean_predicted: float | None
+    observed_success_rate: float | None
+    absolute_gap: float | None
+
+
+@dataclass(frozen=True)
 class ReliabilityValidationSlice:
     label: str
     execution_count: int
@@ -26,6 +36,9 @@ class ReliabilityValidationSlice:
     brier_score: float
     log_loss: float
     absolute_calibration_gap: float
+    expected_calibration_error: float
+    maximum_calibration_error: float
+    calibration_bins: tuple[ReliabilityCalibrationBin, ...]
     mean_reliability_target: float
     target_eligible_count: int
     target_eligible_failures: int
@@ -140,6 +153,39 @@ def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> R
     eligible_count = len(eligible)
     failure_count = sum(eligible_failures)
     failure_rate = failure_count / eligible_count if eligible_count else 0.0
+
+    calibration_bins = []
+    weighted_gaps = []
+    nonempty_gaps = []
+    bin_count = 10
+    for index in range(bin_count):
+        lower = index / bin_count
+        upper = (index + 1) / bin_count
+        members = [
+            (prediction, outcome)
+            for prediction, outcome in zip(predictions, outcomes)
+            if lower <= prediction < upper
+            or (index == bin_count - 1 and prediction == 1.0)
+        ]
+        if members:
+            mean_bin_prediction = sum(item[0] for item in members) / len(members)
+            observed_bin_rate = sum(item[1] for item in members) / len(members)
+            gap = abs(mean_bin_prediction - observed_bin_rate)
+            weighted_gaps.append(len(members) / count * gap)
+            nonempty_gaps.append(gap)
+        else:
+            mean_bin_prediction = None
+            observed_bin_rate = None
+            gap = None
+        calibration_bins.append(ReliabilityCalibrationBin(
+            lower_bound=lower,
+            upper_bound=upper,
+            count=len(members),
+            mean_predicted=mean_bin_prediction,
+            observed_success_rate=observed_bin_rate,
+            absolute_gap=gap,
+        ))
+
     return ReliabilityValidationSlice(
         label=label,
         execution_count=count,
@@ -148,6 +194,9 @@ def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> R
         brier_score=brier,
         log_loss=log_loss,
         absolute_calibration_gap=abs(mean_prediction - observed_rate),
+        expected_calibration_error=sum(weighted_gaps),
+        maximum_calibration_error=max(nonempty_gaps, default=0.0),
+        calibration_bins=tuple(calibration_bins),
         mean_reliability_target=sum(targets) / count,
         target_eligible_count=eligible_count,
         target_eligible_failures=failure_count,
