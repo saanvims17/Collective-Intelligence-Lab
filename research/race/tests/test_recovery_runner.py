@@ -35,7 +35,7 @@ def test_all_six_strategies_return_one_action_for_every_agent_visible_artifact()
         item for item in _dataset().scenarios if item.fault_types
     )
     context = StrategyContext(
-        task_id=scenario.scenario_id,
+        task_id=f"synthetic-task-{scenario.seed:08d}",
         artifacts=scenario.record.agent_view,
         semantic_dependency_pairs=SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS,
     )
