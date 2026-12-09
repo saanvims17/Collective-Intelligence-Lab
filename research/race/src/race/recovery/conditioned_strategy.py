@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import product
+import math
 
 from race.artifacts.models import VerificationResult
 from race.recovery.conditioned import (
@@ -75,15 +76,27 @@ class PosteriorConditionedRecoveryStrategy:
             "recompute_residual_failure": recompute_residual_failure,
         }
         for name, value in probabilities.items():
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 < value <= 1.0:
-                raise ValueError(f"{name} must be in (0, 1]")
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or not 0.0 < value <= 1.0
+            ):
+                raise ValueError(f"{name} must be finite and in (0, 1]")
+        if not 0.0 < prior_probability_valid < 1.0:
+            raise ValueError("prior_probability_valid must be in (0, 1)")
         if not 0.0 < base_conditional_failure < 1.0:
             raise ValueError("base_conditional_failure must be in (0, 1)")
         if not 0.0 < propagated_failure < 1.0:
             raise ValueError("propagated_failure must be in (0, 1)")
         if not 0.0 < verifier_sensitivity < 1.0 or not 0.0 < verifier_specificity < 1.0:
             raise ValueError("verifier sensitivity and specificity must be in (0, 1)")
-        if isinstance(failure_impact_cost, bool) or not isinstance(failure_impact_cost, (int, float)) or failure_impact_cost < 0:
+        if (
+            isinstance(failure_impact_cost, bool)
+            or not isinstance(failure_impact_cost, (int, float))
+            or not math.isfinite(failure_impact_cost)
+            or failure_impact_cost < 0
+        ):
             raise ValueError("failure_impact_cost must be finite and non-negative")
         self.reliability_target = float(reliability_target)
         self.prior_probability_valid = float(prior_probability_valid)
