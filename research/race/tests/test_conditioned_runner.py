@@ -1,0 +1,123 @@
+from __future__ import annotations
+
+import pytest
+
+from race.experiments.benchmark import generate_benchmark_dataset
+from race.experiments.recovery_runner import run_controlled_recovery
+from race.faults.models import FaultType
+from race.recovery.methods import RecoveryMethod
+from race.recovery.planner import RecoveryAction
+from race.recovery.strategies import (
+    SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS,
+    StrategyContext,
+)
+from race.recovery.conditioned_strategy import PosteriorConditionedRecoveryStrategy
+
+
+def _scenarios():
+    return generate_benchmark_dataset(
+        seeds=(31, 32, 33, 34),
+        fault_types=(FaultType.REQUIREMENTS_CORRUPTION, FaultType.CODE_GENERATION_DEFECT),
+        max_faults_per_scenario=1,
+        include_clean_control=True,
+        split_seed=19,
+    ).scenarios
+
+
+def _context(scenario):
+    return StrategyContext(
+        task_id=f"opaque-task-{scenario.seed}",
+        artifacts=scenario.record.agent_view,
+        semantic_dependency_pairs=SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS,
+        required_artifact_ids=("final_result",),
+    )
+
+
+def test_conditioned_policy_returns_one_decision_per_observed_artifact():
+    scenario = next(item for item in _scenarios() if item.fault_types)
+    result = PosteriorConditionedRecoveryStrategy().decide(_context(scenario))
+    assert result.method == RecoveryMethod.CONDITIONED_RACE
+    assert {item.artifact_id for item in result.decisions} == set(scenario.record.agent_view)
+    assert len(result.decisions) == len(scenario.record.agent_view)
+    assert result.assessment.calibrated is False
+    assert sum(item.probability for item in result.assessment.joint_states) == pytest.approx(1.0)
+
+
+def test_unmarked_payload_is_inconclusive_not_positive_evidence():
+    scenario = next(item for item in _scenarios() if not item.fault_types)
+    result = PosteriorConditionedRecoveryStrategy().decide(_context(scenario))
+    assert all(
+        not estimate.evidence_ids_used or estimate.probability_invalid < 0.01
+        for estimate in result.assessment.artifact_estimates
+    )
+    assert all(
+        "not a PASS" in note for note in result.notes if "Unmarked payloads" in note
+    )
+
+
+def test_clean_control_is_preserved_at_declared_reliability_target():
+    scenario = next(item for item in _scenarios() if not item.fault_types)
+    result = PosteriorConditionedRecoveryStrategy(reliability_target=0.90).decide(_context(scenario))
+    assert result.predicted_plan_success_probability >= 0.90
+    assert all(item.action == RecoveryAction.PRESERVE for item in result.decisions)
+
+
+def test_detected_upstream_fault_recovers_semantic_chain_and_preserves_unrelated_root():
+    scenario = next(
+        item for item in _scenarios()
+        if item.fault_types == (FaultType.REQUIREMENTS_CORRUPTION.value,)
+    )
+    result = PosteriorConditionedRecoveryStrategy().decide(_context(scenario))
+    decisions = {item.artifact_id: item.action for item in result.decisions}
+    assert decisions["requirements"] == RecoveryAction.RECOMPUTE
+    assert decisions["plan"] == RecoveryAction.RECOMPUTE
+    assert decisions["final_result"] == RecoveryAction.RECOMPUTE
+    assert decisions["retrieved_evidence"] == RecoveryAction.PRESERVE
+    assert decisions["execution_state"] == RecoveryAction.PRESERVE
+    assert result.predicted_plan_success_probability >= 0.90
+
+
+def test_recompute_options_require_semantic_prerequisite_recomputation():
+    scenario = next(
+        item for item in _scenarios()
+        if item.fault_types == (FaultType.REQUIREMENTS_CORRUPTION.value,)
+    )
+    result = PosteriorConditionedRecoveryStrategy().decide(_context(scenario))
+    recomputed = {
+        item.artifact_id for item in result.decisions
+        if item.action == RecoveryAction.RECOMPUTE
+    }
+    for parent, child in SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS:
+        if child in recomputed:
+            assert parent in recomputed
+
+
+def test_controlled_runner_adds_conditioned_method_and_records_prediction():
+    scenarios = _scenarios()
+    executions = run_controlled_recovery(
+        scenarios,
+        methods=(RecoveryMethod.CONDITIONED_RACE,),
+    )
+    assert len(executions) == len(scenarios)
+    assert all(item.run.method == RecoveryMethod.CONDITIONED_RACE for item in executions)
+    assert all(item.predicted_plan_success_probability is not None for item in executions)
+    assert all(item.posterior_state_count > 0 for item in executions)
+    assert all(
+        item.predicted_plan_success_probability >= 0.90
+        for item in executions
+    )
+
+
+def test_conditioned_runner_does_not_serialize_oracle_labels(tmp_path):
+    scenarios = _scenarios()
+    executions = run_controlled_recovery(
+        scenarios[:1],
+        methods=(RecoveryMethod.CONDITIONED_RACE,),
+    )
+    from race.experiments.recovery_runner import write_recovery_executions
+
+    path = write_recovery_executions(executions, tmp_path / "conditioned")
+    content = path.read_text(encoding="utf-8")
+    assert '"oracle"' not in content
+    assert '"predicted_plan_success_probability"' in content
+    assert '"posterior_state_count"' in content
