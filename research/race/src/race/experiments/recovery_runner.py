@@ -189,13 +189,6 @@ def run_controlled_recovery(
             required_artifact_ids=("final_result",),
         )
 
-        # Oracle labels are read only in this executor/evaluator section, after
-        # the strategy receives context and returns its complete action set.
-        invalid_ids = scenario.record.oracle.actually_invalid_artifact_ids
-        initially_valid = {
-            artifact_id: artifact_id not in invalid_ids for artifact_id in agent_view
-        }
-
         for replicate_id in replicate_values:
             for method in method_values:
                 if method == RecoveryMethod.CONDITIONED_RACE:
@@ -228,6 +221,14 @@ def run_controlled_recovery(
                 decision_ids = {item.artifact_id for item in decisions}
                 if decision_ids != set(agent_view):
                     raise ValueError("Strategy must decide exactly once for every artifact")
+
+                # The evaluator joins oracle truth only after this method has
+                # returned its complete action set. No oracle labels are
+                # included in StrategyContext or passed back to the policy.
+                invalid_ids = scenario.record.oracle.actually_invalid_artifact_ids
+                initially_valid = {
+                    artifact_id: artifact_id not in invalid_ids for artifact_id in agent_view
+                }
                 outcomes = _execute_synthetic_actions(
                     agent_view,
                     decisions,
