@@ -10,7 +10,7 @@ from race.recovery.planner import RecoveryAction
 def _run(task, group, method, outcomes, cost):
     return RecoveryRun(
         task_id=task, group_id=group, replicate_id="rep-0", method=method,
-        fault_types=(), required_artifact_ids=("final_result",),
+        fault_types=(), required_artifact_ids=(outcomes[0][0],),
         artifact_outcomes=tuple(ArtifactRecoveryOutcome(*item) for item in outcomes),
         cost=RecoveryCost(llm_cost=cost),
     )
