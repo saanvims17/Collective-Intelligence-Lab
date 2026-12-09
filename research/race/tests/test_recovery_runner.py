@@ -167,7 +167,7 @@ def test_conditioned_runner_records_separate_posterior_transition_reliability():
     )
     assert execution.reliability_target == pytest.approx(0.90)
     assert "posterior-transition-exact" in execution.recovery_model_version
-    assert execution.policy_version.endswith("0.2.0")
+    assert execution.policy_version == "posterior-conditioned-race-0.3.0"
 
 
 def test_recovery_execution_writer_creates_evaluator_side_json(tmp_path):
