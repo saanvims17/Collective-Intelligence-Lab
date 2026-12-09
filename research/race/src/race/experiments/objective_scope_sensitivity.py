@@ -12,6 +12,7 @@ from typing import Iterable
 
 from race.experiments.objective_scope import OBJECTIVE_SCOPE_CONFIGS
 from race.experiments.recovery_runner import run_controlled_recovery
+from race.recovery.methods import RecoveryMethod
 
 
 DEFAULT_RELIABILITY_TARGETS = (0.90, 0.95, 0.975, 0.99, 0.995, 0.999, 0.9995, 0.9999)
@@ -64,6 +65,7 @@ def run_reliability_target_sensitivity(
                 try:
                     result = run_controlled_recovery(
                         (scenario,),
+                        methods=(RecoveryMethod.CONDITIONED_RACE,),
                         reliability_target=target,
                         objective_scope_id=scope_id,
                         objective_artifact_ids=artifact_ids,
