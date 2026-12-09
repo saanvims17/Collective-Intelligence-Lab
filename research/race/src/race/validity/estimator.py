@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import math
 from typing import Iterable
 
+from race.artifacts.models import ValidityEstimate
 from race.validity.evidence import EvidenceObservation
 
 
@@ -25,6 +26,16 @@ class ValidityAssessment:
     calibrated: bool
     estimator_version: str
     assumptions: tuple[str, ...]
+
+    def to_artifact_estimate(self) -> ValidityEstimate:
+        """Convert this assessment into the artifact registry's validity field."""
+        return ValidityEstimate(
+            probability_valid=self.probability_valid,
+            estimator_version=self.estimator_version,
+            evidence_ids=list(self.evidence_ids_used),
+            calibrated=self.calibrated,
+            calibration_dataset=None,
+        )
 
 
 class BayesianEvidenceEstimator:
