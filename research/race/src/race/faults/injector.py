@@ -54,7 +54,7 @@ def inject_faults(
         marker = f"injected-perturbation-{rng.randrange(1_000_000):06d}"
         mutable_artifacts[target_id] = replace(
             artifact,
-            payload=f"{artifact.payload} :: {marker}",
+            payload=f"{artifact.stage}-observed-result-{marker[-6:]}",
         )
         fault_records.append((fault_type.value, target_id))
         direct_ids.append(target_id)
