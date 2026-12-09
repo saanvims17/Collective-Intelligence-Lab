@@ -73,9 +73,9 @@ class PosteriorTransitionRecoveryOptimizer:
     ) -> float:
         """Return posterior mass for a bitmask of valid posterior states."""
         chunk_mask = (1 << cls._PROBABILITY_CHUNK_BITS) - 1
-        chunk_size = 1 << cls._PROBABILITY_CHUNK_BITS
+        chunk_width = cls._PROBABILITY_CHUNK_BITS
         return math.fsum(
-            table[(state_mask >> (chunk_index * chunk_size)) & chunk_mask]
+            table[(state_mask >> (chunk_index * chunk_width)) & chunk_mask]
             for chunk_index, table in enumerate(probability_tables)
         )
 
