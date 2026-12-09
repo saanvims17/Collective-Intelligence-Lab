@@ -31,6 +31,10 @@ class PosteriorTransitionPlan:
     target_reliability: float
     reliability_margin: float
     objective_reliability_margin: float
+    minimum_all_artifact_reliability: float
+    all_artifact_reliability_margin: float
+    completeness_feasible_combinations: int
+    joint_reliability_feasible_combinations: int
     evaluated_combinations: int
     feasible_combinations: int
     reliability_feasible_combinations: int
@@ -144,10 +148,19 @@ class PosteriorTransitionRecoveryOptimizer:
         required_artifact_ids: tuple[str, ...],
         target_reliability: float,
         objective_artifact_ids: tuple[str, ...] | None = None,
+        minimum_all_artifact_reliability: float = 0.0,
         max_combinations: int = 100_000,
     ) -> PosteriorTransitionPlan:
         if not math.isfinite(target_reliability) or not 0.0 < target_reliability <= 1.0:
             raise ValueError("target_reliability must be finite and in (0, 1]")
+        if (
+            isinstance(minimum_all_artifact_reliability, bool)
+            or not isinstance(minimum_all_artifact_reliability, (int, float))
+            or not math.isfinite(minimum_all_artifact_reliability)
+            or not 0.0 <= minimum_all_artifact_reliability <= 1.0
+        ):
+            raise ValueError("minimum_all_artifact_reliability must be finite and in [0, 1]")
+        minimum_all_artifact_reliability = float(minimum_all_artifact_reliability)
         if max_combinations <= 0:
             raise ValueError("max_combinations must be greater than zero")
         artifact_ids = tuple(problem.artifact_ids)
@@ -246,6 +259,7 @@ class PosteriorTransitionRecoveryOptimizer:
         best_all_reliability = 0.0
         best_cost = 0.0
         evaluated = feasible_count = reliability_feasible_count = 0
+        completeness_feasible_count = joint_reliability_feasible_count = 0
 
         for combination in product(*(options_by_artifact[item] for item in artifact_ids)):
             evaluated += 1
@@ -306,9 +320,15 @@ class PosteriorTransitionRecoveryOptimizer:
             all_reliability = min(
                 1.0, self._probability_mass(all_artifacts_valid_mask, probability_tables)
             )
-            if objective_reliability + 1e-12 < target_reliability:
+            objective_ok = objective_reliability + 1e-12 >= target_reliability
+            completeness_ok = all_reliability + 1e-12 >= minimum_all_artifact_reliability
+            if objective_ok:
+                reliability_feasible_count += 1
+            if completeness_ok:
+                completeness_feasible_count += 1
+            if not (objective_ok and completeness_ok):
                 continue
-            reliability_feasible_count += 1
+            joint_reliability_feasible_count += 1
             cost = sum(item.direct_cost for item in combination) + interaction_cost
             tie_break = tuple(item.option_id for item in combination)
             key = (cost, tie_break)
@@ -322,7 +342,10 @@ class PosteriorTransitionRecoveryOptimizer:
 
         if best_selection is None:
             raise ValueError(
-                f"No action plan meets objective reliability target {target_reliability:.6f}"
+                "No action plan meets "
+                f"objective reliability target {target_reliability:.6f} "
+                "and all-artifact reliability target "
+                f"{minimum_all_artifact_reliability:.6f}"
             )
         return PosteriorTransitionPlan(
             selected_options=best_selection,
@@ -334,6 +357,10 @@ class PosteriorTransitionRecoveryOptimizer:
             target_reliability=target_reliability,
             reliability_margin=best_task_reliability - target_reliability,
             objective_reliability_margin=best_objective_reliability - target_reliability,
+            minimum_all_artifact_reliability=minimum_all_artifact_reliability,
+            all_artifact_reliability_margin=best_all_reliability - minimum_all_artifact_reliability,
+            completeness_feasible_combinations=completeness_feasible_count,
+            joint_reliability_feasible_combinations=joint_reliability_feasible_count,
             evaluated_combinations=evaluated,
             feasible_combinations=feasible_count,
             reliability_feasible_combinations=reliability_feasible_count,
@@ -346,7 +373,8 @@ class PosteriorTransitionRecoveryOptimizer:
                 "Recomputation has deterministic synthetic outcomes; stochastic action failures are not modeled.",
                 "Expected cost is the sum of selected direct action costs and explicit pairwise interaction costs.",
                 "Required-task, declared objective-scope, and all-artifact reliability are distinct posterior-weighted quantities.",
-                "The reliability constraint is enforced over objective_artifact_ids; when omitted, this defaults to required_artifact_ids for backward compatibility.",
+                "The objective reliability constraint is enforced over objective_artifact_ids; when omitted, this defaults to required_artifact_ids for backward compatibility.",
+                "The optional all-artifact completeness constraint is enforced over every artifact in the recovery problem; its default of zero preserves prior behavior.",
                 "The plan is exact only within the finite candidate set and is not calibrated without held-out validation.",
             ),
         )
