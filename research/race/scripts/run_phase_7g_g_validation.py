@@ -10,6 +10,10 @@ from dataclasses import asdict
 from enum import Enum
 import json
 from pathlib import Path
+import sys
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPOSITORY_ROOT / "research" / "race" / "src"))
 
 from race.evaluation.integrity import audit_benchmark_dataset
 from race.evaluation.recovery import (
@@ -22,7 +26,6 @@ from race.experiments.benchmark import generate_benchmark_dataset
 from race.experiments.recovery_runner import run_controlled_recovery
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 OUTPUT_ROOT = REPOSITORY_ROOT / "research" / "race" / "outputs"
 SEEDS = range(1000, 1160)
 SPLIT_SEED = 2026
