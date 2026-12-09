@@ -53,13 +53,48 @@ class PosteriorConditionedRecoveryStrategy:
     RECOMPUTE_RESIDUAL_FAILURE = 0.001
     FAILURE_IMPACT_COST = 10.0
 
-    def __init__(self, *, reliability_target: float = 0.90) -> None:
-        if not 0.0 < reliability_target <= 1.0:
-            raise ValueError("reliability_target must be in (0, 1]")
-        self.reliability_target = reliability_target
+    def __init__(
+        self,
+        *,
+        reliability_target: float = 0.90,
+        prior_probability_valid: float = PRIOR_PROBABILITY_VALID,
+        base_conditional_failure: float = BASE_CONDITIONAL_FAILURE,
+        propagated_failure: float = PROPAGATED_FAILURE,
+        verifier_sensitivity: float = VERIFIER_SENSITIVITY,
+        verifier_specificity: float = VERIFIER_SPECIFICITY,
+        recompute_residual_failure: float = RECOMPUTE_RESIDUAL_FAILURE,
+        failure_impact_cost: float = FAILURE_IMPACT_COST,
+    ) -> None:
+        probabilities = {
+            "reliability_target": reliability_target,
+            "prior_probability_valid": prior_probability_valid,
+            "base_conditional_failure": base_conditional_failure,
+            "propagated_failure": propagated_failure,
+            "verifier_sensitivity": verifier_sensitivity,
+            "verifier_specificity": verifier_specificity,
+            "recompute_residual_failure": recompute_residual_failure,
+        }
+        for name, value in probabilities.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 < value <= 1.0:
+                raise ValueError(f"{name} must be in (0, 1]")
+        if not 0.0 < base_conditional_failure < 1.0:
+            raise ValueError("base_conditional_failure must be in (0, 1)")
+        if not 0.0 < propagated_failure < 1.0:
+            raise ValueError("propagated_failure must be in (0, 1)")
+        if not 0.0 < verifier_sensitivity < 1.0 or not 0.0 < verifier_specificity < 1.0:
+            raise ValueError("verifier sensitivity and specificity must be in (0, 1)")
+        if isinstance(failure_impact_cost, bool) or not isinstance(failure_impact_cost, (int, float)) or failure_impact_cost < 0:
+            raise ValueError("failure_impact_cost must be finite and non-negative")
+        self.reliability_target = float(reliability_target)
+        self.prior_probability_valid = float(prior_probability_valid)
+        self.base_conditional_failure = float(base_conditional_failure)
+        self.propagated_failure = float(propagated_failure)
+        self.verifier_sensitivity = float(verifier_sensitivity)
+        self.verifier_specificity = float(verifier_specificity)
+        self.recompute_residual_failure = float(recompute_residual_failure)
+        self.failure_impact_cost = float(failure_impact_cost)
 
-    @staticmethod
-    def _evidence(context: StrategyContext) -> dict[str, tuple[EvidenceObservation, ...]]:
+    def _evidence(self, context: StrategyContext) -> dict[str, tuple[EvidenceObservation, ...]]:
         evidence: dict[str, tuple[EvidenceObservation, ...]] = {}
         for artifact_id, artifact in context.artifacts.items():
             # Absence of the marker is not treated as proof of validity.
@@ -76,16 +111,15 @@ class PosteriorConditionedRecoveryStrategy:
                     verification_type="visible-fault-marker",
                     result=result,
                     dependence_group="synthetic-marker-detector-v1",
-                    assumed_sensitivity=PosteriorConditionedRecoveryStrategy.VERIFIER_SENSITIVITY,
-                    assumed_specificity=PosteriorConditionedRecoveryStrategy.VERIFIER_SPECIFICITY,
+                    assumed_sensitivity=self.verifier_sensitivity,
+                    assumed_specificity=self.verifier_specificity,
                     source_artifact_ids=(artifact_id,),
                 ),
             )
         return evidence
 
-    @staticmethod
     def _conditional_tables(
-        context: StrategyContext,
+        self, context: StrategyContext,
     ) -> tuple[ConditionalFailureTable, ...]:
         semantic_parents: dict[str, set[str]] = {
             artifact_id: set() for artifact_id in context.artifacts
@@ -111,9 +145,9 @@ class PosteriorConditionedRecoveryStrategy:
                 rows.append(ConditionalFailureRow(
                     parent_invalid_ids=invalid_parents,
                     probability_invalid=(
-                        PosteriorConditionedRecoveryStrategy.PROPAGATED_FAILURE
+                        self.propagated_failure
                         if has_invalid_semantic_parent
-                        else PosteriorConditionedRecoveryStrategy.BASE_CONDITIONAL_FAILURE
+                        else self.base_conditional_failure
                     ),
                 ))
             tables.append(ConditionalFailureTable(
@@ -183,14 +217,14 @@ class PosteriorConditionedRecoveryStrategy:
                     action=RecoveryAction.PRESERVE,
                     direct_cost=0.0,
                     residual_failure_probability=marginal_invalidity[artifact_id],
-                    failure_impact_cost=self.FAILURE_IMPACT_COST,
+                    failure_impact_cost=self.failure_impact_cost,
                 ),
                 RecoveryActionOption(
                     option_id=recompute_id,
                     artifact_id=artifact_id,
                     action=RecoveryAction.RECOMPUTE,
                     direct_cost=1.0,
-                    residual_failure_probability=self.RECOMPUTE_RESIDUAL_FAILURE,
+                    residual_failure_probability=self.recompute_residual_failure,
                     failure_impact_cost=self.FAILURE_IMPACT_COST,
                     # Conservative compositional semantics: recomputing a
                     # dependent artifact requires recomputing every semantic
