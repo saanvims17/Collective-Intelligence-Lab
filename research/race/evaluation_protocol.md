@@ -254,3 +254,50 @@ A result may be described as:
   prior work and a clear statement of what existing systems do not provide.
 
 Passing implementation tests is not evidence of benchmark superiority.
+
+
+## 12. Phase 7C synthetic dataset generator
+
+`race.experiments.benchmark.generate_benchmark_dataset` generates a
+reproducible collection of clean controls, single-fault scenarios, and
+compound-fault scenarios. The selected fault set is enumerated combinatorially
+up to `max_faults_per_scenario`. Scenario and dataset identifiers are stable
+for the same seeds and configuration.
+
+### Grouping and split isolation
+
+A workflow seed defines a base task group. Every clean, single-fault, and
+compound-fault variant generated from that seed receives the same group ID and
+the same hash-assigned train/calibration/test split. This prevents near
+duplicate variants of one synthetic base workflow from leaking across splits.
+It does not provide repository-level or model-level generalization because the
+current generator has only one fixed workflow template.
+
+The split proportions are target fractions of the hash space, not exact
+stratified quotas. Always inspect group counts, scenario counts, and class
+prevalence in each split. Increase the number of independent workflow seeds if
+a split is empty or too small. Do not move individual scenarios across splits
+to balance artifact labels.
+
+### Serialization and trust boundary
+
+Each scenario is written to three files:
+- `agent_view.json`: agent-visible artifacts and observed dependencies;
+- `manifest.json`: evaluator-side scenario and fault metadata;
+- `oracle_labels.json`: evaluator-only directly corrupted and actually
+  invalid artifact IDs.
+
+The root `dataset_manifest.json` indexes scenarios and split assignments and
+is also evaluator-side. Only `agent_view.json` may be passed to an agent.
+The writer refuses to overwrite an existing dataset directory so a prior
+dataset run is not silently replaced.
+
+### Current benchmark scope
+
+The generator enumerates scenarios; it does not execute an autonomous agent,
+apply recovery actions, measure resource costs, or establish a benchmark
+result. It uses the existing ten-artifact synthetic DAG and its explicit
+propagation flags. Those flags define synthetic oracle labels and are not
+learned from empirical software outcomes. The generated records are useful
+for testing data pipelines and controlled estimator comparisons, not for
+claiming generalization to real software engineering.
