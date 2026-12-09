@@ -40,6 +40,8 @@ class ConditionedStrategyResult:
     predicted_all_artifact_success_probability: float
     objective_artifact_ids: tuple[str, ...]
     objective_reliability_margin: float
+    minimum_all_artifact_reliability: float
+    all_artifact_reliability_margin: float
     reliability_target: float
     selected_option_ids: tuple[str, ...]
     optimizer_version: str
@@ -67,6 +69,7 @@ class PosteriorConditionedRecoveryStrategy:
         *,
         reliability_target: float = 0.90,
         objective_artifact_ids: tuple[str, ...] | None = None,
+        minimum_all_artifact_reliability: float = 0.0,
         prior_probability_valid: float = PRIOR_PROBABILITY_VALID,
         base_conditional_failure: float = BASE_CONDITIONAL_FAILURE,
         propagated_failure: float = PROPAGATED_FAILURE,
@@ -77,6 +80,7 @@ class PosteriorConditionedRecoveryStrategy:
     ) -> None:
         probabilities = {
             "reliability_target": reliability_target,
+            "minimum_all_artifact_reliability": minimum_all_artifact_reliability,
             "prior_probability_valid": prior_probability_valid,
             "base_conditional_failure": base_conditional_failure,
             "propagated_failure": propagated_failure,
@@ -89,9 +93,14 @@ class PosteriorConditionedRecoveryStrategy:
                 isinstance(value, bool)
                 or not isinstance(value, (int, float))
                 or not math.isfinite(value)
-                or not 0.0 < value <= 1.0
+                or not (
+                    0.0 <= value <= 1.0
+                    if name == "minimum_all_artifact_reliability"
+                    else 0.0 < value <= 1.0
+                )
             ):
-                raise ValueError(f"{name} must be finite and in (0, 1]")
+                bound = "[0, 1]" if name == "minimum_all_artifact_reliability" else "(0, 1]"
+                raise ValueError(f"{name} must be finite and in {bound}")
         if not 0.0 < prior_probability_valid < 1.0:
             raise ValueError("prior_probability_valid must be in (0, 1)")
         if not 0.0 < base_conditional_failure < 1.0:
@@ -113,6 +122,7 @@ class PosteriorConditionedRecoveryStrategy:
         ):
             raise ValueError("objective_artifact_ids must be unique and non-empty when supplied")
         self.reliability_target = float(reliability_target)
+        self.minimum_all_artifact_reliability = float(minimum_all_artifact_reliability)
         self.objective_artifact_ids = (
             tuple(objective_artifact_ids)
             if objective_artifact_ids is not None
@@ -271,6 +281,7 @@ class PosteriorConditionedRecoveryStrategy:
             required_artifact_ids=context.required_artifact_ids,
             target_reliability=self.reliability_target,
             objective_artifact_ids=objective_artifact_ids,
+            minimum_all_artifact_reliability=self.minimum_all_artifact_reliability,
         )
         decisions = tuple(
             RecoveryDecision(
@@ -290,7 +301,8 @@ class PosteriorConditionedRecoveryStrategy:
                 f"Root validity prior={self.prior_probability_valid}; base conditional failure={self.base_conditional_failure}; propagated failure={self.propagated_failure}. These are caller-supplied synthetic assumptions, not learned or calibrated.",
                 "Recomputation succeeds when semantic prerequisites are valid after their selected actions; valid prerequisites may be preserved.",
                 "Required-task, declared objective-scope, and all-artifact reliability are evaluated separately over the complete posterior joint states.",
-                f"Reliability target is enforced over objective artifacts: {tuple(objective_artifact_ids)}.",
+                f"Objective reliability target is enforced over objective artifacts: {tuple(objective_artifact_ids)}.",
+                f"Minimum all-artifact reliability target is {self.minimum_all_artifact_reliability}.",
                 "The transition model assumes deterministic recomputation success conditional on valid semantic prerequisites; it is synthetic and uncalibrated.",
                 "Legacy recomputation-residual-risk and failure-impact parameters are retained for constructor compatibility but are not used by the transition optimizer.",
             ),
@@ -301,6 +313,8 @@ class PosteriorConditionedRecoveryStrategy:
             predicted_all_artifact_success_probability=plan.predicted_all_artifact_success_probability,
             objective_artifact_ids=plan.objective_artifact_ids,
             objective_reliability_margin=plan.objective_reliability_margin,
+            minimum_all_artifact_reliability=plan.minimum_all_artifact_reliability,
+            all_artifact_reliability_margin=plan.all_artifact_reliability_margin,
             reliability_target=plan.target_reliability,
             selected_option_ids=tuple(item.option_id for item in plan.selected_options),
             optimizer_version=plan.optimizer_version,
