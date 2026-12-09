@@ -567,3 +567,38 @@ source artifact IDs are provenance only and do not create cross-artifact
 likelihood factors. Exact inference is exponential and bounded by a configured
 artifact limit. All outputs remain uncalibrated until held-out empirical
 evaluation supports a calibration claim.
+
+
+## Phase 7G-E — Evaluating posterior-conditioned recovery
+
+Compare the new adapter + optimizer against:
+- Phase 7F's existing fixed-assumption RACE strategy adapter;
+- preserve-all, regenerate-all, reachability rollback, independent validity,
+  and expected-loss baselines;
+- an oracle-action upper bound used only as a non-deployable diagnostic.
+
+For each task group, freeze the Bayesian-network CPTs, verifier parameters,
+candidate actions, and state-conditional action-success rules before test
+evaluation. Build each recovery reliability model only from agent-visible
+observations and declared task semantics; evaluator oracle labels are used
+after decisions solely to score final outcomes.
+
+Required checks:
+- posterior joint-state probabilities sum to one and retain known common-cause
+  dependence;
+- success rules cover every candidate option and only reference posterior
+  states;
+- preserve actions succeed exactly in states where their artifact is valid;
+- recompute/rollback rules reflect explicit prerequisite and execution
+  semantics, rather than assuming automatic success;
+- compare predicted task success with realized task-level outcomes on held-out
+  task/repository groups;
+- report Brier score, log loss, ECE/MCE, false preservation, false
+  invalidation, task success, cost, latency, and resource counters;
+- run ablations with marginal-only independence, no latent common cause,
+  alternative action-success assumptions, and no reliability constraint.
+
+The current Phase 7G-E adapter uses deterministic action-success rules
+conditioned on artifact state. Stochastic action execution failures and
+uncertainty in CPT/action-rule parameters are not represented yet. Reliability
+estimates therefore remain assumption-conditional and uncalibrated.
