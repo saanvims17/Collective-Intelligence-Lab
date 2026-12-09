@@ -155,6 +155,11 @@ def run_controlled_recovery(
         raise ValueError("At least one non-empty replicate ID is required")
     if len(set(replicate_values)) != len(replicate_values):
         raise ValueError("replicate IDs must be unique")
+    if len(replicate_values) != 1:
+        raise ValueError(
+            "This deterministic synthetic runner supports one replicate; "
+            "repeated IDs would duplicate identical outcomes rather than add independent runs."
+        )
 
     executions: list[ControlledRecoveryExecution] = []
     seen_scenarios: set[str] = set()
