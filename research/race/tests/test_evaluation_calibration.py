@@ -13,8 +13,8 @@ from race.evaluation.metrics import ValidityPrediction, evaluate_validity_predic
 
 def calibration_rows():
     rows = []
-    # Deliberately under-confident raw scores with both classes represented
-    # throughout the score range. Calibration should learn a monotone mapping.
+    # Balanced, separable fixture with under-confident raw scores. The mapping
+    # should remain monotone and improve held-out probability scores.
     for index in range(80):
         label = index % 2 == 0
         probability = 0.65 if label else 0.35
