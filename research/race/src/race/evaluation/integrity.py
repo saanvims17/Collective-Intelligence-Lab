@@ -65,9 +65,7 @@ def audit_benchmark_dataset(
     """
     issues: list[str] = []
     warnings: list[str] = []
-    groups_by_split: dict[str, set[str]] = {
-        "train": set(), "calibration": set(), "test": set()
-    }
+    splits_by_group: dict[str, set[str]] = {}
     fault_counts: Counter[str] = Counter()
     split_fault_counts: dict[str, Counter[str]] = {
         "train": Counter(), "calibration": Counter(), "test": Counter()
@@ -76,7 +74,7 @@ def audit_benchmark_dataset(
 
     for scenario in dataset.scenarios:
         observed_groups.add(scenario.group_id)
-        groups_by_split.setdefault(scenario.split, set()).add(scenario.group_id)
+        splits_by_group.setdefault(scenario.group_id, set()).add(scenario.split)
         fault_counts.update(scenario.fault_types)
         split_fault_counts.setdefault(scenario.split, Counter()).update(scenario.fault_types)
 
@@ -101,7 +99,7 @@ def audit_benchmark_dataset(
         if not direct <= invalid:
             issues.append(f"{scenario.scenario_id}: direct-corruption labels are not a subset of invalid labels")
 
-    for group_id, splits in groups_by_split.items():
+    for group_id, splits in splits_by_group.items():
         if len(splits) > 1:
             issues.append(f"group {group_id!r} appears in multiple data splits")
 
@@ -149,7 +147,7 @@ def audit_benchmark_dataset(
             expected_agent = json.loads(json.dumps({
                 key: asdict(value) for key, value in sorted(scenario.record.agent_view.items())
             }))
-            expected_manifest = {
+            expected_manifest = json.loads(json.dumps({
                 "scenario_id": scenario.scenario_id,
                 "group_id": scenario.group_id,
                 "split": scenario.split,
@@ -162,7 +160,7 @@ def audit_benchmark_dataset(
                 "potentially_affected_artifact_ids": list(
                     scenario.record.manifest.potentially_affected_artifact_ids
                 ),
-            }
+            }))
             expected_oracle = {
                 "directly_corrupted_artifact_ids": sorted(
                     scenario.record.oracle.directly_corrupted_artifact_ids
