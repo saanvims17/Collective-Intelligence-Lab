@@ -140,16 +140,14 @@ def generate_benchmark_dataset(
     if max_faults_per_scenario < 1:
         raise ValueError("max_faults_per_scenario must be at least one")
 
-    selected_faults = tuple(
-        sorted(
-            tuple(FaultType) if fault_types is None else tuple(fault_types),
-            key=lambda item: item.value,
-        )
-    )
-    if len(selected_faults) != len(set(selected_faults)):
-        raise ValueError("fault_types must not contain duplicates")
-    if any(not isinstance(item, FaultType) for item in selected_faults):
+    raw_faults = tuple(FaultType) if fault_types is None else tuple(fault_types)
+    if any(not isinstance(item, FaultType) for item in raw_faults):
         raise ValueError("fault_types must contain FaultType values")
+    if len(raw_faults) != len(set(raw_faults)):
+        raise ValueError("fault_types must not contain duplicates")
+    selected_faults = tuple(sorted(raw_faults, key=lambda item: item.value))
+    if isinstance(split_seed, bool) or not isinstance(split_seed, int):
+        raise ValueError("split_seed must be an integer")
     if not selected_faults and not include_clean_control:
         raise ValueError("At least one fault type or clean control is required")
     if max_faults_per_scenario > len(selected_faults) and selected_faults:
