@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -118,3 +119,19 @@ def test_group_splits_are_not_required_to_have_exact_hash_space_quotas():
     )
     assert sum(item["scenario_count"] for item in dataset.split_summary.values()) == 6
     assert sum(item["group_count"] for item in dataset.split_summary.values()) == 3
+
+
+
+def test_dataset_rejects_invalid_split_and_manifest_identity():
+    dataset = generate_benchmark_dataset(
+        [53], fault_types=[FaultType.SCHEMA_ERROR], max_faults_per_scenario=1
+    )
+    scenario = dataset.scenarios[0]
+    with pytest.raises(ValueError, match="scenario split"):
+        replace(dataset, scenarios=(replace(scenario, split="validation"), *dataset.scenarios[1:]))
+    with pytest.raises(ValueError, match="manifest task_id"):
+        bad_record = replace(
+            scenario.record,
+            manifest=replace(scenario.record.manifest, task_id="wrong-task-id"),
+        )
+        replace(dataset, scenarios=(replace(scenario, record=bad_record), *dataset.scenarios[1:]))
