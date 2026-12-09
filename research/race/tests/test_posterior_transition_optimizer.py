@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from race.recovery.planner import RecoveryAction, RecoveryActionOption, RecoveryProblem
@@ -138,6 +140,26 @@ def test_optimizer_rejects_target_that_no_candidate_plan_can_meet():
             required_artifact_ids=("child",),
             target_reliability=1.0,
         )
+
+
+def test_optimizer_normalizes_tiny_posterior_mass_rounding_error():
+    assessment = _assessment()
+    states = list(assessment.joint_states)
+    last = states[-1]
+    states[-1] = replace(last, probability=last.probability + 5e-13)
+    rounded_assessment = replace(assessment, joint_states=tuple(states))
+
+    plan = PosteriorTransitionRecoveryOptimizer().optimize(
+        rounded_assessment,
+        _problem(),
+        semantic_dependency_pairs=(("parent", "child"),),
+        required_artifact_ids=("parent", "child"),
+        target_reliability=1.0,
+    )
+
+    assert plan.predicted_task_success_probability == 1.0
+    assert 0.0 <= plan.predicted_task_success_probability <= 1.0
+    assert 0.0 <= plan.predicted_all_artifact_success_probability <= 1.0
 
 
 def test_optimizer_enforces_candidate_space_limit_and_dag():
