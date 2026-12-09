@@ -76,28 +76,31 @@ research/race/
 
 ## Local setup
 
-Use the existing backend environment (Python 3.12 and Pydantic v2):
+Use the existing Python 3.12 environment with Pydantic v2 from the repository root:
 
 ```bash
-cd backend
-python -m pytest ../research/race/tests -q
+python -m pytest research/race/tests -v
 ```
 
 The tests import the RACE source tree directly; no dependency on the CIL API server or an LLM provider is required.
 
 ## Implementation sequence
 
-1. Artifact model and persistent registry — implemented and locally tested.
-2. Synthetic workflow and seeded fault-injection scaffold — implemented and locally verified (18 tests).
-3. Bayesian evidence-based validity baseline — implemented; 38 tests passed before Phase 4.
-4. Common-cause-aware dependency validity — implemented; 49 tests passed.
-5. Selective recovery planning — implemented and locally verified (60 tests passed across Phases 1–5).
-6. Reliability-constrained recovery optimization — implemented and locally verified; 74 cumulative tests passed.
-7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; 105 cumulative tests passed locally.
-8. Reproducible clean/single/compound-fault benchmark dataset generator implemented and locally verified; 121 cumulative tests passed.
-9. Phase 7D benchmark integrity audits and paired group-bootstrap confidence intervals implemented; 138 cumulative tests passed locally on 2026-12-09.
-10. Phase 7E task-level recovery outcome and cost evaluator implemented; 147 cumulative tests passed locally on 2026-12-09.
-11. Phase 7F deterministic strategy adapters and controlled synthetic recovery runner implemented; local verification pending.
+1. Artifact registry foundation — locally verified.
+2. Synthetic fault-injection scaffold — locally verified.
+3. Bayesian semantic-validity baseline — locally verified.
+4. Common-cause-aware dependency validity — locally verified.
+5. Selective recovery planner — locally verified.
+6. Reliability-constrained recovery optimizer — locally verified.
+7A–7B. Evaluation metrics, group splits, Platt scaling, and isotonic calibration — locally verified.
+7C. Reproducible clean/single/compound-fault dataset generator — locally verified.
+7D. Benchmark integrity audits and paired group-bootstrap statistics — locally verified.
+7E. Task-level recovery outcome and cost evaluator — locally verified.
+7F. Baseline strategy adapters and controlled synthetic recovery runner — locally verified.
+7G-A. Shared artifact observation/evidence interface — locally verified.
+7G-B. Bayesian semantic-validity integration — locally verified.
+7G-C. Bayesian and dependency-aware validity composition — 187 cumulative tests passed locally on 2026-12-09.
+7G-D. Exact dependency-conditioned Bayesian-network inference — implemented; local verification pending.
 
 ## Research integrity
 
