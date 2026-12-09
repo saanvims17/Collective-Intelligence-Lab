@@ -62,6 +62,31 @@ def test_clean_control_is_preserved_at_declared_reliability_target():
     assert all(item.action == RecoveryAction.PRESERVE for item in result.decisions)
 
 
+def test_strategy_enforces_and_reports_explicit_objective_scope():
+    scenario = next(item for item in _scenarios() if not item.fault_types)
+    objective = ("requirements", "retrieved_evidence")
+    result = PosteriorConditionedRecoveryStrategy(
+        reliability_target=0.95,
+        objective_artifact_ids=objective,
+    ).decide(_context(scenario))
+    assert result.objective_artifact_ids == objective
+    assert result.predicted_objective_success_probability >= 0.95
+    assert result.objective_reliability_margin == pytest.approx(
+        result.predicted_objective_success_probability - result.reliability_target
+    )
+    assert result.predicted_task_success_probability is not None
+    assert result.predicted_all_artifact_success_probability is not None
+
+
+def test_strategy_rejects_unknown_objective_artifact():
+    scenario = next(item for item in _scenarios() if not item.fault_types)
+    strategy = PosteriorConditionedRecoveryStrategy(
+        objective_artifact_ids=("not-an-observed-artifact",)
+    )
+    with pytest.raises(ValueError, match="Objective artifact IDs"):
+        strategy.decide(_context(scenario))
+
+
 def test_detected_upstream_fault_recovers_chain_with_conservative_upstream_recomputation():
     scenario = next(
         item for item in _scenarios()
