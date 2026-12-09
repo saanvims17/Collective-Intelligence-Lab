@@ -76,9 +76,9 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 2. Synthetic workflow and seeded fault-injection scaffold — implemented and locally verified (18 tests).
 3. Bayesian evidence-based validity baseline — implemented; 38 tests passed before Phase 4.
 4. Common-cause-aware dependency validity — implemented; 49 tests passed.
-5. Selective recovery planning — implemented; local verification pending.
-6. Calibration, reliability-constrained optimization, and benchmark evaluation.
-7. CIL integration.
+5. Selective recovery planning — implemented and locally verified (60 tests passed across Phases 1–5).
+6. Reliability-constrained recovery optimization — implemented baseline; Phase 6 local verification pending.
+7. Calibration, held-out benchmark evaluation, and CIL integration.
 
 ## Research integrity
 
@@ -226,7 +226,7 @@ still an assumption-driven simulator: it is not trained or calibrated from
 the fault-injection corpus. Its Monte Carlo intervals quantify simulation
 error only, not model or parameter uncertainty.
 
-## Phase 5 — Selective recovery decision engine (implemented; local tests pending)
+## Phase 5 — Selective recovery decision engine (implemented and locally verified; 60 cumulative tests passed)
 
 Implemented in `src/race/recovery/planner.py`.
 
@@ -255,5 +255,60 @@ whether a rollback is actually possible or an external effect requires
 compensation). Residual risk and cost inputs must be measured or justified;
 they are not inferred automatically by this phase.
 
-The Phase 5 test suite has been authored but must be run locally before this
-phase is considered verified.
+The complete RACE suite was run locally after Phase 5: 60 tests passed. The
+pytest-asyncio fixture-loop-scope warning was non-blocking.
+
+
+## Phase 6 — Reliability-constrained recovery optimization (implemented baseline; local verification pending)
+
+Implemented in `src/race/recovery/optimizer.py`.
+
+The Phase 6 optimizer selects the minimum-cost feasible recovery assignment
+subject to an explicit lower bound on task-success probability:
+
+```text
+minimize expected recovery cost
+subject to estimated P(task success | selected plan) >= target reliability
+```
+
+### Joint scenario reliability model
+
+`JointReliabilityModel` contains mutually exclusive outcome scenarios whose
+probabilities must sum to one. Each scenario lists the recovery option IDs
+that succeed in that joint state. A selected plan succeeds in a scenario only
+when every selected option is listed as successful. The plan's reliability is
+the sum of the probabilities of scenarios in which that condition holds.
+
+This represents correlated action outcomes directly through joint scenarios;
+it does not multiply marginal success probabilities under an independence
+assumption. Scenario probabilities and outcomes are supplied by the caller.
+They are not learned, calibrated, or inferred by this optimizer.
+
+### Optimization behavior
+
+The optimizer:
+- enumerates one action option per artifact;
+- enforces Phase 5 option prerequisites, conflicts, and pairwise compatibility;
+- reuses Phase 5 direct expected-loss and interaction-cost terms;
+- rejects plans below the requested reliability threshold;
+- returns the least-cost reliability-feasible plan, with deterministic
+  option-ID tie-breaking;
+- enforces a maximum candidate-combination count.
+
+### Interpretation and limitations
+
+The returned task-success probability is conditional on the supplied finite
+joint scenario model. The model must be estimated from held-out execution and
+fault-injection outcomes before it can support calibrated reliability claims.
+The scenario representation is an explicit finite joint-outcome baseline,
+not a learned causal model. It currently assumes every selected artifact
+action must succeed for the plan to count as successful. It does not model
+partial task success, continuous uncertainty over scenario probabilities, or
+robust worst-case reliability bounds.
+
+Expected cost remains the Phase 5 additive proxy; it is not yet a complete
+measurement of tokens, tool calls, latency, compute, or human intervention.
+The optimizer is exact only over the supplied finite candidate set.
+
+The Phase 6 tests are authored. Run the full RACE test command locally before
+considering this phase verified.
