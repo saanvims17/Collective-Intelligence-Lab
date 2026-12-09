@@ -220,7 +220,7 @@ Implemented in Phase 7:
 
 Not yet implemented:
 - dataset manifest / multi-scenario benchmark generator;
-- probability calibration methods (e.g. Platt/logistic or isotonic fit);
+- calibration model selection, uncertainty intervals, and automated calibration diagnostics;
 - bootstrap confidence intervals and paired statistical tests;
 - recovery and task-level cost/outcome evaluator;
 - adapters that generate predictions from the current Bayesian/dependency
