@@ -42,6 +42,11 @@ class ControlledRecoveryExecution:
     posterior_state_count: int = 0
     validity_model_version: str | None = None
 
+    @property
+    def realized_plan_success(self) -> bool:
+        """Whether every artifact action produced a valid final artifact."""
+        return all(item.finally_valid for item in self.run.artifact_outcomes)
+
 
 def _topological_order(
     artifacts: dict[str, AgentArtifactView],
@@ -273,6 +278,7 @@ def write_recovery_executions(
             "reliability_target": execution.reliability_target,
             "posterior_state_count": execution.posterior_state_count,
             "validity_model_version": execution.validity_model_version,
+            "realized_plan_success": execution.realized_plan_success,
         })
     target = destination / "recovery_executions.json"
     target.write_text(
