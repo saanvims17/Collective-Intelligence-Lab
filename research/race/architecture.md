@@ -363,3 +363,36 @@ The marker detector, priors, CPT values, recomputation residual risk, and costs
 are illustrative synthetic assumptions. They are not learned, calibrated, or
 evidence of superiority. The original six methods remain available for paired
 comparison, and oracle labels remain evaluator-only.
+
+## Phase 7G-G — Reliability validation and sensitivity architecture
+
+The conditioned recovery validation path is split into three layers:
+1. the policy emits a predicted probability for joint success of all selected
+   artifact actions and the requested reliability target;
+2. the synthetic executor applies the deterministic action semantics;
+3. the evaluator compares the prediction with the realized all-artifact
+   outcome, while separately retaining required-artifact task success.
+
+The evaluator reports Brier/log loss, fixed-bin ECE/MCE, aggregate calibration
+gap, target-eligible observed failure rate and a descriptive Wilson interval,
+fault-type slices, cost, false preservation, unnecessary recomputation, and
+false invalidation. It does not feed realized labels back to the strategy.
+
+The sensitivity runner repeats identical scenario IDs across explicitly
+named parameter sets and reliability targets. Parameters include root prior,
+base and propagated conditional failure, verifier sensitivity/specificity,
+recomputation residual-risk cost input, and failure impact cost. These grid
+cells are sensitivity conditions, not stochastic replicates. The deterministic
+executor means empirical outcomes may remain unchanged while posterior
+predictions, chosen actions, and costs vary.
+
+The Wilson interval assumes independent Bernoulli observations and is not
+cluster-adjusted. Because multiple scenarios share a workflow seed/group,
+formal uncertainty must use independent groups, not scenario count. ECE/MCE
+with ten fixed bins are descriptive and can be unstable in small samples.
+
+No model is considered calibrated merely because predicted and realized
+averages are close on one synthetic test set. Calibration claims require
+adequate held-out independent groups, uncertainty intervals, preregistered
+thresholds, and tests on varied/stealthy fault mechanisms. The current model
+remains explicitly uncalibrated.
