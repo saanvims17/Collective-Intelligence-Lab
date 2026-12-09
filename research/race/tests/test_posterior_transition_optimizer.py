@@ -208,3 +208,75 @@ def test_optimizer_enforces_candidate_space_limit_and_dag():
             required_artifact_ids=("child",),
             target_reliability=0.7,
         )
+
+
+
+def test_objective_scope_defaults_to_required_task_for_backward_compatibility():
+    plan = _optimize(0.90)
+    assert plan.objective_artifact_ids == ("child",)
+    assert plan.predicted_objective_success_probability == pytest.approx(
+        plan.predicted_task_success_probability
+    )
+    assert plan.objective_reliability_margin == pytest.approx(
+        plan.reliability_margin
+    )
+
+
+def test_optimizer_enforces_declared_objective_scope_separately_from_task():
+    plan = PosteriorTransitionRecoveryOptimizer().optimize(
+        _assessment(),
+        _problem(),
+        semantic_dependency_pairs=(("parent", "child"),),
+        required_artifact_ids=("child",),
+        objective_artifact_ids=("parent",),
+        target_reliability=0.90,
+    )
+    selected = {item.artifact_id: item.action for item in plan.selected_options}
+    assert selected == {
+        "parent": RecoveryAction.RECOMPUTE,
+        "child": RecoveryAction.PRESERVE,
+    }
+    assert plan.objective_artifact_ids == ("parent",)
+    assert plan.predicted_objective_success_probability == pytest.approx(1.0)
+    assert plan.predicted_task_success_probability == pytest.approx(0.6)
+    assert plan.predicted_all_artifact_success_probability == pytest.approx(0.6)
+    assert plan.objective_reliability_margin == pytest.approx(0.1)
+
+
+def test_optimizer_can_enforce_full_artifact_objective_scope():
+    plan = PosteriorTransitionRecoveryOptimizer().optimize(
+        _assessment(),
+        _problem(),
+        semantic_dependency_pairs=(("parent", "child"),),
+        required_artifact_ids=("child",),
+        objective_artifact_ids=("parent", "child"),
+        target_reliability=0.90,
+    )
+    selected = {item.artifact_id: item.action for item in plan.selected_options}
+    assert selected == {
+        "parent": RecoveryAction.RECOMPUTE,
+        "child": RecoveryAction.RECOMPUTE,
+    }
+    assert plan.predicted_task_success_probability == pytest.approx(1.0)
+    assert plan.predicted_objective_success_probability == pytest.approx(1.0)
+    assert plan.predicted_all_artifact_success_probability == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize(
+    "objective_artifact_ids",
+    [
+        (),
+        ("parent", "parent"),
+        ("unknown",),
+    ],
+)
+def test_optimizer_rejects_invalid_objective_scope(objective_artifact_ids):
+    with pytest.raises(ValueError, match="Objective artifact IDs"):
+        PosteriorTransitionRecoveryOptimizer().optimize(
+            _assessment(),
+            _problem(),
+            semantic_dependency_pairs=(("parent", "child"),),
+            required_artifact_ids=("child",),
+            objective_artifact_ids=objective_artifact_ids,
+            target_reliability=0.90,
+        )
