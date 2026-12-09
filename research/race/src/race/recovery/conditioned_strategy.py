@@ -42,6 +42,7 @@ class ConditionedStrategyResult:
     predicted_plan_success_probability: float
     reliability_target: float
     selected_option_ids: tuple[str, ...]
+    recovery_model_version: str
 
 
 class PosteriorConditionedRecoveryStrategy:
@@ -139,11 +140,13 @@ class PosteriorConditionedRecoveryStrategy:
             raise ValueError("Observed artifact dependencies must resolve within the task")
         if set(context.required_artifact_ids) - known:
             raise ValueError("Required artifact IDs must exist in the observed task")
-        if any(
-            parent not in known or child not in known
-            for parent, child in context.semantic_dependency_pairs
-        ):
-            raise ValueError("Semantic dependency pairs must reference observed artifacts")
+        for parent, child in context.semantic_dependency_pairs:
+            if parent not in known or child not in known:
+                raise ValueError("Semantic dependency pairs must reference observed artifacts")
+            if parent not in context.artifacts[child].dependencies:
+                raise ValueError(
+                    f"Semantic prerequisite {parent} must also be an observed dependency of {child}"
+                )
 
         evidence = self._evidence(context)
         priors = {
@@ -255,9 +258,11 @@ class PosteriorConditionedRecoveryStrategy:
                 "Root validity priors and conditional failure tables are synthetic assumptions, not learned or calibrated.",
                 "Recomputation requires recomputing all semantic prerequisites; this is conservative and may over-recompute.",
                 "The reliability target applies to the joint success of all selected artifact actions, not a formal task-level guarantee.",
+                "The recomputation residual-risk input affects the expected-loss cost proxy but is not sampled in the deterministic reliability scenarios.",
             ),
             assessment=assessment,
             predicted_plan_success_probability=plan.estimated_task_success_probability,
             reliability_target=plan.target_reliability,
             selected_option_ids=tuple(item.option_id for item in plan.selected_options),
+            recovery_model_version=plan.reliability_model_version,
         )
