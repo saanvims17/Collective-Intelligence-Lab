@@ -859,3 +859,11 @@ python -m pytest research/race/tests -v
 **Implementation status:** Code committed; execution and regression validation are pending. This is still a deterministic synthetic transition model, not evidence of real-world recovery reliability or measured cost improvement.
 
 The execution record exposes `predicted_task_success_probability` and `predicted_all_artifact_success_probability` explicitly. For backward compatibility, `predicted_plan_success_probability` remains an alias for all-artifact success, matching its earlier meaning; it must not be interpreted as required-task reliability.
+
+The held-out Phase 7G-H runner is `scripts/run_phase_7g_h_validation.py`. It regenerates the same fixed benchmark/split as Phase 7G-G, runs original RACE and the new conditioned policy on identical test scenarios, reports task-success prediction diagnostics separately from all-artifact plan-success diagnostics, and writes a new `phase_7g_h_<dataset_id>` folder without overwriting Phase 7G-G results.
+
+Run after the focused and full test suites pass:
+
+```bash
+python research/race/scripts/run_phase_7g_h_validation.py
+```
