@@ -22,7 +22,7 @@ def test_injection_is_deterministic_and_targets_the_expected_stage():
     assert first == second
     target_id = first.manifest.directly_corrupted_artifact_ids[0]
     assert first.agent_view[target_id].stage == "code_generation"
-    assert "injected-perturbation" in first.agent_view[target_id].payload
+    assert "observed-result" in first.agent_view[target_id].payload
 
 
 def test_potential_impact_is_not_equivalent_to_actual_invalidity():
@@ -104,3 +104,25 @@ def test_experiment_outputs_keep_agent_view_and_oracle_in_separate_files(tmp_pat
     assert "oracle" not in agent_data
     assert manifest_data["seed"] == 31
     assert "actually_invalid_artifact_ids" in oracle_data
+
+
+
+@pytest.mark.parametrize(
+    ("fault_type", "expected_stage"),
+    [
+        (FaultType.REQUIREMENTS_CORRUPTION, "requirements"),
+        (FaultType.RETRIEVAL_CONTAMINATION, "retrieval"),
+        (FaultType.PLANNING_ERROR, "planning"),
+        (FaultType.SCHEMA_ERROR, "schema"),
+        (FaultType.CODE_GENERATION_DEFECT, "code_generation"),
+        (FaultType.TOOL_OUTPUT_CORRUPTION, "tool_execution"),
+        (FaultType.TEST_ORACLE_DEFECT, "testing"),
+        (FaultType.EXECUTION_STATE_DRIFT, "execution"),
+    ],
+)
+def test_each_fault_type_targets_its_declared_stage(fault_type, expected_stage):
+    record = run_synthetic_experiment(seed=101, fault_types=[fault_type])
+    target_id = next(iter(record.oracle.directly_corrupted_artifact_ids))
+    assert record.agent_view[target_id].stage == expected_stage
+    # The agent sees the altered artifact content, not the fault's label.
+    assert fault_type.value not in record.agent_view[target_id].payload
