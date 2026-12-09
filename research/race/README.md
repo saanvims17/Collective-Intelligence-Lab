@@ -89,7 +89,8 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 5. Selective recovery planning — implemented and locally verified (60 tests passed across Phases 1–5).
 6. Reliability-constrained recovery optimization — implemented and locally verified; 74 cumulative tests passed.
 7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; 105 cumulative tests passed locally.
-8. Reproducible clean/single/compound-fault benchmark dataset generator implemented; local verification pending.
+8. Reproducible clean/single/compound-fault benchmark dataset generator implemented and locally verified; 121 cumulative tests passed.
+9. Phase 7D benchmark integrity audits and paired group-bootstrap confidence intervals implemented; local verification pending.
 
 ## Research integrity
 
@@ -416,3 +417,22 @@ the current explicit semantic-propagation oracle. It does not yet vary workflow
 topologies, artifact counts, fault severity, fault timing, recovery outcomes,
 or real repository tasks. No benchmark performance claim follows from dataset
 generation or passing its unit tests.
+
+
+### Phase 7D — Benchmark integrity and statistical evaluation
+
+Implemented:
+- `evaluation/integrity.py`: checks in-memory dependency and oracle-label
+  consistency, group-to-split isolation, serialized file completeness, and
+  evaluator-only key leakage into agent views. It reports per-split artifact
+  class prevalence and fault-scenario counts; small or class-degenerate splits
+  are warnings, not silently repaired.
+- `evaluation/statistics.py`: paired percentile bootstrap confidence
+  intervals for candidate-minus-baseline metric differences. Multiple
+  observations within a task/repository group are averaged before resampling,
+  so artifacts and repeated runs are not treated as independent groups.
+
+The bootstrap's probability-candidate-better field is a descriptive bootstrap
+fraction, not a p-value. The interval is a percentile interval and does not
+correct for multiple comparisons. These utilities do not yet run recovery
+agents, calculate task success/cost outcomes, or establish RACE superiority.
