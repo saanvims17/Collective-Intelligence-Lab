@@ -8,8 +8,6 @@ from race.experiments.completeness_frontier import (
     run_completeness_frontier,
     summarize_completeness_frontier,
 )
-from race.recovery.methods import RecoveryMethod
-
 
 def _scenarios():
     return generate_benchmark_dataset(
@@ -46,8 +44,8 @@ def test_completeness_frontier_summary_and_pareto_points_are_grounded():
     )
     summaries = summarize_completeness_frontier(rows)
     assert len(summaries) == 9
-    assert all(item["scenario_count"] == 4 for item in summaries)
-    assert all(item["feasible_count"] == 4 for item in summaries)
+    assert all(item["scenario_count"] == len(_scenarios()) for item in summaries)
+    assert all(item["feasible_count"] == len(_scenarios()) for item in summaries)
     frontier = compute_pareto_frontier(summaries)
     assert frontier
     assert all(item["mean_cost"] is not None for item in frontier)
