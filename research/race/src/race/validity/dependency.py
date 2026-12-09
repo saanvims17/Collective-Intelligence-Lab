@@ -187,9 +187,8 @@ class DependencyAwareValidityEstimator:
         for _ in range(samples):
             failed = {
                 artifact_id
-                for artifact_id, probability in direct.items()
-                if rng.random() < probability
                 for artifact_id, probability in sorted(direct.items())
+                if rng.random() < probability
             }
 
             # Sample each shared cause once, then its conditional artifact effects.
