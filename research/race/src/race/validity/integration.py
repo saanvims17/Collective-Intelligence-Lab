@@ -57,7 +57,8 @@ def local_failure_risk_from_assessment(
     """Explicitly interpret a Bayesian posterior as local-only risk.
 
     The caller is responsible for ensuring the assessment's prior and evidence
-    concern the artifact itself and do not already include upstream validity.
+    concern residual artifact-local risk and exclude upstream dependencies and
+    common-cause mechanisms modeled separately.
     """
     if interpretation != "local_residual_evidence_only":
         raise ValueError("Risk interpretation must be local_residual_evidence_only")
