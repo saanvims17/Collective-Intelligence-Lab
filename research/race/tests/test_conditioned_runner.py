@@ -62,7 +62,7 @@ def test_clean_control_is_preserved_at_declared_reliability_target():
     assert all(item.action == RecoveryAction.PRESERVE for item in result.decisions)
 
 
-def test_detected_upstream_fault_recovers_semantic_chain_and_preserves_unrelated_root():
+def test_detected_upstream_fault_recovers_chain_with_conservative_upstream_recomputation():
     scenario = next(
         item for item in _scenarios()
         if item.fault_types == (FaultType.REQUIREMENTS_CORRUPTION.value,)
