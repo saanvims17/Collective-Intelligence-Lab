@@ -267,3 +267,27 @@ relationships are retained but not yet used in the posterior. Assessments
 remain `calibrated=False`; supplied verifier sensitivity/specificity and
 priors remain assumptions. No evaluator-side labels or manifests enter the
 adapter.
+
+
+## Phase 7G-C — Explicit local-risk and dependency composition
+
+The integration layer keeps two meanings separate:
+
+- **Local evidence posterior:** Phase 3 estimates artifact validity from that
+  artifact's prior and typed evidence.
+- **Dependency-aware marginal:** Phase 4 simulates local residual failures,
+  shared common causes, and conditional propagation along explicitly supplied
+  edges.
+
+A caller may convert a local Bayesian posterior into a local failure input
+only through an explicit `local_evidence_only` interpretation. This asserts
+that the posterior excludes upstream dependency effects. Treating an already
+propagated marginal as local input would double-count dependency risk and is
+outside the contract.
+
+The dependency graph is supplied independently from the observation batch.
+An observed dependency is not presumed to be a semantic invalidity
+transmission relation; the caller must specify the edge and its conditional
+propagation probability. The composite result retains both local assessments
+and dependency-aware marginals/pairwise statistics. This remains an
+assumption-driven composition, not a jointly learned probabilistic model.
