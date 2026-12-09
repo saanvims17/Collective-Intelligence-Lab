@@ -39,7 +39,45 @@ class PosteriorTransitionPlan:
 class PosteriorTransitionRecoveryOptimizer:
     """Exact small-instance optimizer with state-dependent action semantics."""
 
-    VERSION = "posterior-transition-exact-0.1.0"
+    VERSION = "posterior-transition-exact-bitset-0.2.0"
+    _PROBABILITY_CHUNK_BITS = 8
+
+    @classmethod
+    def _probability_chunk_tables(
+        cls, probabilities: tuple[float, ...]
+    ) -> tuple[tuple[float, ...], ...]:
+        """Precompute exact subset masses for small contiguous state blocks.
+
+        Each table contains all 2**8 subset sums for one block of posterior
+        states. This lets candidate plans aggregate a state bitmask with a
+        small number of table lookups instead of scanning every posterior
+        state for every candidate.
+        """
+        chunk_size = 1 << cls._PROBABILITY_CHUNK_BITS
+        tables = []
+        for start in range(0, len(probabilities), chunk_size):
+            block = probabilities[start:start + chunk_size]
+            table = [0.0] * (1 << len(block))
+            for subset in range(1, len(table)):
+                least_bit = subset & -subset
+                index = least_bit.bit_length() - 1
+                table[subset] = table[subset ^ least_bit] + block[index]
+            tables.append(tuple(table))
+        return tuple(tables)
+
+    @classmethod
+    def _probability_mass(
+        cls,
+        state_mask: int,
+        probability_tables: tuple[tuple[float, ...], ...],
+    ) -> float:
+        """Return posterior mass for a bitmask of valid posterior states."""
+        chunk_mask = (1 << cls._PROBABILITY_CHUNK_BITS) - 1
+        chunk_size = 1 << cls._PROBABILITY_CHUNK_BITS
+        return math.fsum(
+            table[(state_mask >> (chunk_index * chunk_size)) & chunk_mask]
+            for chunk_index, table in enumerate(probability_tables)
+        )
 
     @staticmethod
     def _topological_order(
@@ -171,6 +209,22 @@ class PosteriorTransitionRecoveryOptimizer:
             tuple(sorted((item.option_a, item.option_b))): item
             for item in problem.interactions
         }
+        # Encode each posterior state's initial validity as one bit. A plan's
+        # final validity for every artifact can then be computed with integer
+        # intersections over posterior states, rather than re-running the
+        # Python transition interpreter for every state/candidate pair.
+        probabilities = tuple(probability for _, probability in states)
+        probability_tables = self._probability_chunk_tables(probabilities)
+        all_states_mask = (1 << len(states)) - 1
+        preserve_valid_masks = {
+            artifact_id: sum(
+                1 << state_index
+                for state_index, (invalid_initial, _) in enumerate(states)
+                if artifact_id not in invalid_initial
+            )
+            for artifact_id in artifact_ids
+        }
+
         best_key: tuple[float, tuple[str, ...]] | None = None
         best_selection: tuple[RecoveryActionOption, ...] | None = None
         best_task_reliability = 0.0
@@ -204,20 +258,33 @@ class PosteriorTransitionRecoveryOptimizer:
                 continue
             feasible_count += 1
 
-            task_event_probabilities = []
-            all_artifact_event_probabilities = []
-            for invalid_initial, probability in states:
-                final_valid = self._transition(
-                    invalid_initial, selected_by_artifact, order, semantic_parents
-                )
-                if all(final_valid[item] for item in required_artifact_ids):
-                    task_event_probabilities.append(probability)
-                if all(final_valid.values()):
-                    all_artifact_event_probabilities.append(probability)
-            # fsum minimizes accumulation error; clamp only the final ulp-level
-            # boundary drift possible for a probability over normalized mass.
-            task_reliability = min(1.0, math.fsum(task_event_probabilities))
-            all_reliability = min(1.0, math.fsum(all_artifact_event_probabilities))
+            final_valid_masks: dict[str, int] = {}
+            for artifact_id in order:
+                selected_action = selected_by_artifact[artifact_id].action
+                if selected_action == RecoveryAction.PRESERVE:
+                    final_valid_masks[artifact_id] = preserve_valid_masks[artifact_id]
+                else:
+                    valid_mask = all_states_mask
+                    for parent_id in semantic_parents[artifact_id]:
+                        valid_mask &= final_valid_masks[parent_id]
+                    final_valid_masks[artifact_id] = valid_mask
+
+            task_valid_mask = all_states_mask
+            for artifact_id in required_artifact_ids:
+                task_valid_mask &= final_valid_masks[artifact_id]
+            all_artifacts_valid_mask = all_states_mask
+            for artifact_id in artifact_ids:
+                all_artifacts_valid_mask &= final_valid_masks[artifact_id]
+
+            # Aggregate posterior mass from precomputed 8-state subset tables.
+            # This preserves exhaustive candidate evaluation and all posterior
+            # weights while avoiding a full state-by-state transition loop.
+            task_reliability = min(
+                1.0, self._probability_mass(task_valid_mask, probability_tables)
+            )
+            all_reliability = min(
+                1.0, self._probability_mass(all_artifacts_valid_mask, probability_tables)
+            )
             if task_reliability + 1e-12 < target_reliability:
                 continue
             reliability_feasible_count += 1
