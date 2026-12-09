@@ -111,7 +111,7 @@ def test_required_task_and_all_artifact_reliability_are_separate():
         target_reliability=0.7,
     )
     assert plan.predicted_task_success_probability == pytest.approx(1.0)
-    assert plan.predicted_all_artifact_success_probability == pytest.approx(1.0)
+    assert plan.predicted_all_artifact_success_probability == pytest.approx(0.7)
 
 
 def test_optimizer_rejects_target_that_no_candidate_plan_can_meet():
