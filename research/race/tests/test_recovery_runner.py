@@ -160,7 +160,11 @@ def test_conditioned_runner_records_separate_posterior_transition_reliability():
         (scenario,), methods=(RecoveryMethod.CONDITIONED_RACE,)
     )[0]
     assert execution.predicted_plan_success_probability is not None
+    assert execution.predicted_task_success_probability is not None
     assert execution.predicted_all_artifact_success_probability is not None
+    assert execution.predicted_plan_success_probability == pytest.approx(
+        execution.predicted_all_artifact_success_probability
+    )
     assert execution.reliability_target == pytest.approx(0.90)
     assert "posterior-transition-exact" in execution.recovery_model_version
     assert execution.policy_version.endswith("0.2.0")
