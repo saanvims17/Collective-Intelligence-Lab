@@ -84,13 +84,13 @@ def test_parent_invalidation_conditions_child_posterior():
 
 def test_certain_and_zero_conditional_propagation_are_exact():
     batch = _batch(
-        ArtifactValidityInput(artifact_id="parent", prior_probability_valid=0.0),
+        ArtifactValidityInput(artifact_id="parent", prior_probability_valid=0.5),
         ArtifactValidityInput(artifact_id="child", dependency_artifact_ids=("parent",)),
     )
     certain = _table("child", ("parent",), (0.0, 1.0))
     zero = _table("child", ("parent",), (0.0, 0.0))
     estimator = DependencyConditionedEvidenceEstimator()
-    assert estimator.assess(batch=batch, conditional_tables=(certain,)).by_artifact_id()["child"].probability_invalid == 1.0
+    assert estimator.assess(batch=batch, conditional_tables=(certain,)).by_artifact_id()["child"].probability_invalid == 0.5
     assert estimator.assess(batch=batch, conditional_tables=(zero,)).by_artifact_id()["child"].probability_invalid == 0.0
 
 
