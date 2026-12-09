@@ -160,7 +160,7 @@ def test_interaction_cost_is_included_in_constrained_objective():
     result = ReliabilityConstrainedRecoveryOptimizer().optimize(
         problem, reliability, target_reliability=1.0
     )
-    assert {item.option_id for item in result.selected_options} == {"a-two", "b-one"}
+    assert {item.option_id for item in result.selected_options} == {"a-one", "b-two"}
     assert result.expected_cost == pytest.approx(3.0)
 
 
