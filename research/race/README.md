@@ -335,3 +335,18 @@ run a benchmark, calculate paired confidence intervals, or establish
 performance improvement. The current synthetic workflow remains a limited
 scaffold. Run the full test suite locally before treating Phase 7's code as
 verified.
+
+
+### Phase 7B — Probability calibration (implementation added; local verification pending)
+
+Added:
+- `src/race/evaluation/calibration.py`: Platt logistic scaling and isotonic
+  regression fitted from explicitly supplied calibration-set predictions.
+- `tests/test_evaluation_calibration.py`: fit, monotonicity, held-out scoring,
+  boundary handling, insufficient-data and class-degeneracy checks.
+
+The inference API accepts probabilities only, not labels. Keep calibration
+groups separate from test groups and compare raw versus calibrated predictions
+on untouched test labels. Fitting a calibrator does not itself demonstrate
+improved calibration. Run the complete RACE test suite locally before treating
+this phase as verified.
