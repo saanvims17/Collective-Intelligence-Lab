@@ -194,6 +194,10 @@ def test_conditioned_runner_does_not_serialize_oracle_labels(tmp_path):
     content = path.read_text(encoding="utf-8")
     assert '"oracle"' not in content
     assert '"predicted_plan_success_probability"' in content
+    assert '"predicted_objective_success_probability"' in content
+    assert '"objective_scope_id"' in content
+    assert '"objective_artifact_ids"' in content
+    assert '"realized_objective_success"' in content
     assert '"posterior_state_count"' in content
     assert '"recovery_model_version"' in content
     assert '"conditioned_model_parameters"' in content
