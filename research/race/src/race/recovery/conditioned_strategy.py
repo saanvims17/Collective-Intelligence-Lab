@@ -40,6 +40,7 @@ class ConditionedStrategyResult:
     reliability_target: float
     selected_option_ids: tuple[str, ...]
     recovery_model_version: str
+    model_parameters: dict[str, float]
 
 
 class PosteriorConditionedRecoveryStrategy:
@@ -308,4 +309,13 @@ class PosteriorConditionedRecoveryStrategy:
             reliability_target=plan.target_reliability,
             selected_option_ids=tuple(item.option_id for item in plan.selected_options),
             recovery_model_version=plan.reliability_model_version,
+            model_parameters={
+                "prior_probability_valid": self.prior_probability_valid,
+                "base_conditional_failure": self.base_conditional_failure,
+                "propagated_failure": self.propagated_failure,
+                "verifier_sensitivity": self.verifier_sensitivity,
+                "verifier_specificity": self.verifier_specificity,
+                "recompute_residual_failure": self.recompute_residual_failure,
+                "failure_impact_cost": self.failure_impact_cost,
+            },
         )
