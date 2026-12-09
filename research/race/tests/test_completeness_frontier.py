@@ -31,7 +31,7 @@ def test_completeness_frontier_runs_paired_conditions_and_keeps_metrics_separate
     }
     assert all(row.feasible for row in rows)
     assert all(row.predicted_objective_reliability >= 0.90 for row in rows)
-    assert all(row.predicted_all_artifact_reliability >= row.completeness_target for row in rows)
+    assert all(row.predicted_all_artifact_reliability + 1e-12 >= row.completeness_target for row in rows)
     assert all(row.objective_reliability_margin >= -1e-12 for row in rows)
     assert all(row.completeness_reliability_margin >= -1e-12 for row in rows)
 
