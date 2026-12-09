@@ -65,6 +65,7 @@ class SyntheticWorkflow:
         return tuple(order)
 
     def descendants(self, source_ids: Iterable[str], *, propagation_only: bool = False) -> set[str]:
+        source_ids = tuple(source_ids)
         unknown = set(source_ids) - set(self.artifacts)
         if unknown:
             raise KeyError(f"Unknown source artifact(s): {sorted(unknown)}")
