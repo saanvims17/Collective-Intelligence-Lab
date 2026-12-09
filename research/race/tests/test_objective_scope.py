@@ -75,8 +75,13 @@ def test_objective_scope_changes_do_not_change_task_success_definition():
         assert len(matched) == 3
         assert all(run.required_artifact_ids == matched[0].required_artifact_ids for run in matched)
         assert matched[0].required_artifact_ids == ("final_result",)
-        # Outcomes may differ; only the success event's definition is invariant.
-        assert all(run.task_success in (True, False) for run in matched)
+        # Outcomes may differ; the canonical event is always final_result validity.
+        for run in matched:
+            outcomes = {item.artifact_id: item.finally_valid for item in run.artifact_outcomes}
+            expected_task_success = all(
+                outcomes[artifact_id] for artifact_id in run.required_artifact_ids
+            )
+            assert run.task_success is expected_task_success
 
 
 def test_summaries_keep_task_objective_and_all_artifact_success_separate():
