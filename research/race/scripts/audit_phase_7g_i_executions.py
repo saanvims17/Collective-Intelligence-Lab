@@ -108,7 +108,12 @@ def audit(records: list[dict[str, Any]]) -> dict[str, Any]:
             objective_success_count += int(realized_objective)
             all_success_count += int(realized_all)
             task_success_count += int(realized_task)
-            costs.append(float(run["cost"]["total_cost"]))
+            cost = run["cost"]
+            costs.append(sum(float(cost.get(field, 0.0)) for field in (
+                "llm_cost", "tool_cost", "compute_cost", "verification_cost",
+                "recomputation_cost", "recovery_cost", "compensation_cost",
+                "human_intervention_cost",
+            )))
 
             for artifact_id, outcome in outcome_by_id.items():
                 artifact_counts[artifact_id]["runs"] += 1
