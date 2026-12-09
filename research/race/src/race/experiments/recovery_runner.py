@@ -40,7 +40,11 @@ class ControlledRecoveryExecution:
     # Backward-compatible plan metric remains all-artifact success.
     predicted_plan_success_probability: float | None = None
     predicted_task_success_probability: float | None = None
+    predicted_objective_success_probability: float | None = None
     predicted_all_artifact_success_probability: float | None = None
+    objective_scope_id: str = "TASK_ONLY"
+    objective_artifact_ids: tuple[str, ...] = ("final_result",)
+    objective_reliability_margin: float | None = None
     reliability_target: float | None = None
     expected_recovery_cost: float | None = None
     optimizer_version: str | None = None
@@ -55,6 +59,12 @@ class ControlledRecoveryExecution:
     def realized_plan_success(self) -> bool:
         """Whether every artifact action produced a valid final artifact."""
         return all(item.finally_valid for item in self.run.artifact_outcomes)
+
+    @property
+    def realized_objective_success(self) -> bool:
+        """Whether every artifact in the declared objective scope is valid."""
+        outcomes = {item.artifact_id: item.finally_valid for item in self.run.artifact_outcomes}
+        return all(outcomes[item] for item in self.objective_artifact_ids)
 
 
 def _topological_order(
@@ -155,6 +165,8 @@ def run_controlled_recovery(
     replicate_ids: Iterable[str] = ("rep-0",),
     reliability_target: float = 0.90,
     conditioned_strategy_kwargs: Mapping[str, float] | None = None,
+    objective_scope_id: str = "TASK_ONLY",
+    objective_artifact_ids: tuple[str, ...] | None = None,
 ) -> tuple[ControlledRecoveryExecution, ...]:
     """Run each selected strategy on each scenario/replicate.
 
@@ -180,6 +192,18 @@ def run_controlled_recovery(
             "This deterministic synthetic runner supports one replicate; "
             "repeated IDs would duplicate identical outcomes rather than add independent runs."
         )
+
+    if not isinstance(objective_scope_id, str) or not objective_scope_id:
+        raise ValueError("objective_scope_id must be a non-empty string")
+    objective_ids = (
+        tuple(objective_artifact_ids)
+        if objective_artifact_ids is not None
+        else ("final_result",)
+    )
+    if not objective_ids or len(set(objective_ids)) != len(objective_ids):
+        raise ValueError("objective_artifact_ids must be unique and non-empty")
+    if objective_artifact_ids is not None and RecoveryMethod.CONDITIONED_RACE not in method_values:
+        raise ValueError("Explicit objective scopes require CONDITIONED_RACE")
 
     conditioned_kwargs = dict(conditioned_strategy_kwargs or {})
     allowed_conditioned_kwargs = {
@@ -215,6 +239,7 @@ def run_controlled_recovery(
                 if method == RecoveryMethod.CONDITIONED_RACE:
                     conditioned_result = PosteriorConditionedRecoveryStrategy(
                         reliability_target=reliability_target,
+                        objective_artifact_ids=objective_ids,
                         **conditioned_kwargs,
                     ).decide(context)
                     decisions = conditioned_result.decisions
@@ -226,6 +251,10 @@ def run_controlled_recovery(
                     predicted_task_success_probability = (
                         conditioned_result.predicted_task_success_probability
                     )
+                    predicted_objective_success_probability = (
+                        conditioned_result.predicted_objective_success_probability
+                    )
+                    objective_reliability_margin = conditioned_result.objective_reliability_margin
                     predicted_all_artifact_success_probability = (
                         conditioned_result.predicted_all_artifact_success_probability
                     )
@@ -248,6 +277,8 @@ def run_controlled_recovery(
                     strategy_notes = result.notes
                     predicted_plan_success_probability = None
                     predicted_task_success_probability = None
+                    predicted_objective_success_probability = None
+                    objective_reliability_margin = None
                     predicted_all_artifact_success_probability = None
                     conditioned_reliability_target = None
                     expected_recovery_cost = None
@@ -292,7 +323,11 @@ def run_controlled_recovery(
                     strategy_notes=strategy_notes,
                     predicted_plan_success_probability=predicted_plan_success_probability,
                     predicted_task_success_probability=predicted_task_success_probability,
+                    predicted_objective_success_probability=predicted_objective_success_probability,
                     predicted_all_artifact_success_probability=predicted_all_artifact_success_probability,
+                    objective_scope_id=objective_scope_id,
+                    objective_artifact_ids=objective_ids,
+                    objective_reliability_margin=objective_reliability_margin,
                     reliability_target=conditioned_reliability_target,
                     expected_recovery_cost=expected_recovery_cost,
                     optimizer_version=optimizer_version,
@@ -328,7 +363,11 @@ def write_recovery_executions(
             "strategy_notes": list(execution.strategy_notes),
             "predicted_plan_success_probability": execution.predicted_plan_success_probability,
             "predicted_task_success_probability": execution.predicted_task_success_probability,
+            "predicted_objective_success_probability": execution.predicted_objective_success_probability,
             "predicted_all_artifact_success_probability": execution.predicted_all_artifact_success_probability,
+            "objective_scope_id": execution.objective_scope_id,
+            "objective_artifact_ids": list(execution.objective_artifact_ids),
+            "objective_reliability_margin": execution.objective_reliability_margin,
             "reliability_target": execution.reliability_target,
             "expected_recovery_cost": execution.expected_recovery_cost,
             "optimizer_version": execution.optimizer_version,
@@ -339,6 +378,7 @@ def write_recovery_executions(
             "recovery_model_version": execution.recovery_model_version,
             "conditioned_model_parameters": execution.conditioned_model_parameters,
             "realized_plan_success": execution.realized_plan_success,
+            "realized_objective_success": execution.realized_objective_success,
         })
     target = destination / "recovery_executions.json"
     target.write_text(
