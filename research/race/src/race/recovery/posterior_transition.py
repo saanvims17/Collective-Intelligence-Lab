@@ -46,7 +46,7 @@ class PosteriorTransitionPlan:
 class PosteriorTransitionRecoveryOptimizer:
     """Exact small-instance optimizer with state-dependent action semantics."""
 
-    VERSION = "posterior-transition-exact-bitset-0.3.0"
+    VERSION = "posterior-transition-exact-bitset-0.4.0"
     _PROBABILITY_CHUNK_BITS = 8
 
     @classmethod
