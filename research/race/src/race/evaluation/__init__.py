@@ -16,6 +16,7 @@ from race.evaluation.metrics import (
     evaluate_validity_predictions,
 )
 from race.evaluation.reliability import (
+    ReliabilityCalibrationBin,
     ReliabilityValidationReport,
     ReliabilityValidationSlice,
     evaluate_conditioned_reliability,
@@ -46,6 +47,7 @@ __all__ = [
     "FittedProbabilityCalibrator",
     "PairedBootstrapResult",
     "PairedMetricObservation",
+    "ReliabilityCalibrationBin",
     "ReliabilityValidationReport",
     "ReliabilityValidationSlice",
     "RecoveryCost",
