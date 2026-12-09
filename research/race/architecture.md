@@ -173,3 +173,24 @@ class balance; realized counts and prevalence must be audited before training.
 The detailed protocol is in `evaluation_protocol.md`. No model calibration,
 benchmark execution, bootstrap inference, or real-agent evaluation is claimed
 by the metric/split utilities.
+
+
+### Phase 7B — Probability calibration
+
+The evaluation package now provides two fitted mappings:
+
+- **Platt scaling:** logistic regression on the logit-transformed raw validity
+  probability, with boundary clipping before the transform.
+- **Isotonic regression:** a non-decreasing, piecewise-constant mapping with
+  predictions clipped to the fitted input domain.
+
+Both are fitted only from the explicitly supplied calibration predictions.
+The returned calibrator accepts probability values only at inference time and
+does not accept labels. The caller remains responsible for group-disjoint
+calibration and test partitions. Minimum sample and class-count checks reduce
+obvious degenerate fits but do not guarantee adequate sample size or improved
+held-out calibration.
+
+Compare raw and calibrated scores on untouched test groups using Brier score,
+log loss, ECE, and ranking metrics. Calibration fitting itself is not evidence
+of calibration quality or benchmark improvement.
