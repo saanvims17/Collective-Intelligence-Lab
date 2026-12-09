@@ -652,3 +652,62 @@ print(result.by_artifact_id())
 ~~~
 
 **Important boundary:** this is a new joint-inference baseline, not an automatic conversion of Phase 7G-C edge probabilities or common-cause Monte Carlo outputs. CPTs must be supplied and justified. Shared causes are modeled as explicit latent/root artifacts. Evidence is local to the artifact carrying the observation; `source_artifact_ids` are provenance metadata, not cross-artifact likelihood factors. The current dependence-group approximation remains a simplifying assumption. Exact enumeration is exponential and defaults to a maximum of 18 artifacts. Outputs remain uncalibrated; no learned CPTs, parameter uncertainty, or empirical performance claim is provided.
+
+
+## Phase 7G-E — Dependency-conditioned recovery integration
+
+Implemented:
+- `validity/conditioned.py` now retains the normalized posterior over complete
+  artifact-invalidity assignments, in addition to marginal and pairwise
+  summaries. The joint distribution is needed to preserve common-cause and
+  dependency correlations during downstream decisions.
+- `recovery/conditioned.py` adapts that posterior into the Phase 6
+  `JointReliabilityModel` and invokes the reliability-constrained optimizer.
+- `ConditionedOptionSuccessRule` requires the caller to enumerate the exact
+  posterior validity states in which each candidate recovery option is
+  assumed to succeed. An omitted state means that option fails in that state.
+- The adapter validates complete option-rule coverage, unique/canonical
+  states, posterior state membership, and probability normalization.
+
+Example flow:
+
+~~~python
+from race.recovery import (
+    ConditionedOptionSuccessRule,
+    RecoveryProblem,
+    optimize_conditioned_recovery,
+)
+
+# Construct one rule for every option in the RecoveryProblem. Each rule lists
+# complete invalid-artifact states in which that option is assumed to succeed.
+plan = optimize_conditioned_recovery(
+    assessment=conditioned_assessment,
+    problem=recovery_problem,
+    rules=option_success_rules,
+    target_reliability=0.95,
+)
+print(plan.selected_options, plan.estimated_task_success_probability)
+~~~
+
+### Modeling boundary
+
+The adapter does not infer whether recomputation, rollback, verification, or
+compensation succeeds. Those semantics must be supplied explicitly as
+state-conditional rules. The current rule format is deterministic conditional
+on the posterior artifact state; stochastic action execution failures must be
+represented by additional latent variables in a coherent joint model or by a
+future richer conditional action-outcome model.
+
+The returned reliability is conditional on both the Bayesian-network
+posterior and the caller's action-success rules. The posterior CPTs, verifier
+parameters, and action rules are not learned or calibrated by this adapter.
+The optimizer's expected-cost objective remains the existing additive
+Phase 5 proxy. The result is exact only for the supplied finite action set and
+joint-state model; it is not a real-world reliability guarantee.
+
+The exact posterior state list can contain up to the inference state-space
+limit (currently 2^18 assignments). This integration is a small-graph
+reference implementation, not yet a scalable repository-wide inference
+solution. No RACE strategy adapter or controlled runner is silently switched
+to this new model; integration is exposed as an explicit API so assumptions
+can be inspected and frozen before benchmark use.
