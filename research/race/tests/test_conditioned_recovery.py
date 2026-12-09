@@ -137,7 +137,6 @@ def test_optimizer_consumes_conditioned_posterior_and_returns_reliability_plan()
 def test_optimizer_can_preserve_when_joint_posterior_meets_target():
     problem = _problem()
     # Give preservation zero expected-loss proxy and make recomputation costly.
-    from pydantic import BaseModel
     options = tuple(
         item.model_copy(update={
             "direct_cost": 10.0 if item.action == RecoveryAction.RECOMPUTE else 0.0,
