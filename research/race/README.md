@@ -1,6 +1,6 @@
 # RACE — Recoverability-Aware Computation and Execution
 
-**Status:** Initial implementation foundation. No empirical results or validated novelty claims are asserted.
+**Status:** Research implementation and synthetic evaluation scaffold. Phase 7G-G is implemented but awaits a fresh local test run and held-out experiment. No empirical superiority, real-world reliability, or validated novelty claims are asserted.
 
 RACE is a separate research track within CIL. It studies how an autonomous software-engineering system can preserve trustworthy intermediate work, selectively verify or recompute affected artifacts, and allocate execution/recovery resources subject to a target probability of task success.
 
@@ -808,3 +808,19 @@ Important interpretation rules:
 - The generator still uses a single ten-artifact synthetic workflow. The
   marker detector and model parameters are hand-authored. No calibration,
   real-world reliability, or superiority claim follows from these diagnostics.
+
+
+### Phase 7G-G — Reproducible held-out validation pilot
+
+A fixed experiment script runs the in-memory benchmark integrity audit, evaluates `RACE` and `CONDITIONED_RACE` on the same held-out test scenarios, computes predicted-versus-realized conditioned plan reliability, and compares task success and synthetic cost with a paired group bootstrap.
+
+Run from the repository root with the CIL Python environment active:
+
+```bash
+python -m pytest research/race/tests -v
+python research/race/scripts/run_phase_7g_g_validation.py
+```
+
+The pilot uses 160 workflow-seed groups, all eight fault types, clean controls, and up to two simultaneous fault types. Group splits are fixed by split seed 2026. The script requires at least 30 independent held-out groups and writes four JSON reports plus an experiment manifest under `research/race/outputs/`. It refuses to overwrite an existing result folder.
+
+The pilot intentionally compares the original RACE adapter with posterior-conditioned RACE on identical scenarios. Interpret all outcomes as synthetic only: one fixed workflow topology, marker-visible fault evidence, hand-authored probability assumptions, deterministic recovery semantics and synthetic costs. The script does not itself fit a calibrator or establish generalization to real repositories.
