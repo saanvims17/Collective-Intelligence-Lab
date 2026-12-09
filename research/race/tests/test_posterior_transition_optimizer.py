@@ -16,7 +16,7 @@ def _assessment():
     batch = ArtifactObservationBatch(
         task_id="transition-test",
         artifacts=(
-            ArtifactValidityInput(artifact_id="parent", prior_probability_valid=0.7),
+            ArtifactValidityInput(artifact_id="parent", prior_probability_valid=0.9),
             ArtifactValidityInput(
                 artifact_id="child",
                 dependency_artifact_ids=("parent",),
@@ -27,7 +27,7 @@ def _assessment():
         artifact_id="child",
         parent_artifact_ids=("parent",),
         rows=(
-            ConditionalFailureRow(parent_invalid_ids=(), probability_invalid=0.0),
+            ConditionalFailureRow(parent_invalid_ids=(), probability_invalid=1.0 / 3.0),
             ConditionalFailureRow(parent_invalid_ids=("parent",), probability_invalid=1.0),
         ),
     )
@@ -47,7 +47,7 @@ def _problem():
                 artifact_id=artifact_id,
                 action=RecoveryAction.PRESERVE,
                 direct_cost=0.0,
-                residual_failure_probability=0.3,
+                residual_failure_probability=0.4,
                 failure_impact_cost=10.0,
             ),
             RecoveryActionOption(
@@ -80,15 +80,15 @@ def test_recompute_child_can_preserve_already_valid_parent():
         "child": RecoveryAction.RECOMPUTE,
     }
     assert plan.expected_cost == pytest.approx(1.0)
-    assert plan.predicted_task_success_probability == pytest.approx(0.7)
+    assert plan.predicted_task_success_probability == pytest.approx(0.9)
 
 
 def test_recompute_child_does_not_repair_invalid_preserved_parent():
     plan = _optimize(0.70)
     selected = {item.artifact_id: item.action for item in plan.selected_options}
     assert selected["parent"] == RecoveryAction.PRESERVE
-    assert plan.predicted_task_success_probability < 1.0
-    assert plan.predicted_all_artifact_success_probability == pytest.approx(0.7)
+    assert plan.predicted_task_success_probability == pytest.approx(0.9)
+    assert plan.predicted_all_artifact_success_probability == pytest.approx(0.9)
 
 
 def test_recomputing_parent_and_child_meets_higher_reliability_target():
@@ -118,7 +118,7 @@ def test_required_task_and_all_artifact_reliability_are_separate():
         target_reliability=0.7,
     )
     assert plan.predicted_task_success_probability == pytest.approx(1.0)
-    assert plan.predicted_all_artifact_success_probability == pytest.approx(0.7)
+    assert plan.predicted_all_artifact_success_probability == pytest.approx(0.6)
 
 
 def test_optimizer_rejects_target_that_no_candidate_plan_can_meet():
