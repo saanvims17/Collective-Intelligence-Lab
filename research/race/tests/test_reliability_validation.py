@@ -42,6 +42,9 @@ def test_conditioned_reliability_report_scores_predictions_against_realized_plan
     assert overall.log_loss >= 0.0
     assert 0.0 <= overall.realized_plan_success_rate <= 1.0
     assert 0.0 <= overall.mean_predicted_plan_success <= 1.0
+    assert 0.0 <= overall.mean_predicted_task_success <= 1.0
+    assert 0.0 <= overall.realized_task_success_rate <= 1.0
+    assert 0.0 <= overall.task_brier_score <= 1.0
     assert overall.target_eligible_count > 0
     assert overall.target_eligible_failures <= overall.target_eligible_count
     lower, upper = overall.target_eligible_failure_wilson_95
