@@ -145,9 +145,9 @@ def audit_benchmark_dataset(
             for label, path in paths.items():
                 if not path.is_file():
                     issues.append(f"{scenario.scenario_id}: serialized {label} file is missing")
-            expected_agent = {
+            expected_agent = json.loads(json.dumps({
                 key: asdict(value) for key, value in sorted(scenario.record.agent_view.items())
-            }
+            }))
             expected_manifest = {
                 "scenario_id": scenario.scenario_id,
                 "group_id": scenario.group_id,
