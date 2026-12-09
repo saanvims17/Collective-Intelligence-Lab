@@ -8,21 +8,12 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import asdict, dataclass
-from enum import StrEnum
 import math
 from typing import Iterable
 
 from race.evaluation.statistics import PairedBootstrapResult, PairedMetricObservation, paired_group_bootstrap
+from race.recovery.methods import RecoveryMethod
 from race.recovery.planner import RecoveryAction
-
-
-class RecoveryMethod(StrEnum):
-    PRESERVE_ALL = "preserve_all"
-    REGENERATE_ALL = "regenerate_all"
-    REACHABILITY_ROLLBACK = "reachability_rollback"
-    INDEPENDENT_VALIDITY = "independent_validity"
-    EXPECTED_LOSS = "expected_loss"
-    RACE = "race"
 
 
 @dataclass(frozen=True)
