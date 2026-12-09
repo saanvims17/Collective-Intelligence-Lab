@@ -46,7 +46,7 @@ def write_experiment_record(
     for filename, payload in payloads.items():
         target = destination / filename
         target.write_text(
-            json.dumps(payload, indent=2, sort_keys=True) + "\\n",
+            json.dumps(payload, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         paths[filename] = target
