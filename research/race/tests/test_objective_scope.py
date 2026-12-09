@@ -41,7 +41,7 @@ def test_all_objective_conditions_use_identical_scenario_and_replicate_keys():
     scenarios = _scenarios()
     records = run_objective_scope_experiment(scenarios)
     expected = {
-        (f"synthetic-task-{scenario.seed:08d}", "rep-0")
+        (scenario.scenario_id, "rep-0")
         for scenario in scenarios
     }
     for scope_id in OBJECTIVE_SCOPE_CONFIGS:
@@ -106,11 +106,12 @@ def test_pairwise_comparison_requires_exact_matched_executions():
 
 def test_pairwise_comparison_rejects_unmatched_scope_records():
     records = run_objective_scope_experiment(_scenarios())
+    first_scenario_id = _scenarios()[0].scenario_id
     filtered = tuple(
         item for item in records
         if not (
             item.scope_id == "FULL_RESTORATION"
-            and item.execution.run.task_id == "synthetic-task-00000031"
+            and item.execution.run.task_id == first_scenario_id
         )
     )
     with pytest.raises(ValueError, match="identical matched"):
