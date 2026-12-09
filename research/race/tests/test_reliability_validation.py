@@ -43,6 +43,10 @@ def test_conditioned_reliability_report_scores_predictions_against_realized_plan
     assert overall.target_eligible_failures <= overall.target_eligible_count
     lower, upper = overall.target_eligible_failure_wilson_95
     assert 0.0 <= lower <= upper <= 1.0
+    assert lower <= overall.target_eligible_failure_rate <= upper
+    assert 0.0 <= overall.expected_calibration_error <= 1.0
+    assert 0.0 <= overall.maximum_calibration_error <= 1.0
+    assert len(overall.calibration_bins) == 10
     assert report.calibrated is False
 
 
