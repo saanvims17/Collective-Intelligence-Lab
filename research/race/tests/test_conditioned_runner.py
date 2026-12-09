@@ -280,3 +280,24 @@ def test_conditioned_model_uses_overridden_prior_in_posterior():
     )
     assert default_root.probability_valid == pytest.approx(0.999)
     assert lower_root.probability_valid == pytest.approx(0.95)
+
+
+
+def test_controlled_runner_enforces_and_records_all_artifact_completeness_target(tmp_path):
+    from race.experiments.recovery_runner import write_recovery_executions
+
+    scenario = _scenarios()[0]
+    executions = run_controlled_recovery(
+        (scenario,),
+        methods=(RecoveryMethod.CONDITIONED_RACE,),
+        conditioned_strategy_kwargs={"minimum_all_artifact_reliability": 0.95},
+    )
+    execution = executions[0]
+    assert execution.minimum_all_artifact_reliability == pytest.approx(0.95)
+    assert execution.predicted_all_artifact_success_probability >= 0.95
+    assert execution.all_artifact_reliability_margin >= -1e-12
+    assert execution.conditioned_model_parameters["minimum_all_artifact_reliability"] == pytest.approx(0.95)
+    path = write_recovery_executions(executions, tmp_path / "completeness")
+    serialized = path.read_text(encoding="utf-8")
+    assert '"minimum_all_artifact_reliability": 0.95' in serialized
+    assert '"all_artifact_reliability_margin"' in serialized
