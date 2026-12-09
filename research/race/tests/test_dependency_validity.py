@@ -167,3 +167,15 @@ def test_monte_carlo_interval_is_bounded_and_not_marked_calibrated():
     assert 0.0 <= lower <= upper <= 1.0
     assert item.monte_carlo_standard_error >= 0.0
     assert result.calibrated is False
+
+
+def test_pairwise_statistics_can_be_disabled_for_larger_graphs():
+    graph = DependencyRiskGraph(artifact_ids=("a", "b", "c"))
+    result = DependencyAwareValidityEstimator().assess(
+        graph=graph,
+        samples=100,
+        seed=11,
+        include_pairwise=False,
+    )
+    assert len(result.artifact_estimates) == 3
+    assert result.pairwise_estimates == ()
