@@ -316,3 +316,30 @@ The implementation returns artifact invalidity/validity marginals and optional p
 This module is deliberately distinct from Phase 7G-C. It does not multiply a Phase 7G-C propagated marginal by evidence likelihoods, nor does it automatically convert Monte Carlo edge probabilities or \`CommonCauseEvent\` objects into CPTs. A model author must provide a coherent complete CPT for each non-root artifact. Evidence-source artifact IDs remain provenance only; cross-artifact evidence likelihood factors are not implemented.
 
 Exact inference is exponential in the number of artifacts, bounded by a configurable maximum (18 by default), and is intended as a transparent small-graph baseline. CPTs, priors, sensitivity, and specificity remain supplied assumptions. Results are not calibrated and no parameter-learning or empirical generalization claim is made.
+
+
+## Phase 7G-E — Posterior-conditioned recovery selection
+
+The exact Bayesian-network estimator now retains the normalized posterior
+mass for each complete artifact-invalidity assignment. Marginal probabilities
+alone are insufficient for recovery optimization when failures share latent
+causes or dependency paths.
+
+`ConditionedRecoveryReliabilityAdapter` converts the joint posterior into
+the finite joint scenario format consumed by the Phase 6 optimizer. The caller
+must supply exactly one `ConditionedOptionSuccessRule` for each candidate
+action option. Each rule enumerates the complete posterior invalid-artifact
+states in which that action is assumed to succeed. This keeps action semantics
+explicit and prevents the adapter from inventing recomputation or rollback
+success rates.
+
+The optimizer then evaluates a selected plan by summing posterior probability
+mass for states in which every selected option succeeds. Correlated artifact
+states are preserved; marginal probabilities are not multiplied.
+
+This is a deterministic conditional action-outcome bridge. It does not yet
+represent stochastic action execution failures, learn action rules, estimate
+costs, or calibrate the resulting task-success probability. Those assumptions
+must be validated on held-out task groups before a reliability claim. The
+existing synthetic strategy adapter and runner remain unchanged; this is an
+explicit integration API, not an automatic benchmark result.
