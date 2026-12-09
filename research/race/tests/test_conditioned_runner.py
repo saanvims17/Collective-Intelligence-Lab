@@ -134,6 +134,54 @@ def test_controlled_runner_adds_conditioned_method_and_records_prediction():
     )
 
 
+def test_objective_scope_experiment_runs_all_conditions_on_identical_scenarios():
+    from race.experiments.objective_scope import (
+        CRITICAL_SCOPE_ARTIFACTS,
+        FULL_RESTORATION_ARTIFACTS,
+        OBJECTIVE_SCOPE_CONFIGS,
+        run_objective_scope_experiment,
+        summarize_objective_scopes,
+    )
+
+    scenarios = _scenarios()
+    records = run_objective_scope_experiment(scenarios, reliability_target=0.90)
+    assert len(records) == len(scenarios) * 3
+    assert set(item.scope_id for item in records) == {
+        "TASK_ONLY", "CRITICAL_SCOPE", "FULL_RESTORATION"
+    }
+    assert all(item.execution.run.required_artifact_ids == ("final_result",) for item in records)
+    assert all(
+        item.execution.objective_artifact_ids == OBJECTIVE_SCOPE_CONFIGS[item.scope_id]
+        for item in records
+    )
+    assert OBJECTIVE_SCOPE_CONFIGS["CRITICAL_SCOPE"] == CRITICAL_SCOPE_ARTIFACTS
+    assert OBJECTIVE_SCOPE_CONFIGS["FULL_RESTORATION"] == FULL_RESTORATION_ARTIFACTS
+    summaries = summarize_objective_scopes(records)
+    assert len(summaries) == 3
+    assert all(item.run_count == len(scenarios) for item in summaries)
+
+
+def test_objective_scope_comparison_is_paired_and_keeps_task_definition_fixed():
+    from race.experiments.objective_scope import (
+        compare_objective_scopes,
+        run_objective_scope_experiment,
+    )
+
+    scenarios = _scenarios()
+    records = run_objective_scope_experiment(scenarios, reliability_target=0.90)
+    comparison = compare_objective_scopes(
+        records,
+        baseline_scope_id="TASK_ONLY",
+        candidate_scope_id="CRITICAL_SCOPE",
+        bootstrap_replicates=100,
+        seed=53,
+    )
+    assert comparison.matched_execution_count == len(scenarios)
+    assert comparison.task_success_bootstrap.group_count >= 2
+    assert comparison.all_artifact_success_bootstrap.group_count >= 2
+    assert comparison.total_cost_bootstrap.group_count >= 2
+
+
 def test_conditioned_runner_does_not_serialize_oracle_labels(tmp_path):
     scenarios = _scenarios()
     executions = run_controlled_recovery(
