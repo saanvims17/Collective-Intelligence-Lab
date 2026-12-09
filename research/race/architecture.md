@@ -343,3 +343,23 @@ costs, or calibrate the resulting task-success probability. Those assumptions
 must be validated on held-out task groups before a reliability claim. The
 existing synthetic strategy adapter and runner remain unchanged; this is an
 explicit integration API, not an automatic benchmark result.
+
+## Phase 7G-F — Posterior-conditioned controlled recovery
+
+A separate conditioned_race method connects the dependency-conditioned
+Bayesian network and Phase 7G-E reliability adapter to the controlled runner.
+The original Phase 7F race method remains a baseline. The new policy receives
+only StrategyContext, constructs synthetic marker evidence and explicit
+CPTs, estimates the joint posterior, and optimizes preserve/recompute choices.
+
+The action-success model is intentionally conservative: preserve succeeds
+only when the artifact is valid in the posterior state; recompute succeeds
+under all initial states but requires recomputation of every semantic
+prerequisite. This is aligned with the deterministic topological executor but
+can over-recompute. Its reliability target concerns all selected artifact
+actions, not only the final_result task-success metric.
+
+The marker detector, priors, CPT values, recomputation residual risk, and costs
+are illustrative synthetic assumptions. They are not learned, calibrated, or
+evidence of superiority. The original six methods remain available for paired
+comparison, and oracle labels remain evaluator-only.
