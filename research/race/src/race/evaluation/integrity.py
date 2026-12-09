@@ -5,9 +5,10 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from race.experiments.benchmark import BenchmarkDataset
+if TYPE_CHECKING:
+    from race.experiments.benchmark import BenchmarkDataset
 
 
 _RESERVED_AGENT_KEYS = {
