@@ -41,6 +41,7 @@ class ControlledRecoveryExecution:
     reliability_target: float | None = None
     posterior_state_count: int = 0
     validity_model_version: str | None = None
+    recovery_model_version: str | None = None
 
     @property
     def realized_plan_success(self) -> bool:
@@ -210,6 +211,7 @@ def run_controlled_recovery(
                     conditioned_reliability_target = conditioned_result.reliability_target
                     posterior_state_count = len(conditioned_result.assessment.joint_states)
                     validity_model_version = conditioned_result.assessment.estimator_version
+                    recovery_model_version = conditioned_result.recovery_model_version
                 else:
                     strategy = build_recovery_strategy(
                         method, reliability_target=reliability_target
@@ -222,6 +224,7 @@ def run_controlled_recovery(
                     conditioned_reliability_target = None
                     posterior_state_count = 0
                     validity_model_version = None
+                    recovery_model_version = None
                 decision_ids = {item.artifact_id for item in decisions}
                 if decision_ids != set(agent_view):
                     raise ValueError("Strategy must decide exactly once for every artifact")
@@ -250,6 +253,7 @@ def run_controlled_recovery(
                     reliability_target=conditioned_reliability_target,
                     posterior_state_count=posterior_state_count,
                     validity_model_version=validity_model_version,
+                    recovery_model_version=recovery_model_version,
                 ))
     return tuple(executions)
 
@@ -278,6 +282,7 @@ def write_recovery_executions(
             "reliability_target": execution.reliability_target,
             "posterior_state_count": execution.posterior_state_count,
             "validity_model_version": execution.validity_model_version,
+            "recovery_model_version": execution.recovery_model_version,
             "realized_plan_success": execution.realized_plan_success,
         })
     target = destination / "recovery_executions.json"
