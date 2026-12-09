@@ -15,7 +15,7 @@ from race.validity.batch_estimator import (
     assess_observation_batch,
 )
 from race.validity.estimator import BayesianEvidenceEstimator, ValidityAssessment
-from race.validity.observations import (
+from race.validity.integration import (\n    DependencyIntegratedValidityAssessment,\n    LocalFailureRisk,\n    assess_dependency_integrated_validity,\n    local_failure_risk_from_assessment,\n)\nfrom race.validity.observations import (
     ArtifactObservationBatch,
     ArtifactValidityInput,
     build_observation_batch,
@@ -31,10 +31,10 @@ __all__ = [
     "DependencyAwareValidityEstimator",
     "DependencyRiskEdge",
     "DependencyRiskGraph",
-    "DependencyValidityAssessment",
+    "DependencyValidityAssessment",\n    "DependencyIntegratedValidityAssessment",\n    "LocalFailureRisk",
     "EvidenceObservation",
     "PairwiseRiskEstimate",
     "ValidityAssessment",
-    "assess_observation_batch",
+    "assess_observation_batch",\n    "assess_dependency_integrated_validity",\n    "local_failure_risk_from_assessment",
     "build_observation_batch",
 ]
