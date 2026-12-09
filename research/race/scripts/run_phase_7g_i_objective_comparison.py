@@ -103,7 +103,7 @@ def main() -> None:
         reliability_target=RELIABILITY_TARGET,
     )
     expected_keys = {
-        (f"synthetic-task-{scenario.seed:08d}", "rep-0")
+        (scenario.scenario_id, "rep-0")
         for scenario in test_scenarios
     }
     _assert_matched_design(records, expected_keys)
