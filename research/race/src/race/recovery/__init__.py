@@ -7,6 +7,11 @@ from race.recovery.optimizer import (
     ReliabilityScenario,
 )
 from race.recovery.methods import RecoveryMethod
+from race.recovery.conditioned import (
+    ConditionedOptionSuccessRule,
+    ConditionedRecoveryReliabilityAdapter,
+    optimize_conditioned_recovery,
+)
 from race.recovery.planner import (
     RecoveryAction,
     RecoveryActionOption,
@@ -18,6 +23,8 @@ from race.recovery.planner import (
 
 __all__ = [
     "ConstrainedRecoveryPlan",
+    "ConditionedOptionSuccessRule",
+    "ConditionedRecoveryReliabilityAdapter",
     "JointReliabilityModel",
     "RecoveryAction",
     "RecoveryActionOption",
@@ -28,4 +35,5 @@ __all__ = [
     "RecoveryProblem",
     "ReliabilityConstrainedRecoveryOptimizer",
     "ReliabilityScenario",
+    "optimize_conditioned_recovery",
 ]
