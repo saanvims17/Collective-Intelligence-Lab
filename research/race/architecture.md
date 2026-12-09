@@ -291,3 +291,28 @@ transmission relation; the caller must specify the edge and its conditional
 propagation probability. The composite result retains both local assessments
 and dependency-aware marginals/pairwise statistics. This remains an
 assumption-driven composition, not a jointly learned probabilistic model.
+
+
+## Phase 7G-D — Dependency-conditioned evidence reasoning
+
+`DependencyConditionedEvidenceEstimator` adds an exact binary Bayesian-network baseline that jointly reasons about artifact invalidity and local verification evidence.
+
+For each root artifact (v), the root prior is:
+[
+P(Z_v=1)=1-P(Z_v=0)=p_v^{valid}
+]
+where the observation batch supplies the prior-validity probability. For each non-root artifact:
+[
+P(Z_v=0\mid \mathbf Z_{Pa(v)})
+]
+is supplied by a complete conditional failure table covering every joint parent-invalid state. Here (Z_v=0) denotes invalidity. The joint prior factorizes over the declared DAG. Local evidence contributes likelihood factors:
+[
+P(E_v\mid Z_v)
+]
+using the observation's explicit sensitivity and specificity. The posterior is computed by enumerating all binary assignments and normalizing their joint weights.
+
+The implementation returns artifact invalidity/validity marginals and optional pairwise joint invalidity/correlation. Within each artifact, evidence sharing a dependence group is reduced to the strongest absolute log-likelihood contribution, matching the Phase 3 baseline. A shared latent cause can be represented as an explicit parent artifact/node whose state conditions multiple children.
+
+This module is deliberately distinct from Phase 7G-C. It does not multiply a Phase 7G-C propagated marginal by evidence likelihoods, nor does it automatically convert Monte Carlo edge probabilities or `CommonCauseEvent` objects into CPTs. A model author must provide a coherent complete CPT for each non-root artifact. Evidence-source artifact IDs remain provenance only; cross-artifact evidence likelihood factors are not implemented.
+
+Exact inference is exponential in the number of artifacts, bounded by a configurable maximum (18 by default), and is intended as a transparent small-graph baseline. CPTs, priors, sensitivity, and specificity remain supplied assumptions. Results are not calibrated and no parameter-learning or empirical generalization claim is made.
