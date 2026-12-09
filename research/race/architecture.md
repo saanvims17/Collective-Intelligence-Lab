@@ -214,3 +214,22 @@ explicit semantic-propagation rules. It does not generate diverse task
 topologies, execute agents, model fault timing/severity, or measure recovery
 outcomes. Split sizes are hash-based and may be uneven; the realized split
 summary must be inspected before experiments.
+
+
+### Phase 7D — Benchmark integrity and statistical evaluation
+
+The evaluation package now includes an integrity auditor and a paired
+group-bootstrap utility. The auditor checks split isolation, dependency
+references, oracle-label consistency, serialized dataset completeness, and
+the separation of evaluator-only metadata from agent-visible observations.
+It also summarizes artifact class prevalence and fault-scenario counts by
+split. Warnings for empty or class-degenerate splits do not trigger automatic
+reassignment.
+
+The paired bootstrap computes candidate-minus-baseline differences after
+averaging repeated observations within each independent task/repository group,
+then resamples those groups. Its percentile interval quantifies sampling
+uncertainty under the supplied grouping assumptions. The bootstrap fraction
+where the candidate is better is descriptive, not a p-value. The utility does
+not establish causality, correct multiple comparisons, or evaluate live agent
+outcomes.
