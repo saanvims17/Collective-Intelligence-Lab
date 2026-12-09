@@ -89,10 +89,19 @@ class ConditionedPairwiseEstimate:
 
 
 @dataclass(frozen=True)
+class ConditionedJointState:
+    """One posterior joint assignment; True/invalid artifacts are listed explicitly."""
+
+    invalid_artifact_ids: tuple[str, ...]
+    probability: float
+
+
+@dataclass(frozen=True)
 class DependencyConditionedAssessment:
     task_id: str
     artifact_estimates: tuple[ConditionedArtifactEstimate, ...]
     pairwise_estimates: tuple[ConditionedPairwiseEstimate, ...]
+    joint_states: tuple[ConditionedJointState, ...]
     assignment_count: int
     estimator_version: str
     calibrated: bool
@@ -242,6 +251,15 @@ class DependencyConditionedEvidenceEstimator:
             artifact_id: tuple(item.evidence_id for item, _ in selected_evidence[artifact_id])
             for artifact_id in artifact_ids
         }
+        joint_states = tuple(
+            ConditionedJointState(
+                invalid_artifact_ids=tuple(
+                    artifact_id for artifact_id in artifact_ids if state[artifact_id]
+                ),
+                probability=weight,
+            )
+            for state, weight in zip(assignments, posterior_weights)
+        )
         estimates = tuple(
             ConditionedArtifactEstimate(
                 artifact_id=artifact_id,
@@ -277,6 +295,7 @@ class DependencyConditionedEvidenceEstimator:
             task_id=batch.task_id,
             artifact_estimates=estimates,
             pairwise_estimates=tuple(pairwise),
+            joint_states=joint_states,
             assignment_count=len(assignments),
             estimator_version=self.VERSION,
             calibrated=False,
