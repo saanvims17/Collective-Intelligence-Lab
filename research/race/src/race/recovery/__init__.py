@@ -7,6 +7,10 @@ from race.recovery.optimizer import (
     ReliabilityScenario,
 )
 from race.recovery.methods import RecoveryMethod
+from race.recovery.posterior_transition import (
+    PosteriorTransitionPlan,
+    PosteriorTransitionRecoveryOptimizer,
+)
 from race.recovery.conditioned import (
     ConditionedOptionSuccessRule,
     ConditionedRecoveryReliabilityAdapter,
@@ -33,6 +37,8 @@ __all__ = [
     "RecoveryPlan",
     "RecoveryPlanner",
     "RecoveryProblem",
+    "PosteriorTransitionPlan",
+    "PosteriorTransitionRecoveryOptimizer",
     "ReliabilityConstrainedRecoveryOptimizer",
     "ReliabilityScenario",
     "optimize_conditioned_recovery",
