@@ -551,3 +551,25 @@ This phase creates the shared input boundary only. It does not yet invoke the
 Bayesian estimator, construct dependency-risk probabilities, calibrate
 evidence quality, or alter recovery decisions. The defaults are neutral
 software defaults, not empirical priors.
+
+
+## Phase 7G-B — Bayesian validity integration
+
+Implemented in `src/race/validity/batch_estimator.py`.
+
+`assess_observation_batch()` runs the existing Bayesian evidence estimator
+once per artifact in an `ArtifactObservationBatch`. The returned immutable
+`ArtifactValidityAssessmentBatch` is task-scoped and provides artifact-ID
+lookup plus conversion to registry `ValidityEstimate` metadata.
+
+The adapter preserves each artifact's explicit prior, evidence dependence
+groups, selected evidence IDs, estimator version, and uncalibrated status.
+Artifacts with no evidence retain their supplied prior. Results are emitted
+in the deterministic order of the observation batch.
+
+**Boundary:** this phase performs local evidence updates only. Dependency IDs
+remain available in the observation contract but are not used to propagate
+invalidity or condition the posterior. It does not learn verifier
+sensitivity/specificity, calibrate probabilities, or consume evaluator
+manifests/oracle labels. The Phase 3 assumption of conditional independence
+between distinct evidence groups remains in force.
