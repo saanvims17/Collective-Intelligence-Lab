@@ -132,8 +132,17 @@ class PosteriorTransitionRecoveryOptimizer:
                 raise ValueError("Posterior state probabilities must be finite and positive")
             seen_states.add(invalid)
             states.append((invalid, state.probability))
-        if not math.isclose(sum(p for _, p in states), 1.0, rel_tol=0.0, abs_tol=1e-9):
+        posterior_mass = math.fsum(probability for _, probability in states)
+        if not math.isclose(posterior_mass, 1.0, rel_tol=0.0, abs_tol=1e-9):
             raise ValueError("Posterior state probabilities must sum to one")
+        # The estimator's normalized floating-point weights can sum to
+        # 1 +/- a few ulps. Normalize once here so every downstream event
+        # probability remains in [0, 1], including the event containing all
+        # posterior states.
+        states = [
+            (invalid, probability / posterior_mass)
+            for invalid, probability in states
+        ]
 
         order = self._topological_order(artifact_ids, semantic_dependency_pairs)
         semantic_parents: dict[str, set[str]] = {item: set() for item in artifact_ids}
