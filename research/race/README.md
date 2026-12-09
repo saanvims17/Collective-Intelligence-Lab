@@ -56,7 +56,9 @@ research/race/
     ├── test_fault_injection.py
     ├── test_validity_estimator.py
     ├── test_dependency_validity.py
-    ├── test_recovery_planner.py\n    └── test_recovery_optimizer.py
+    ├── test_recovery_planner.py
+    ├── test_recovery_optimizer.py
+    └── test_evaluation_metrics.py
 ```
 
 ## Local setup
@@ -259,7 +261,7 @@ The complete RACE suite was run locally after Phase 5: 60 tests passed. The
 pytest-asyncio fixture-loop-scope warning was non-blocking.
 
 
-## Phase 6 — Reliability-constrained recovery optimization (implemented baseline; local verification pending)
+## Phase 6 — Reliability-constrained recovery optimization (implemented and locally verified; 74 cumulative tests passed)
 
 Implemented in `src/race/recovery/optimizer.py`.
 
@@ -310,8 +312,8 @@ Expected cost remains the Phase 5 additive proxy; it is not yet a complete
 measurement of tokens, tool calls, latency, compute, or human intervention.
 The optimizer is exact only over the supplied finite candidate set.
 
-The Phase 6 tests are authored. Run the full RACE test command locally before
-considering this phase verified.
+The complete RACE suite was run locally after Phase 6: 74 tests passed. The
+pytest-asyncio fixture-loop-scope warning was non-blocking.
 
 
 ## Phase 7 — Calibration metrics and benchmark protocol (implementation pending local verification)
