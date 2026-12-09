@@ -177,6 +177,8 @@ class DependencyAwareValidityEstimator:
         incoming: dict[str, list[DependencyRiskEdge]] = {item: [] for item in graph.artifact_ids}
         for edge in graph.edges:
             incoming[edge.dependent_id].append(edge)
+        for artifact_edges in incoming.values():
+            artifact_edges.sort(key=lambda item: item.prerequisite_id)
 
         rng = random.Random(seed)
         invalid_counts = {item: 0 for item in graph.artifact_ids}
@@ -187,10 +189,11 @@ class DependencyAwareValidityEstimator:
                 artifact_id
                 for artifact_id, probability in direct.items()
                 if rng.random() < probability
+                for artifact_id, probability in sorted(direct.items())
             }
 
             # Sample each shared cause once, then its conditional artifact effects.
-            for cause in causes:
+            for cause in sorted(causes, key=lambda item: item.cause_id):
                 if rng.random() < cause.event_probability:
                     for artifact_id, conditional_probability in sorted(
                         cause.conditional_failure_probabilities.items()
