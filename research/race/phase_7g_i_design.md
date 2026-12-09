@@ -103,3 +103,67 @@ Interpretation:
 The paired bootstrap intervals for the reported differences were zero-width in this run because the observed paired differences were constant across the resampled workflow-seed groups. This is a property of this deterministic synthetic setup, not evidence of universal certainty.
 
 These are observed results from one controlled synthetic benchmark configuration. They do not establish real-world recovery reliability, calibration, generalization, or novelty. The action-level explanation and identification of the noncritical artifact failures should be taken from the raw-execution audit, not inferred from aggregate metrics alone.
+
+
+## Phase 7G-II-A — Declared dependency-closure audit
+
+**Status:** Dependency-closure utility, audit script, and regression tests committed. Local execution and full-suite validation remain pending.
+
+### Question
+
+Is the predeclared CRITICAL_SCOPE exactly the set of declared semantic prerequisites needed by `final_result`?
+
+### Method
+
+Treat each semantic dependency pair as a directed edge from prerequisite to dependent. Starting from `final_result`, traverse incoming edges transitively to compute its backward dependency closure. Compare this closure with every predeclared objective scope. This is a graph-structure audit only; it does not infer dependencies from held-out outcomes.
+
+### Repository-level finding
+
+The declared graph is:
+
+- requirements -> plan
+- retrieved_evidence -> plan
+- plan -> schema
+- plan -> backend_code
+- schema -> backend_code
+- backend_code -> tool_output
+- backend_code -> test_suite
+- test_suite -> verification_report
+- verification_report -> final_result
+
+The backward closure of `final_result` is exactly:
+
+`requirements`, `retrieved_evidence`, `plan`, `schema`, `backend_code`, `test_suite`, `verification_report`, and `final_result`.
+
+This exactly matches `CRITICAL_SCOPE`. `tool_output` and `execution_state` are outside the declared ancestor closure. In particular, `execution_state` has no edge in the current semantic dependency graph.
+
+### Interpretation of the 7G-I identical plans
+
+The graph explains why CRITICAL_SCOPE is a natural dependency-closed scope, but graph equality alone does not explain identical optimizer decisions.
+
+The 7G-I summaries report mean predicted objective reliability of approximately 0.9991765 for TASK_ONLY and 0.9991638 for CRITICAL_SCOPE, both above the shared 0.90 target. This is consistent with the additional CRITICAL_SCOPE reliability constraint being non-binding for the selected minimum-cost plan under this benchmark configuration. The paired audit confirms identical action plans in all 1,591 matched executions.
+
+This explanation is a supported interpretation of the observed predictions and optimizer formulation, not a universal claim. A sensitivity experiment must lower or vary the reliability target and/or change evidence and recovery uncertainty to test when the additional objective constraint changes the selected plan.
+
+### Reproduction
+
+From the repository root:
+
+```bash
+python research/race/scripts/audit_phase_7g_ii_dependency_closure.py \
+  --output research/race/outputs/phase_7g_ii_dependency_closure.json
+
+python -m pytest research/race/tests/test_dependency_closure.py -v
+python -m pytest research/race/tests/ -v
+```
+
+### Limits
+
+- The dependency graph is hand-declared synthetic task metadata, not learned or inferred from execution traces.
+- A graph ancestor is a declared semantic prerequisite; it is not proof that recomputation is operationally necessary in every run.
+- The graph omits execution_state as a prerequisite of final_result. That may be an intentional optional artifact, or a modeling omission; the current experiment cannot distinguish these interpretations.
+- This audit does not establish real-world recovery reliability, calibration, generalization, or novelty.
+
+### Next experiment
+
+Proceed to Phase 7G-II-B only after this audit and tests pass. The next experiment should vary reliability targets and posterior/recomputation assumptions to find the boundary at which TASK_ONLY and dependency-closed CRITICAL_SCOPE choose different plans. Keep the benchmark scenarios paired and report feasibility, predicted reliability, action-plan changes, realized artifact validity, and cost.
