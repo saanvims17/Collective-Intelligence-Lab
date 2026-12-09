@@ -43,14 +43,20 @@ research/race/
 │   ├── faults/
 │   │   ├── models.py
 │   │   └── injector.py
-│   └── validity/
-│       ├── evidence.py
-│       └── estimator.py
+│   ├── validity/
+│   │   ├── evidence.py
+│   │   ├── estimator.py
+│   │   └── dependency.py
+│   └── recovery/
+│       ├── __init__.py
+│       └── planner.py
 └── tests/
     ├── test_artifact_registry.py
     ├── test_synthetic_workflow.py
     ├── test_fault_injection.py
-    └── test_validity_estimator.py
+    ├── test_validity_estimator.py
+    ├── test_dependency_validity.py
+    └── test_recovery_planner.py
 ```
 
 ## Local setup
@@ -68,10 +74,11 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 
 1. Artifact model and persistent registry — implemented and locally tested.
 2. Synthetic workflow and seeded fault-injection scaffold — implemented and locally verified (18 tests).
-3. Bayesian evidence-based validity baseline — implemented; local verification pending.
-4. Calibration, dependency-aware validity, and benchmark evaluation.
-5. Selective recovery planning.
-6. Cost/reliability-constrained optimization and CIL integration.
+3. Bayesian evidence-based validity baseline — implemented; 38 tests passed before Phase 4.
+4. Common-cause-aware dependency validity — implemented; 49 tests passed.
+5. Selective recovery planning — implemented; local verification pending.
+6. Calibration, reliability-constrained optimization, and benchmark evaluation.
+7. CIL integration.
 
 ## Research integrity
 
@@ -204,3 +211,49 @@ The resulting ValidityAssessment can be converted into the artifact model's Vali
 - No recovery policy or optimizer yet.
 
 Do not interpret the posterior as a task-success guarantee. The baseline is useful for testing evidence bookkeeping and transparent probability updates before introducing learned validity models.
+
+
+## Phase 4 — Common-cause-aware dependency validity
+
+Implemented in `src/race/validity/dependency.py`. The estimator separates
+residual direct artifact risks, shared latent common-cause events, and
+conditional failure transmission along prerequisite-to-dependent edges.
+Seeded Monte Carlo simulation returns marginal invalidity, optional pairwise
+joint invalidity/correlation, and simulation-error intervals.
+
+The Phase 4 local test run collected 49 tests and passed all 49. The model is
+still an assumption-driven simulator: it is not trained or calibrated from
+the fault-injection corpus. Its Monte Carlo intervals quantify simulation
+error only, not model or parameter uncertainty.
+
+## Phase 5 — Selective recovery decision engine (implemented; local tests pending)
+
+Implemented in `src/race/recovery/planner.py`.
+
+The planner chooses exactly one candidate action for each artifact from:
+PRESERVE, VERIFY, RECOMPUTE, ROLLBACK, or COMPENSATE. Each candidate includes
+an explicit direct action cost, residual failure probability, and failure
+impact cost. Its per-option expected-loss term is:
+
+```text
+expected_loss(option) =
+    direct_cost + residual_failure_probability * failure_impact_cost
+```
+
+The planner jointly enumerates action combinations and supports:
+- required option dependencies;
+- explicit conflicts/incompatible option pairs;
+- pairwise interaction costs;
+- deterministic tie-breaking;
+- a configurable candidate-space limit to bound exact enumeration.
+
+It returns the minimum-cost feasible assignment within the supplied finite
+candidate set. This is an exact small-instance baseline, not a learned policy,
+a calibrated end-to-end success probability, or a reliability guarantee.
+Candidate generation must enforce domain-specific preconditions (for example,
+whether a rollback is actually possible or an external effect requires
+compensation). Residual risk and cost inputs must be measured or justified;
+they are not inferred automatically by this phase.
+
+The Phase 5 test suite has been authored but must be run locally before this
+phase is considered verified.
