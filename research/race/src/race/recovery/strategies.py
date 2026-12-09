@@ -21,7 +21,7 @@ from race.recovery.planner import (
     RecoveryPlanner,
     RecoveryProblem,
 )
-from race.evaluation.recovery import RecoveryMethod
+from race.recovery.methods import RecoveryMethod
 
 
 # Declared synthetic task semantics, supplied as task metadata rather than
