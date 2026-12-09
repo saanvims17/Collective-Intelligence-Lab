@@ -25,6 +25,8 @@ from race.evaluation.recovery import (
     evaluate_recovery_runs,
 )
 from race.evaluation.reliability import evaluate_conditioned_reliability
+from race.evaluation.recovery_diagnostics import build_recovery_diagnostics
+from race.recovery.posterior_transition import PosteriorTransitionRecoveryOptimizer
 from race.experiments.benchmark import generate_benchmark_dataset
 from race.experiments.recovery_runner import run_controlled_recovery
 
@@ -139,6 +141,14 @@ def main() -> None:
         seed=SPLIT_SEED,
     )
 
+    action_diagnostics = build_recovery_diagnostics(
+        (item.run for item in executions),
+        baseline_method=RecoveryMethod.RACE,
+        candidate_method=RecoveryMethod.CONDITIONED_RACE,
+        bootstrap_replicates=BOOTSTRAP_REPLICATES,
+        seed=SPLIT_SEED,
+    )
+
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
     run_dir = OUTPUT_ROOT / f"phase_7g_h_{dataset.dataset_id}"
     run_dir.mkdir(parents=False, exist_ok=False)
@@ -149,8 +159,10 @@ def main() -> None:
         "conditioned_task_reliability.json": task_reliability,
         "method_summary.json": method_report.to_dict(),
         "paired_race_comparison.json": asdict(paired_comparison),
+        "action_level_diagnostics.json": action_diagnostics,
         "experiment_manifest.json": {
             "phase": "7G-H",
+            "diagnostic_extension": "7G-H.5",
             "dataset_id": dataset.dataset_id,
             "generator_version": dataset.generator_version,
             "split_seed": SPLIT_SEED,
@@ -164,7 +176,7 @@ def main() -> None:
                 RecoveryMethod.CONDITIONED_RACE.value,
             ],
             "conditioned_policy_version": "posterior-conditioned-race-0.2.0",
-            "transition_optimizer_version": "posterior-transition-exact-0.1.0",
+            "transition_optimizer_version": PosteriorTransitionRecoveryOptimizer.VERSION,
             "reliability_target": 0.90,
             "bootstrap_replicates": BOOTSTRAP_REPLICATES,
             "bootstrap_seed": SPLIT_SEED,
