@@ -581,10 +581,10 @@ Implemented in `src/race/validity/integration.py`.
 
 The integration preserves the Phase 7G-B local Bayesian assessments and
 combines them with the Phase 4 common-cause/dependency Monte Carlo model.
-`LocalFailureRisk` carries an explicit `local_evidence_only` scope and the
+`LocalFailureRisk` carries an explicit `local_residual_evidence_only` scope and the
 source estimator version. Conversion from a `ValidityAssessment` requires
 the caller to explicitly declare that its prior and evidence describe local
-artifact validity and exclude upstream dependency effects.
+artifact validity and exclude upstream dependency effects and common-cause mechanisms modeled separately.
 
 The caller supplies a separate `DependencyRiskGraph`. Observed dependency
 IDs are not automatically converted into propagation edges: each edge must
