@@ -671,3 +671,74 @@ success is deterministic, the action candidate set is small, and the
 benchmark remains one fixed ten-artifact workflow. Compare methods on
 held-out task groups and report both predicted plan reliability and realized
 artifact/task outcomes separately. All predictions remain uncalibrated.
+
+
+## Phase 7G-G — Validation of conditioned reliability predictions
+
+The reliability validation target is the joint event that every selected
+artifact action succeeds, because that is the event used by the Phase 6/7G-E
+optimizer. This is distinct from the evaluator's required-artifact task-success
+event (currently the `final_result` artifact). Report both; do not substitute
+one for the other.
+
+### Primary validation diagnostics
+
+For each conditioned execution, retain:
+- posterior-predicted joint plan-success probability;
+- declared reliability target;
+- realized all-artifact plan success;
+- realized required-artifact task success;
+- selected actions, initial/final artifact validity, and synthetic cost.
+
+`evaluate_conditioned_reliability` computes:
+- Brier score and log loss for predicted joint plan success;
+- mean prediction, realized success rate, and absolute aggregate calibration
+  gap;
+- ten fixed-width calibration bins, ECE, and MCE;
+- the number of runs whose predicted probability meets the target and their
+  realized failure rate, with a descriptive Wilson 95% interval;
+- required-artifact task success, mean cost, false preservation,
+  unnecessary recomputation, and false invalidation;
+- separate slices for clean controls and each fault type (compound scenarios
+  appear in each applicable fault slice).
+
+The Wilson interval is an ordinary binomial interval and does not account for
+multiple scenarios sharing a workflow-seed group. Treat it as descriptive.
+For inferential comparisons, resample independent task/repository groups with
+the existing paired group-bootstrap utility. Ten-bin ECE/MCE are sensitive to
+sample size and binning; always report bin counts.
+
+### Sensitivity analysis
+
+`run_conditioned_sensitivity_grid` runs identical scenarios across
+predeclared combinations of:
+- prior probability of artifact validity;
+- base conditional failure probability;
+- propagated conditional failure probability;
+- verifier sensitivity and specificity;
+- recomputation residual-risk input;
+- failure-impact cost;
+- requested reliability target.
+
+Use the same held-out scenario IDs and groups in every cell. Record all
+parameter values with the result. Sensitivity cells are not independent
+replicates and must not be pooled to inflate sample size. A useful initial
+ablation compares the default assumptions with lower prior validity, weaker
+verifier quality, and stronger dependency propagation. Separately vary the
+target (for example 0.80, 0.90, 0.95) to expose cost/reliability trade-offs.
+
+### Decision criteria and limitations
+
+A target violation is an execution whose predicted probability meets/exceeds
+the target but whose realized all-artifact plan fails. Report the count,
+denominator, observed failure rate, and uncertainty. Do not claim that a
+nominal target is empirically met merely because the optimizer returned a
+feasible plan. With the present deterministic synthetic action model, the
+sensitivity of realized outcomes is limited; changes to priors/CPTs may change
+predictions and decisions without introducing stochastic execution failures.
+
+The current benchmark still has one fixed ten-artifact workflow, obvious
+marker-based fault evidence, hand-authored model parameters, deterministic
+recovery semantics, and synthetic costs. These diagnostics are a validation
+harness, not proof of calibration, reliability guarantees, external validity,
+or superiority over the original RACE baseline.
