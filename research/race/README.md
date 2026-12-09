@@ -65,7 +65,7 @@ research/race/
     ├── test_recovery_planner.py
     ├── test_recovery_optimizer.py
     ├── test_evaluation_metrics.py
-    └── test_evaluation_calibration.py
+    ├── test_evaluation_calibration.py\n    └── test_benchmark_dataset.py
 ```
 
 ## Local setup
@@ -87,7 +87,7 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 4. Common-cause-aware dependency validity — implemented; 49 tests passed.
 5. Selective recovery planning — implemented and locally verified (60 tests passed across Phases 1–5).
 6. Reliability-constrained recovery optimization — implemented and locally verified; 74 cumulative tests passed.
-7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; local verification pending.
+7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; 105 cumulative tests passed locally.\n8. Reproducible clean/single/compound-fault benchmark dataset generator implemented; local verification pending.
 
 ## Research integrity
 
@@ -357,3 +357,60 @@ groups separate from test groups and compare raw versus calibrated predictions
 on untouched test labels. Fitting a calibrator does not itself demonstrate
 improved calibration. Run the complete RACE test suite locally before treating
 this phase as verified.
+
+
+### Phase 7C — Reproducible benchmark dataset generation
+
+Implemented in `src/race/experiments/benchmark.py`.
+
+The generator creates:
+- clean control scenarios (optional);
+- all single-fault combinations from the selected fault types;
+- compound-fault combinations up to a configurable maximum;
+- deterministic scenario IDs and dataset IDs;
+- group-level train/calibration/test assignments;
+- per-split scenario, group, and artifact-label counts.
+
+All variants derived from the same workflow seed share one `group_id` and
+therefore remain in the same split. This prevents clean/single/compound
+variants of the same base synthetic workflow from crossing data partitions.
+Split fractions are hash-space targets, not exact quotas; inspect the generated
+split summary and class balance. A small number of workflow seeds may leave a
+partition empty.
+
+Each scenario is serialized into three separate files:
+- `agent_view.json`: only artifact IDs, stages, observed payloads, and dependencies;
+- `manifest.json`: scenario, group, split, seed, and injected fault metadata;
+- `oracle_labels.json`: evaluator-only direct corruption and actual invalidity.
+
+The root `dataset_manifest.json` is also evaluator-side metadata. Give an
+agent only the scenario's `agent_view.json`, never the dataset manifest,
+scenario manifest, or oracle labels. The writer refuses to overwrite an
+existing dataset directory.
+
+Example:
+
+~~~bash
+cd backend
+python - <<'PY'
+from race.experiments import generate_benchmark_dataset, write_benchmark_dataset
+
+dataset = generate_benchmark_dataset(
+    seeds=range(1000, 1020),
+    max_faults_per_scenario=2,
+    include_clean_control=True,
+    split_seed=2026,
+)
+print(dataset.dataset_id)
+print(dataset.split_summary)
+path = write_benchmark_dataset(dataset, "../research/race/outputs")
+print(path)
+PY
+~~~
+
+This is a controlled synthetic dataset generator, not a representative
+software-engineering benchmark. It reuses the fixed ten-artifact workflow and
+the current explicit semantic-propagation oracle. It does not yet vary workflow
+topologies, artifact counts, fault severity, fault timing, recovery outcomes,
+or real repository tasks. No benchmark performance claim follows from dataset
+generation or passing its unit tests.
