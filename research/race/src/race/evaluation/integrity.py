@@ -27,6 +27,7 @@ class BenchmarkIntegrityReport:
     group_count: int
     split_summary: dict[str, dict[str, int]]
     fault_scenario_counts: dict[str, int]
+    split_fault_scenario_counts: dict[str, dict[str, int]]
     issues: tuple[str, ...]
     warnings: tuple[str, ...]
 
@@ -67,12 +68,16 @@ def audit_benchmark_dataset(
         "train": set(), "calibration": set(), "test": set()
     }
     fault_counts: Counter[str] = Counter()
+    split_fault_counts: dict[str, Counter[str]] = {
+        "train": Counter(), "calibration": Counter(), "test": Counter()
+    }
     observed_groups: set[str] = set()
 
     for scenario in dataset.scenarios:
         observed_groups.add(scenario.group_id)
         groups_by_split.setdefault(scenario.split, set()).add(scenario.group_id)
         fault_counts.update(scenario.fault_types)
+        split_fault_counts.setdefault(scenario.split, Counter()).update(scenario.fault_types)
 
         view = scenario.record.agent_view
         artifact_ids = set(view)
@@ -140,18 +145,54 @@ def audit_benchmark_dataset(
             for label, path in paths.items():
                 if not path.is_file():
                     issues.append(f"{scenario.scenario_id}: serialized {label} file is missing")
-            agent_path = paths["agent_view"]
-            if agent_path.is_file():
+            expected_agent = {
+                key: asdict(value) for key, value in sorted(scenario.record.agent_view.items())
+            }
+            expected_manifest = {
+                "scenario_id": scenario.scenario_id,
+                "group_id": scenario.group_id,
+                "split": scenario.split,
+                "seed": scenario.seed,
+                "fault_types": list(scenario.fault_types),
+                "injected_faults": list(scenario.record.manifest.injected_faults),
+                "directly_corrupted_artifact_ids": list(
+                    scenario.record.manifest.directly_corrupted_artifact_ids
+                ),
+                "potentially_affected_artifact_ids": list(
+                    scenario.record.manifest.potentially_affected_artifact_ids
+                ),
+            }
+            expected_oracle = {
+                "directly_corrupted_artifact_ids": sorted(
+                    scenario.record.oracle.directly_corrupted_artifact_ids
+                ),
+                "actually_invalid_artifact_ids": sorted(
+                    scenario.record.oracle.actually_invalid_artifact_ids
+                ),
+            }
+            for label, path, expected in (
+                ("agent_view", paths["agent_view"], expected_agent),
+                ("manifest", paths["manifest"], expected_manifest),
+                ("oracle_labels", paths["oracle_labels"], expected_oracle),
+            ):
+                if not path.is_file():
+                    continue
                 try:
-                    agent_payload = json.loads(agent_path.read_text(encoding="utf-8"))
-                    leaked = _find_reserved_keys(agent_payload)
-                    if leaked:
+                    payload = json.loads(path.read_text(encoding="utf-8"))
+                    if payload != expected:
                         issues.append(
-                            f"{scenario.scenario_id}: evaluator-only keys in agent view: "
-                            + ", ".join(leaked)
+                            f"{scenario.scenario_id}: serialized {label} does not "
+                            "match the in-memory benchmark record"
                         )
+                    if label == "agent_view":
+                        leaked = _find_reserved_keys(payload)
+                        if leaked:
+                            issues.append(
+                                f"{scenario.scenario_id}: evaluator-only keys in agent view: "
+                                + ", ".join(leaked)
+                            )
                 except (OSError, json.JSONDecodeError) as exc:
-                    issues.append(f"{scenario.scenario_id}: invalid agent_view JSON: {exc}")
+                    issues.append(f"{scenario.scenario_id}: invalid {label} JSON: {exc}")
 
     return BenchmarkIntegrityReport(
         dataset_id=dataset.dataset_id,
@@ -159,6 +200,10 @@ def audit_benchmark_dataset(
         group_count=len(observed_groups),
         split_summary=summary,
         fault_scenario_counts=dict(sorted(fault_counts.items())),
+        split_fault_scenario_counts={
+            split: dict(sorted(counts.items()))
+            for split, counts in split_fault_counts.items()
+        },
         issues=tuple(issues),
         warnings=tuple(warnings),
     )
