@@ -9,6 +9,7 @@ The output directory is unique and is never overwritten.
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import datetime, timezone
 from enum import Enum
 import json
 import math
@@ -150,7 +151,8 @@ def main() -> None:
     )
 
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
-    run_dir = OUTPUT_ROOT / f"phase_7g_h_{dataset.dataset_id}"
+    run_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+    run_dir = OUTPUT_ROOT / f"phase_7g_h_5_{dataset.dataset_id}_{run_stamp}"
     run_dir.mkdir(parents=False, exist_ok=False)
 
     payloads = {
