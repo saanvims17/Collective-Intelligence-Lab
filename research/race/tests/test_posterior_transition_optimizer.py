@@ -73,7 +73,7 @@ def _optimize(target):
 
 
 def test_recompute_child_can_preserve_already_valid_parent():
-    plan = _optimize(0.70)
+    plan = _optimize(0.90)
     selected = {item.artifact_id: item.action for item in plan.selected_options}
     assert selected == {
         "parent": RecoveryAction.PRESERVE,
