@@ -857,3 +857,5 @@ python -m pytest research/race/tests -v
 ```
 
 **Implementation status:** Code committed; execution and regression validation are pending. This is still a deterministic synthetic transition model, not evidence of real-world recovery reliability or measured cost improvement.
+
+The execution record exposes `predicted_task_success_probability` and `predicted_all_artifact_success_probability` explicitly. For backward compatibility, `predicted_plan_success_probability` remains an alias for all-artifact success, matching its earlier meaning; it must not be interpreted as required-task reliability.
