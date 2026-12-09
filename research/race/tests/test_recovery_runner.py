@@ -152,6 +152,20 @@ def test_paired_method_comparison_uses_multiple_independent_scenario_groups():
     assert result.task_success_bootstrap.group_count == 2
 
 
+
+
+def test_conditioned_runner_records_separate_posterior_transition_reliability():
+    scenario = next(item for item in _dataset().scenarios if item.fault_types)
+    execution = run_controlled_recovery(
+        (scenario,), methods=(RecoveryMethod.CONDITIONED_RACE,)
+    )[0]
+    assert execution.predicted_plan_success_probability is not None
+    assert execution.predicted_all_artifact_success_probability is not None
+    assert execution.reliability_target == pytest.approx(0.90)
+    assert "posterior-transition-exact" in execution.recovery_model_version
+    assert execution.policy_version.endswith("0.2.0")
+
+
 def test_recovery_execution_writer_creates_evaluator_side_json(tmp_path):
     executions = run_controlled_recovery(
         _dataset().scenarios[:1], methods=(RecoveryMethod.RACE,)
