@@ -280,3 +280,74 @@ def test_optimizer_rejects_invalid_objective_scope(objective_artifact_ids):
             objective_artifact_ids=objective_artifact_ids,
             target_reliability=0.90,
         )
+
+
+
+def test_optimizer_enforces_all_artifact_completeness_independently():
+    plan = PosteriorTransitionRecoveryOptimizer().optimize(
+        _assessment(),
+        _problem(),
+        semantic_dependency_pairs=(("parent", "child"),),
+        required_artifact_ids=("child",),
+        target_reliability=0.70,
+        minimum_all_artifact_reliability=0.95,
+    )
+    selected = {item.artifact_id: item.action for item in plan.selected_options}
+    assert selected == {
+        "parent": RecoveryAction.RECOMPUTE,
+        "child": RecoveryAction.RECOMPUTE,
+    }
+    assert plan.predicted_objective_success_probability >= 0.70
+    assert plan.predicted_all_artifact_success_probability >= 0.95
+    assert plan.minimum_all_artifact_reliability == pytest.approx(0.95)
+    assert plan.all_artifact_reliability_margin >= -1e-12
+    assert plan.joint_reliability_feasible_combinations > 0
+    assert plan.completeness_feasible_combinations >= plan.joint_reliability_feasible_combinations
+
+
+def test_optimizer_rejects_infeasible_completeness_target():
+    problem = RecoveryProblem(
+        artifact_ids=("parent", "child"),
+        options=tuple(
+            item for item in _problem().options
+            if item.option_id != "parent:recompute"
+        ),
+    )
+    with pytest.raises(ValueError, match="all-artifact reliability target"):
+        PosteriorTransitionRecoveryOptimizer().optimize(
+            _assessment(),
+            problem,
+            semantic_dependency_pairs=(("parent", "child"),),
+            required_artifact_ids=("child",),
+            target_reliability=0.70,
+            minimum_all_artifact_reliability=0.95,
+        )
+
+
+@pytest.mark.parametrize("target", [-0.01, 1.01, float("nan"), float("inf"), True])
+def test_optimizer_rejects_invalid_completeness_target(target):
+    with pytest.raises(ValueError, match="minimum_all_artifact_reliability"):
+        PosteriorTransitionRecoveryOptimizer().optimize(
+            _assessment(),
+            _problem(),
+            semantic_dependency_pairs=(("parent", "child"),),
+            required_artifact_ids=("child",),
+            target_reliability=0.70,
+            minimum_all_artifact_reliability=target,
+        )
+
+
+def test_zero_completeness_target_preserves_existing_optimizer_behavior():
+    old_plan = _optimize(0.90)
+    new_plan = PosteriorTransitionRecoveryOptimizer().optimize(
+        _assessment(),
+        _problem(),
+        semantic_dependency_pairs=(("parent", "child"),),
+        required_artifact_ids=("child",),
+        target_reliability=0.90,
+        minimum_all_artifact_reliability=0.0,
+    )
+    assert tuple(item.option_id for item in new_plan.selected_options) == tuple(
+        item.option_id for item in old_plan.selected_options
+    )
+    assert new_plan.expected_cost == pytest.approx(old_plan.expected_cost)
