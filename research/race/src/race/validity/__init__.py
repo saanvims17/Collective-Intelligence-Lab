@@ -11,9 +11,16 @@ from race.validity.dependency import (
 )
 from race.validity.evidence import EvidenceObservation
 from race.validity.estimator import BayesianEvidenceEstimator, ValidityAssessment
+from race.validity.observations import (
+    ArtifactObservationBatch,
+    ArtifactValidityInput,
+    build_observation_batch,
+)
 
 __all__ = [
+    "ArtifactObservationBatch",
     "ArtifactRiskEstimate",
+    "ArtifactValidityInput",
     "BayesianEvidenceEstimator",
     "CommonCauseEvent",
     "DependencyAwareValidityEstimator",
@@ -23,4 +30,5 @@ __all__ = [
     "EvidenceObservation",
     "PairwiseRiskEstimate",
     "ValidityAssessment",
+    "build_observation_batch",
 ]
