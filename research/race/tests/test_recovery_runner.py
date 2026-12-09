@@ -6,6 +6,7 @@ import pytest
 
 from race.evaluation.recovery import RecoveryMethod, evaluate_recovery_runs, compare_recovery_methods
 from race.experiments.benchmark import generate_benchmark_dataset
+from race.experiments.workflow import build_synthetic_workflow
 from race.experiments.recovery_runner import (
     run_controlled_recovery,
     write_recovery_executions,
@@ -180,3 +181,13 @@ def test_deterministic_runner_rejects_duplicate_replicate_experiments():
             methods=(RecoveryMethod.RACE,),
             replicate_ids=("rep-0", "rep-1"),
         )
+
+
+def test_declared_task_semantics_match_the_synthetic_workflow_contract():
+    workflow = build_synthetic_workflow(seed=99)
+    expected = {
+        (edge.prerequisite_id, edge.dependent_id)
+        for edge in workflow.edges
+        if edge.propagates_invalidity
+    }
+    assert set(SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS) == expected
