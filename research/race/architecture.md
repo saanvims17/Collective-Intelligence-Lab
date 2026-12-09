@@ -233,3 +233,21 @@ uncertainty under the supplied grouping assumptions. The bootstrap fraction
 where the candidate is better is descriptive, not a p-value. The utility does
 not establish causality, correct multiple comparisons, or evaluate live agent
 outcomes.
+
+
+## Phase 7G-A — Shared observation boundary
+
+`ArtifactObservationBatch` is the common task-scoped input passed between
+observation, validity estimation, and recovery components. Each
+`ArtifactValidityInput` contains an artifact ID, observed dependency IDs, an
+explicit prior validity probability, and zero or more typed evidence records.
+The builder adapts only the agent-visible artifact view; evidence quality and
+prior probabilities must be supplied explicitly.
+
+The batch validates artifact/dependency/evidence references and globally
+unique evidence IDs. It does not contain fault manifests, directly corrupted
+IDs, or oracle validity labels. Empty evidence and a 0.5 prior are neutral
+initialization defaults, not learned estimates or calibrated beliefs.
+
+Phase 7G-A establishes data contracts only. Bayesian inference and
+dependency-risk integration into recovery selection are subsequent steps.
