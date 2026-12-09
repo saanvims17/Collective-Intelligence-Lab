@@ -27,7 +27,7 @@ from race.experiments.recovery_runner import run_controlled_recovery
 
 
 OUTPUT_ROOT = REPOSITORY_ROOT / "research" / "race" / "outputs"
-SEEDS = range(1000, 1160)
+SEEDS = range(1000, 1200)
 SPLIT_SEED = 2026
 BOOTSTRAP_REPLICATES = 2000
 MINIMUM_TEST_GROUPS = 30
