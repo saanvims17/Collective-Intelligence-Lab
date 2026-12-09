@@ -233,10 +233,16 @@ Implemented in Phase 7C:
 - group-level split assignment shared across variants of the same workflow seed;
 - separate agent-view, scenario-manifest, and oracle-label serialization.
 
-Not yet implemented:
-- uncertainty intervals and automated calibration diagnostics;
-- bootstrap confidence intervals and paired statistical tests;
-- recovery and task-level cost/outcome evaluator;
+Implemented in Phase 7D:
+- in-memory and serialized benchmark integrity audits, including group split
+  isolation, artifact dependency references, oracle-label consistency,
+  serialized-file completeness, and evaluator-only key leakage checks;
+- per-split artifact class prevalence and fault-scenario counts;
+- paired percentile bootstrap confidence intervals over independent groups,
+  with within-group averaging for repeated observations.
+
+Still not implemented:
+- a recovery and task-level cost/outcome evaluator;
 - adapters that generate predictions from the current Bayesian/dependency
   estimators;
 - real repository tasks or live agent integration.
@@ -307,3 +313,31 @@ propagation flags. Those flags define synthetic oracle labels and are not
 learned from empirical software outcomes. The generated records are useful
 for testing data pipelines and controlled estimator comparisons, not for
 claiming generalization to real software engineering.
+
+
+## 13. Phase 7D integrity and group-bootstrap implementation
+
+Use `audit_benchmark_dataset(dataset, serialized_root=...)` before analysis.
+The serialized root is the dataset directory returned by
+`write_benchmark_dataset`, not its parent output directory. The audit checks
+that artifact dependency references resolve, oracle labels refer to observed
+artifacts, directly corrupted labels are included among invalid labels,
+groups do not cross splits, expected serialized files exist, and reserved
+evaluator metadata keys do not appear in agent-view JSON. It reports class
+prevalence and fault-scenario counts by split. Empty or class-degenerate splits
+are warnings; they are not automatically repaired.
+
+For paired comparisons, use `paired_group_bootstrap` with one baseline and
+candidate metric value per paired task execution. If multiple observations
+belong to the same independent task/repository group, the implementation
+averages their paired differences within that group before resampling groups.
+The output is a percentile confidence interval for candidate-minus-baseline
+mean difference. The bootstrap fraction in which the candidate is better is
+descriptive only and is not a hypothesis-test p-value.
+
+The bootstrap assumes the supplied groups are independent and exchangeable
+sampling units. It does not address confounding, non-random method assignment,
+multiple-comparison correction, cluster hierarchies beyond the supplied group
+ID, or inadequate numbers of independent groups. A confidence interval that
+excludes zero is not by itself proof of practical significance or causality.
+The current generator still uses one fixed synthetic workflow template.
