@@ -193,7 +193,7 @@ class PosteriorConditionedRecoveryStrategy:
 
         evidence = self._evidence(context)
         priors = {
-            artifact_id: self.PRIOR_PROBABILITY_VALID
+            artifact_id: self.prior_probability_valid
             for artifact_id in context.artifacts
         }
         batch: ArtifactObservationBatch = build_observation_batch(
@@ -238,7 +238,7 @@ class PosteriorConditionedRecoveryStrategy:
                     action=RecoveryAction.RECOMPUTE,
                     direct_cost=1.0,
                     residual_failure_probability=self.recompute_residual_failure,
-                    failure_impact_cost=self.FAILURE_IMPACT_COST,
+                    failure_impact_cost=self.failure_impact_cost,
                     # Conservative compositional semantics: recomputing a
                     # dependent artifact requires recomputing every semantic
                     # prerequisite. This avoids assuming a preserved parent
@@ -296,9 +296,9 @@ class PosteriorConditionedRecoveryStrategy:
             policy_version=self.VERSION,
             notes=(
                 "Uses only StrategyContext; no manifest or oracle labels are supplied.",
-                "Visible marker detector is a synthetic verifier with assumed 0.9999 sensitivity and specificity.",
+                f"Visible marker detector uses assumed sensitivity={self.verifier_sensitivity} and specificity={self.verifier_specificity}.",
                 "Unmarked payloads yield INCONCLUSIVE evidence, not a PASS.",
-                "Root validity priors and conditional failure tables are synthetic assumptions, not learned or calibrated.",
+                f"Root validity prior={self.prior_probability_valid}; base conditional failure={self.base_conditional_failure}; propagated failure={self.propagated_failure}. These are caller-supplied synthetic assumptions, not learned or calibrated.",
                 "Recomputation requires recomputing all semantic prerequisites; this is conservative and may over-recompute.",
                 "The reliability target applies to the joint success of all selected artifact actions, not a formal task-level guarantee.",
                 "The recomputation residual-risk input affects the expected-loss cost proxy but is not sampled in the deterministic reliability scenarios.",
