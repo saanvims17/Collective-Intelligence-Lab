@@ -9,3 +9,4 @@ class RecoveryMethod(StrEnum):
     INDEPENDENT_VALIDITY = "independent_validity"
     EXPECTED_LOSS = "expected_loss"
     RACE = "race"
+    CONDITIONED_RACE = "conditioned_race"
