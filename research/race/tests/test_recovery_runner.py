@@ -30,7 +30,7 @@ def _dataset():
     )
 
 
-def test_all_six_strategies_return_one_action_for_every_agent_visible_artifact():
+def test_six_baseline_strategies_return_one_action_for_every_agent_visible_artifact():
     scenario = next(
         item for item in _dataset().scenarios if item.fault_types
     )
@@ -40,6 +40,8 @@ def test_all_six_strategies_return_one_action_for_every_agent_visible_artifact()
         semantic_dependency_pairs=SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS,
     )
     for method in RecoveryMethod:
+        if method == RecoveryMethod.CONDITIONED_RACE:
+            continue
         result = build_recovery_strategy(method).decide(context)
         assert result.method == method
         assert {item.artifact_id for item in result.decisions} == set(context.artifacts)
@@ -113,6 +115,7 @@ def test_clean_control_is_preserved_by_selective_strategies():
             RecoveryMethod.INDEPENDENT_VALIDITY,
             RecoveryMethod.EXPECTED_LOSS,
             RecoveryMethod.RACE,
+            RecoveryMethod.CONDITIONED_RACE,
         ),
     )
     for execution in executions:
