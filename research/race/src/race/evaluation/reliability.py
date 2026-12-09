@@ -44,6 +44,11 @@ class ReliabilityValidationSlice:
     target_eligible_failures: int
     target_eligible_failure_rate: float
     target_eligible_failure_wilson_95: tuple[float, float]
+    mean_predicted_task_success: float
+    realized_task_success_rate: float
+    task_brier_score: float
+    task_log_loss: float
+    task_absolute_calibration_gap: float
     task_success_rate: float
     mean_total_cost: float
     false_preservation_rate: float
@@ -99,8 +104,10 @@ def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> R
     if not executions:
         raise ValueError("A reliability validation slice cannot be empty")
     predictions = []
+    task_predictions = []
     targets = []
     outcomes = []
+    task_outcomes = []
     task_successes = []
     costs = []
     eligible = []
@@ -109,26 +116,36 @@ def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> R
     initially_valid = unnecessarily_recomputed = valid_lost = 0
 
     for execution in executions:
-        predicted = execution.predicted_plan_success_probability
+        predicted = (
+            execution.predicted_all_artifact_success_probability
+            if execution.predicted_all_artifact_success_probability is not None
+            else execution.predicted_plan_success_probability
+        )
+        predicted_task = execution.predicted_task_success_probability
         target = execution.reliability_target
         if execution.run.method != RecoveryMethod.CONDITIONED_RACE:
             raise ValueError("Reliability validation accepts conditioned_race executions only")
-        if predicted is None or target is None:
-            raise ValueError("Conditioned execution is missing prediction or reliability target")
+        if predicted is None or predicted_task is None or target is None:
+            raise ValueError("Conditioned execution is missing task/plan prediction or reliability target")
         if not math.isfinite(predicted) or not 0.0 <= predicted <= 1.0:
             raise ValueError("Predicted probabilities must be finite and in [0, 1]")
+        if not math.isfinite(predicted_task) or not 0.0 <= predicted_task <= 1.0:
+            raise ValueError("Predicted task probabilities must be finite and in [0, 1]")
         if not math.isfinite(target) or not 0.0 < target <= 1.0:
             raise ValueError("Reliability targets must be in (0, 1]")
 
         realized = execution.realized_plan_success
+        task_realized = bool(execution.run.task_success)
         predictions.append(predicted)
+        task_predictions.append(predicted_task)
         targets.append(target)
         outcomes.append(int(realized))
-        task_successes.append(int(execution.run.task_success))
+        task_outcomes.append(int(task_realized))
+        task_successes.append(int(task_realized))
         costs.append(execution.run.cost.total_cost)
-        if predicted >= target:
-            eligible.append(int(realized))
-            eligible_failures.append(int(not realized))
+        if predicted_task >= target:
+            eligible.append(int(task_realized))
+            eligible_failures.append(int(not task_realized))
 
         for artifact in execution.run.artifact_outcomes:
             if artifact.initially_valid:
@@ -147,6 +164,8 @@ def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> R
     count = len(executions)
     mean_prediction = sum(predictions) / count
     observed_rate = sum(outcomes) / count
+    mean_task_prediction = sum(task_predictions) / count
+    task_observed_rate = sum(task_outcomes) / count
     brier = sum(
         (prediction - outcome) ** 2
         for prediction, outcome in zip(predictions, outcomes)
@@ -156,6 +175,15 @@ def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> R
         outcome * math.log(max(epsilon, prediction))
         + (1 - outcome) * math.log(max(epsilon, 1.0 - prediction))
         for prediction, outcome in zip(predictions, outcomes)
+    ) / count
+    task_brier = sum(
+        (prediction - outcome) ** 2
+        for prediction, outcome in zip(task_predictions, task_outcomes)
+    ) / count
+    task_log_loss = -sum(
+        outcome * math.log(max(epsilon, prediction))
+        + (1 - outcome) * math.log(max(epsilon, 1.0 - prediction))
+        for prediction, outcome in zip(task_predictions, task_outcomes)
     ) / count
     eligible_count = len(eligible)
     failure_count = sum(eligible_failures)
@@ -211,6 +239,11 @@ def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> R
         target_eligible_failure_wilson_95=_wilson_interval(
             failure_count, eligible_count
         ),
+        mean_predicted_task_success=mean_task_prediction,
+        realized_task_success_rate=task_observed_rate,
+        task_brier_score=task_brier,
+        task_log_loss=task_log_loss,
+        task_absolute_calibration_gap=abs(mean_task_prediction - task_observed_rate),
         task_success_rate=sum(task_successes) / count,
         mean_total_cost=sum(costs) / count,
         false_preservation_rate=(
@@ -228,7 +261,7 @@ def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> R
 def evaluate_conditioned_reliability(
     executions: Iterable[ControlledRecoveryExecution],
 ) -> ReliabilityValidationReport:
-    """Compare predicted joint action-plan success with realized outcomes.
+    """Compare predicted all-artifact and required-task reliability with outcomes.
 
     The Wilson interval is descriptive and does not account for clustering.
     For inferential comparisons, aggregate or bootstrap at independent
@@ -258,9 +291,9 @@ def evaluate_conditioned_reliability(
         overall=overall,
         by_fault_type=fault_slices,
         metric_definitions=(
-            "Predicted-versus-realized metrics use joint success of every selected artifact action, not required-artifact task success.",
-            "Brier score and log loss score each run's predicted joint plan-success probability against its realized all-artifact binary outcome.",
-            "Target-eligible failure rate is the observed failure fraction among runs whose predicted plan success meets or exceeds their requested reliability target.",
+            "Plan-success calibration metrics use predicted and realized all-artifact final validity.",
+            "Task-success calibration metrics use predicted and realized required-artifact task success.",
+            "Target-eligible failure rate is the observed required-task failure fraction among runs whose predicted task success meets or exceeds their reliability target.",
             "The Wilson interval is a descriptive binomial interval and ignores dependence among executions; use independent task/repository groups for inferential uncertainty.",
             "False preservation is initially invalid artifacts preserved and still invalid divided by initially invalid artifacts.",
             "Unnecessary recomputation is initially valid artifacts assigned RECOMPUTE divided by initially valid artifacts; it is an action-efficiency proxy, not necessarily waste if recomputation serves another requirement.",
