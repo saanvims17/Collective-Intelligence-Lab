@@ -93,7 +93,7 @@ def test_certain_semantic_propagation_invalidates_dependent():
 def test_zero_edge_probability_does_not_propagate_local_failure():
     batch = _assessments()
     risks = tuple(
-        replace(item, probability_invalid=1.0 if item.artifact_id == "root" else 0.0)
+        item.model_copy(update={"probability_invalid": 1.0 if item.artifact_id == "root" else 0.0})
         for item in _local_risks(batch)
     )
     graph = DependencyRiskGraph(
