@@ -25,9 +25,12 @@ class PosteriorTransitionPlan:
     selected_options: tuple[RecoveryActionOption, ...]
     expected_cost: float
     predicted_task_success_probability: float
+    predicted_objective_success_probability: float
     predicted_all_artifact_success_probability: float
+    objective_artifact_ids: tuple[str, ...]
     target_reliability: float
     reliability_margin: float
+    objective_reliability_margin: float
     evaluated_combinations: int
     feasible_combinations: int
     reliability_feasible_combinations: int
@@ -39,7 +42,7 @@ class PosteriorTransitionPlan:
 class PosteriorTransitionRecoveryOptimizer:
     """Exact small-instance optimizer with state-dependent action semantics."""
 
-    VERSION = "posterior-transition-exact-bitset-0.2.0"
+    VERSION = "posterior-transition-exact-bitset-0.3.0"
     _PROBABILITY_CHUNK_BITS = 8
 
     @classmethod
@@ -140,6 +143,7 @@ class PosteriorTransitionRecoveryOptimizer:
         semantic_dependency_pairs: tuple[tuple[str, str], ...],
         required_artifact_ids: tuple[str, ...],
         target_reliability: float,
+        objective_artifact_ids: tuple[str, ...] | None = None,
         max_combinations: int = 100_000,
     ) -> PosteriorTransitionPlan:
         if not math.isfinite(target_reliability) or not 0.0 < target_reliability <= 1.0:
@@ -154,6 +158,16 @@ class PosteriorTransitionRecoveryOptimizer:
             or set(required_artifact_ids) - known
         ):
             raise ValueError("Required artifact IDs must be unique, non-empty, and a subset of the problem")
+        if objective_artifact_ids is None:
+            objective_artifact_ids = required_artifact_ids
+        if (
+            not objective_artifact_ids
+            or len(set(objective_artifact_ids)) != len(objective_artifact_ids)
+            or set(objective_artifact_ids) - known
+        ):
+            raise ValueError(
+                "Objective artifact IDs must be unique, non-empty, and a subset of the problem"
+            )
         assessed = {item.artifact_id for item in assessment.artifact_estimates}
         if assessed != known:
             raise ValueError("Assessment and recovery problem must cover identical artifacts")
@@ -228,6 +242,7 @@ class PosteriorTransitionRecoveryOptimizer:
         best_key: tuple[float, tuple[str, ...]] | None = None
         best_selection: tuple[RecoveryActionOption, ...] | None = None
         best_task_reliability = 0.0
+        best_objective_reliability = 0.0
         best_all_reliability = 0.0
         best_cost = 0.0
         evaluated = feasible_count = reliability_feasible_count = 0
@@ -272,6 +287,9 @@ class PosteriorTransitionRecoveryOptimizer:
             task_valid_mask = all_states_mask
             for artifact_id in required_artifact_ids:
                 task_valid_mask &= final_valid_masks[artifact_id]
+            objective_valid_mask = all_states_mask
+            for artifact_id in objective_artifact_ids:
+                objective_valid_mask &= final_valid_masks[artifact_id]
             all_artifacts_valid_mask = all_states_mask
             for artifact_id in artifact_ids:
                 all_artifacts_valid_mask &= final_valid_masks[artifact_id]
@@ -282,10 +300,13 @@ class PosteriorTransitionRecoveryOptimizer:
             task_reliability = min(
                 1.0, self._probability_mass(task_valid_mask, probability_tables)
             )
+            objective_reliability = min(
+                1.0, self._probability_mass(objective_valid_mask, probability_tables)
+            )
             all_reliability = min(
                 1.0, self._probability_mass(all_artifacts_valid_mask, probability_tables)
             )
-            if task_reliability + 1e-12 < target_reliability:
+            if objective_reliability + 1e-12 < target_reliability:
                 continue
             reliability_feasible_count += 1
             cost = sum(item.direct_cost for item in combination) + interaction_cost
@@ -295,20 +316,24 @@ class PosteriorTransitionRecoveryOptimizer:
                 best_key = key
                 best_selection = tuple(combination)
                 best_task_reliability = task_reliability
+                best_objective_reliability = objective_reliability
                 best_all_reliability = all_reliability
                 best_cost = cost
 
         if best_selection is None:
             raise ValueError(
-                f"No action plan meets required-task reliability target {target_reliability:.6f}"
+                f"No action plan meets objective reliability target {target_reliability:.6f}"
             )
         return PosteriorTransitionPlan(
             selected_options=best_selection,
             expected_cost=best_cost,
             predicted_task_success_probability=best_task_reliability,
+            predicted_objective_success_probability=best_objective_reliability,
             predicted_all_artifact_success_probability=best_all_reliability,
+            objective_artifact_ids=tuple(objective_artifact_ids),
             target_reliability=target_reliability,
             reliability_margin=best_task_reliability - target_reliability,
+            objective_reliability_margin=best_objective_reliability - target_reliability,
             evaluated_combinations=evaluated,
             feasible_combinations=feasible_count,
             reliability_feasible_combinations=reliability_feasible_count,
@@ -320,7 +345,8 @@ class PosteriorTransitionRecoveryOptimizer:
                 "RECOMPUTE succeeds exactly when all declared semantic prerequisites are valid after their selected actions.",
                 "Recomputation has deterministic synthetic outcomes; stochastic action failures are not modeled.",
                 "Expected cost is the sum of selected direct action costs and explicit pairwise interaction costs.",
-                "Required-task reliability and all-artifact reliability are distinct posterior-weighted quantities.",
+                "Required-task, declared objective-scope, and all-artifact reliability are distinct posterior-weighted quantities.",
+                "The reliability constraint is enforced over objective_artifact_ids; when omitted, this defaults to required_artifact_ids for backward compatibility.",
                 "The plan is exact only within the finite candidate set and is not calibrated without held-out validation.",
             ),
         )
