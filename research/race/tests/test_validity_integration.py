@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from pydantic import ValidationError
 
 from race.faults.models import AgentArtifactView
 from race.validity import (
@@ -188,7 +189,7 @@ def test_seeded_integrated_assessment_is_reproducible():
 
 
 def test_local_risk_rejects_out_of_range_probability():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         LocalFailureRisk(
             artifact_id="root", probability_invalid=1.2,
             risk_scope="local_residual_evidence_only", source_estimator_version="test",
