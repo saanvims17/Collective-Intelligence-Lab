@@ -121,19 +121,36 @@ def test_cycle_is_rejected():
     registry = ArtifactRegistry()
     registry.register(make_artifact("a"))
     registry.register(make_artifact("b"))
-    registry.add_dependency("b", "a", DependencyType.DATA.value)
+    registry.add_dependency("b", "a", DependencyType.DATA)
 
     with pytest.raises(DependencyCycleError):
-        registry.add_dependency("a", "b", DependencyType.DATA.value)
+        registry.add_dependency("a", "b", DependencyType.DATA)
+
+
+def test_dynamic_dependency_is_reflected_in_artifact_record():
+    registry = ArtifactRegistry()
+    registry.register(make_artifact("schema"))
+    registry.register(make_artifact("backend"))
+
+    registry.add_dependency("backend", "schema", DependencyType.CONFIGURATION)
+
+    assert registry.get("backend").dependencies == [
+        DependencyRef(
+            artifact_id="schema",
+            dependency_type=DependencyType.CONFIGURATION,
+        )
+    ]
 
 
 def test_registry_persists_to_sqlite(tmp_path):
     database = tmp_path / "race.sqlite"
     first = ArtifactRegistry(database)
     first.register(make_artifact("persisted"))
+    first.close()
 
     second = ArtifactRegistry(database)
     assert second.get("persisted").artifact_id == "persisted"
+    second.close()
 
 
 def test_validity_and_verification_are_separate_from_lifecycle():
