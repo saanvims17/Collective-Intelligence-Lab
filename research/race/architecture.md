@@ -1,0 +1,90 @@
+# RACE Initial Architecture
+
+## Runtime view
+
+```text
+Task / Repository / Execution
+          |
+          v
+  Artifact Registry <------ Provenance + Evidence
+          |
+          v
+  Typed Dependency Graph
+          |
+          v
+  Fault / Change Observation
+          |
+          v
+  Validity Estimator
+          |
+          v
+  Joint Recovery Planner
+          |
+          v
+  Reliability-Constrained Optimizer
+          |
+          v
+  Verification and Outcome Recorder
+```
+
+Only the Artifact Registry and the initial dependency-graph operations are in the current implementation milestone. The remaining modules are planned interfaces, not implemented capabilities.
+
+## Artifact record
+
+An artifact is a versioned, addressable output or state used or produced during an execution. Examples include requirements interpretations, plans, source files, patches, test reports, tool responses, retrieved evidence, configuration snapshots, and execution-state capsules.
+
+The record contains:
+- identity: artifact ID, task ID, execution ID, artifact type, version;
+- content addressing: content locator and optional SHA-256 digest;
+- provenance: producer, model/tool, prompt hash, repository revision, creation time;
+- dependencies: upstream artifact IDs with typed relationships;
+- evidence: verification records and their provenance;
+- validity estimate: optional probability and assessment metadata;
+- operational lifecycle: created, available, invalidated, or superseded;
+- external effects: separately recorded effect and reversibility metadata.
+
+The registry does not equate an operational lifecycle state with semantic truth. In particular, an artifact can be operationally available while its semantic validity is uncertain.
+
+## Typed dependency relations
+
+- DATA: output values are consumed by the dependent artifact.
+- SEMANTIC: the dependent artifact relies on an interpretation, claim, or assumption.
+- EXECUTION: the dependent artifact follows from a prior execution step or state.
+- CONFIGURATION: the dependent artifact was produced under a configuration.
+- EVIDENCE: the dependent artifact relies on evidence or a verification result.
+- SIDE_EFFECT: an external effect is causally associated with an artifact.
+
+An edge means "the child depends on the parent"; it is not itself a verdict that the child is invalid if the parent is invalid. Reachability defines a candidate impact set for subsequent analysis.
+
+## Registry and graph invariants
+
+1. Artifact IDs are unique within a registry.
+2. Every dependency endpoint must exist.
+3. Dependency edges are directed from dependent artifact to prerequisite artifact.
+4. The dependency graph must be acyclic. Cycles are rejected at insertion.
+5. Artifact identity/content metadata is distinct from validity assessments.
+6. External effects are not represented as a mutually exclusive validity state.
+7. Content payloads remain outside the metadata database unless a later storage policy explicitly requires otherwise.
+
+## Planned recovery actions
+
+- PRESERVE: retain an artifact without recomputation.
+- VERIFY: obtain additional evidence before deciding whether to preserve or recompute.
+- RECOMPUTE: regenerate an artifact from valid prerequisites.
+- ROLLBACK: restore a recoverable execution/workspace state.
+- COMPENSATE: perform a compensating action for an external effect that cannot be rolled back.
+
+The planner must consider action prerequisites and interactions. It must not independently choose an action for each artifact if those decisions conflict.
+
+## Planned optimization objective
+
+```text
+minimize    expected total execution + verification + recovery cost
+subject to  P(final task success) >= target reliability
+```
+
+The probability estimate must be calibrated on held-out data and uncertainty must be accounted for. Until then, deterministic heuristics and exact small-instance solvers are baselines, not reliability guarantees.
+
+## CIL integration boundary
+
+RACE lives under `research/race/` and initially imports no CIL application internals. A later adapter may record observable outputs from the existing CIL runner. This keeps the research module testable without provider credentials and prevents accidental changes to other research tracks.
