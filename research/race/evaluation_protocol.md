@@ -602,3 +602,70 @@ The current Phase 7G-E adapter uses deterministic action-success rules
 conditioned on artifact state. Stochastic action execution failures and
 uncertainty in CPT/action-rule parameters are not represented yet. Reliability
 estimates therefore remain assumption-conditional and uncalibrated.
+
+
+
+## Phase 7G-F — Posterior-conditioned RACE in the controlled runner
+
+RecoveryMethod.CONDITIONED_RACE adds a distinct method alongside the Phase 7F
+fixed-assumption race adapter. The existing six baseline methods and their
+behavior remain unchanged.
+
+PosteriorConditionedRecoveryStrategy consumes only StrategyContext. It:
+1. creates a synthetic marker-verifier observation from the visible payload;
+   a visible marker produces FAIL, while an unmarked payload produces
+   INCONCLUSIVE (absence of a marker is not treated as a PASS);
+2. builds an explicit binary Bayesian network using the declared synthetic
+   semantic dependency map and the observed dependency references;
+3. computes the exact joint artifact-invalidity posterior;
+4. creates PRESERVE and RECOMPUTE options and passes state-conditional
+   success rules to the Phase 7G-E adapter and Phase 6 optimizer;
+5. records the predicted joint success probability for the selected set of
+   artifact actions, the target, posterior state count, and validity model
+   version in evaluator-side execution metadata.
+
+### Action semantics and conservatism
+
+A PRESERVE option succeeds only in posterior states where its artifact is
+valid. A RECOMPUTE option is modeled as successful in every initial state,
+but it requires every semantic prerequisite to also select RECOMPUTE. This
+conservative option dependency makes the optimizer's static joint scenario
+semantics consistent with the topological synthetic executor: it avoids
+assuming that a preserved prerequisite will happen to be valid in every
+posterior state. It can over-recompute because it does not yet exploit a
+prerequisite that is likely or known to be valid.
+
+The reliability target applies to joint success of all selected artifact
+actions (equivalently, all artifacts in this controlled synthetic execution),
+not a formal task-level or real-world reliability guarantee. The evaluator's
+task_success metric continues to use the required final_result artifact.
+Keep these two quantities distinct when interpreting results.
+
+### Synthetic evidence and model assumptions
+
+The marker detector is a deliberately easy synthetic verifier with assumed
+sensitivity and specificity of 0.9999. Unmarked payloads produce
+INCONCLUSIVE evidence. Root validity priors, conditional failure probabilities
+(0.001 without an invalid semantic parent and 0.99 when at least one semantic
+parent is invalid), recomputation residual risk, and action costs are explicit
+benchmark assumptions. None are learned from the benchmark training split or
+calibrated on held-out data. The Bayesian network uses all observed dependency
+parents in its CPT schema but only declared semantic parents affect the
+synthetic propagation probability.
+
+The policy API receives no scenario manifest, injected fault types, direct
+corruption labels, or oracle invalidity labels. Oracle labels are read only
+after decisions are fixed by the controlled executor to score outcomes.
+Predictions and model metadata are written to evaluator-side JSON only.
+
+### Interpretation boundary
+
+This phase demonstrates a complete software integration path from
+agent-visible observations through joint posterior inference to constrained
+recovery decisions and controlled synthetic execution. It does not establish
+that posterior-conditioned RACE outperforms the existing RACE strategy.
+The synthetic marker is obvious, model parameters are hand-authored, action
+success is deterministic, the action candidate set is small, and the
+benchmark remains one fixed ten-artifact workflow. Compare methods on
+held-out task groups and report both predicted plan reliability and realized
+artifact/task outcomes separately. All predictions remain uncalibrated.
