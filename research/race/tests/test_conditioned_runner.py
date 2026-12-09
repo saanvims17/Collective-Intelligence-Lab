@@ -72,26 +72,10 @@ def test_detected_upstream_fault_recovers_chain_with_conservative_upstream_recom
     assert decisions["requirements"] == RecoveryAction.RECOMPUTE
     assert decisions["plan"] == RecoveryAction.RECOMPUTE
     assert decisions["final_result"] == RecoveryAction.RECOMPUTE
-    # The current conservative option model recomputes every semantic parent,
-    # even when that parent is probably valid; this is an explicit over-recompute tradeoff.
-    assert decisions["retrieved_evidence"] == RecoveryAction.RECOMPUTE
+    # A valid semantic parent may be preserved while its child is recomputed.
+    assert decisions["retrieved_evidence"] == RecoveryAction.PRESERVE
     assert decisions["execution_state"] == RecoveryAction.PRESERVE
-    assert result.predicted_plan_success_probability >= 0.90
-
-
-def test_recompute_options_require_semantic_prerequisite_recomputation():
-    scenario = next(
-        item for item in _scenarios()
-        if item.fault_types == (FaultType.REQUIREMENTS_CORRUPTION.value,)
-    )
-    result = PosteriorConditionedRecoveryStrategy().decide(_context(scenario))
-    recomputed = {
-        item.artifact_id for item in result.decisions
-        if item.action == RecoveryAction.RECOMPUTE
-    }
-    for parent, child in SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS:
-        if child in recomputed:
-            assert parent in recomputed
+    assert result.predicted_task_success_probability >= result.reliability_target
 
 
 def test_controlled_runner_adds_conditioned_method_and_records_prediction():
@@ -107,7 +91,14 @@ def test_controlled_runner_adds_conditioned_method_and_records_prediction():
     assert all(item.recovery_model_version for item in executions)
     assert all(item.conditioned_model_parameters for item in executions)
     assert all(
-        item.predicted_plan_success_probability >= 0.90
+        item.predicted_task_success_probability is not None
+        and item.reliability_target is not None
+        and item.predicted_task_success_probability >= item.reliability_target
+        for item in executions
+    )
+    assert all(
+        item.predicted_plan_success_probability
+        == pytest.approx(item.predicted_all_artifact_success_probability)
         for item in executions
     )
     assert all(
