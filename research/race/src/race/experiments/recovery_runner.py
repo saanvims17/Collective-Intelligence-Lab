@@ -38,6 +38,7 @@ class ControlledRecoveryExecution:
     decisions: tuple[RecoveryDecision, ...]
     strategy_notes: tuple[str, ...]
     predicted_plan_success_probability: float | None = None
+    predicted_all_artifact_success_probability: float | None = None
     reliability_target: float | None = None
     posterior_state_count: int = 0
     validity_model_version: str | None = None
@@ -216,6 +217,9 @@ def run_controlled_recovery(
                     predicted_plan_success_probability = (
                         conditioned_result.predicted_plan_success_probability
                     )
+                    predicted_all_artifact_success_probability = (
+                        conditioned_result.predicted_all_artifact_success_probability
+                    )
                     conditioned_reliability_target = conditioned_result.reliability_target
                     posterior_state_count = len(conditioned_result.assessment.joint_states)
                     validity_model_version = conditioned_result.assessment.estimator_version
@@ -230,6 +234,7 @@ def run_controlled_recovery(
                     policy_version = result.policy_version
                     strategy_notes = result.notes
                     predicted_plan_success_probability = None
+                    predicted_all_artifact_success_probability = None
                     conditioned_reliability_target = None
                     posterior_state_count = 0
                     validity_model_version = None
@@ -268,6 +273,7 @@ def run_controlled_recovery(
                     decisions=decisions,
                     strategy_notes=strategy_notes,
                     predicted_plan_success_probability=predicted_plan_success_probability,
+                    predicted_all_artifact_success_probability=predicted_all_artifact_success_probability,
                     reliability_target=conditioned_reliability_target,
                     posterior_state_count=posterior_state_count,
                     validity_model_version=validity_model_version,
@@ -298,6 +304,7 @@ def write_recovery_executions(
             ],
             "strategy_notes": list(execution.strategy_notes),
             "predicted_plan_success_probability": execution.predicted_plan_success_probability,
+            "predicted_all_artifact_success_probability": execution.predicted_all_artifact_success_probability,
             "reliability_target": execution.reliability_target,
             "posterior_state_count": execution.posterior_state_count,
             "validity_model_version": execution.validity_model_version,
