@@ -57,6 +57,19 @@ class BenchmarkDataset:
             raise ValueError("scenario_id values must be unique")
         group_splits: dict[str, set[str]] = {}
         for scenario in self.scenarios:
+            if not scenario.scenario_id or not scenario.group_id:
+                raise ValueError("scenario_id and group_id must be non-empty")
+            if scenario.split not in {"train", "calibration", "test"}:
+                raise ValueError("scenario split must be train, calibration, or test")
+            if scenario.record.manifest.task_id != scenario.scenario_id:
+                raise ValueError("Scenario ID must match its experiment manifest task_id")
+            artifact_ids = set(scenario.record.agent_view)
+            if not scenario.record.oracle.actually_invalid_artifact_ids <= artifact_ids:
+                raise ValueError("Oracle labels reference an unknown artifact")
+            if not scenario.record.oracle.directly_corrupted_artifact_ids <= (
+                scenario.record.oracle.actually_invalid_artifact_ids
+            ):
+                raise ValueError("Directly corrupted artifacts must be labeled invalid")
             group_splits.setdefault(scenario.group_id, set()).add(scenario.split)
         if any(len(splits) != 1 for splits in group_splits.values()):
             raise ValueError("All scenarios from one group must share the same split")
