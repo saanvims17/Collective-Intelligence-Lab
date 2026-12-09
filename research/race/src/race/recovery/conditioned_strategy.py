@@ -55,7 +55,7 @@ class ConditionedStrategyResult:
 class PosteriorConditionedRecoveryStrategy:
     """Small-graph conditioned policy with explicit synthetic assumptions."""
 
-    VERSION = "posterior-conditioned-race-0.3.0"
+    VERSION = "posterior-conditioned-race-0.4.0"
     PRIOR_PROBABILITY_VALID = 0.999
     BASE_CONDITIONAL_FAILURE = 0.001
     PROPAGATED_FAILURE = 0.99
