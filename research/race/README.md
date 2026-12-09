@@ -821,6 +821,6 @@ python -m pytest research/race/tests -v
 python research/race/scripts/run_phase_7g_g_validation.py
 ```
 
-The pilot uses 160 workflow-seed groups, all eight fault types, clean controls, and up to two simultaneous fault types. Group splits are fixed by split seed 2026. The script requires at least 30 independent held-out groups and writes four JSON reports plus an experiment manifest under `research/race/outputs/`. It refuses to overwrite an existing result folder.
+The pilot uses 200 workflow-seed groups, all eight fault types, clean controls, and up to two simultaneous fault types. Group splits are fixed by split seed 2026. The script requires at least 30 independent held-out groups and writes four JSON reports plus an experiment manifest under `research/race/outputs/`. It refuses to overwrite an existing result folder.
 
 The pilot intentionally compares the original RACE adapter with posterior-conditioned RACE on identical scenarios. Interpret all outcomes as synthetic only: one fixed workflow topology, marker-visible fault evidence, hand-authored probability assumptions, deterministic recovery semantics and synthetic costs. The script does not itself fit a calibrator or establish generalization to real repositories.
