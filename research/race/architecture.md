@@ -280,8 +280,8 @@ The integration layer keeps two meanings separate:
   edges.
 
 A caller may convert a local Bayesian posterior into a local failure input
-only through an explicit `local_evidence_only` interpretation. This asserts
-that the posterior excludes upstream dependency effects. Treating an already
+only through an explicit `local_residual_evidence_only` interpretation. This asserts
+that the posterior excludes upstream dependency effects and common-cause mechanisms modeled separately. Treating an already
 propagated marginal as local input would double-count dependency risk and is
 outside the contract.
 
