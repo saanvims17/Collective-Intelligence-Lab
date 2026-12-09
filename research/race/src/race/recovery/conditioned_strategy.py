@@ -33,7 +33,9 @@ class ConditionedStrategyResult:
     policy_version: str
     notes: tuple[str, ...]
     assessment: DependencyConditionedAssessment
+    # Backward-compatible alias: plan success continues to mean all artifacts valid.
     predicted_plan_success_probability: float
+    predicted_task_success_probability: float
     predicted_all_artifact_success_probability: float
     reliability_target: float
     selected_option_ids: tuple[str, ...]
@@ -270,7 +272,8 @@ class PosteriorConditionedRecoveryStrategy:
                 "Legacy recomputation-residual-risk and failure-impact parameters are retained for constructor compatibility but are not used by the transition optimizer.",
             ),
             assessment=assessment,
-            predicted_plan_success_probability=plan.predicted_task_success_probability,
+            predicted_plan_success_probability=plan.predicted_all_artifact_success_probability,
+            predicted_task_success_probability=plan.predicted_task_success_probability,
             predicted_all_artifact_success_probability=plan.predicted_all_artifact_success_probability,
             reliability_target=plan.target_reliability,
             selected_option_ids=tuple(item.option_id for item in plan.selected_options),
