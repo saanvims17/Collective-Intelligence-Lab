@@ -836,3 +836,24 @@ The next design replaces unconditional action-ID prerequisite constraints with s
 The formal decision model, exact small-instance algorithm, oracle-isolation requirements, diagnostic fields, fair comparison protocol, tests, acceptance criteria, and limitations are specified in [phase_7g_h_design.md](phase_7g_h_design.md).
 
 **Status:** Design frozen; implementation and new held-out validation are pending. The existing Phase 7G-G results and Phase 6 optimizer contract must remain unchanged.
+
+
+### Phase 7G-H — State-dependent recovery implementation
+
+The first implementation milestone introduces `PosteriorTransitionRecoveryOptimizer` in `src/race/recovery/posterior_transition.py`. It evaluates each candidate action assignment across the complete posterior joint validity states and applies transitions in semantic topological order:
+
+- `PRESERVE` retains the artifact's initial validity in each posterior state.
+- `RECOMPUTE` succeeds only when every declared semantic prerequisite is valid after its selected action.
+- A valid prerequisite can therefore be preserved while a dependent artifact is recomputed.
+- An invalid preserved prerequisite remains invalid; recomputing its dependent does not magically repair the prerequisite.
+
+The conditioned strategy now uses this optimizer and emits separate predicted required-task and all-artifact reliability. The controlled execution record preserves both predictions. The previous generic joint-scenario optimizer and the original RACE policy are not modified.
+
+Focused unit tests are in `tests/test_posterior_transition_optimizer.py`. Run:
+
+```bash
+python -m pytest research/race/tests/test_posterior_transition_optimizer.py -v
+python -m pytest research/race/tests -v
+```
+
+**Implementation status:** Code committed; execution and regression validation are pending. This is still a deterministic synthetic transition model, not evidence of real-world recovery reliability or measured cost improvement.
