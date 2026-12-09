@@ -19,6 +19,7 @@ from race.evaluation.recovery import (
 )
 from race.faults.models import AgentArtifactView
 from race.recovery.planner import RecoveryAction
+from race.recovery.conditioned_strategy import PosteriorConditionedRecoveryStrategy
 from race.recovery.strategies import (
     SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS,
     RecoveryDecision,
@@ -36,6 +37,10 @@ class ControlledRecoveryExecution:
     policy_version: str
     decisions: tuple[RecoveryDecision, ...]
     strategy_notes: tuple[str, ...]
+    predicted_plan_success_probability: float | None = None
+    reliability_target: float | None = None
+    posterior_state_count: int = 0
+    validity_model_version: str | None = None
 
 
 def _topological_order(
@@ -187,16 +192,37 @@ def run_controlled_recovery(
 
         for replicate_id in replicate_values:
             for method in method_values:
-                strategy = build_recovery_strategy(
-                    method, reliability_target=reliability_target
-                )
-                result = strategy.decide(context)
-                decision_ids = {item.artifact_id for item in result.decisions}
+                if method == RecoveryMethod.CONDITIONED_RACE:
+                    conditioned_result = PosteriorConditionedRecoveryStrategy(
+                        reliability_target=reliability_target
+                    ).decide(context)
+                    decisions = conditioned_result.decisions
+                    policy_version = conditioned_result.policy_version
+                    strategy_notes = conditioned_result.notes
+                    predicted_plan_success_probability = (
+                        conditioned_result.predicted_plan_success_probability
+                    )
+                    conditioned_reliability_target = conditioned_result.reliability_target
+                    posterior_state_count = len(conditioned_result.assessment.joint_states)
+                    validity_model_version = conditioned_result.assessment.estimator_version
+                else:
+                    strategy = build_recovery_strategy(
+                        method, reliability_target=reliability_target
+                    )
+                    result = strategy.decide(context)
+                    decisions = result.decisions
+                    policy_version = result.policy_version
+                    strategy_notes = result.notes
+                    predicted_plan_success_probability = None
+                    conditioned_reliability_target = None
+                    posterior_state_count = 0
+                    validity_model_version = None
+                decision_ids = {item.artifact_id for item in decisions}
                 if decision_ids != set(agent_view):
                     raise ValueError("Strategy must decide exactly once for every artifact")
                 outcomes = _execute_synthetic_actions(
                     agent_view,
-                    result.decisions,
+                    decisions,
                     initially_valid,
                     SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS,
                 )
@@ -208,13 +234,17 @@ def run_controlled_recovery(
                     fault_types=tuple(scenario.fault_types),
                     required_artifact_ids=("final_result",),
                     artifact_outcomes=outcomes,
-                    cost=_measure_synthetic_cost(result.decisions),
+                    cost=_measure_synthetic_cost(decisions),
                 )
                 executions.append(ControlledRecoveryExecution(
                     run=run,
-                    policy_version=result.policy_version,
-                    decisions=result.decisions,
-                    strategy_notes=result.notes,
+                    policy_version=policy_version,
+                    decisions=decisions,
+                    strategy_notes=strategy_notes,
+                    predicted_plan_success_probability=predicted_plan_success_probability,
+                    reliability_target=conditioned_reliability_target,
+                    posterior_state_count=posterior_state_count,
+                    validity_model_version=validity_model_version,
                 ))
     return tuple(executions)
 
@@ -239,6 +269,10 @@ def write_recovery_executions(
                 for item in execution.decisions
             ],
             "strategy_notes": list(execution.strategy_notes),
+            "predicted_plan_success_probability": execution.predicted_plan_success_probability,
+            "reliability_target": execution.reliability_target,
+            "posterior_state_count": execution.posterior_state_count,
+            "validity_model_version": execution.validity_model_version,
         })
     target = destination / "recovery_executions.json"
     target.write_text(
