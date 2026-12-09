@@ -154,3 +154,22 @@ be supplied, the model is not calibrated, and every selected artifact action
 is currently required to succeed for the plan to count as successful.
 Calibration, parameter uncertainty, partial task-success semantics, and
 measured end-to-end cost remain future work.
+
+
+## Phase 7 — Evaluation and calibration support
+
+The evaluation package provides metrics for externally supplied artifact
+validity predictions and deterministic group-level split assignment. The
+metric implementation reports proper probability scores (Brier and log loss),
+calibration errors (ECE/MCE), ranking metrics (AUROC and average precision),
+and threshold-based confusion metrics. Ranking metrics are undefined where
+the relevant class prevalence makes them undefined.
+
+The split utility hashes a task/repository group identifier into train,
+calibration, or test. All artifacts belonging to a group must use the same
+group identifier. The utility does not guarantee exact partition sizes or
+class balance; realized counts and prevalence must be audited before training.
+
+The detailed protocol is in `evaluation_protocol.md`. No model calibration,
+benchmark execution, bootstrap inference, or real-agent evaluation is claimed
+by the metric/split utilities.
