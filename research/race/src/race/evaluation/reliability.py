@@ -1,8 +1,8 @@
 """Validation diagnostics for predicted versus realized conditioned recovery.
 
-All metrics compare the policy's predicted joint artifact-action success
-probability with the evaluator's post-decision deterministic outcome. These
-are synthetic controlled-benchmark diagnostics, not calibration certificates.
+All-artifact plan reliability and required-task reliability are scored
+separately against evaluator outcomes. These are synthetic controlled-benchmark
+diagnostics, not calibration certificates.
 """
 from __future__ import annotations
 
