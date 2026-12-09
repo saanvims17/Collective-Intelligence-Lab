@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Mapping
 
 from race.evaluation.recovery import (
     ArtifactRecoveryOutcome,
@@ -146,6 +146,7 @@ def run_controlled_recovery(
     methods: Iterable[RecoveryMethod] = DEFAULT_METHODS,
     replicate_ids: Iterable[str] = ("rep-0",),
     reliability_target: float = 0.90,
+    conditioned_strategy_kwargs: Mapping[str, float] | None = None,
 ) -> tuple[ControlledRecoveryExecution, ...]:
     """Run each selected strategy on each scenario/replicate.
 
@@ -172,6 +173,18 @@ def run_controlled_recovery(
             "repeated IDs would duplicate identical outcomes rather than add independent runs."
         )
 
+    conditioned_kwargs = dict(conditioned_strategy_kwargs or {})
+    allowed_conditioned_kwargs = {
+        "prior_probability_valid", "base_conditional_failure",
+        "propagated_failure", "verifier_sensitivity", "verifier_specificity",
+        "recompute_residual_failure", "failure_impact_cost",
+    }
+    unknown_conditioned_kwargs = set(conditioned_kwargs) - allowed_conditioned_kwargs
+    if unknown_conditioned_kwargs:
+        raise ValueError(
+            f"Unknown conditioned strategy parameters: {sorted(unknown_conditioned_kwargs)}"
+        )
+
     executions: list[ControlledRecoveryExecution] = []
     seen_scenarios: set[str] = set()
     for scenario in scenario_values:
@@ -193,7 +206,8 @@ def run_controlled_recovery(
             for method in method_values:
                 if method == RecoveryMethod.CONDITIONED_RACE:
                     conditioned_result = PosteriorConditionedRecoveryStrategy(
-                        reliability_target=reliability_target
+                        reliability_target=reliability_target,
+                        **conditioned_kwargs,
                     ).decide(context)
                     decisions = conditioned_result.decisions
                     policy_version = conditioned_result.policy_version
