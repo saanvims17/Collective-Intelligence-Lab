@@ -323,7 +323,7 @@ The complete RACE suite was run locally after Phase 6: 74 tests passed. The
 pytest-asyncio fixture-loop-scope warning was non-blocking.
 
 
-## Phase 7 — Calibration metrics and benchmark protocol (implementation pending local verification)
+## Phase 7 — Calibration metrics and benchmark protocol (implemented; Phases 7A–7B locally verified)
 
 See [evaluation_protocol.md](evaluation_protocol.md) for the predeclared
 evaluation design, data isolation requirements, baselines, metrics, statistical
@@ -344,7 +344,7 @@ scaffold. Run the full test suite locally before treating Phase 7's code as
 verified.
 
 
-### Phase 7B — Probability calibration (implementation added; local verification pending)
+### Phase 7B — Probability calibration (implemented and locally verified; 105 cumulative tests passed)
 
 Added:
 - `src/race/evaluation/calibration.py`: Platt logistic scaling and isotonic
