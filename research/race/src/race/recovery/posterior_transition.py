@@ -110,8 +110,12 @@ class PosteriorTransitionRecoveryOptimizer:
             raise ValueError("max_combinations must be greater than zero")
         artifact_ids = tuple(problem.artifact_ids)
         known = set(artifact_ids)
-        if set(required_artifact_ids) - known or not required_artifact_ids:
-            raise ValueError("Required artifact IDs must be a non-empty subset of the problem")
+        if (
+            not required_artifact_ids
+            or len(set(required_artifact_ids)) != len(required_artifact_ids)
+            or set(required_artifact_ids) - known
+        ):
+            raise ValueError("Required artifact IDs must be unique, non-empty, and a subset of the problem")
         assessed = {item.artifact_id for item in assessment.artifact_estimates}
         if assessed != known:
             raise ValueError("Assessment and recovery problem must cover identical artifacts")
