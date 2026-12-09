@@ -103,3 +103,31 @@ An evidence observation includes a verifier identity/family, verification type, 
 Observations in one dependence group are not multiplied. The baseline retains the strongest absolute log-likelihood contribution within each group, then combines group contributions under a conditional-independence assumption. This is deliberately transparent and conservative with respect to repeated same-group evidence, but it is not a general correlated-error model.
 
 The assessment is stored as ValidityEstimate metadata with calibrated=False. Sensitivity/specificity assumptions must be estimated on a separate calibration split and evaluated on held-out tasks before any probability is described as calibrated. Dependency-conditioned propagation and latent common-cause modeling remain future work.
+
+
+## Dependency-aware probabilistic validity (Phase 4)
+
+`DependencyAwareValidityEstimator` models three separate mechanisms:
+
+1. Residual exogenous failure probability per artifact.
+2. Shared latent `CommonCauseEvent` objects, sampled once per simulation and
+   capable of affecting multiple artifacts.
+3. Conditional invalidity transmission over prerequisite -> dependent edges,
+   each with an explicit propagation probability.
+
+The estimator runs seeded Monte Carlo simulations over a validated DAG and
+returns per-artifact marginal invalidity, pairwise joint invalidity, pairwise
+failure correlation, and Monte Carlo standard errors/intervals. This explicitly
+represents dependence induced by common causes and shared upstream paths.
+
+The model assumptions are explicit: residual direct risks are independent;
+common-cause events are independent of one another; artifact effects are
+conditionally independent given a cause; and edge transmission trials are
+conditionally independent given upstream failures and causes. These are
+baseline assumptions to test, not claims about all software workflows.
+
+Monte Carlo intervals quantify simulation error only. They do not establish
+calibration or cover uncertainty in the supplied probabilities. Direct-risk
+inputs must represent local/exogenous risks, not already-propagated marginal
+risk, to avoid double counting. Joint calibration with evidence-derived
+posteriors remains future work.
