@@ -40,13 +40,17 @@ research/race/
 │   ├── experiments/
 │   │   ├── workflow.py
 │   │   └── runner.py
-│   └── faults/
-│       ├── models.py
-│       └── injector.py
+│   ├── faults/
+│   │   ├── models.py
+│   │   └── injector.py
+│   └── validity/
+│       ├── evidence.py
+│       └── estimator.py
 └── tests/
     ├── test_artifact_registry.py
     ├── test_synthetic_workflow.py
-    └── test_fault_injection.py
+    ├── test_fault_injection.py
+    └── test_validity_estimator.py
 ```
 
 ## Local setup
@@ -63,11 +67,11 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 ## Implementation sequence
 
 1. Artifact model and persistent registry — implemented and locally tested.
-2. Synthetic workflow and seeded fault-injection scaffold — implemented; local tests pending.
-3. Validity estimation and calibration.
-4. Selective recovery planning.
-5. Cost/reliability-constrained optimization.
-6. CIL execution integration and benchmark evaluation.
+2. Synthetic workflow and seeded fault-injection scaffold — implemented and locally verified (18 tests).
+3. Bayesian evidence-based validity baseline — implemented; local verification pending.
+4. Calibration, dependency-aware validity, and benchmark evaluation.
+5. Selective recovery planning.
+6. Cost/reliability-constrained optimization and CIL integration.
 
 ## Research integrity
 
@@ -154,3 +158,49 @@ python -m pytest ../research/race/tests -v
 The scaffold is not yet a benchmark result. It does not contain a learned
 validity estimator, agent-facing recovery policy, empirical fault rates,
 calibrated probabilities, or measured recovery-cost improvements.
+
+
+## Phase 3 — Semantic validity baseline (implemented; local tests pending)
+
+The first estimator is an explicit Bayesian evidence-updating baseline. It is not a trained model and its output is not claimed to be calibrated.
+
+### Evidence record
+
+Each EvidenceObservation records:
+- evidence and verifier identifiers;
+- verifier family and verification type;
+- pass, fail, or inconclusive result;
+- dependence group for likely shared error sources;
+- assumed sensitivity and specificity;
+- source artifact identifiers.
+
+Sensitivity and specificity are explicit inputs. They must eventually be estimated on a separate labeled calibration split; they are not inferred from a verifier's natural-language confidence.
+
+### Bayesian update
+
+For a valid artifact state Z and observed evidence e:
+
+~~~text
+Posterior odds(valid | e) = Prior odds(valid) × LR(e)
+LR(e) = P(e | valid) / P(e | invalid)
+~~~
+
+For a PASS observation, LR = sensitivity / (1 - specificity).
+For a FAIL observation, LR = (1 - sensitivity) / specificity.
+An INCONCLUSIVE observation has LR = 1 and does not change the prior.
+
+### Correlated evidence handling
+
+Evidence in the same dependence_group is not multiplied as if independent. The current conservative baseline retains only the observation with the largest absolute log-likelihood contribution in each group. Different groups are treated as conditionally independent. This is a transparent simplifying assumption, not a general solution to correlated evidence; it must be compared with alternative dependence models in later experiments.
+
+The resulting ValidityAssessment can be converted into the artifact model's ValidityEstimate using to_artifact_estimate(). The stored assessment keeps calibrated=False.
+
+### Current limitations
+
+- No learned sensitivity/specificity profiles.
+- No calibration or held-out predictive evaluation yet.
+- No dependency-conditioned posterior propagation yet.
+- No latent common-cause model yet.
+- No recovery policy or optimizer yet.
+
+Do not interpret the posterior as a task-success guarantee. The baseline is useful for testing evidence bookkeeping and transparent probability updates before introducing learned validity models.
