@@ -1,6 +1,7 @@
 """Run the predeclared Phase 7G-G held-out reliability pilot.
 
 Run from the repository root with the CIL Python environment active:
+    python -m pytest research/race/tests -v
     python research/race/scripts/run_phase_7g_g_validation.py
 """
 from __future__ import annotations
@@ -21,7 +22,7 @@ from race.experiments.benchmark import generate_benchmark_dataset
 from race.experiments.recovery_runner import run_controlled_recovery
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 OUTPUT_ROOT = REPOSITORY_ROOT / "research" / "race" / "outputs"
 SEEDS = range(1000, 1160)
 SPLIT_SEED = 2026
