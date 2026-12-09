@@ -1,6 +1,8 @@
 """RACE: Recoverability-Aware Computation and Execution."""
 
 from race.recovery import (
+    ConditionedOptionSuccessRule,
+    ConditionedRecoveryReliabilityAdapter,
     ConstrainedRecoveryPlan,
     JointReliabilityModel,
     RecoveryAction,
@@ -11,10 +13,13 @@ from race.recovery import (
     RecoveryProblem,
     ReliabilityConstrainedRecoveryOptimizer,
     ReliabilityScenario,
+    optimize_conditioned_recovery,
 )
 
 __all__ = [
     "ConstrainedRecoveryPlan",
+    "ConditionedOptionSuccessRule",
+    "ConditionedRecoveryReliabilityAdapter",
     "JointReliabilityModel",
     "RecoveryAction",
     "RecoveryActionOption",
@@ -24,4 +29,5 @@ __all__ = [
     "RecoveryProblem",
     "ReliabilityConstrainedRecoveryOptimizer",
     "ReliabilityScenario",
+    "optimize_conditioned_recovery",
 ]
