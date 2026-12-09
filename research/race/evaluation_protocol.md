@@ -228,8 +228,12 @@ Implemented in Phase 7:
   classification metrics;
 - unit tests for edge cases, ties, missing classes, and split integrity.
 
+Implemented in Phase 7C:
+- deterministic dataset generation for clean, single-fault, and compound-fault cases;
+- group-level split assignment shared across variants of the same workflow seed;
+- separate agent-view, scenario-manifest, and oracle-label serialization.
+
 Not yet implemented:
-- dataset manifest / multi-scenario benchmark generator;
 - uncertainty intervals and automated calibration diagnostics;
 - bootstrap confidence intervals and paired statistical tests;
 - recovery and task-level cost/outcome evaluator;
@@ -238,8 +242,10 @@ Not yet implemented:
 - real repository tasks or live agent integration.
 
 The present synthetic injector supports one target per fault type and a
-limited fixed workflow. It cannot substantiate broad claims about repository
-generalization or real-world agent recovery.
+limited fixed ten-artifact workflow. The Phase 7C generator enumerates fault
+combinations over workflow seeds, but it does not create diverse workflow
+topologies or substantiate repository generalization or real-world agent
+recovery.
 
 ## 11. Claim policy
 
