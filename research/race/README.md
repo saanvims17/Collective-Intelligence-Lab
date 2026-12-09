@@ -96,7 +96,8 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; 105 cumulative tests passed locally.
 8. Reproducible clean/single/compound-fault benchmark dataset generator implemented and locally verified; 121 cumulative tests passed.
 9. Phase 7D benchmark integrity audits and paired group-bootstrap confidence intervals implemented; 138 cumulative tests passed locally on 2026-12-09.
-10. Phase 7E task-level recovery outcome and cost evaluator implemented; 147 cumulative tests passed locally on 2026-12-09.\n11. Phase 7F deterministic strategy adapters and controlled synthetic recovery runner implemented; local verification pending.
+10. Phase 7E task-level recovery outcome and cost evaluator implemented; 147 cumulative tests passed locally on 2026-12-09.
+11. Phase 7F deterministic strategy adapters and controlled synthetic recovery runner implemented; local verification pending.
 
 ## Research integrity
 
