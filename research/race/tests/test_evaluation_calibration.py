@@ -17,7 +17,7 @@ def calibration_rows():
     # throughout the score range. Calibration should learn a monotone mapping.
     for index in range(80):
         label = index % 2 == 0
-        probability = 0.35 if label else 0.65
+        probability = 0.65 if label else 0.35
         rows.append(ValidityPrediction(
             task_id=f"cal-task-{index}",
             artifact_id="artifact",
@@ -52,7 +52,7 @@ def test_platt_calibration_improves_brier_on_separate_held_out_fixture():
         ValidityPrediction(
             task_id=f"test-{index}",
             artifact_id="artifact",
-            probability_valid=0.35 if index % 2 == 0 else 0.65,
+            probability_valid=0.65 if index % 2 == 0 else 0.35,
             is_valid=index % 2 == 0,
         )
         for index in range(40)
