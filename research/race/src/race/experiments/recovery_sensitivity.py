@@ -1,7 +1,7 @@
 """Reproducible sensitivity grid for conditioned RACE assumptions."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Iterable, Mapping
 
 from race.experiments.recovery_runner import (
