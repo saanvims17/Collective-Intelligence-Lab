@@ -637,8 +637,10 @@ prerequisite that is likely or known to be valid.
 
 The reliability target applies to joint success of all selected artifact
 actions (equivalently, all artifacts in this controlled synthetic execution),
-not a formal task-level or real-world reliability guarantee. The evaluator's
-task_success metric continues to use the required final_result artifact.
+not a formal task-level or real-world reliability guarantee. The recomputation
+residual-risk input contributes to the expected-loss cost proxy only; it is
+not sampled as stochastic action failure in the reliability scenarios. The
+evaluator's task_success metric continues to use the required final_result artifact.
 Keep these two quantities distinct when interpreting results.
 
 ### Synthetic evidence and model assumptions
