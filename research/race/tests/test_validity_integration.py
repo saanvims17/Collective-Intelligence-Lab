@@ -33,7 +33,7 @@ def _assessments():
 def _local_risks(batch):
     return tuple(
         local_failure_risk_from_assessment(
-            item, interpretation="local_evidence_only"
+            item, interpretation="local_residual_evidence_only"
         )
         for item in batch.assessments
     )
@@ -44,10 +44,10 @@ def test_local_risk_conversion_requires_explicit_local_only_interpretation():
     with pytest.raises(TypeError):
         local_failure_risk_from_assessment(assessment)
     risk = local_failure_risk_from_assessment(
-        assessment, interpretation="local_evidence_only"
+        assessment, interpretation="local_residual_evidence_only"
     )
     assert risk.probability_invalid == pytest.approx(1 - assessment.probability_valid)
-    assert risk.risk_scope == "local_evidence_only"
+    assert risk.risk_scope == "local_residual_evidence_only"
 
 
 def test_no_edges_preserves_local_failure_marginals_within_mc_error():
@@ -191,5 +191,17 @@ def test_local_risk_rejects_out_of_range_probability():
     with pytest.raises(Exception):
         LocalFailureRisk(
             artifact_id="root", probability_invalid=1.2,
-            risk_scope="local_evidence_only", source_estimator_version="test",
+            risk_scope="local_residual_evidence_only", source_estimator_version="test",
+        )
+
+
+def test_local_risk_provenance_must_match_assessment_batch_version():
+    batch = _assessments()
+    risks = list(_local_risks(batch))
+    risks[0] = replace(risks[0], source_estimator_version="unrelated-version")
+    with pytest.raises(ValueError, match="source versions must match"):
+        assess_dependency_integrated_validity(
+            local_assessments=batch,
+            graph=DependencyRiskGraph(artifact_ids=("root", "child", "independent")),
+            local_failure_risks=risks,
         )
