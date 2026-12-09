@@ -6,8 +6,6 @@ succeeds. The resulting finite joint model preserves posterior dependence.
 """
 from __future__ import annotations
 
-from collections import defaultdict
-
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from race.recovery.optimizer import (
