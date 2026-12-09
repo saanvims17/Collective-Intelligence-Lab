@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import math
 
 import pytest
 
@@ -72,6 +73,33 @@ def _optimize(target):
         required_artifact_ids=("child",),
         target_reliability=target,
     )
+
+
+
+def test_bitmask_probability_aggregation_matches_direct_posterior_sum():
+    probabilities = tuple(
+        (index + 1) / 210.0 for index in range(20)
+    )
+    tables = PosteriorTransitionRecoveryOptimizer._probability_chunk_tables(
+        probabilities
+    )
+    masks = (
+        0,
+        (1 << 20) - 1,
+        0b10101010101010101010,
+        0b11110000111100001111,
+        1 << 19,
+    )
+    for mask in masks:
+        expected = math.fsum(
+            probability
+            for index, probability in enumerate(probabilities)
+            if mask & (1 << index)
+        )
+        actual = PosteriorTransitionRecoveryOptimizer._probability_mass(
+            mask, tables
+        )
+        assert actual == pytest.approx(expected, abs=1e-15)
 
 
 def test_recompute_child_can_preserve_already_valid_parent():
