@@ -69,6 +69,8 @@ def run_reliability_target_sensitivity(
                         objective_artifact_ids=artifact_ids,
                     )[0]
                 except ValueError as exc:
+                    if "No action plan meets objective reliability target" not in str(exc):
+                        raise
                     rows.append(SensitivityExecution(
                         reliability_target=target,
                         scope_id=scope_id,
@@ -107,7 +109,7 @@ def run_reliability_target_sensitivity(
                     realized_all_artifact_success=result.realized_plan_success,
                     total_cost=result.run.cost.total_cost,
                     recomputation_count=sum(
-                        item.action.value == "RECOMPUTE" for item in result.decisions
+                        item.action.name == "RECOMPUTE" for item in result.decisions
                     ),
                     objective_reliability_margin=result.objective_reliability_margin,
                 ))
