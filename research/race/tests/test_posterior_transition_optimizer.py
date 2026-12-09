@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+import pytest
+
+from race.recovery.planner import RecoveryAction, RecoveryActionOption, RecoveryProblem
+from race.recovery.posterior_transition import PosteriorTransitionRecoveryOptimizer
+from race.validity.conditioned import (
+    ConditionalFailureRow,
+    ConditionalFailureTable,
+    DependencyConditionedEvidenceEstimator,
+)
+from race.validity.observations import ArtifactObservationBatch, ArtifactValidityInput
+
+
+def _assessment():
+    batch = ArtifactObservationBatch(
+        task_id="transition-test",
+        artifacts=(
+            ArtifactValidityInput(artifact_id="parent", prior_probability_valid=0.7),
+            ArtifactValidityInput(
+                artifact_id="child",
+                dependency_artifact_ids=("parent",),
+            ),
+        ),
+    )
+    table = ConditionalFailureTable(
+        artifact_id="child",
+        parent_artifact_ids=("parent",),
+        rows=(
+            ConditionalFailureRow(parent_invalid_ids=(), probability_invalid=0.0),
+            ConditionalFailureRow(parent_invalid_ids=("parent",), probability_invalid=1.0),
+        ),
+    )
+    return DependencyConditionedEvidenceEstimator().assess(
+        batch=batch,
+        conditional_tables=(table,),
+        include_pairwise=False,
+    )
+
+
+def _problem():
+    options = []
+    for artifact_id in ("parent", "child"):
+        options.extend((
+            RecoveryActionOption(
+                option_id=f"{artifact_id}:preserve",
+                artifact_id=artifact_id,
+                action=RecoveryAction.PRESERVE,
+                direct_cost=0.0,
+                residual_failure_probability=0.3,
+                failure_impact_cost=10.0,
+            ),
+            RecoveryActionOption(
+                option_id=f"{artifact_id}:recompute",
+                artifact_id=artifact_id,
+                action=RecoveryAction.RECOMPUTE,
+                direct_cost=1.0,
+                residual_failure_probability=0.001,
+                failure_impact_cost=10.0,
+            ),
+        ))
+    return RecoveryProblem(artifact_ids=("parent", "child"), options=tuple(options))
+
+
+def _optimize(target):
+    return PosteriorTransitionRecoveryOptimizer().optimize(
+        _assessment(),
+        _problem(),
+        semantic_dependency_pairs=(("parent", "child"),),
+        required_artifact_ids=("child",),
+        target_reliability=target,
+    )
+
+
+def test_recompute_child_can_preserve_already_valid_parent():
+    plan = _optimize(0.70)
+    selected = {item.artifact_id: item.action for item in plan.selected_options}
+    assert selected == {
+        "parent": RecoveryAction.PRESERVE,
+        "child": RecoveryAction.RECOMPUTE,
+    }
+    assert plan.expected_cost == pytest.approx(1.0)
+    assert plan.predicted_task_success_probability == pytest.approx(0.7)
+
+
+def test_recompute_child_does_not_repair_invalid_preserved_parent():
+    plan = _optimize(0.70)
+    selected = {item.artifact_id: item.action for item in plan.selected_options}
+    assert selected["parent"] == RecoveryAction.PRESERVE
+    assert plan.predicted_task_success_probability < 1.0
+    assert plan.predicted_all_artifact_success_probability == pytest.approx(0.7)
+
+
+def test_recomputing_parent_and_child_meets_higher_reliability_target():
+    plan = _optimize(1.0)
+    selected = {item.artifact_id: item.action for item in plan.selected_options}
+    assert selected == {
+        "parent": RecoveryAction.RECOMPUTE,
+        "child": RecoveryAction.RECOMPUTE,
+    }
+    assert plan.expected_cost == pytest.approx(2.0)
+    assert plan.predicted_task_success_probability == pytest.approx(1.0)
+
+
+def test_required_task_and_all_artifact_reliability_are_separate():
+    plan = PosteriorTransitionRecoveryOptimizer().optimize(
+        _assessment(),
+        _problem(),
+        semantic_dependency_pairs=(("parent", "child"),),
+        required_artifact_ids=("parent",),
+        target_reliability=0.7,
+    )
+    assert plan.predicted_task_success_probability == pytest.approx(1.0)
+    assert plan.predicted_all_artifact_success_probability == pytest.approx(1.0)
+
+
+def test_optimizer_rejects_target_that_no_candidate_plan_can_meet():
+    # Remove recomputation from the parent; an invalid parent state remains.
+    problem = RecoveryProblem(
+        artifact_ids=("parent", "child"),
+        options=tuple(
+            item for item in _problem().options
+            if item.option_id != "parent:recompute"
+        ),
+    )
+    with pytest.raises(ValueError, match="No action plan meets"):
+        PosteriorTransitionRecoveryOptimizer().optimize(
+            _assessment(),
+            problem,
+            semantic_dependency_pairs=(("parent", "child"),),
+            required_artifact_ids=("child",),
+            target_reliability=1.0,
+        )
+
+
+def test_optimizer_enforces_candidate_space_limit_and_dag():
+    with pytest.raises(ValueError, match="Candidate space"):
+        PosteriorTransitionRecoveryOptimizer().optimize(
+            _assessment(),
+            _problem(),
+            semantic_dependency_pairs=(("parent", "child"),),
+            required_artifact_ids=("child",),
+            target_reliability=0.7,
+            max_combinations=3,
+        )
+    with pytest.raises(ValueError, match="acyclic"):
+        PosteriorTransitionRecoveryOptimizer().optimize(
+            _assessment(),
+            _problem(),
+            semantic_dependency_pairs=(("parent", "child"), ("child", "parent")),
+            required_artifact_ids=("child",),
+            target_reliability=0.7,
+        )
