@@ -167,3 +167,51 @@ python -m pytest research/race/tests/ -v
 ### Next experiment
 
 Proceed to Phase 7G-II-B only after this audit and tests pass. The next experiment should vary reliability targets and posterior/recomputation assumptions to find the boundary at which TASK_ONLY and dependency-closed CRITICAL_SCOPE choose different plans. Keep the benchmark scenarios paired and report feasibility, predicted reliability, action-plan changes, realized artifact validity, and cost.
+
+
+## Phase 7G-II-B — Reliability-target sensitivity
+
+**Status:** Sensitivity module, runner, and unit tests committed. Local execution and full-suite validation remain pending.
+
+### Question
+
+At what reliability-target levels do the predeclared TASK_ONLY and CRITICAL_SCOPE conditions begin to select different recovery plans, or become infeasible, under the same synthetic posterior assumptions?
+
+### Method
+
+The new module `src/race/experiments/objective_scope_sensitivity.py` evaluates the unchanged three objective scopes at the predeclared target grid:
+
+`0.90, 0.95, 0.975, 0.99, 0.995, 0.999, 0.9995, 0.9999`.
+
+For every target and scope, it runs each identical held-out scenario independently. Infeasibility is caught and recorded at the scenario-condition level, rather than aborting the complete condition. The output retains all attempted scenario rows.
+
+The summary reports:
+- scenario count, feasible count, infeasible count, and feasibility rate;
+- mean predicted objective, task, and all-artifact reliability among feasible executions;
+- realized task, scope-specific objective, and all-artifact success rates;
+- mean synthetic cost and recomputation count;
+- number of distinct action plans.
+
+A separate paired action-plan comparison reports changes between TASK_ONLY and CRITICAL_SCOPE only on scenarios feasible in both conditions. It also reports unmatched feasible scenarios, so a plan-change rate cannot conceal differential infeasibility.
+
+### Reproduction
+
+From the repository root:
+
+```bash
+python -m pytest research/race/tests/test_objective_scope_sensitivity.py -v
+python research/race/scripts/run_phase_7g_ii_b_reliability_sensitivity.py
+python -m pytest research/race/tests/ -v
+```
+
+The runner writes a unique directory containing benchmark integrity, manifest, sensitivity summaries, paired plan comparisons, and raw evaluator-side executions.
+
+### Interpretation limits
+
+- This is a target-sensitivity analysis over the existing hand-authored synthetic posterior and deterministic transition model.
+- Predicted reliability is not calibrated merely because the optimizer enforces a numerical target.
+- Realized outcomes are produced by the synthetic executor, not real external tools or repository operations.
+- Objective-success rates are scope-specific and must not be compared as if they were the same event.
+- Feasibility is part of the result. Do not remove infeasible scenarios from the raw output or describe conditional-on-feasible success as unconditional success.
+- The target grid is a predeclared diagnostic sweep, not evidence that the highest target is practically attainable.
+- The experiment does not establish real-world generalization or research novelty.
