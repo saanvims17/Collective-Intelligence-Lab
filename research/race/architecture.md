@@ -88,3 +88,18 @@ The probability estimate must be calibrated on held-out data and uncertainty mus
 ## CIL integration boundary
 
 RACE lives under `research/race/` and initially imports no CIL application internals. A later adapter may record observable outputs from the existing CIL runner. This keeps the research module testable without provider credentials and prevents accidental changes to other research tracks.
+
+
+## Semantic validity baseline (Phase 3)
+
+The current implementation adds EvidenceObservation and BayesianEvidenceEstimator.
+
+An evidence observation includes a verifier identity/family, verification type, result, dependence group, and explicit sensitivity/specificity assumptions. The estimator updates prior validity odds using the corresponding likelihood ratio:
+
+- PASS: sensitivity / (1 - specificity)
+- FAIL: (1 - sensitivity) / specificity
+- INCONCLUSIVE: 1
+
+Observations in one dependence group are not multiplied. The baseline retains the strongest absolute log-likelihood contribution within each group, then combines group contributions under a conditional-independence assumption. This is deliberately transparent and conservative with respect to repeated same-group evidence, but it is not a general correlated-error model.
+
+The assessment is stored as ValidityEstimate metadata with calibrated=False. Sensitivity/specificity assumptions must be estimated on a separate calibration split and evaluated on held-out tasks before any probability is described as calibrated. Dependency-conditioned propagation and latent common-cause modeling remain future work.
