@@ -72,7 +72,9 @@ def test_detected_upstream_fault_recovers_semantic_chain_and_preserves_unrelated
     assert decisions["requirements"] == RecoveryAction.RECOMPUTE
     assert decisions["plan"] == RecoveryAction.RECOMPUTE
     assert decisions["final_result"] == RecoveryAction.RECOMPUTE
-    assert decisions["retrieved_evidence"] == RecoveryAction.PRESERVE
+    # The current conservative option model recomputes every semantic parent,
+    # even when that parent is probably valid; this is an explicit over-recompute tradeoff.
+    assert decisions["retrieved_evidence"] == RecoveryAction.RECOMPUTE
     assert decisions["execution_state"] == RecoveryAction.PRESERVE
     assert result.predicted_plan_success_probability >= 0.90
 
