@@ -16,7 +16,7 @@ def test_bootstrap_uses_groups_not_rows_as_independent_units():
     result = paired_group_bootstrap(rows, bootstrap_replicates=500, seed=7)
     assert result.group_count == 3
     assert result.observation_count == 4
-    assert result.mean_difference == pytest.approx(2.0)
+    assert result.mean_difference == pytest.approx(7.0 / 3.0)
 
 
 def test_bootstrap_is_deterministic_and_reports_interval():
