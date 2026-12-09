@@ -603,3 +603,49 @@ Bayesian network. The caller's local-only interpretation is a substantive
 modeling assumption. Monte Carlo intervals quantify simulation error only;
 they do not cover parameter uncertainty, model misspecification, or
 calibration. No recovery policy consumes these integrated estimates yet.
+
+
+## Phase 7G-D — Dependency-conditioned evidence reasoning
+
+Implemented in `src/race/validity/conditioned.py`.
+
+`DependencyConditionedEvidenceEstimator` provides an exact binary Bayesian-network baseline over artifact invalidity. Root-node priors come from `ArtifactValidityInput.prior_probability_valid`. Every non-root artifact requires a complete `ConditionalFailureTable` specifying its invalidity probability for every joint state of its declared parent artifacts. Local verification observations enter as likelihood factors using their supplied sensitivity/specificity assumptions.
+
+The estimator enumerates the joint state space, normalizes the posterior, and returns exact (up to floating-point arithmetic) artifact marginals and optional pairwise joint invalidity/correlation. Evidence within one artifact's dependence group uses the existing strongest-absolute-log-LR rule. A shared cause should be represented as an explicit common parent node with conditional tables for its children.
+
+Example:
+
+~~~python
+from race.validity import (
+    ArtifactObservationBatch,
+    ArtifactValidityInput,
+    ConditionalFailureRow,
+    ConditionalFailureTable,
+    DependencyConditionedEvidenceEstimator,
+)
+
+batch = ArtifactObservationBatch(
+    task_id="example",
+    artifacts=(
+        ArtifactValidityInput(artifact_id="requirements", prior_probability_valid=0.9),
+        ArtifactValidityInput(
+            artifact_id="implementation",
+            dependency_artifact_ids=("requirements",),
+        ),
+    ),
+)
+table = ConditionalFailureTable(
+    artifact_id="implementation",
+    parent_artifact_ids=("requirements",),
+    rows=(
+        ConditionalFailureRow(parent_invalid_ids=(), probability_invalid=0.05),
+        ConditionalFailureRow(parent_invalid_ids=("requirements",), probability_invalid=0.95),
+    ),
+)
+result = DependencyConditionedEvidenceEstimator().assess(
+    batch=batch, conditional_tables=(table,),
+)
+print(result.by_artifact_id())
+~~~
+
+**Important boundary:** this is a new joint-inference baseline, not an automatic conversion of Phase 7G-C edge probabilities or common-cause Monte Carlo outputs. CPTs must be supplied and justified. Shared causes are modeled as explicit latent/root artifacts. Evidence is local to the artifact carrying the observation; `source_artifact_ids` are provenance metadata, not cross-artifact likelihood factors. The current dependence-group approximation remains a simplifying assumption. Exact enumeration is exponential and defaults to a maximum of 18 artifacts. Outputs remain uncalibrated; no learned CPTs, parameter uncertainty, or empirical performance claim is provided.
