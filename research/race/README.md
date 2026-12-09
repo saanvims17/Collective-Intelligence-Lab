@@ -573,3 +573,33 @@ invalidity or condition the posterior. It does not learn verifier
 sensitivity/specificity, calibrate probabilities, or consume evaluator
 manifests/oracle labels. The Phase 3 assumption of conditional independence
 between distinct evidence groups remains in force.
+
+
+## Phase 7G-C — Bayesian and dependency-aware validity integration
+
+Implemented in `src/race/validity/integration.py`.
+
+The integration preserves the Phase 7G-B local Bayesian assessments and
+combines them with the Phase 4 common-cause/dependency Monte Carlo model.
+`LocalFailureRisk` carries an explicit `local_evidence_only` scope and the
+source estimator version. Conversion from a `ValidityAssessment` requires
+the caller to explicitly declare that its prior and evidence describe local
+artifact validity and exclude upstream dependency effects.
+
+The caller supplies a separate `DependencyRiskGraph`. Observed dependency
+IDs are not automatically converted into propagation edges: each edge must
+be explicitly assigned a conditional propagation probability. Shared
+`CommonCauseEvent` inputs remain shared latent events sampled once by the
+dependency estimator.
+
+The integration rejects graph/assessment identity mismatches, incomplete or
+duplicate local-risk coverage, and out-of-range risk probabilities. It returns
+both the original local assessments and dependency-aware marginal/pairwise
+estimates. All results remain uncalibrated.
+
+**Model boundary:** this is an explicit composition of local evidence-derived
+risk with an assumption-driven dependency model, not a jointly learned
+Bayesian network. The caller's local-only interpretation is a substantive
+modeling assumption. Monte Carlo intervals quantify simulation error only;
+they do not cover parameter uncertainty, model misspecification, or
+calibration. No recovery policy consumes these integrated estimates yet.
