@@ -82,3 +82,25 @@ def test_empty_or_duplicate_fault_requests_are_rejected():
             [FaultType.SCHEMA_ERROR, FaultType.SCHEMA_ERROR],
             seed=3,
         )
+
+
+
+def test_experiment_outputs_keep_agent_view_and_oracle_in_separate_files(tmp_path):
+    import json
+
+    from race.experiments.runner import write_experiment_record
+
+    record = run_synthetic_experiment(
+        seed=31, fault_types=[FaultType.RETRIEVAL_CONTAMINATION]
+    )
+    paths = write_experiment_record(record, tmp_path)
+    assert set(paths) == {
+        "agent_view.json", "manifest.json", "oracle_labels.json"
+    }
+    agent_data = json.loads(paths["agent_view.json"].read_text())
+    manifest_data = json.loads(paths["manifest.json"].read_text())
+    oracle_data = json.loads(paths["oracle_labels.json"].read_text())
+    assert "actually_invalid_artifact_ids" not in agent_data
+    assert "oracle" not in agent_data
+    assert manifest_data["seed"] == 31
+    assert "actually_invalid_artifact_ids" in oracle_data
