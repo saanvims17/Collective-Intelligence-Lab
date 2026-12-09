@@ -47,9 +47,15 @@ research/race/
 │   │   ├── evidence.py
 │   │   ├── estimator.py
 │   │   └── dependency.py
-│   └── recovery/
+│   ├── recovery/
+│   │   ├── __init__.py
+│   │   ├── planner.py
+│   │   └── optimizer.py
+│   └── evaluation/
 │       ├── __init__.py
-│       └── planner.py
+│       ├── metrics.py
+│       ├── calibration.py
+│       └── splits.py
 └── tests/
     ├── test_artifact_registry.py
     ├── test_synthetic_workflow.py
@@ -58,7 +64,8 @@ research/race/
     ├── test_dependency_validity.py
     ├── test_recovery_planner.py
     ├── test_recovery_optimizer.py
-    └── test_evaluation_metrics.py
+    ├── test_evaluation_metrics.py
+    └── test_evaluation_calibration.py
 ```
 
 ## Local setup
@@ -80,7 +87,7 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 4. Common-cause-aware dependency validity — implemented; 49 tests passed.
 5. Selective recovery planning — implemented and locally verified (60 tests passed across Phases 1–5).
 6. Reliability-constrained recovery optimization — implemented and locally verified; 74 cumulative tests passed.
-7. Calibration metrics, group-level split utilities, and benchmark protocol implemented; evaluation runs pending.
+7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; local verification pending.
 
 ## Research integrity
 
