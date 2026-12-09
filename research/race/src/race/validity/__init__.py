@@ -10,6 +10,14 @@ from race.validity.dependency import (
     PairwiseRiskEstimate,
 )
 from race.validity.evidence import EvidenceObservation
+from race.validity.conditioned import (
+    ConditionedArtifactEstimate,
+    ConditionedPairwiseEstimate,
+    ConditionalFailureRow,
+    ConditionalFailureTable,
+    DependencyConditionedAssessment,
+    DependencyConditionedEvidenceEstimator,
+)
 from race.validity.batch_estimator import (
     ArtifactValidityAssessmentBatch,
     assess_observation_batch,
@@ -29,6 +37,12 @@ from race.validity.observations import (
 
 __all__ = [
     "ArtifactObservationBatch",
+    "ConditionedArtifactEstimate",
+    "ConditionedPairwiseEstimate",
+    "ConditionalFailureRow",
+    "ConditionalFailureTable",
+    "DependencyConditionedAssessment",
+    "DependencyConditionedEvidenceEstimator",
     "ArtifactRiskEstimate",
     "ArtifactValidityInput",
     "ArtifactValidityAssessmentBatch",
