@@ -90,7 +90,8 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 6. Reliability-constrained recovery optimization — implemented and locally verified; 74 cumulative tests passed.
 7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; 105 cumulative tests passed locally.
 8. Reproducible clean/single/compound-fault benchmark dataset generator implemented and locally verified; 121 cumulative tests passed.
-9. Phase 7D benchmark integrity audits and paired group-bootstrap confidence intervals implemented; local verification pending.
+9. Phase 7D benchmark integrity audits and paired group-bootstrap confidence intervals implemented; 138 cumulative tests passed locally on 2026-12-09.
+10. Phase 7E task-level recovery outcome and cost evaluator implemented; local verification pending.
 
 ## Research integrity
 
@@ -436,3 +437,25 @@ The bootstrap's probability-candidate-better field is a descriptive bootstrap
 fraction, not a p-value. The interval is a percentile interval and does not
 correct for multiple comparisons. These utilities do not yet run recovery
 agents, calculate task success/cost outcomes, or establish RACE superiority.
+
+
+## Phase 7E — Task-level recovery outcome evaluation
+
+Implemented in `src/race/evaluation/recovery.py`.
+
+The evaluator accepts method execution records containing evaluator-side
+initial/final artifact validity, selected recovery actions, required artifact
+IDs, and a measured cost ledger. It reports task success, false preservation,
+false invalidation, preservation ratio, cost components, token/call counts,
+latency, and human intervention. It also provides paired baseline/candidate
+comparisons using the Phase 7D group bootstrap.
+
+The six standardized reporting labels are preserve-all, regenerate-all,
+reachability rollback, independent-validity heuristic, expected-loss planner,
+and RACE constrained. These labels do not mean the six strategy adapters or a
+benchmark runner have been implemented.
+
+**Boundary:** the evaluator does not execute agents, infer oracle truth, or
+measure costs automatically. A controlled runner must produce the records
+and keep oracle labels outside the agent's view. No empirical recovery
+improvement or reliability claim follows from this evaluator or its tests.
