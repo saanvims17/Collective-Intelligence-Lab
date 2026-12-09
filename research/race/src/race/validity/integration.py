@@ -27,7 +27,7 @@ class LocalFailureRisk(BaseModel):
 
     artifact_id: str = Field(min_length=1)
     probability_invalid: float = Field(ge=0.0, le=1.0)
-    risk_scope: Literal["local_evidence_only"]
+    risk_scope: Literal["local_residual_evidence_only"]
     source_estimator_version: str = Field(min_length=1)
 
 
@@ -52,15 +52,15 @@ class DependencyIntegratedValidityAssessment:
 def local_failure_risk_from_assessment(
     assessment: ValidityAssessment,
     *,
-    interpretation: Literal["local_evidence_only"],
+    interpretation: Literal["local_residual_evidence_only"],
 ) -> LocalFailureRisk:
     """Explicitly interpret a Bayesian posterior as local-only risk.
 
     The caller is responsible for ensuring the assessment's prior and evidence
     concern the artifact itself and do not already include upstream validity.
     """
-    if interpretation != "local_evidence_only":
-        raise ValueError("Risk interpretation must be local_evidence_only")
+    if interpretation != "local_residual_evidence_only":
+        raise ValueError("Risk interpretation must be local_residual_evidence_only")
     return LocalFailureRisk(
         artifact_id=assessment.artifact_id,
         probability_invalid=1.0 - assessment.probability_valid,
@@ -101,8 +101,10 @@ def assess_dependency_integrated_validity(
         raise ValueError(
             f"Local failure risks must cover the assessment batch exactly; missing={missing}, extra={extra}"
         )
-    if any(item.risk_scope != "local_evidence_only" for item in risks):
-        raise ValueError("Only local_evidence_only risks can enter dependency propagation")
+    if any(item.risk_scope != "local_residual_evidence_only" for item in risks):
+        raise ValueError("Only local_residual_evidence_only risks can enter dependency propagation")
+    if any(item.source_estimator_version != local_assessments.estimator_version for item in risks):
+        raise ValueError("Local failure risk source versions must match the assessment batch")
 
     direct = {item.artifact_id: item.probability_invalid for item in risks}
     active_estimator = estimator or DependencyAwareValidityEstimator()
