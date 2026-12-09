@@ -113,6 +113,16 @@ def test_sensitivity_grid_reuses_identical_scenarios_across_priors_and_targets()
     summary = sensitivity_grid_summary(grid)
     assert len(summary) == 4
     assert all(item["execution_count"] == len(scenarios) for item in summary)
+    lower_prior = next(item for item in grid if item.configuration_id == "lower-prior")
+    default_prior = next(item for item in grid if item.configuration_id == "default-prior")
+    assert all(
+        execution.conditioned_model_parameters["prior_probability_valid"] == 0.95
+        for execution in lower_prior.executions
+    )
+    assert all(
+        execution.conditioned_model_parameters["prior_probability_valid"] == 0.999
+        for execution in default_prior.executions
+    )
 
 
 def test_sensitivity_grid_rejects_unknown_parameters_and_duplicate_targets():
