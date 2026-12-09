@@ -165,7 +165,9 @@ def run_controlled_recovery(
         seen_scenarios.add(scenario_id)
         agent_view = dict(scenario.record.agent_view)
         context = StrategyContext(
-            task_id=scenario_id,
+            # Scenario IDs encode injected fault types; use an opaque group-level
+            # task identifier so that label metadata cannot leak through the policy API.
+            task_id=f"synthetic-task-{scenario.seed:08d}",
             artifacts=agent_view,
             semantic_dependency_pairs=SYNTHETIC_SEMANTIC_DEPENDENCY_PAIRS,
             required_artifact_ids=("final_result",),
