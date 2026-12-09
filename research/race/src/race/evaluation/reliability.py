@@ -85,7 +85,14 @@ def _wilson_interval(successes: int, count: int, z: float = 1.959963984540054) -
         )
         / denominator
     )
-    return (max(0.0, center - radius), min(1.0, center + radius))
+    lower = max(0.0, center - radius)
+    upper = min(1.0, center + radius)
+    # Preserve exact binomial boundary cases despite floating-point round-off.
+    if successes == 0:
+        lower = 0.0
+    if successes == count:
+        upper = 1.0
+    return (lower, upper)
 
 
 def _slice(label: str, executions: tuple[ControlledRecoveryExecution, ...]) -> ReliabilityValidationSlice:
