@@ -6,6 +6,7 @@ from race.recovery.optimizer import (
     ReliabilityConstrainedRecoveryOptimizer,
     ReliabilityScenario,
 )
+from race.recovery.methods import RecoveryMethod
 from race.recovery.planner import (
     RecoveryAction,
     RecoveryActionOption,
@@ -21,6 +22,7 @@ __all__ = [
     "RecoveryAction",
     "RecoveryActionOption",
     "RecoveryInteraction",
+    "RecoveryMethod",
     "RecoveryPlan",
     "RecoveryPlanner",
     "RecoveryProblem",
