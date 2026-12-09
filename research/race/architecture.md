@@ -1,0 +1,161 @@
+# RACE Initial Architecture
+
+## Runtime view
+
+```text
+Task / Repository / Execution
+          |
+          v
+  Artifact Registry <------ Provenance + Evidence
+          |
+          v
+  Typed Dependency Graph
+          |
+          v
+  Fault / Change Observation
+          |
+          v
+  Validity Estimator
+          |
+          v
+  Joint Recovery Planner
+          |
+          v
+  Reliability-Constrained Optimizer
+          |
+          v
+  Verification and Outcome Recorder
+```
+
+Only the Artifact Registry and the initial dependency-graph operations are in the current implementation milestone. The remaining modules are planned interfaces, not implemented capabilities.
+
+## Artifact record
+
+An artifact is a versioned, addressable output or state used or produced during an execution. Examples include requirements interpretations, plans, source files, patches, test reports, tool responses, retrieved evidence, configuration snapshots, and execution-state capsules.
+
+The record contains:
+- identity: artifact ID, task ID, execution ID, artifact type, version;
+- content addressing: content locator and optional SHA-256 digest;
+- provenance: producer, model/tool, prompt hash, repository revision, creation time;
+- dependencies: upstream artifact IDs with typed relationships;
+- evidence: verification records and their provenance;
+- validity estimate: optional probability and assessment metadata;
+- operational lifecycle: created, available, invalidated, or superseded;
+- external effects: separately recorded effect and reversibility metadata.
+
+The registry does not equate an operational lifecycle state with semantic truth. In particular, an artifact can be operationally available while its semantic validity is uncertain.
+
+## Typed dependency relations
+
+- DATA: output values are consumed by the dependent artifact.
+- SEMANTIC: the dependent artifact relies on an interpretation, claim, or assumption.
+- EXECUTION: the dependent artifact follows from a prior execution step or state.
+- CONFIGURATION: the dependent artifact was produced under a configuration.
+- EVIDENCE: the dependent artifact relies on evidence or a verification result.
+- SIDE_EFFECT: an external effect is causally associated with an artifact.
+
+An edge means "the child depends on the parent"; it is not itself a verdict that the child is invalid if the parent is invalid. Reachability defines a candidate impact set for subsequent analysis.
+
+## Registry and graph invariants
+
+1. Artifact IDs are unique within a registry.
+2. Every dependency endpoint must exist.
+3. Dependency edges are directed from dependent artifact to prerequisite artifact.
+4. The dependency graph must be acyclic. Cycles are rejected at insertion.
+5. Artifact identity/content metadata is distinct from validity assessments.
+6. External effects are not represented as a mutually exclusive validity state.
+7. Content payloads remain outside the metadata database unless a later storage policy explicitly requires otherwise.
+
+## Planned recovery actions
+
+- PRESERVE: retain an artifact without recomputation.
+- VERIFY: obtain additional evidence before deciding whether to preserve or recompute.
+- RECOMPUTE: regenerate an artifact from valid prerequisites.
+- ROLLBACK: restore a recoverable execution/workspace state.
+- COMPENSATE: perform a compensating action for an external effect that cannot be rolled back.
+
+The planner must consider action prerequisites and interactions. It must not independently choose an action for each artifact if those decisions conflict.
+
+## Planned optimization objective
+
+```text
+minimize    expected total execution + verification + recovery cost
+subject to  P(final task success) >= target reliability
+```
+
+The probability estimate must be calibrated on held-out data and uncertainty must be accounted for. Until then, deterministic heuristics and exact small-instance solvers are baselines, not reliability guarantees.
+
+## CIL integration boundary
+
+RACE lives under `research/race/` and initially imports no CIL application internals. A later adapter may record observable outputs from the existing CIL runner. This keeps the research module testable without provider credentials and prevents accidental changes to other research tracks.
+
+
+## Semantic validity baseline (Phase 3)
+
+The current implementation adds EvidenceObservation and BayesianEvidenceEstimator.
+
+An evidence observation includes a verifier identity/family, verification type, result, dependence group, and explicit sensitivity/specificity assumptions. The estimator updates prior validity odds using the corresponding likelihood ratio:
+
+- PASS: sensitivity / (1 - specificity)
+- FAIL: (1 - sensitivity) / specificity
+- INCONCLUSIVE: 1
+
+Observations in one dependence group are not multiplied. The baseline retains the strongest absolute log-likelihood contribution within each group, then combines group contributions under a conditional-independence assumption. This is deliberately transparent and conservative with respect to repeated same-group evidence, but it is not a general correlated-error model.
+
+The assessment is stored as ValidityEstimate metadata with calibrated=False. Sensitivity/specificity assumptions must be estimated on a separate calibration split and evaluated on held-out tasks before any probability is described as calibrated. Dependency-conditioned propagation and latent common-cause modeling remain future work.
+
+
+## Dependency-aware probabilistic validity (Phase 4)
+
+`DependencyAwareValidityEstimator` models three separate mechanisms:
+
+1. Residual exogenous failure probability per artifact.
+2. Shared latent `CommonCauseEvent` objects, sampled once per simulation and
+   capable of affecting multiple artifacts.
+3. Conditional invalidity transmission over prerequisite -> dependent edges,
+   each with an explicit propagation probability.
+
+The estimator runs seeded Monte Carlo simulations over a validated DAG and
+returns per-artifact marginal invalidity, pairwise joint invalidity, pairwise
+failure correlation, and Monte Carlo standard errors/intervals. This explicitly
+represents dependence induced by common causes and shared upstream paths.
+
+The model assumptions are explicit: residual direct risks are independent;
+common-cause events are independent of one another; artifact effects are
+conditionally independent given a cause; and edge transmission trials are
+conditionally independent given upstream failures and causes. These are
+baseline assumptions to test, not claims about all software workflows.
+
+Monte Carlo intervals quantify simulation error only. They do not establish
+calibration or cover uncertainty in the supplied probabilities. Direct-risk
+inputs must represent local/exogenous risks, not already-propagated marginal
+risk, to avoid double counting. Joint calibration with evidence-derived
+posteriors remains future work.
+
+
+## Selective recovery planner (Phase 5)
+
+The first recovery planner is an exact enumerator for small finite candidate
+sets. For each artifact, the caller supplies feasible candidate options from
+PRESERVE, VERIFY, RECOMPUTE, ROLLBACK, or COMPENSATE. Each option records a
+direct action cost, estimated residual invalidity probability, and failure
+impact cost. The base objective is:
+
+```text
+sum_over_selected_options(
+    direct_cost + residual_failure_probability * failure_impact_cost
+) + pairwise_interaction_costs
+```
+
+The planner chooses exactly one option per artifact and enforces explicit
+required-option constraints, option conflicts, and pairwise incompatibilities.
+It finds the minimum-cost feasible assignment within the supplied candidate
+set, with deterministic tie-breaking and a maximum-combination guard.
+
+This is a decision-theoretic baseline, not a calibrated policy. It does not
+infer candidate feasibility, action costs, residual risk, or rollback/
+compensation preconditions. Those must be supplied by a caller using artifact
+provenance, dependency state, external-effect records, and empirical action
+measurements. The expected-loss objective is not equivalent to a constraint
+on the probability of final task success. A later phase must connect joint
+validity estimates and measured costs to an explicit reliability constraint.
