@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from race.evaluation.reliability import evaluate_conditioned_reliability
+from race.evaluation.reliability import (
+    _wilson_interval,
+    evaluate_conditioned_reliability,
+)
 from race.experiments.benchmark import generate_benchmark_dataset
 from race.experiments.recovery_runner import run_controlled_recovery
 from race.experiments.recovery_sensitivity import (
@@ -149,3 +152,15 @@ def test_conditioned_strategy_rejects_invalid_model_probabilities():
         PosteriorConditionedRecoveryStrategy(verifier_sensitivity=1.0)
     with pytest.raises(ValueError, match="finite"):
         PosteriorConditionedRecoveryStrategy(propagated_failure=float("nan"))
+
+
+
+def test_wilson_interval_preserves_exact_zero_and_full_success_boundaries():
+    zero_success_lower, zero_success_upper = _wilson_interval(0, 12)
+    full_success_lower, full_success_upper = _wilson_interval(12, 12)
+
+    assert zero_success_lower == 0.0
+    assert 0.0 < zero_success_upper < 1.0
+    assert 0.0 < full_success_lower < 1.0
+    assert full_success_upper == 1.0
+    assert _wilson_interval(0, 0) == (0.0, 0.0)
