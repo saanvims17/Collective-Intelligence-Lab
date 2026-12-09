@@ -131,3 +131,26 @@ calibration or cover uncertainty in the supplied probabilities. Direct-risk
 inputs must represent local/exogenous risks, not already-propagated marginal
 risk, to avoid double counting. Joint calibration with evidence-derived
 posteriors remains future work.
+
+
+## Phase 6 — Reliability-constrained recovery optimizer
+
+The Phase 6 optimizer consumes a Phase 5 `RecoveryProblem` and an explicit
+`JointReliabilityModel`. The reliability model is a finite distribution over
+mutually exclusive joint action-outcome scenarios. Each scenario specifies
+which action options succeed in that state. The probability of a plan's
+success is the total probability mass of scenarios in which every selected
+option succeeds.
+
+The optimizer enumerates the Phase 5 feasible action assignments, calculates
+the Phase 5 additive expected-cost proxy including pairwise interaction
+costs, filters assignments below the target reliability, and selects the
+lowest-cost remaining plan. Ties are resolved deterministically by option IDs.
+
+This construction represents correlated option outcomes through joint
+scenarios rather than multiplying marginal success probabilities. It is still
+an assumption-driven finite-scenario baseline: scenario probabilities must
+be supplied, the model is not calibrated, and every selected artifact action
+is currently required to succeed for the plan to count as successful.
+Calibration, parameter uncertainty, partial task-success semantics, and
+measured end-to-end cost remain future work.
