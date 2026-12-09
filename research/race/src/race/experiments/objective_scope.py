@@ -158,17 +158,25 @@ def compare_objective_scopes(
     values = tuple(records)
     if baseline_scope_id == candidate_scope_id:
         raise ValueError("baseline_scope_id and candidate_scope_id must differ")
+    if baseline_scope_id not in OBJECTIVE_SCOPE_CONFIGS or candidate_scope_id not in OBJECTIVE_SCOPE_CONFIGS:
+        raise ValueError("Unknown objective scope ID")
+    baseline_rows = [item for item in values if item.scope_id == baseline_scope_id]
+    candidate_rows = [item for item in values if item.scope_id == candidate_scope_id]
     baseline = {
         (item.execution.run.task_id, item.execution.run.replicate_id): item
-        for item in values if item.scope_id == baseline_scope_id
+        for item in baseline_rows
     }
     candidate = {
         (item.execution.run.task_id, item.execution.run.replicate_id): item
-        for item in values if item.scope_id == candidate_scope_id
+        for item in candidate_rows
     }
-    common = sorted(set(baseline) & set(candidate))
-    if not common:
-        raise ValueError("Objective scopes have no matched task/replicate executions")
+    if len(baseline) != len(baseline_rows) or len(candidate) != len(candidate_rows):
+        raise ValueError("Each objective scope may contain only one execution per task/replicate")
+    if not baseline or not candidate:
+        raise ValueError("Both objective scopes must contain executions")
+    if set(baseline) != set(candidate):
+        raise ValueError("Objective scopes must contain identical matched task/replicate executions")
+    common = sorted(baseline)
 
     task_rows = []
     full_rows = []
