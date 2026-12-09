@@ -325,6 +325,7 @@ class PosteriorConditionedRecoveryStrategy:
                 f"{plan.optimizer_version}:{assessment.estimator_version}"
             ),
             model_parameters={
+                "minimum_all_artifact_reliability": self.minimum_all_artifact_reliability,
                 "prior_probability_valid": self.prior_probability_valid,
                 "base_conditional_failure": self.base_conditional_failure,
                 "propagated_failure": self.propagated_failure,
