@@ -15,6 +15,11 @@ from race.evaluation.metrics import (
     ValidityPrediction,
     evaluate_validity_predictions,
 )
+from race.evaluation.reliability import (
+    ReliabilityValidationReport,
+    ReliabilityValidationSlice,
+    evaluate_conditioned_reliability,
+)
 from race.evaluation.recovery import (
     ArtifactRecoveryOutcome,
     RecoveryCost,
@@ -41,6 +46,8 @@ __all__ = [
     "FittedProbabilityCalibrator",
     "PairedBootstrapResult",
     "PairedMetricObservation",
+    "ReliabilityValidationReport",
+    "ReliabilityValidationSlice",
     "RecoveryCost",
     "RecoveryEvaluationReport",
     "RecoveryMethod",
@@ -52,6 +59,7 @@ __all__ = [
     "assign_group_split",
     "compare_recovery_methods",
     "audit_benchmark_dataset",
+    "evaluate_conditioned_reliability",
     "evaluate_recovery_runs",
     "evaluate_validity_predictions",
     "fit_probability_calibrator",
