@@ -87,7 +87,8 @@ The tests import the RACE source tree directly; no dependency on the CIL API ser
 4. Common-cause-aware dependency validity — implemented; 49 tests passed.
 5. Selective recovery planning — implemented and locally verified (60 tests passed across Phases 1–5).
 6. Reliability-constrained recovery optimization — implemented and locally verified; 74 cumulative tests passed.
-7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; 105 cumulative tests passed locally.\n8. Reproducible clean/single/compound-fault benchmark dataset generator implemented; local verification pending.
+7. Calibration metrics, group-level split utilities, benchmark protocol, Platt scaling, and isotonic calibration implemented; 105 cumulative tests passed locally.
+8. Reproducible clean/single/compound-fault benchmark dataset generator implemented; local verification pending.
 
 ## Research integrity
 
