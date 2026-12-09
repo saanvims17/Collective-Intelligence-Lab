@@ -108,6 +108,12 @@ def test_controlled_runner_adds_conditioned_method_and_records_prediction():
         item.predicted_plan_success_probability >= 0.90
         for item in executions
     )
+    assert all(
+        item.realized_plan_success == all(
+            outcome.finally_valid for outcome in item.run.artifact_outcomes
+        )
+        for item in executions
+    )
 
 
 def test_conditioned_runner_does_not_serialize_oracle_labels(tmp_path):
@@ -123,3 +129,4 @@ def test_conditioned_runner_does_not_serialize_oracle_labels(tmp_path):
     assert '"oracle"' not in content
     assert '"predicted_plan_success_probability"' in content
     assert '"posterior_state_count"' in content
+    assert '"realized_plan_success"' in content
