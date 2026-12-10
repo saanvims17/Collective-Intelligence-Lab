@@ -281,6 +281,16 @@ def evaluate_transition_likelihood(
                 f"{artifact_id}: unsupported or unassigned recovery action"
             )
 
+        if not observation.eligibility_evaluated:
+            diagnostic = f"RECOMPUTE_ELIGIBILITY_NOT_EVALUATED:{artifact_id}"
+            return TransitionEvaluation(
+                probability=0.0,
+                final_state=tuple(state),
+                diagnostics=(diagnostic,),
+                branch_count=1,
+                log_probability=float("-inf"),
+            )
+
         # The declared A -> B -> C chain uses immediate-parent gating:
         # A has no prerequisite, B requires post-action A, and C requires
         # post-action B. Earlier ancestors are not additional direct parents.
