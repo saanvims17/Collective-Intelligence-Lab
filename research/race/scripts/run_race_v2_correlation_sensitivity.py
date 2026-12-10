@@ -6,6 +6,10 @@ import argparse
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPOSITORY_ROOT / "research" / "race" / "src"))
 
 from race.v2.correlation_sensitivity import (
     DEFAULT_COMPLETENESS_TARGETS,
@@ -16,7 +20,10 @@ from race.v2.correlation_sensitivity import (
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-root", type=Path, default=Path("outputs"))
+    parser.add_argument(
+        "--output-root", type=Path,
+        default=REPOSITORY_ROOT / "research" / "race" / "outputs",
+    )
     parser.add_argument("--marginal-a", type=float, default=0.90)
     parser.add_argument("--marginal-b", type=float, default=0.90)
     parser.add_argument(
