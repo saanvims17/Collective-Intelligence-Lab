@@ -428,6 +428,8 @@ validated.
 - Explicit MCAR/MNAR missing-outcome marginalization.
 - Context-observation and binary telemetry measurement factors.
 
+The standalone initial-integrity verifier/audit evaluator also accumulates latent-state branches in log space and exposes `log_probability`; its ordinary `probability` is a floating-point projection and may be zero when the underlying likelihood is positive but below the representable range. Exact contradictions (including a perfect-audit mismatch) remain negative-infinite log likelihood.
+
 The missingness transition evaluator propagates each latent outcome branch in log space. Its `log_probability` and `final_state_log_weights` preserve information when ordinary probabilities or final-state weights underflow; the ordinary `probability` and `final_state_weights` remain available as floating-point projections.
 
 The context component preserves the prior-weighted H/D branch contributions.
