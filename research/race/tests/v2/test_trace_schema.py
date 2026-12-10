@@ -137,6 +137,25 @@ def test_metadata_mapping_rejects_non_string_keys():
         )
 
 
+def test_metadata_rejects_non_finite_float_values_recursively():
+    for invalid in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(StructuralValidationError, match="NaN or infinite"):
+            RecoveryActionRecord(
+                policy_id="non_finite_metadata",
+                assignment_probabilities_recorded=True,
+                decision_inputs={"nested": {"score": invalid}},
+            )
+
+
+def test_metadata_rejects_sets_as_non_json_values():
+    with pytest.raises(StructuralValidationError, match="unsupported mutable or non-JSON"):
+        RecoveryActionRecord(
+            policy_id="set_metadata",
+            assignment_probabilities_recorded=True,
+            decision_inputs={"labels": {"A", "B"}},
+        )
+
+
 def test_context_observation_modes_enforce_their_information_boundaries():
     with pytest.raises(SemanticValidationError, match="unobserved telemetry"):
         OperationalTrace(
