@@ -411,3 +411,32 @@ def test_log_likelihood_remains_finite_when_probability_underflows_float_range()
     assert math.isfinite(result.log_probability)
     assert result.log_probability == pytest.approx(expected_log_probability)
 
+def test_episode_log_likelihood_preserves_underflowed_transition_branch():
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("B", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("C", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True),
+    ), mode=ContextObservationMode.DIRECT, label="H")
+    base = _parameters()
+    configuration = LikelihoodConfiguration(
+        initial_state=base.initial_state,
+        context=base.context,
+        recompute=RecomputeParameters({
+            artifact: {"H": 1e-200, "D": 0.5}
+            for artifact in ("A", "B", "C")
+        }),
+        verifier=base.verifier,
+    )
+
+    result = evaluate_episode_likelihood(
+        trace, configuration, exact_initial_state=(True, True, True),
+    )
+
+    expected_log_probability = math.log(0.85 * 0.9 * 0.6) + 3 * math.log(1e-200)
+    assert result.probability == 0.0
+    assert math.isfinite(result.log_probability)
+    assert result.log_probability == pytest.approx(expected_log_probability)
+
