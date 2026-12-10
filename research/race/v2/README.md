@@ -380,13 +380,14 @@ The hand-derived numerical oracle for fixtures F1-F10 is specified in
 These expected values are independently derived arithmetic, not likelihood
 implementation outputs.
 
-**Status:** A.1/A.2 design and A.3 derivation are drafted; a first-pass
-internal mathematical/schema review and conservative schema-alignment contract
-are recorded. The derivation is not externally peer-reviewed or empirically
-validated. F1-F10, schema enforcement of the frozen event support, the synthetic
-trace generator, estimator, calibration procedure, and experiments remain pending. M6.5 remains unchanged. Do not
-interpret the M6.5 fixed ambiguity radii as statistically calibrated confidence
-sets.
+**Status:** A.1/A.2 design and A.3 derivation are documented; the first-pass
+mathematical/schema review and conservative schema-alignment contract are
+recorded. The derivation is not externally peer-reviewed or empirically
+validated. The M6.6-A.4 likelihood implementation is now integrated and its
+current RACE v2 test suite has passed locally (318 tests, 2026-12-11). The
+synthetic trace generator, estimator, calibration procedure, and empirical
+experiments remain pending. M6.5 remains unchanged. Do not interpret the M6.5
+fixed ambiguity radii as statistically calibrated confidence sets.
 
 ### M6.6-A.4 staged and unified likelihood implementation
 
@@ -395,7 +396,8 @@ The independently testable factors are implemented in:
 - `observed_likelihood.py`: initial-state prior, verifier/audit factor, and
   observed sequential transition factor.
 - `missingness_likelihood.py`: MCAR/MNAR completed-but-unobserved outcome
-  marginalization.
+  marginalization. MAR remains a specified future extension and is not supported
+  by the current unified likelihood.
 - `context_likelihood.py`: direct/partial context labels and binary telemetry.
   Telemetry configuration maps each observed sensor field directly to
   `P(sensor=1 | context)` for every configured context. Under the standard
@@ -409,18 +411,20 @@ The unified API is `LikelihoodConfiguration` and
 an explicit evaluator-only exact-state fixture), retains one shared context
 branch, multiplies initial verifier/audit and context-observation factors, and
 then evaluates the sequential transition likelihood inside each same
-state/context branch. It reports the conditional-on-actions likelihood
-separately from the optional action-assignment factor. It is not an estimator,
-optimizer, or calibration procedure.
+state/context branch. For the declared A -> B -> C chain, recomputation gating
+uses immediate-parent post-action validity: B requires A, and C requires B;
+C does not additionally require A. It reports the conditional-on-actions
+likelihood separately from the optional action-assignment factor. It is not an
+estimator, optimizer, or calibration procedure.
 
-The integrated tests independently assert the frozen F1, F2, F4,
-F5, F6, F7, F8, F9 and F10 targets. F5 exercises a perfect-audit contradiction;
-F6/F7 exercise MCAR/MNAR missing-outcome marginalization; F9 checks that the
-optional randomized action-assignment factor remains separate from the
-conditional-on-actions likelihood. Direct-label-plus-telemetry joint-model
-coverage and additional support/diagnostic tests remain to be expanded. These
-integrated tests require local execution before this milestone is marked
-validated.
+The integrated tests assert the frozen F1, F2, F4, F5, F6, F7, F8, F9 and
+F10 targets. F5 exercises a perfect-audit contradiction; F6/F7 exercise
+MCAR/MNAR missing-outcome marginalization; F9 checks that the optional
+randomized action-assignment factor remains separate from the conditional-on-
+actions likelihood. Direct-label-plus-telemetry joint-model coverage and
+additional support/diagnostic tests remain to be expanded. The latest local
+validation also includes direct-parent regression tests for both the ordinary
+and missingness-aware transition evaluators.
 
 
 - Initial-state prior enumeration and initial verifier/perfect-audit factors.
@@ -433,8 +437,8 @@ The standalone initial-integrity verifier/audit evaluator also accumulates laten
 The missingness transition evaluator propagates each latent outcome branch in log space. Its `log_probability` and `final_state_log_weights` preserve information when ordinary probabilities or final-state weights underflow; the ordinary `probability` and `final_state_weights` remain available as floating-point projections.
 
 The context component preserves the prior-weighted H/D branch contributions.
-The future episode evaluator must multiply each context branch by the matching
-context-specific transition likelihood before summing. It must not multiply
+The unified episode evaluator multiplies each context branch by the matching
+context-specific transition likelihood before summing. It does not multiply
 separately marginalized context and transition likelihoods, which would erase
 the shared episode context dependence.
 
@@ -445,6 +449,6 @@ given context is explicitly declared. LATENT has no measurement factor;
 NOISY_TELEMETRY uses only its sensor likelihood; PARTIAL_LABELS applies an
 exact indicator only when a direct label is present.
 
-The context component and F8-focused tests have been committed, but require
-the user's local test run before being marked validated. These staged factors
-are not yet a unified observed-data likelihood or estimator.
+The context component and F8-focused tests are integrated into the unified
+episode evaluator. The evaluator is an exact finite-sum likelihood for the
+implemented observation regimes, not a fitted estimator or calibration method.
