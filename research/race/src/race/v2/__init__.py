@@ -10,6 +10,7 @@ from race.v2.baselines import (
     preserve_all,
     recompute_all,
 )
+from race.v2.experiment import RecoveryScenario, run_paired_experiment
 from race.v2.evaluation import (
     RecoveryCostModel,
     RecoveryEvaluation,
@@ -47,10 +48,12 @@ __all__ = [
     "RecoveryCostModel",
     "RecoveryEvaluation",
     "RecoveryPlan",
+    "RecoveryScenario",
     "RecomputeReliability",
     "ReliabilityTargets",
     "SharedExecutionContext",
     "evaluate_recovery",
     "exact_transition",
     "optimize_recovery",
+    "run_paired_experiment",
 ]
