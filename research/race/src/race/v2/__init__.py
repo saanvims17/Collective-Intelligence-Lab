@@ -20,6 +20,9 @@ from race.v2.dependency_context_sensitivity import run_dependency_context_sensit
 from race.v2.recompute_reliability_misspecification import (
     run_recompute_reliability_misspecification,
 )
+from race.v2.shared_context_misspecification import (
+    run_shared_context_misspecification,
+)
 from race.v2.evaluation import (
     RecoveryCostModel,
     RecoveryEvaluation,
@@ -67,6 +70,7 @@ __all__ = [
     "run_correlation_sensitivity",
     "run_dependency_context_sensitivity",
     "run_recompute_reliability_misspecification",
+    "run_shared_context_misspecification",
     "evaluate_recovery",
     "exact_transition",
     "optimize_recovery",
