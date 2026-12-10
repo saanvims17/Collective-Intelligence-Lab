@@ -7,7 +7,6 @@ import pytest
 from race.v2.trace_schema import (
     ArtifactObservation,
     AuditArtifactRecord,
-    CalibrationArtifactRecord,
     CalibrationTrace,
     ContextObservationMode,
     DatasetManifest,
@@ -311,37 +310,48 @@ def test_propensity_required_trace_rejects_zero_or_one_assignment_probability():
         validate_operational_trace(trace, manifest)
 
 
-def test_calibration_trace_keeps_artifact_records_grouped_within_one_fixture():
-    trace = CalibrationTrace(
-        metadata=_metadata(),
+def _calibration_artifacts():
+    return (
+        _artifact("A"),
+        _artifact(
+            "B", action=RecoveryAction.RECOMPUTE, eligible=True,
+            attempted=True, completed=True, outcome_verified=True,
+            recompute_outcome=True, outcome_observed=True,
+        ),
+        _artifact(
+            "C", action=RecoveryAction.RECOMPUTE, eligible=True,
+            attempted=True, completed=True, outcome_verified=True,
+            outcome_observed=False, recompute_outcome=None,
+            missingness_mechanism=MissingnessMechanism.MCAR,
+        ),
+    )
+
+
+def _calibration_trace(episode, group, fixture):
+    return CalibrationTrace(
+        metadata=_metadata(episode, group),
         context_observation_mode=ContextObservationMode.DIRECT,
         observed_context_label="H",
-        records=(
-            CalibrationArtifactRecord("A", 2, 1, 1, 0),
-            CalibrationArtifactRecord("B", 1, 1, 0, 0),
-            CalibrationArtifactRecord("C", 1, 0, 1, 0),
-        ),
+        artifacts=_calibration_artifacts(),
         action_policy=_policy(),
-        calibration_fixture_id="fixture-1",
+        calibration_fixture_id=fixture,
     )
+
+
+def test_calibration_trace_preserves_joint_episode_level_artifact_events():
+    trace = _calibration_trace("e1", "g1", "fixture-1")
     validate_calibration_trace(trace)
+    assert tuple(item.artifact_id for item in trace.artifacts) == ("A", "B", "C")
+    assert trace.artifacts[1].attempted is True
+    assert trace.artifacts[1].recompute_outcome is True
+    assert trace.artifacts[2].attempted is True
+    assert trace.artifacts[2].outcome_observed is False
+    assert trace.artifacts[2].recompute_outcome is None
 
 
 def test_calibration_dataset_requires_three_distinct_valid_fixtures():
-    records = (
-        CalibrationArtifactRecord("A", 2, 1, 1, 0),
-        CalibrationArtifactRecord("B", 1, 1, 0, 0),
-        CalibrationArtifactRecord("C", 1, 0, 1, 0),
-    )
     rows = [
-        CalibrationTrace(
-            metadata=_metadata(f"e{i}", f"g{i}"),
-            context_observation_mode=ContextObservationMode.DIRECT,
-            observed_context_label="H",
-            records=records,
-            action_policy=_policy(),
-            calibration_fixture_id=f"fixture-{i}",
-        )
+        _calibration_trace(f"e{i}", f"g{i}", f"fixture-{i}")
         for i in range(1, 4)
     ]
     manifest = _manifest(
@@ -359,55 +369,33 @@ def test_calibration_dataset_requires_three_distinct_valid_fixtures():
         ))
 
 
-def test_calibration_records_retain_separate_attempted_and_observed_counts():
+def test_calibration_trace_rejects_conflicting_artifact_set():
     trace = CalibrationTrace(
         metadata=_metadata(),
         context_observation_mode=ContextObservationMode.DIRECT,
         observed_context_label="H",
-        records=(
-            CalibrationArtifactRecord("A", 3, 1, 1, 1),
-            CalibrationArtifactRecord("B", 2, 1, 0, 1),
-            CalibrationArtifactRecord("C", 1, 0, 1, 0),
-        ),
+        artifacts=(_artifact("A"), _artifact("B")),
         action_policy=_policy(),
-        calibration_fixture_id="fixture-1",
+        calibration_fixture_id="fixture-incomplete",
     )
-    validate_calibration_trace(trace)
-
-
-
-def test_calibration_artifact_context_labels_cannot_override_episode_context():
-    records = (
-        CalibrationArtifactRecord("A", 1, 1, 0, 0, context_label="D"),
-        CalibrationArtifactRecord("B", 1, 1, 0, 0),
-        CalibrationArtifactRecord("C", 1, 1, 0, 0),
-    )
-    with pytest.raises(SemanticValidationError, match="shared episode context"):
-        CalibrationTrace(
-            metadata=_metadata(),
+    with pytest.raises(StructuralValidationError, match="exactly required artifacts"):
+        validate_calibration_trace(trace, _manifest(
+            role=DatasetRole.CALIBRATION,
             context_observation_mode=ContextObservationMode.DIRECT,
-            observed_context_label="H",
-            records=records,
-            action_policy=_policy(),
-            calibration_fixture_id="fixture-context-conflict",
-        )
+        ))
 
 
-def test_latent_calibration_episode_cannot_smuggle_artifact_context_label():
-    records = (
-        CalibrationArtifactRecord("A", 1, 1, 0, 0, context_label="H"),
-        CalibrationArtifactRecord("B", 1, 1, 0, 0),
-        CalibrationArtifactRecord("C", 1, 1, 0, 0),
-    )
-    with pytest.raises(SemanticValidationError, match="shared episode context"):
+def test_latent_calibration_episode_cannot_expose_direct_context_label():
+    with pytest.raises(SemanticValidationError, match="cannot expose a context label"):
         CalibrationTrace(
             metadata=_metadata(),
             context_observation_mode=ContextObservationMode.LATENT,
-            observed_context_label=None,
-            records=records,
+            observed_context_label="H",
+            artifacts=_calibration_artifacts(),
             action_policy=_policy(),
             calibration_fixture_id="fixture-latent-label-leak",
         )
+
 
 def test_integrity_audit_is_distinct_and_requires_selected_gold_records():
     trace = IntegrityAuditTrace(
