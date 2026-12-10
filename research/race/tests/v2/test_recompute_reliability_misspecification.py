@@ -86,4 +86,4 @@ def test_default_grid_has_expected_size_and_is_reproducible():
     assert first["summary"]["scenario_count"] == 1155
     assert first["methodology"]["logit_shifts"] == list(DEFAULT_LOGIT_SHIFTS)
     assert first["methodology"]["monte_carlo"] is False
-    assert set(first["by_logit_shift"]) == {"+-1.00", "+-0.50", "+0.00", "+0.50", "+1.00"}
+    assert set(first["by_logit_shift"]) == {"-1.00", "-0.50", "+0.00", "+0.50", "+1.00"}
