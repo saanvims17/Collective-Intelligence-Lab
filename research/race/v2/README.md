@@ -332,3 +332,30 @@ This is a synthetic model experiment; it does not establish calibrated
 reliability or real-world multi-agent performance. See
 `dependency_context_sensitivity.md` for the full assumptions, equations,
 diagnostic cases, and limitations.
+
+
+## M6.3-A recomputation reliability misspecification
+
+`src/race/v2/recompute_reliability_misspecification.py` tests how errors in
+the planner's recomputation success estimates affect selected recovery plans.
+Only the planner's recomputation table changes; initial joint integrity,
+semantic dependencies, shared context probabilities, direct costs, and
+reliability targets remain fixed.
+
+The planner table is perturbed by a common additive log-odds shift
+`logit(p_est) = logit(p_reference) + delta`, with delta in
+{-1.0, -0.5, 0.0, +0.5, +1.0}. Nominal Joint RACE is compared with an oracle
+using the fixed reference table. Both selected plans are evaluated under the
+reference table. The default exact grid contains 1,155 scenarios and uses no
+Monte Carlo sampling.
+
+Run from the repository root:
+
+```bash
+python research/race/scripts/run_race_v2_recompute_reliability_misspecification.py
+```
+
+See `recompute_reliability_misspecification.md` for the design and limits.
+The oracle is a diagnostic comparator, not an implementable method when true
+reliability is unknown. The experiment uses synthetic probabilities and does
+not establish calibration or deployment robustness.
