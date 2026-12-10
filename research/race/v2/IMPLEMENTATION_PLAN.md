@@ -53,16 +53,20 @@ Implementation: `src/race/v2/evaluation.py` evaluates exact reliability events f
 - [x] Deterministic tie-breaking.
 - [x] Explicit infeasible result.
 - [x] Add counterfactual tests for CF-01, CF-02, CF-05, CF-06, and CF-07.
-- [ ] Run optimizer and full v2 tests in the user's local Python environment and record results.
+- [x] Run optimizer and full v2 tests in the user's local Python environment and record results (45 passed in 0.12s; Python 3.12.16).
 
 Implementation: `src/race/v2/optimizer.py` exhaustively evaluates all `2**N` complete action plans using the exact stochastic transition engine. It minimizes deterministic direct action cost, then breaks ties by fewer recomputations and PRESERVE-first graph order. It refuses runs exceeding `max_plans`; it does not approximate or silently truncate the search.
 
 ### M5 — Baselines and experiment runner
-- [ ] Preserve All and Recompute All.
-- [ ] Deterministic and independent-probability baselines.
-- [ ] Exact joint RACE v2 optimizer.
+- [x] Preserve All and Recompute All reference plans.
+- [x] Deterministic marginal-threshold baseline.
+- [x] Independent-integrity approximation baseline (product of marginals; shared recovery context retained).
+- [x] Exact joint RACE v2 optimizer available as the joint-belief method.
 - [ ] Reproducible scenario manifests and result records.
 - [ ] Predicted reliability separated from empirical sampled reliability.
+- [ ] Paired evaluation and group-level statistical summaries.
+
+Initial M5 implementation: `src/race/v2/baselines.py` provides fixed Preserve All and Recompute All plans, a transparent deterministic marginal-threshold rule, and an independent-integrity approximation that preserves marginals but factorizes the initial joint belief. This baseline isolates initial artifact-correlation assumptions; it deliberately retains the shared execution-context model. Local verification is pending.
 
 ## Verification policy
 
