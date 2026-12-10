@@ -67,6 +67,11 @@ from race.v2.missingness_likelihood import (
     MissingnessTransitionEvaluation,
     evaluate_missingness_transition_likelihood,
 )
+from race.v2.episode_likelihood import (
+    EpisodeLikelihoodEvaluation,
+    LikelihoodConfiguration,
+    evaluate_episode_likelihood,
+)
 from race.v2.context_likelihood import (
     ContextObservationEvaluation,
     TelemetryParameters,
@@ -112,6 +117,9 @@ from race.v2.transition_engine import (
 )
 
 __all__ = [
+    "EpisodeLikelihoodEvaluation",
+    "LikelihoodConfiguration",
+    "evaluate_episode_likelihood",
     "ContextObservationEvaluation",
     "TelemetryParameters",
     "evaluate_context_observation_likelihood",
