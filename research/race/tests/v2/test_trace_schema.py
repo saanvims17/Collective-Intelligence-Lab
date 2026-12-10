@@ -485,7 +485,7 @@ def test_eligibility_evaluation_is_distinct_from_ineligible_result():
 
 
 def test_execution_cannot_be_recorded_before_eligibility_evaluation():
-    with pytest.raises(SemanticValidationError, match="before eligibility is evaluated"):
+    with pytest.raises(SemanticValidationError, match="eligible requires prerequisite eligibility"):
         _artifact(
             "A", eligibility_evaluated=False, action=RecoveryAction.RECOMPUTE,
             attempted=True, eligible=True,
