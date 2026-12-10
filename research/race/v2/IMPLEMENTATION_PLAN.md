@@ -154,9 +154,10 @@ and direct recomputation cost 1. It uses exact enumeration and no Monte Carlo.
 - [x] Record planner-predicted versus reference reliability, feasibility, action cost, and decision disagreement.
 - [x] Add exact analytical diagnostic tests for shared context, dependency blocking, false feasibility, and unnecessary recomputation.
 - [x] Add a 231-scenario exact CLI runner and experiment design document.
-- [ ] Run focused M6.2 tests in the user's local environment.
-- [ ] Run the complete v2 test suite in the user's local environment.
-- [ ] Execute the 231-scenario experiment and audit the generated JSON output.
+- [x] Run focused M6.2 tests in the user's local environment (6 passed).
+- [x] Run the complete v2 test suite in the user's local environment (81 passed; Python 3.12.16).
+- [x] Execute the 231-scenario experiment locally (54 disagreements; 1 independent false-feasible; 53 RACE cost-saving cases).
+- [ ] Inspect all 231 scenario rows and audit the generated JSON output.
 
 Implementation files:
 - `src/race/v2/dependency_context_sensitivity.py`
@@ -171,3 +172,38 @@ initial integrity belief; it retains the same context and dependency model.
 Both selected plans are evaluated under the original joint initial belief.
 The optimizer remains an exact small-graph direct-cost optimizer; no stochastic
 failure-cost, external side-effect, or sequential-policy objective is added.
+
+
+### M6.3-A — Recompute reliability misspecification
+
+- [x] Freeze the M6.2 initial integrity model, semantic dependency graph, shared context, costs, and target grid.
+- [x] Keep the reference recomputation table fixed at healthy=0.99 and degraded=0.20.
+- [x] Perturb only the planner's recomputation estimates using a common additive log-odds shift.
+- [x] Compare nominal joint RACE with an oracle joint planner using the reference table.
+- [x] Evaluate both selected plans under the fixed reference recomputation model.
+- [x] Record predicted/reference reliability, decision disagreement, false-feasible/infeasible outcomes, and cost regret.
+- [x] Add zero-shift, optimistic-error, pessimistic-error, and input-validation tests.
+- [x] Add a 1,155-scenario exact runner and experiment design documentation.
+- [ ] Run focused M6.3-A tests in the user's local environment.
+- [ ] Run the complete v2 test suite in the user's local environment.
+- [ ] Execute the 1,155-scenario experiment and audit scenario-level results.
+
+Implementation files:
+- `src/race/v2/recompute_reliability_misspecification.py`
+- `tests/v2/test_recompute_reliability_misspecification.py`
+- `scripts/run_race_v2_recompute_reliability_misspecification.py`
+- `v2/recompute_reliability_misspecification.md`
+
+The planner estimate uses
+`logit(p_est) = logit(p_reference) + delta` with delta in
+{-1.0, -0.5, 0.0, +0.5, +1.0}. The same shift is applied to all artifact
+and context recomputation probabilities. The reference model remains fixed.
+The oracle is a diagnostic comparator, not an implementable method when true
+reliability is unknown. This increment isolates recomputation-model error;
+initial-integrity, context-probability, and dependence misspecification are
+reserved for later experiments.
+
+M6.2 local verification recorded: 6 focused tests and 81 complete v2 tests
+passed; the 231-scenario run completed with 54 decision disagreements, one
+independent false-feasible decision, and 53 RACE cost-saving cases. The
+scenario-level JSON audit remains open.
