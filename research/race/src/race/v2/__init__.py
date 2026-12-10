@@ -50,6 +50,10 @@ from race.v2.probability_models import (
     JointIntegrityBelief,
     SharedExecutionContext,
 )
+from race.v2.primary_likelihood import (
+    PrimaryLikelihoodAssessment,
+    assess_primary_likelihood_eligibility,
+)
 from race.v2.trace_schema import (
     ActionAssignmentRegime,
     ArtifactObservation,
@@ -86,6 +90,8 @@ from race.v2.transition_engine import (
 )
 
 __all__ = [
+    "PrimaryLikelihoodAssessment",
+    "assess_primary_likelihood_eligibility",
     "ActionAssignmentRegime",
     "ArtifactObservation",
     "AuditArtifactRecord",
