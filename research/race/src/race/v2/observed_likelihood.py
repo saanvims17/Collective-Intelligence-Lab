@@ -1,8 +1,9 @@
-"""Validated parameter primitives for the RACE M6.6 likelihood evaluator.
+"""Parameter primitives and staged exact-likelihood components for RACE M6.6.
 
-This module begins the exact-enumeration implementation with the frozen
-three-artifact compatibility prior and one shared episode-level context.
-It does not evaluate observed-data likelihoods or fit parameters.
+The module currently implements the frozen initial-state prior, shared context
+and recomputation parameters, conditional observed transitions, and initial
+integrity verifier/perfect-audit factors. It is not yet a unified episode
+likelihood, estimator, or parameter-fitting implementation.
 """
 from __future__ import annotations
 
