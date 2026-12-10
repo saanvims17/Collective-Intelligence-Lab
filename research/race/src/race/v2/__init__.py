@@ -12,6 +12,7 @@ from race.v2.baselines import (
 )
 from race.v2.experiment import RecoveryScenario, run_paired_experiment
 from race.v2.counterfactuals import COUNTERFACTUAL_SCENARIO_IDS, build_counterfactual_scenarios
+from race.v2.combined_misspecification import run_combined_misspecification
 from race.v2.correlation_sensitivity import (
     joint_belief_from_marginals,
     run_correlation_sensitivity,
@@ -66,6 +67,7 @@ __all__ = [
     "ReliabilityTargets",
     "SharedExecutionContext",
     "build_counterfactual_scenarios",
+    "run_combined_misspecification",
     "joint_belief_from_marginals",
     "run_correlation_sensitivity",
     "run_dependency_context_sensitivity",
