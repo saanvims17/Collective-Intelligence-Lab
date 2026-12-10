@@ -362,3 +362,23 @@ def test_episode_evaluator_rejects_joint_action_factor_without_randomized_propen
         evaluate_episode_likelihood(
             trace, _parameters(), include_action_assignment=True,
         )
+
+def test_impossible_transition_in_one_latent_branch_is_not_reported_as_episode_impossible():
+    # B can run when preserved A was initially valid. The same observed action
+    # is impossible only in latent branches where A was initially invalid.
+    trace = _trace((
+        _artifact("A"),
+        _artifact("B", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("C"),
+    ))
+    result = evaluate_episode_likelihood(trace, _parameters())
+
+    # P(A initially valid) * P(context=H) * P(B recompute succeeds | H)
+    assert result.probability == pytest.approx(0.9 * 0.6 * 0.3)
+    assert result.log_probability == pytest.approx(math.log(0.162))
+    assert "IMPOSSIBLE_ATTEMPT_AFTER_INVALID_PREREQUISITE:B" not in result.diagnostics
+    assert (
+        "ZERO_SUPPORT_LATENT_BRANCH:IMPOSSIBLE_ATTEMPT_AFTER_INVALID_PREREQUISITE:B"
+        in result.diagnostics
+    )
