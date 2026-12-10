@@ -76,7 +76,8 @@ class TelemetryParameters:
                 )
 
     def observation_probability(
-        self, field: str, context_name: str, observed_value: bool
+        self, field: str, context_name: str, observed_value: bool,
+        *, context_names: tuple[str, str] = DEFAULT_CONTEXT_NAMES,
     ) -> float:
         try:
             rates = self.binary_sensor_models[field][context_name]
@@ -89,7 +90,7 @@ class TelemetryParameters:
                 f"telemetry observation {field} must be bool"
             )
         p_one = (
-            rates["sensitivity"] if context_name == DEFAULT_CONTEXT_NAMES[0]
+            rates["sensitivity"] if context_name == context_names[0]
             else rates["false_positive"]
         )
         return p_one if observed_value else 1.0 - p_one
@@ -211,7 +212,7 @@ def evaluate_context_observation_likelihood(
         if has_telemetry:
             telemetry_factor = math.prod(
                 telemetry_parameters.observation_probability(
-                    field, context_name, value
+                    field, context_name, value, context_names=contexts
                 )
                 for field, value in telemetry.items()
             )
