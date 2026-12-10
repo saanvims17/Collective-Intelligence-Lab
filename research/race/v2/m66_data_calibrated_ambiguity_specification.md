@@ -238,7 +238,7 @@ Record these events distinctly:
 - operation outcome verified;
 - outcome record observed by the logging system.
 
-For artifact `i`, define eligibility `G_i` and attempt indicator `T_i`. A recomputation outcome is generated only if action is RECOMPUTE and prerequisites are valid. A blocked action has `T_i=0`, not `R_i=0`.
+For the compatibility chain `A -> B -> C`, eligibility uses the immediate parent’s post-action state: A has no prerequisite, B requires valid post-action A, and C requires valid post-action B. C does not have an additional direct dependency on A. Define eligibility `G_i` and attempt indicator `T_i`. A recomputation outcome is generated only if action is RECOMPUTE and the immediate-parent prerequisite (if any) is valid. A blocked action has `T_i=0`, not `R_i=0`. This direct-parent rule is specific to the declared chain; other DAGs must derive eligibility from their explicitly declared parent sets.
 
 If an operation was attempted but its result was not observed, record an unknown outcome with a missingness indicator. Do not recode it as failure or success.
 
