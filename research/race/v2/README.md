@@ -371,9 +371,15 @@ and telemetry factors, sequential dependency gating, missing-outcome process,
 action-assignment conditions, S0-S7 estimability boundaries, and ten hand-checkable
 likelihood fixtures (F1-F10).
 
-**Status:** A.1/A.2 design and A.3 mathematical derivation are drafted. The
-likelihood has not been independently reviewed, implemented, or numerically
-validated. F1-F10, the synthetic trace generator, estimator, calibration
-procedure, and experiments remain pending. M6.5 remains unchanged. Do not
+The first-pass mathematical/schema review is recorded in
+[`m66_a3_independent_review.md`](m66_a3_independent_review.md), and the conservative
+implementation support is frozen in
+[`m66_a3_schema_alignment_contract.md`](m66_a3_schema_alignment_contract.md).
+
+**Status:** A.1/A.2 design and A.3 derivation are drafted; a first-pass
+internal mathematical/schema review and conservative schema-alignment contract
+are recorded. The derivation is not externally peer-reviewed or empirically
+validated. F1-F10, schema enforcement of the frozen event support, the synthetic
+trace generator, estimator, calibration procedure, and experiments remain pending. M6.5 remains unchanged. Do not
 interpret the M6.5 fixed ambiguity radii as statistically calibrated confidence
 sets.
