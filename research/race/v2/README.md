@@ -421,8 +421,12 @@ The integrated tests assert the frozen F1, F2, F4, F5, F6, F7, F8, F9 and
 F10 targets. F5 exercises a perfect-audit contradiction; F6/F7 exercise
 MCAR/MNAR missing-outcome marginalization; F9 checks that the optional
 randomized action-assignment factor remains separate from the conditional-on-
-actions likelihood. Direct-label-plus-telemetry joint-model coverage and
-additional support/diagnostic tests remain to be expanded. The latest local
+actions likelihood. The product of per-artifact assignment propensities is
+included only when the caller explicitly attests that randomized assignments
+factorize jointly; randomization alone is insufficient. A general dependent
+joint/sequential action propensity model remains future work. Direct-label-plus-
+telemetry joint-model coverage and additional support/diagnostic tests remain
+to be expanded. The latest local
 validation also includes direct-parent regression tests for both the ordinary
 and missingness-aware transition evaluators.
 
