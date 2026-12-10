@@ -85,7 +85,7 @@ def assess_primary_likelihood_eligibility(
         if item.outcome_verified and not item.outcome_observed:
             exclude("VERIFIED_OUTCOME_NOT_OBSERVED")
 
-        if item.attempted and not item.outcome_observed:
+        if item.attempted and item.completed and not item.outcome_observed:
             mechanism = item.missingness_mechanism
             if mechanism is MissingnessMechanism.UNKNOWN:
                 exclude("UNKNOWN_OUTCOME_MISSINGNESS")
