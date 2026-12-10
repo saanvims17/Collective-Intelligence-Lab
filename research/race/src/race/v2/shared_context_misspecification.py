@@ -44,6 +44,28 @@ def _context_distribution(logit_shift: float) -> SharedExecutionContext:
     ))
 
 
+def _validated_grid(
+    values: Iterable[float], *, field_name: str, probability: bool = False
+) -> tuple[float, ...]:
+    """Validate raw grid values before conversion, preventing bool-as-int inputs."""
+    raw_values = tuple(values)
+    if not raw_values:
+        raise ValueError(f"{field_name} must be non-empty")
+    validated: list[float] = []
+    for value in raw_values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"{field_name} values must be real numbers")
+        numeric = float(value)
+        if not math.isfinite(numeric):
+            raise ValueError(f"{field_name} values must be finite")
+        if probability and not 0.0 <= numeric <= 1.0:
+            raise ValueError(f"{field_name} values must be between 0 and 1")
+        validated.append(numeric)
+    if len(set(validated)) != len(validated):
+        raise ValueError(f"{field_name} values must be unique")
+    return tuple(validated)
+
+
 def _fixed_components(joint_ab: float, completeness_target: float):
     belief = _build_initial_belief(0.90, 0.90, 0.90, joint_ab)
     graph = DependencyGraph({"A": (), "B": ("A",), "C": ("B",)})
@@ -113,31 +135,22 @@ def run_shared_context_misspecification(
     Only the planner's healthy/degraded context probabilities are perturbed.
     Both selected plans are evaluated using the fixed reference context.
     """
-    joint_values = tuple(float(value) for value in joint_ab_values)
-    target_values = tuple(float(value) for value in completeness_targets)
-    raw_shifts = tuple(logit_shifts)
-    if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in raw_shifts):
-        raise TypeError("context logit shifts must be real numbers")
-    shifts = tuple(float(value) for value in raw_shifts)
-    if not joint_values or not target_values or not shifts:
-        raise ValueError("all experiment grids must be non-empty")
-    if len(set(joint_values)) != len(joint_values):
-        raise ValueError("joint_ab_values must be unique")
-    if len(set(target_values)) != len(target_values):
-        raise ValueError("completeness_targets must be unique")
-    if len(set(shifts)) != len(shifts):
-        raise ValueError("logit_shifts must be unique")
-    if any(not math.isfinite(value) for value in shifts):
-        raise ValueError("context logit shifts must be finite")
+    joint_values = _validated_grid(
+        joint_ab_values, field_name="joint_ab_values", probability=True
+    )
+    target_values = _validated_grid(
+        completeness_targets, field_name="completeness_targets", probability=True
+    )
+    shifts = _validated_grid(logit_shifts, field_name="logit_shifts")
 
     reference_context = _context_distribution(0.0)
     reference_reliability = _reliability_table(0.0)
     rows: list[dict[str, Any]] = []
 
-    for shift in shifts:
+    for shift_index, shift in enumerate(shifts):
         planner_context = _context_distribution(shift)
-        for joint_ab in joint_values:
-            for gamma in target_values:
+        for joint_index, joint_ab in enumerate(joint_values):
+            for target_index, gamma in enumerate(target_values):
                 belief, graph, costs, targets = _fixed_components(joint_ab, gamma)
                 nominal_result = optimize_recovery(
                     belief, planner_context, graph, reference_reliability,
@@ -162,7 +175,10 @@ def run_shared_context_misspecification(
                     paired_regret = nominal["direct_cost"] - oracle["direct_cost"]
 
                 rows.append({
-                    "scenario_id": f"context-shift-{shift:+.2f}__qAB-{joint_ab:.3f}__gamma-{gamma:.3f}",
+                    "scenario_id": (
+                        f"context-{shift_index:03d}__qAB-{joint_index:03d}"
+                        f"__gamma-{target_index:03d}"
+                    ),
                     "context_logit_shift": shift,
                     "reference_context_probabilities": dict(REFERENCE_CONTEXT_PROBABILITIES),
                     "planner_context_probabilities": {
