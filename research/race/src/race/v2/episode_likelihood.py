@@ -216,10 +216,6 @@ def evaluate_episode_likelihood(
         raise LikelihoodConfigurationError(
             "action_assignment_factorization_supported must be bool"
         )
-    if include_action_assignment and not action_assignment_factorization_supported:
-        raise LikelihoodConfigurationError(
-            "ACTION_ASSIGNMENT_FACTORIZATION_NOT_ATTESTED"
-        )
     if type(gold_audit_selection_supported) is not bool:
         raise LikelihoodConfigurationError("gold_audit_selection_supported must be bool")
 
@@ -339,6 +335,10 @@ def evaluate_episode_likelihood(
         _action_assignment_log_factor(trace)
         if include_action_assignment else 0.0
     )
+    if include_action_assignment and not action_assignment_factorization_supported:
+        raise LikelihoodConfigurationError(
+            "ACTION_ASSIGNMENT_FACTORIZATION_NOT_ATTESTED"
+        )
     action_probability = _ordinary_probability_from_log(action_log_probability)
     log_probability = (
         log_conditional_probability + action_log_probability
