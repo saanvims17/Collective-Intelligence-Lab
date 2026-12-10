@@ -879,7 +879,7 @@ The M6.6 foundation freezes an observed-trace schema, a conservative primary-lik
 - [F1–F10 hand-computable fixtures](v2/m66_a3_hand_computable_fixtures.md)
 - [Exact-enumeration evaluator design](v2/m66_a4_likelihood_evaluator_design.md)
 
-**Current status:** trace schema, primary-likelihood eligibility gate, validated parameter/prior primitives, and the first conditional transition evaluator are implemented. Verifier, audit, telemetry, missingness, action-assignment factors, full F1–F10 integration, and independent review remain pending. Parameter fitting is blocked until all ten fixtures pass in code and receive independent review. User-reported local regression: 263 tests passed in `research/race/tests/v2/` after the parameter-primitives milestone; the transition-evaluator milestone still requires local validation.
+**Current status:** trace schema, primary-likelihood eligibility gate, validated parameter/prior primitives, conditional transition evaluation, and initial-integrity verifier/perfect-audit factors are implemented. Telemetry, missingness, action-assignment factors, unified episode-likelihood integration, full F1–F10 integration, and independent review remain pending. Parameter fitting is blocked until all ten fixtures pass in code and receive independent review. User-reported local regression: 270 tests passed in `research/race/tests/v2/` after the transition-evaluator milestone; the verifier/audit milestone still requires local validation.
 
 
 ### M6.6-A.4.1 — Likelihood parameter primitives
