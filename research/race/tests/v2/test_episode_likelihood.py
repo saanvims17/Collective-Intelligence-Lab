@@ -470,3 +470,28 @@ def test_episode_log_likelihood_preserves_underflowed_missingness_transition():
     assert math.isfinite(result.log_probability)
     assert result.log_probability == pytest.approx(expected_log_probability)
 
+def test_action_assignment_log_likelihood_survives_underflowed_propensity_product():
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True,
+                  action_assignment_probability=1e-200),
+        _artifact("B", action=RecoveryAction.RECOMPUTE, outcome=False,
+                  eligible=True, attempted=True, completed=True,
+                  action_assignment_probability=1e-200),
+        _artifact("C", action_assignment_probability=1e-200),
+    ), assignment_recorded=True,
+       assignment_regime=ActionAssignmentRegime.RANDOMIZED)
+
+    result = evaluate_episode_likelihood(
+        trace, _parameters(), exact_initial_state=(True, True, True),
+        include_action_assignment=True,
+    )
+
+    assert result.conditional_probability == pytest.approx(0.25704)
+    assert result.action_assignment_probability == 0.0
+    assert result.probability == 0.0
+    assert math.isfinite(result.log_probability)
+    assert result.log_probability == pytest.approx(
+        math.log(0.25704) + 3 * math.log(1e-200)
+    )
+
