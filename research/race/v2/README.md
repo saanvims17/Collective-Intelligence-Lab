@@ -119,6 +119,20 @@ An empty critical set has reliability 1 by the mathematical convention for an
 empty conjunction. Stochastic failure, interaction, and external side-effect
 costs are not yet included.
 
+## Exact recovery optimizer
+
+The optimizer enumerates every complete PRESERVE/RECOMPUTE assignment
+(\(2^N\) plans), evaluates each with the exact transition engine, rejects plans
+that violate any configured reliability target or direct action budget, and
+returns the minimum-direct-cost feasible plan. Ties prefer fewer recomputations
+and then PRESERVE in declared graph order. If no plan is feasible, the result
+status is \`INFEASIBLE\`. The exact search has a configurable \`max_plans\`
+guard and never silently truncates the candidate set.
+
+This first optimizer minimizes deterministic direct action cost only. It does
+not yet optimize stochastic failure, interaction, or external side-effect
+costs.
+
 ## Counterfactual benchmark
 
 The initial counterfactual suite covers:
