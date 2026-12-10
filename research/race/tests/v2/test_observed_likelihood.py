@@ -239,3 +239,106 @@ def test_transition_rejects_invalid_exact_initial_state(initial_state):
             exact_initial_state=initial_state, context_name="H",
         )
 
+
+def _integrity_trace(*artifacts, context_mode=ContextObservationMode.LATENT,
+                     context_label=None):
+    return OperationalTrace(
+        metadata=EpisodeMetadata(
+            episode_id="integrity-e1", group_id="integrity-g1",
+            timestamp=datetime(2026, 12, 10, tzinfo=timezone.utc),
+            graph_id="A_to_B_to_C", graph_version="1",
+            observation_schema_version="1.0", policy_version="policy-v1",
+            missingness_config_id="none",
+        ),
+        telemetry={}, telemetry_observed=False,
+        context_observation_mode=context_mode,
+        observed_context_label=context_label,
+        artifacts=tuple(artifacts),
+        action_policy=RecoveryActionRecord(
+            policy_id="policy-v1", assignment_probabilities_recorded=True,
+        ),
+    )
+
+
+def _integrity_artifact(artifact_id, *, verifier=None, gold=None):
+    selected = gold is not None
+    return ArtifactObservation(
+        artifact_id=artifact_id,
+        initial_verification=verifier,
+        verification_source=IntegrityLabelSource.STANDARD_VERIFIER,
+        gold_label=gold, gold_audit_selected=selected,
+        gold_audit_protocol_id="random-audit-v1" if selected else None,
+        action=RecoveryAction.PRESERVE, action_assigned=True,
+        action_assignment_probability=0.5,
+    )
+
+
+def _verifier_parameters():
+    return VerifierParameters({
+        "A": {"false_acceptance": 0.10, "false_rejection": 0.20},
+        "B": {"false_acceptance": 0.15, "false_rejection": 0.25},
+        "C": {"false_acceptance": 0.10, "false_rejection": 0.20},
+    })
+
+
+def test_f4_hidden_initial_states_sum_all_eight_verifier_weighted_branches():
+    trace = _integrity_trace(
+        _integrity_artifact("A", verifier=True),
+        _integrity_artifact("B", verifier=False),
+        _integrity_artifact("C", verifier=True),
+    )
+    result = evaluate_integrity_observation_likelihood(
+        trace, InitialStateParameters(q=0.85, p_c_valid=0.9),
+        _verifier_parameters(),
+    )
+    assert result.probability == pytest.approx(0.152935)
+    assert result.branch_count == 8
+    assert result.compatible_state_count == 8
+    assert result.diagnostics == ()
+
+
+def test_f5_contradictory_perfect_gold_audit_has_zero_support():
+    trace = _integrity_trace(
+        _integrity_artifact("A", gold=False),
+        _integrity_artifact("B"), _integrity_artifact("C"),
+    )
+    result = evaluate_integrity_observation_likelihood(
+        trace, InitialStateParameters(q=0.85, p_c_valid=0.9),
+        _verifier_parameters(), known_initial_states={"A": True},
+        gold_audit_selection_supported=True,
+    )
+    assert result.probability == 0.0
+    assert result.branch_count == 4
+    assert result.compatible_state_count == 4
+
+
+def test_gold_audit_is_rejected_without_supported_selection_design():
+    trace = _integrity_trace(
+        _integrity_artifact("A", gold=False),
+        _integrity_artifact("B"), _integrity_artifact("C"),
+    )
+    with pytest.raises(LikelihoodConfigurationError,
+                       match="GOLD_AUDIT_SELECTION_DESIGN_UNSUPPORTED"):
+        evaluate_integrity_observation_likelihood(
+            trace, InitialStateParameters(q=0.85), _verifier_parameters(),
+            known_initial_states={"A": True},
+        )
+
+
+def test_verifier_parameters_require_complete_artifact_rates():
+    parameters = VerifierParameters({
+        "A": {"false_acceptance": 0.1, "false_rejection": 0.2},
+    })
+    with pytest.raises(LikelihoodConfigurationError,
+                       match="verifier artifact keys mismatch"):
+        parameters.validate_complete()
+
+
+def test_verifier_parameters_reject_invalid_or_incomplete_rate_fields():
+    with pytest.raises(LikelihoodConfigurationError, match="exactly"):
+        VerifierParameters({"A": {"false_acceptance": 0.1}})
+    with pytest.raises(LikelihoodConfigurationError):
+        VerifierParameters({
+            "A": {"false_acceptance": float("nan"), "false_rejection": 0.2},
+        })
+
