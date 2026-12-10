@@ -180,8 +180,10 @@ class ArtifactObservation:
     gold_label: bool | None = None
     gold_audit_selected: bool = False
     gold_audit_protocol_id: str | None = None
-    action: RecoveryAction = RecoveryAction.PRESERVE
+    action: RecoveryAction | None = RecoveryAction.PRESERVE
+    action_assigned: bool = True
     action_assignment_probability: float | None = None
+    eligibility_evaluated: bool = True
     eligible: bool = False
     attempted: bool = False
     completed: bool = False
@@ -196,14 +198,16 @@ class ArtifactObservation:
         try:
             object.__setattr__(self, "verification_source",
                                IntegrityLabelSource(self.verification_source))
-            object.__setattr__(self, "action", RecoveryAction(self.action))
+            if self.action is not None:
+                object.__setattr__(self, "action", RecoveryAction(self.action))
             object.__setattr__(self, "missingness_mechanism",
                                MissingnessMechanism(self.missingness_mechanism))
         except (TypeError, ValueError) as exc:
             raise StructuralValidationError("invalid artifact observation enum value") from exc
         _binary(self.initial_verification, "initial_verification", optional=True)
         _binary(self.gold_label, "gold_label", optional=True)
-        for name in ("gold_audit_selected", "eligible", "attempted", "completed",
+        for name in ("gold_audit_selected", "action_assigned",
+                     "eligibility_evaluated", "eligible", "attempted", "completed",
                      "outcome_verified", "outcome_observed", "independently_verified"):
             _binary(getattr(self, name), name)
         _binary(self.recompute_outcome, "recompute_outcome", optional=True)
@@ -218,6 +222,25 @@ class ArtifactObservation:
         elif self.gold_audit_protocol_id is not None:
             raise SemanticValidationError(
                 "gold_audit_protocol_id requires a selected gold-standard audit"
+            )
+        if self.action_assigned and self.action is None:
+            raise StructuralValidationError("an assigned action must have an action value")
+        if not self.action_assigned and self.action is not None:
+            raise SemanticValidationError("an unassigned action must have action=None")
+        if not self.action_assigned and self.action_assignment_probability is not None:
+            raise SemanticValidationError(
+                "an unassigned action cannot have an action assignment probability"
+            )
+        if not self.eligibility_evaluated and self.eligible:
+            raise SemanticValidationError(
+                "eligible requires prerequisite eligibility to have been evaluated"
+            )
+        if not self.eligibility_evaluated and (
+            self.attempted or self.completed or self.outcome_verified
+            or self.outcome_observed or self.recompute_outcome is not None
+        ):
+            raise SemanticValidationError(
+                "execution outcomes cannot exist before eligibility is evaluated"
             )
         if self.action is RecoveryAction.PRESERVE and self.attempted:
             raise SemanticValidationError("PRESERVE actions cannot be attempted")
@@ -511,6 +534,10 @@ def validate_operational_trace(trace: OperationalTrace,
         if item.action is RecoveryAction.RECOMPUTE and not item.eligible and item.attempted:
             raise SemanticValidationError("ineligible recomputation cannot be attempted")
         if manifest is not None and manifest.propensity_required and item.eligible:
+            if not item.action_assigned:
+                raise ProvenanceValidationError(
+                    "propensity-required eligible records must have an assigned action"
+                )
             if not trace.action_policy.assignment_probabilities_recorded:
                 raise ProvenanceValidationError(
                     "propensity-required data must record action assignment probabilities"
