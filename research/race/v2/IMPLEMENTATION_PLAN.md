@@ -62,9 +62,14 @@ Implementation: `src/race/v2/optimizer.py` exhaustively evaluates all `2**N` com
 - [x] Deterministic marginal-threshold baseline.
 - [x] Independent-integrity approximation baseline (product of marginals; shared recovery context retained).
 - [x] Exact joint RACE v2 optimizer available as the joint-belief method.
-- [ ] Reproducible scenario manifests and result records.
-- [ ] Predicted reliability separated from empirical sampled reliability.
-- [ ] Paired evaluation and group-level statistical summaries.
+- [x] Reproducible scenario manifests and JSON-compatible result records.
+- [x] Policy-visible and evaluator-only beliefs recorded separately.
+- [x] Planner-predicted and reference-predicted reliability reported separately.
+- [x] Sampled reference-model outcomes recorded with stable per-method seeds.
+- [x] Paired method evaluation on identical scenarios.
+- [x] Group-level cost summaries and uncertainty intervals (normal approximation).
+- [x] Tests authored for reproducibility, reference-model evaluation, infeasibility, and serialization.
+- [ ] Run the full v2 test suite in the user's local environment and record results.
 
 Initial M5 implementation: `src/race/v2/baselines.py` provides fixed Preserve All and Recompute All plans, a transparent deterministic marginal-threshold rule, and an independent-integrity approximation that preserves marginals but factorizes the initial joint belief. This baseline isolates initial artifact-correlation assumptions; it deliberately retains the shared execution-context model. Local verification is pending.
 
