@@ -239,6 +239,7 @@ def evaluate_episode_likelihood(
 
     branch_terms: list[float] = []
     diagnostics: list[str] = []
+    zero_support_diagnostics: list[str] = []
     branch_count = 0
     for state, state_prior in initial_states:
         observation_factor = _initial_observation_factor(
@@ -263,13 +264,26 @@ def evaluate_episode_likelihood(
                     exact_initial_state=state, context_name=context_name,
                 )
             branch_count += max(transition.branch_count, 1)
-            diagnostics.extend(transition.diagnostics)
+            if transition.probability == 0.0:
+                zero_support_diagnostics.extend(transition.diagnostics)
+            else:
+                diagnostics.extend(transition.diagnostics)
             branch_terms.append(
                 state_prior * observation_factor * context_weight
                 * transition.probability
             )
 
     conditional_probability = math.fsum(branch_terms)
+    if conditional_probability > 0.0:
+        diagnostics.extend(
+            f"ZERO_SUPPORT_LATENT_BRANCH:{item}"
+            for item in zero_support_diagnostics
+        )
+    else:
+        # If every supported latent branch has zero mass, retain the original
+        # diagnostic so callers can identify the episode-level support failure.
+        diagnostics.extend(zero_support_diagnostics)
+
     action_probability = (
         _action_assignment_factor(trace) if include_action_assignment else 1.0
     )
