@@ -286,28 +286,11 @@ The data schema must distinguish:
 - attempted but outcome missing;
 - attempted and independently verified failed/succeeded.
 
-## 11. Joint likelihood and identifiability — current derivation boundary
+## 11. Joint likelihood and identifiability
 
-When initial integrity and context are directly observed, the ideal complete-data likelihood has episode contribution:
+The complete-data baseline and the observed-data likelihood are derived in the companion document [`m66_observed_data_likelihood.md`](m66_observed_data_likelihood.md). That derivation explicitly handles hidden initial states, episode-shared context, noisy verification, gold audits, context telemetry, sequential dependency gating, missing attempted outcomes, and action assignment.
 
-```text
-pi_q(S_A,S_B) * pi_C(S_C) * pi_U(U)
-* product over eligible i of
-    rho_i,U ^ R_i * (1-rho_i,U) ^ (1-R_i)
-```
-
-where `pi_q`, `pi_C`, and `pi_U` are the distributions specified in Section 3. This is the complete-data baseline under the conditional-independence assumptions.
-
-When context is latent but recomputation outcomes are observed, the context contribution must be marginalized once per episode:
-
-```text
-mu * product_i Bernoulli(R_i; rho_i,H)
-+ (1-mu) * product_i Bernoulli(R_i; rho_i,D)
-```
-
-The initial-integrity contribution is also marginalized over hidden states when only noisy labels are observed.
-
-**The complete observed-data likelihood is not yet frozen in this milestone.** M6.6-A.3 must derive it for the joint observation process, including noisy integrity labels, optional gold labels, latent context and telemetry, action assignment, dependency eligibility, and MCAR/MAR/MNAR missing outcomes. The likelihood must avoid double-counting action probabilities when inference conditions on the assigned actions under a justified ignorable assignment mechanism.
+The derivation is a mathematical specification, not an implemented or empirically validated likelihood. It defines ten hand-computable fixtures (F1-F10) that must be implemented and independently checked before estimator implementation.
 
 ### 11.1 Identifiability requirements
 
@@ -458,7 +441,8 @@ The novelty of that combination is not established by this specification. A targ
 
 - [ ] A.1 joint episode likelihood and identifiability analysis reviewed.
 - [ ] A.2 latent execution and observation process frozen.
-- [ ] Observed-data likelihood from A.3 derived and independently checked.
+- [x] Observed-data likelihood from A.3 derived in a companion mathematical specification.
+- [ ] A.3 derivation independently reviewed and likelihood fixtures F1-F10 implemented and validated.
 - [ ] Fixed-marginal compatibility model separated from expanded initial-state model.
 - [ ] Gold-standard label and context-observation regimes defined.
 - [ ] Action assignment and dependency-gating semantics recorded.
