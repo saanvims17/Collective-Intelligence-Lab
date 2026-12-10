@@ -56,6 +56,8 @@ from race.v2.observed_likelihood import (
     InitialStateParameters,
     LikelihoodConfigurationError,
     RecomputeParameters,
+    TransitionEvaluation,
+    evaluate_transition_likelihood,
 )
 from race.v2.primary_likelihood import (
     PrimaryLikelihoodAssessment,
@@ -139,6 +141,8 @@ __all__ = [
     "RectangularAmbiguitySet",
     "RobustOptimizationResult",
     "RobustParameterPoint",
+    "TransitionEvaluation",
+    "evaluate_transition_likelihood",
     "RecoveryAction",
     "RecoveryCostModel",
     "RecoveryEvaluation",
