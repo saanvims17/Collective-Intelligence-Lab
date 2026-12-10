@@ -57,6 +57,7 @@ def _artifact(artifact_id, **changes):
         initial_verification=True,
         verification_source=IntegrityLabelSource.STANDARD_VERIFIER,
         action=RecoveryAction.PRESERVE,
+        action_assigned=True,
         eligible=False,
         attempted=False,
         completed=False,
