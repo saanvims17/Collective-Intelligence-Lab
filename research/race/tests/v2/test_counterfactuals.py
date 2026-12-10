@@ -47,7 +47,16 @@ def test_generator_returns_all_documented_counterfactuals_and_variants():
     assert tuple(item.scenario_id for item in scenarios) == COUNTERFACTUAL_SCENARIO_IDS
     assert len(scenarios) == 10
     assert len({item.group_id for item in scenarios}) == 8
-    assert all(item.reference_belief == item.observed_belief for item in scenarios)
+
+    # CF-04 intentionally models hidden corruption: the policy-visible belief
+    # differs from the evaluator-only reference. Other scenarios use matched
+    # observed/reference beliefs so their counterfactual isolates its stated
+    # variable rather than introducing an additional belief-misspecification.
+    for item in scenarios:
+        if item.scenario_id == "CF-04-upstream-corruption":
+            assert item.reference_belief != item.observed_belief
+        else:
+            assert item.reference_belief == item.observed_belief
 
 
 def test_cf01_preserves_valid_artifact_and_cf02_repairs_invalid_artifact():
