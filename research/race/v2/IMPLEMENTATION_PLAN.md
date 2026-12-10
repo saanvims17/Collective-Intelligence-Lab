@@ -78,3 +78,16 @@ Initial M5 implementation: `src/race/v2/baselines.py` provides fixed Preserve Al
 Each milestone adds tests before the next milestone begins. A commit must
 contain only a coherent, reviewable increment. Do not label an experiment as
 empirical evidence until it has been executed, audited, and analyzed.
+
+
+### M6 — Counterfactual scenario generator (first increment)
+- [x] Implement deterministic CF-01 through CF-08 scenario generation.
+- [x] Expand CF-05 into task-only and completeness variants.
+- [x] Expand CF-08 into correlated and independent beliefs with identical marginals.
+- [x] Preserve stable scenario IDs and eight conceptual group IDs.
+- [x] Add analytical tests for CF-01, CF-02, CF-03, CF-04, CF-05, CF-06, CF-07, and CF-08.
+- [ ] Run the complete v2 test suite locally and record results.
+- [ ] Add the executable benchmark runner and persisted experiment artifacts.
+- [ ] Add benchmark-level integrity checks and paired aggregate analysis.
+
+Implementation: `src/race/v2/counterfactuals.py` currently returns ten scenario instances across eight conceptual counterfactual groups. The initial analytical suite sets observed and reference beliefs equal; it tests the recovery decision logic but does not yet test belief-estimation error. The paired experiment runner keeps those fields separate for a later misspecification study.
