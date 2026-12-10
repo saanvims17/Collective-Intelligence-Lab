@@ -243,6 +243,7 @@ def test_integrated_f9_optional_action_assignment_factor_is_separate():
     result = evaluate_episode_likelihood(
         trace, _parameters(), exact_initial_state=(True, True, True),
         include_action_assignment=True,
+        action_assignment_factorization_supported=True,
     )
     assert result.conditional_probability == pytest.approx(0.25704)
     assert result.action_assignment_probability == pytest.approx(0.28)
