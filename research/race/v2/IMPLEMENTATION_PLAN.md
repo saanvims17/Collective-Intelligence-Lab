@@ -69,7 +69,7 @@ Implementation: `src/race/v2/optimizer.py` exhaustively evaluates all `2**N` com
 - [x] Paired method evaluation on identical scenarios.
 - [x] Group-level cost summaries and uncertainty intervals (normal approximation).
 - [x] Tests authored for reproducibility, reference-model evaluation, infeasibility, and serialization.
-- [ ] Run the full v2 test suite in the user's local environment and record results.
+- [x] Run the full v2 test suite in the user's local environment and record results (55 passed in 0.12s; Python 3.12.16).
 
 Initial M5 implementation: `src/race/v2/baselines.py` provides fixed Preserve All and Recompute All plans, a transparent deterministic marginal-threshold rule, and an independent-integrity approximation that preserves marginals but factorizes the initial joint belief. This baseline isolates initial artifact-correlation assumptions; it deliberately retains the shared execution-context model. Local verification is pending.
 
@@ -86,8 +86,35 @@ empirical evidence until it has been executed, audited, and analyzed.
 - [x] Expand CF-08 into correlated and independent beliefs with identical marginals.
 - [x] Preserve stable scenario IDs and eight conceptual group IDs.
 - [x] Add analytical tests for CF-01, CF-02, CF-03, CF-04, CF-05, CF-06, CF-07, and CF-08.
-- [ ] Run the complete v2 test suite locally and record results.
-- [ ] Add the executable benchmark runner and persisted experiment artifacts.
-- [ ] Add benchmark-level integrity checks and paired aggregate analysis.
+- [x] Run the complete v2 test suite locally and record results (63 passed in 0.15s; Python 3.12.16).
+- [x] Add the executable benchmark runner and persisted experiment artifacts.
+- [x] Add benchmark-level integrity checks and paired aggregate analysis.
 
 Implementation: `src/race/v2/counterfactuals.py` currently returns ten scenario instances across eight conceptual counterfactual groups. The initial analytical suite sets observed and reference beliefs equal; it tests the recovery decision logic but does not yet test belief-estimation error. The paired experiment runner keeps those fields separate for a later misspecification study.
+
+
+### M6 — Counterfactual benchmark (runner implementation)
+- [x] Correct CF-04 to separate policy-visible overconfident belief from evaluator-only hidden-corruption reference.
+- [x] Implement paired runner across all five reference methods and ten scenario instances.
+- [x] Persist raw results, scenario manifest, method/group summaries, paired comparisons, and integrity report.
+- [x] Add CF-03 shared-context analytic diagnostic and CF-08 joint-belief diagnostic.
+- [x] Add integrity checks for scenario registry, complete 10 x 5 matrix, action maps, probability ranges, CF-03, CF-04, CF-07, and CF-08.
+- [x] Add CLI entry point and benchmark tests.
+- [ ] Run the complete v2 test suite in the user's local environment.
+- [ ] Execute the full benchmark locally and inspect all five generated artifacts.
+- [ ] Audit benchmark outputs before interpreting comparative performance.
+
+Implementation files:
+- `src/race/v2/counterfactual_benchmark.py`
+- `scripts/run_race_v2_counterfactual_benchmark.py`
+- `tests/v2/test_counterfactual_benchmark.py`
+
+Default run: master seed 20261210 and 5,000 evaluator-model samples per selected
+plan. The CLI accepts `--seed`, `--samples-per-plan`, and `--output-root`.
+It writes five JSON artifacts to a timestamped directory under
+`research/race/outputs`.
+
+The integrity report treats the eight conceptual CF groups—not Monte Carlo
+draws—as the independent grouping unit. It explicitly records the synthetic
+nature of the model and the small-group limitation. No empirical superiority
+or generalization claim is made by the runner itself.
