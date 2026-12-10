@@ -387,3 +387,30 @@ validated. F1-F10, schema enforcement of the frozen event support, the synthetic
 trace generator, estimator, calibration procedure, and experiments remain pending. M6.5 remains unchanged. Do not
 interpret the M6.5 fixed ambiguity radii as statistically calibrated confidence
 sets.
+
+### M6.6-A.4 staged likelihood components
+
+The implementation is being built as independently testable factors before a
+single episode-level evaluator is introduced:
+
+- Initial-state prior enumeration and initial verifier/perfect-audit factors.
+- Conditional sequential recomputation transitions.
+- Explicit MCAR/MNAR missing-outcome marginalization.
+- Context-observation and binary telemetry measurement factors.
+
+The context component preserves the prior-weighted H/D branch contributions.
+The future episode evaluator must multiply each context branch by the matching
+context-specific transition likelihood before summing. It must not multiply
+separately marginalized context and transition likelihoods, which would erase
+the shared episode context dependence.
+
+Telemetry fields are explicitly binary and require per-field sensitivity and
+false-positive rates for both contexts. DIRECT plus telemetry, and labelled
+PARTIAL_LABELS plus telemetry, are rejected unless conditional independence
+given context is explicitly declared. LATENT has no measurement factor;
+NOISY_TELEMETRY uses only its sensor likelihood; PARTIAL_LABELS applies an
+exact indicator only when a direct label is present.
+
+The context component and F8-focused tests have been committed, but require
+the user's local test run before being marked validated. These staged factors
+are not yet a unified observed-data likelihood or estimator.
