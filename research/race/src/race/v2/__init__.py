@@ -9,10 +9,22 @@ from race.v2.probability_models import (
     JointIntegrityBelief,
     SharedExecutionContext,
 )
+from race.v2.transition_engine import (
+    DependencyGraph,
+    RecoveryAction,
+    RecoveryPlan,
+    RecomputeReliability,
+    exact_transition,
+)
 
 __all__ = [
     "ArtifactState",
+    "DependencyGraph",
     "ExecutionContextState",
     "JointIntegrityBelief",
+    "RecoveryAction",
+    "RecoveryPlan",
+    "RecomputeReliability",
     "SharedExecutionContext",
+    "exact_transition",
 ]
