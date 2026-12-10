@@ -250,6 +250,22 @@ def test_integrated_f9_optional_action_assignment_factor_is_separate():
 
 
 
+def test_integrated_c_recompute_requires_only_its_direct_parent_b():
+    trace = _trace((
+        _artifact("A"),
+        _artifact("B"),
+        _artifact("C", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True),
+    ))
+    result = evaluate_episode_likelihood(
+        trace, _parameters(), exact_initial_state=(False, True, True),
+    )
+    # Initial mass .05 * P(C valid)=.9, context H=.6, and rho_C,H=.6.
+    # A is not C's direct prerequisite; B is valid and preserved.
+    assert result.probability == pytest.approx(0.045 * 0.6 * 0.6)
+    assert "IMPOSSIBLE_ATTEMPT_AFTER_INVALID_PREREQUISITE:C" not in result.diagnostics
+
+
 def test_integrated_f3_blocked_child_has_no_recompute_outcome_factor():
     trace = _trace((
         _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=False,
