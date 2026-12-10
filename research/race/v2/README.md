@@ -428,6 +428,8 @@ validated.
 - Explicit MCAR/MNAR missing-outcome marginalization.
 - Context-observation and binary telemetry measurement factors.
 
+The missingness transition evaluator propagates each latent outcome branch in log space. Its `log_probability` and `final_state_log_weights` preserve information when ordinary probabilities or final-state weights underflow; the ordinary `probability` and `final_state_weights` remain available as floating-point projections.
+
 The context component preserves the prior-weighted H/D branch contributions.
 The future episode evaluator must multiply each context branch by the matching
 context-specific transition likelihood before summing. It must not multiply
