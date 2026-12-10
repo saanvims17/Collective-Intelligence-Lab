@@ -1,8 +1,8 @@
-# M6.5 Formal Specification v0.1
+# M6.5 Formal Specification v0.2
 
 **Project:** RACE — Reliability-Aware Recovery and Coordination in Multi-Agent Systems  
 **Milestone:** M6.5-A  
-**Status:** Proposed specification; implementation not started  
+**Status:** Formal model frozen; robust parameter and optimizer implementation in progress  
 **Baseline:** RACE v2 stochastic simulator; M6.4 combined misspecification study
 
 ## 1. Research question
@@ -130,7 +130,20 @@ For a fixed action plan, enumerate:
 
 The resulting probability is evaluated exactly by finite summation; no Monte Carlo is used in M6.5.
 
-For this three-artifact model, R(a;theta) is multi-affine in the eight scalar parameters. Therefore its minimum over a rectangular compact ambiguity set is attained at a vertex. At most 2^8=256 vertices are evaluated for each plan.
+For the specified chain, define y_AB(u) as the probability that A' and B' are both valid conditional on context u:
+
+- PRESERVE A, PRESERVE B: y_AB(u) = q;
+- PRESERVE A, RECOMPUTE B: y_AB(u) = 0.9 * rho_B,u;
+- RECOMPUTE A, PRESERVE B: y_AB(u) = 0.9 * rho_A,u;
+- RECOMPUTE A, RECOMPUTE B: y_AB(u) = rho_A,u * rho_B,u.
+
+Define z_C(u) = 0.9 when C is preserved and z_C(u) = rho_C,u when C is recomputed. Then:
+
+R(a;theta) = mu * y_AB(H) * z_C(H) + (1-mu) * y_AB(D) * z_C(D).
+
+This closed form follows from the stated initial-state/context independence and conditional recovery-outcome independence assumptions. It must be checked against the exact transition engine for every one of the eight action plans and parameter-boundary cases.
+
+For this three-artifact model, R(a;theta) is multi-affine in the eight scalar parameters. Therefore its minimum over a rectangular compact ambiguity set is attained at a vertex. At most 2^8=256 vertices are evaluated for each plan (2,048 plan-vertex evaluations per scenario across all eight plans). Degenerate intervals reduce the number of unique vertices.
 
 ## 9. Experimental comparison
 
@@ -141,6 +154,8 @@ Methods:
 - nominal_independent: factorized initial A/B belief, otherwise same point estimates.
 
 All selected plans are evaluated under the same true reference model. Report planner-predicted reliability separately from reference-model reliability. The independent planner is evaluated against the original correlated reference belief.
+
+The robust optimizer in M6.5-B is deliberately limited to this exact A -> B -> C graph and the all-artifact target. It enumerates all eight action plans and all ambiguity-set vertices, minimizes deterministic direct action cost, then breaks ties by fewer recomputations and PRESERVE-first order A,B,C. It does not silently approximate the robust minimum or extend the claim to other graph structures.
 
 ## 10. Interpretation boundary
 
