@@ -289,3 +289,46 @@ declared evaluator model, not real-world observations. There are only eight
 conceptual groups, so group-level intervals are descriptive and cannot support
 strong population-level claims. The optimizer still minimizes direct action
 cost only.
+
+
+## M6.1 initial-integrity correlation sensitivity
+
+`src/race/v2/correlation_sensitivity.py` and
+`scripts/run_race_v2_correlation_sensitivity.py` compare the joint-belief
+planner with a product-of-marginals planner over 176 exact scenarios. Both
+selected plans are evaluated under the original joint belief. The controlled
+two-artifact model isolates initial-state dependence; it has no semantic
+dependency edges and uses one normal execution context.
+
+Run from the repository root:
+
+```bash
+python research/race/scripts/run_race_v2_correlation_sensitivity.py
+```
+
+The user-local run on 2026-12-10 completed all 176 scenarios and reported 46
+decision disagreements, one independent false-feasible plan, and zero
+independent false-infeasible plans. The generated JSON has not yet been
+independently inspected at the scenario-row level, so these counts are
+execution output, not a completed scientific audit.
+
+## M6.2 combined dependency and shared-context sensitivity
+
+`src/race/v2/dependency_context_sensitivity.py` combines a three-artifact
+semantic chain (A -> B -> C), correlated initial A/B integrity, and a shared
+healthy/degraded recovery context. It compares the joint-belief planner with
+the same factorized initial-belief baseline, while retaining the same
+dependency graph and shared context for both methods.
+
+Run from the repository root:
+
+```bash
+python research/race/scripts/run_race_v2_dependency_context_sensitivity.py
+```
+
+The runner writes one exact JSON result under
+`research/race/outputs/race_v2_dependency_context_sensitivity_...`.
+This is a synthetic model experiment; it does not establish calibrated
+reliability or real-world multi-agent performance. See
+`dependency_context_sensitivity.md` for the full assumptions, equations,
+diagnostic cases, and limitations.
