@@ -3,7 +3,6 @@
 This package is intentionally isolated from the RACE v1 implementation.
 """
 
-from race.v2.counterfactuals import COUNTERFACTUAL_SCENARIO_IDS, build_counterfactual_scenarios
 from race.v2.baselines import (
     deterministic_threshold_recovery,
     independent_integrity_belief,
@@ -12,6 +11,7 @@ from race.v2.baselines import (
     recompute_all,
 )
 from race.v2.experiment import RecoveryScenario, run_paired_experiment
+from race.v2.counterfactuals import COUNTERFACTUAL_SCENARIO_IDS, build_counterfactual_scenarios
 from race.v2.evaluation import (
     RecoveryCostModel,
     RecoveryEvaluation,
