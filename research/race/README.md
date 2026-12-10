@@ -891,3 +891,16 @@ Implemented in `src/race/v2/observed_likelihood.py`:
 - Public exports and focused unit tests in `tests/v2/test_observed_likelihood.py`.
 
 This is only the parameter/prior foundation. The observed-data likelihood evaluator, verifier/telemetry/missingness factors, transition enumeration, and F1–F10 integration remain pending. No parameter fitting or empirical validity claim is made.
+
+### M6.6-A.4.2 — Observed transition likelihood
+
+Implemented a conditional transition evaluator for the fixed A -> B -> C chain:
+- Takes the exact initial state only as an explicit evaluator argument and conditions on one fixed episode context.
+- Scores completed, observed recomputation outcomes with artifact/context-specific Bernoulli probabilities.
+- PRESERVE leaves the current artifact state unchanged.
+- A recomputation blocked by an invalid prerequisite contributes no Bernoulli or missingness factor and leaves the artifact invalid.
+- An attempted child recomputation after a failed prerequisite returns exact zero with a stable event-support diagnostic.
+- The evaluator is intentionally transition-only. Ordinary verifier, gold-audit, telemetry, missingness, and action-assignment factors remain pending.
+
+Focused tests cover F1, F2's conditional fixed-context transition, F3, F10, and malformed exact-state inputs. Local execution is pending; no test pass or likelihood-fitting claim is made by this milestone.
+
