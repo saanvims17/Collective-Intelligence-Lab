@@ -364,13 +364,16 @@ not establish calibration or deployment robustness.
 
 The formal research specification is in
 [`m66_data_calibrated_ambiguity_specification.md`](m66_data_calibrated_ambiguity_specification.md).
-It defines the compatibility model inherited from M6.5, the latent execution
-and observation processes, noisy verification, shared-context telemetry,
-action assignment and dependency gating, missingness regimes, trace schema,
-identifiability diagnostics, grouped data partitions, candidate uncertainty
-set methods, and coverage/decision evaluation.
+The observed-data likelihood derivation is documented separately in
+[`m66_observed_data_likelihood.md`](m66_observed_data_likelihood.md). It defines
+the latent-state marginalization, episode-shared context mixture, verification
+and telemetry factors, sequential dependency gating, missing-outcome process,
+action-assignment conditions, S0-S7 estimability boundaries, and ten hand-checkable
+likelihood fixtures (F1-F10).
 
-**Status:** Research design only. The observed-data likelihood (M6.6-A.3),
-synthetic trace generator, estimator, calibration procedure, and experiments
-are not yet implemented. M6.5 remains unchanged. Do not interpret the M6.5
-fixed ambiguity radii as statistically calibrated confidence sets.
+**Status:** A.1/A.2 design and A.3 mathematical derivation are drafted. The
+likelihood has not been independently reviewed, implemented, or numerically
+validated. F1-F10, the synthetic trace generator, estimator, calibration
+procedure, and experiments remain pending. M6.5 remains unchanged. Do not
+interpret the M6.5 fixed ambiguity radii as statistically calibrated confidence
+sets.
