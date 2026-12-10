@@ -461,6 +461,7 @@ class DatasetManifest:
     required_artifact_ids: tuple[str, ...] = ("A", "B", "C")
     propensity_required: bool = False
     no_unmeasured_confounding_assumption: bool = False
+    missingness_config_ids: tuple[str, ...] = ("none",)
 
     def __post_init__(self) -> None:
         for name in ("dataset_id", "schema_version", "graph_id", "graph_version"):
@@ -480,6 +481,12 @@ class DatasetManifest:
             raise StructuralValidationError("invalid dataset manifest enum value") from exc
         if not self.missingness_mechanisms:
             raise StructuralValidationError("missingness_mechanisms must not be empty")
+        config_ids = tuple(self.missingness_config_ids)
+        if not config_ids or any(not isinstance(x, str) or not x.strip() for x in config_ids):
+            raise StructuralValidationError("missingness_config_ids must contain non-empty strings")
+        if len(set(config_ids)) != len(config_ids):
+            raise StructuralValidationError("missingness_config_ids must be unique")
+        object.__setattr__(self, "missingness_config_ids", config_ids)
         artifacts = tuple(self.required_artifact_ids)
         if not artifacts or any(not isinstance(x, str) or not x.strip() for x in artifacts):
             raise StructuralValidationError("required_artifact_ids must be non-empty strings")
@@ -706,3 +713,7 @@ def _validate_metadata_manifest(metadata: EpisodeMetadata,
         raise ProvenanceValidationError("trace graph metadata does not match dataset manifest")
     if metadata.observation_schema_version != manifest.schema_version:
         raise ProvenanceValidationError("trace schema version does not match dataset manifest")
+    if metadata.missingness_config_id not in manifest.missingness_config_ids:
+        raise ProvenanceValidationError(
+            "trace missingness configuration ID is not declared in dataset manifest"
+        )
