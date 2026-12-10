@@ -26,7 +26,7 @@ experiment outputs in this milestone.
 - [x] Shared execution-context distribution model.
 - [x] Validation for malformed states, probabilities, and normalization.
 - [x] Unit tests authored for valid and invalid model inputs.
-- [ ] Run focused tests in the user's local Python environment and record results.
+- [x] Run focused tests in the user's local Python environment and record results (19 passed).
 
 ### M2 — Exact transition engine
 - [x] Enumerate initial joint states.
