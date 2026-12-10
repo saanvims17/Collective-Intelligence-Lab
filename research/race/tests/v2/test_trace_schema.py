@@ -21,6 +21,7 @@ from race.v2.trace_schema import (
     ProvenanceValidationError,
     SemanticValidationError,
     StatisticalValidationError,
+    StructuralValidationError,
     validate_calibration_trace,
     validate_dataset,
     validate_group_split_isolation,
@@ -104,6 +105,32 @@ def test_records_are_frozen_and_nested_mappings_are_read_only():
         policy.policy_id = "changed"
     with pytest.raises(TypeError):
         policy.decision_inputs["new"] = True
+
+
+def test_nested_metadata_mappings_and_sequences_are_deeply_immutable():
+    policy = RecoveryActionRecord(
+        policy_id="nested_policy",
+        assignment_probabilities_recorded=True,
+        decision_inputs={
+            "features": {"telemetry": ["healthy", {"score": 0.9}]},
+        },
+    )
+    assert policy.decision_inputs["features"]["telemetry"][0] == "healthy"
+    with pytest.raises(TypeError):
+        policy.decision_inputs["features"]["new"] = True
+    with pytest.raises(TypeError):
+        policy.decision_inputs["features"]["telemetry"][1]["score"] = 1.0
+    with pytest.raises(AttributeError):
+        policy.decision_inputs["features"]["telemetry"].append("changed")
+
+
+def test_metadata_mapping_rejects_non_string_keys():
+    with pytest.raises(StructuralValidationError, match="keys must be strings"):
+        RecoveryActionRecord(
+            policy_id="invalid_keys",
+            assignment_probabilities_recorded=True,
+            decision_inputs={1: "not-json-object-key"},
+        )
 
 
 def test_attempted_implies_eligible():
