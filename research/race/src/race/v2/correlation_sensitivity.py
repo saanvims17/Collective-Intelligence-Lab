@@ -56,8 +56,8 @@ def joint_belief_from_marginals(
     return JointIntegrityBelief(("A", "B"), probabilities)
 
 
-def _scenario_components(joint_validity: float, completeness_target: float):
-    belief = joint_belief_from_marginals(0.90, 0.90, joint_validity)
+def _scenario_components(marginal_a: float, marginal_b: float, joint_validity: float, completeness_target: float):
+    belief = joint_belief_from_marginals(marginal_a, marginal_b, joint_validity)
     context = SharedExecutionContext((ExecutionContextState("normal", 1.0),))
     graph = DependencyGraph({"A": (), "B": ()})
     reliability = RecomputeReliability({
@@ -127,7 +127,7 @@ def run_correlation_sensitivity(
     rows: list[dict[str, Any]] = []
     for q in q_values:
         for gamma in targets:
-            belief, context, graph, reliability, costs, target = _scenario_components(q, gamma)
+            belief, context, graph, reliability, costs, target = _scenario_components(marginal_a, marginal_b, q, gamma)
             # This validates every q against the specified fixed marginals.
             if not math.isclose(belief.marginal_validity("A"), marginal_a, abs_tol=1e-10):
                 raise AssertionError("constructed A marginal differs from requested marginal")
