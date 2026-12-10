@@ -245,6 +245,38 @@ def test_gold_label_requires_audit_selection_and_correct_provenance():
         )
 
 
+def test_artifact_observation_rejects_gold_audit_as_ordinary_label_source():
+    with pytest.raises(ProvenanceValidationError, match="recorded separately in gold_label"):
+        _artifact(
+            "A",
+            verification_source=IntegrityLabelSource.GOLD_STANDARD_AUDIT,
+        )
+
+
+def test_external_validation_is_a_valid_ordinary_verification_source():
+    record = _artifact(
+        "A",
+        verification_source=IntegrityLabelSource.EXTERNAL_VALIDATION,
+    )
+    assert record.initial_verification is True
+    assert record.verification_source is IntegrityLabelSource.EXTERNAL_VALIDATION
+    assert record.gold_label is None
+
+
+def test_gold_audit_label_remains_separate_from_ordinary_verification_source():
+    record = _artifact(
+        "A",
+        initial_verification=False,
+        verification_source=IntegrityLabelSource.STANDARD_VERIFIER,
+        gold_label=True,
+        gold_audit_selected=True,
+        gold_audit_protocol_id="double_review_v1",
+    )
+    assert record.initial_verification is False
+    assert record.gold_label is True
+    assert record.verification_source is IntegrityLabelSource.STANDARD_VERIFIER
+
+
 def test_operational_gold_label_requires_audit_protocol_provenance():
     with pytest.raises(StructuralValidationError, match="gold_audit_protocol_id"):
         _artifact("A", gold_label=True, gold_audit_selected=True)
