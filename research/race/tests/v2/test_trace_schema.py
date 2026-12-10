@@ -284,6 +284,22 @@ def test_attempted_missing_outcome_is_not_encoded_as_failure_or_zero():
     assert record.outcome_observed is False
 
 
+def test_attempted_incomplete_operation_is_not_outcome_missingness():
+    record = _artifact(
+        "A",
+        action=RecoveryAction.RECOMPUTE,
+        eligible=True,
+        attempted=True,
+        completed=False,
+        outcome_observed=False,
+        recompute_outcome=None,
+        missingness_mechanism=MissingnessMechanism.NONE,
+    )
+    assert record.attempted is True
+    assert record.completed is False
+    assert record.missingness_mechanism is MissingnessMechanism.NONE
+
+
 def test_attempted_unobserved_outcome_requires_missingness_declaration():
     with pytest.raises(SemanticValidationError, match="missingness mechanism"):
         _artifact(
