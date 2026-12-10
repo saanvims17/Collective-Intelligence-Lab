@@ -293,7 +293,7 @@ def evaluate_episode_likelihood(
     log_conditional_probability = _logsumexp(branch_log_terms)
     conditional_probability = (
         math.exp(log_conditional_probability)
-        if log_conditional_probability > math.log(float.fromhex("0x1.fffffffffffffp+1023")) - 1
+        if log_conditional_probability > math.log(float.fromhex("0x0.0000000000001p-1022"))
         else 0.0
     )
     if log_conditional_probability != float("-inf"):
