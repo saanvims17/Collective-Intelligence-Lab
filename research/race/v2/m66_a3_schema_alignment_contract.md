@@ -85,6 +85,7 @@ An episode is eligible for the primary conditional-on-actions likelihood only if
 6. context observation fields are valid for the declared context mode;
 7. gold-audit selection follows a declared supported design whenever gold labels are used.
 8. every assigned `RECOMPUTE` action has `eligibility_evaluated=True`.
+9. no assigned `PRESERVE` action is marked `eligible=True`; such a trace is excluded with `PRESERVE_ACTION_MARKED_ELIGIBLE`.
 
 An episode failing one of these conditions is excluded from the primary fit with a machine-readable exclusion reason. Structural contradictions remain hard validation errors, not exclusions.
 
@@ -113,6 +114,12 @@ eligibility:
   the action would be blocked by an invalid immediate prerequisite. The
   transition evaluators therefore reject such a trace at the eligibility
   boundary rather than interpreting it as an ordinary blocked no-op.
+- An assigned `PRESERVE` action marked `eligible=True` is excluded with the
+  stable reason `PRESERVE_ACTION_MARKED_ELIGIBLE`, attributed to the affected
+  artifact. Eligibility is meaningful only for a recomputation decision;
+  the transition and missingness-aware evaluators reject this contradictory
+  trace at the primary-fit boundary rather than assigning it a zero transition
+  probability. Regression tests cover the assessor and both evaluator paths.
 
 The assessment is an eligibility gate, not a likelihood evaluator. It does not
 establish statistical identifiability, fit a missingness model, or prove that
@@ -134,4 +141,4 @@ Every fit must publish:
 
 This contract freezes a conservative support definition for the first hand-computable likelihood fixtures. It does not implement a stochastic completion model, partial-action policy model, informative audit-selection model, telemetry-plus-direct-label joint model, or a general missingness model for unknown mechanisms.
 
-Before estimator implementation, encode the event support in schema tests and define hand-derived expected values for F1–F10. The eligibility gate for unevaluated recompute actions is covered by primary-assessor and transition-evaluator regressions; the complete RACE v2 suite passed 325 tests on 2026-12-11. If subsequent evidence requires changing this contract, version the protocol and regenerate affected fixtures; do not silently change the meaning of existing trace data.
+Before estimator implementation, encode the event support in schema tests and define hand-derived expected values for F1–F10. The eligibility gate for unevaluated recompute actions and the exclusion of preserve actions incorrectly marked eligible are covered by primary-assessor and transition/missingness-evaluator regressions. The complete RACE v2 suite passed 326 tests on 2026-12-11. If subsequent evidence requires changing this contract, version the protocol and regenerate affected fixtures; do not silently change the meaning of existing trace data.
