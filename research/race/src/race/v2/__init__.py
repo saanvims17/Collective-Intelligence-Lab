@@ -50,7 +50,14 @@ from race.v2.probability_models import (
     JointIntegrityBelief,
     SharedExecutionContext,
 )
-from race.v2.observed_likelihood import (\n    ARTIFACT_ORDER,\n    ContextParameters,\n    InitialStateParameters,\n    LikelihoodConfigurationError,\n    RecomputeParameters,\n)\nfrom race.v2.primary_likelihood import (
+from race.v2.observed_likelihood import (
+    ARTIFACT_ORDER,
+    ContextParameters,
+    InitialStateParameters,
+    LikelihoodConfigurationError,
+    RecomputeParameters,
+)
+from race.v2.primary_likelihood import (
     PrimaryLikelihoodAssessment,
     assess_primary_likelihood_eligibility,
 )
