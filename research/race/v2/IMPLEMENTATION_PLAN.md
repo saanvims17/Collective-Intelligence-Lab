@@ -35,14 +35,17 @@ experiment outputs in this milestone.
 - [x] Preserve post-action prerequisite states for descendants.
 - [x] Aggregate equal final states without losing probability mass.
 - [x] Tests authored for normalization and the CF-03 analytic probabilities.
-- [ ] Run focused transition-engine tests in the user's local Python environment and record results.
+- [x] Run focused transition-engine tests in the user's local Python environment and record results (28 passed).
 
 Implementation: `src/race/v2/transition_engine.py` provides an exact finite-state transition distribution for a complete preserve/recompute plan. A shared context is sampled once; recomputation outcomes are conditionally independent given that context and post-action semantic prerequisites. This conditional-independence assumption is explicit and should be challenged in later model validation.
 
 ### M3 — Reliability and cost evaluation
-- [ ] Task, critical-set, and all-artifact reliability.
-- [ ] Direct action cost and deterministic action budget.
-- [ ] Tests for CF-05 and CF-06.
+- [x] Task, critical-set, and all-artifact reliability.
+- [x] Direct action cost and deterministic action budget.
+- [x] Tests authored for CF-05 and CF-06.
+- [ ] Run focused evaluation tests in the user's local Python environment and record results.
+
+Implementation: `src/race/v2/evaluation.py` evaluates exact reliability events from the final joint belief, computes deterministic direct action cost for a fixed plan, and reports whether optional reliability lower bounds and an action-cost budget are met. It does not yet model stochastic failure/interaction costs.
 
 ### M4 — Exact optimizer
 - [ ] Enumerate preserve/recompute action plans.
