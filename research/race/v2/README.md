@@ -99,6 +99,26 @@ minimum-cost feasible plan with deterministic tie-breaking.
 Exact enumeration is intended only for small correctness benchmarks. It is
 not presented as a scalable solver.
 
+## Reliability and cost evaluator
+
+The evaluator consumes a final joint integrity belief and a complete recovery
+plan. It reports:
+
+- Task reliability: probability that the designated task artifact is valid.
+- Critical-set reliability: joint probability that every designated critical
+  artifact is valid.
+- All-artifact reliability: joint probability that every modeled artifact is
+  valid.
+- Direct action cost: the deterministic sum of per-artifact preserve/recompute
+  costs for the selected plan.
+- Budget and reliability-target checks, including an explicit feasibility flag.
+
+Critical-set and all-artifact probabilities are computed from the joint
+distribution. They are not approximated by multiplying marginal probabilities.
+An empty critical set has reliability 1 by the mathematical convention for an
+empty conjunction. Stochastic failure, interaction, and external side-effect
+costs are not yet included.
+
 ## Counterfactual benchmark
 
 The initial counterfactual suite covers:
