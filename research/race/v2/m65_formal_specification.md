@@ -72,6 +72,8 @@ P(U=H)=mu; P(U=D)=1-mu.
 
 Conditional on valid semantic parents and context u, recomputation succeeds with probability rho_{i,u}. The same U is shared by all recomputation actions in a scenario, inducing dependence between their outcomes after marginalizing U. Conditional independence of recomputation outcomes given U and the post-action parent states is a modeling assumption.
 
+**Initial-state/context independence assumption:** the complete initial integrity vector (A,B,C) is independent of U. Thus the joint mass for an initial state and context is the product of their probabilities. This is an explicit assumption inherited from the current exact transition engine; it is not inferred from the synthetic data. The initial dependence between A and B, and independence of C from (A,B), remain as specified above.
+
 The uncertain parameter vector is:
 theta = (q, mu, rho_A,H, rho_A,D, rho_B,H, rho_B,D, rho_C,H, rho_C,D).
 
