@@ -243,3 +243,49 @@ The generator uses the same belief as the policy-visible observed belief and
 the evaluator reference belief in this initial analytical suite; the
 experiment API still keeps these fields separate so later benchmark variants
 can introduce belief misspecification without changing the runner.
+
+
+## Executable counterfactual benchmark
+
+`src/race/v2/counterfactual_benchmark.py` runs all five methods on the ten
+registered scenarios and creates paired per-scenario comparisons against
+`joint_stochastic_race`. It also reports group-level differences, separating
+the eight conceptual counterfactual groups from Monte Carlo draws.
+
+Run from the repository root:
+
+```bash
+python research/race/scripts/run_race_v2_counterfactual_benchmark.py
+```
+
+Optional controls:
+
+```bash
+python research/race/scripts/run_race_v2_counterfactual_benchmark.py \
+  --seed 20261210 --samples-per-plan 5000
+```
+
+The run writes five JSON artifacts under
+`research/race/outputs/race_v2_counterfactual_...`:
+
+- `raw_results.json`: manifest and per-scenario/per-method outputs.
+- `scenario_manifest.json`: graph, observed belief, evaluator-only belief,
+  execution context, costs and reliability targets.
+- `summary.json`: method, group and correlation summaries.
+- `paired_comparisons.json`: per-scenario cost differences against joint RACE
+  and group-level summaries.
+- `integrity_report.json`: registry, paired-matrix, probability-range and
+  analytic counterfactual checks, plus a content hash.
+
+The integrity audit checks CF-03's shared-context joint success (0.88309),
+CF-08's initial all-valid probabilities (0.90 versus 0.81), CF-07 explicit
+infeasibility, and CF-04's observed/reference belief mismatch. CF-04 gives
+the policy an overconfident belief (P(E valid)=0.95) while the evaluator
+reference has P(E valid)=0.80. The evaluator-only distribution must never be
+used by the policy planner.
+
+The benchmark remains synthetic. Monte Carlo samples are draws from the
+declared evaluator model, not real-world observations. There are only eight
+conceptual groups, so group-level intervals are descriptive and cannot support
+strong population-level claims. The optimizer still minimizes direct action
+cost only.
