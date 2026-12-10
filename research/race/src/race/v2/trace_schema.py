@@ -273,6 +273,10 @@ class ArtifactObservation:
             raise SemanticValidationError(
                 "independently_verified implies outcome_verified"
             )
+        if self.outcome_observed and not self.attempted:
+            raise SemanticValidationError(
+                "outcome_observed requires an attempted operation"
+            )
         if self.outcome_observed:
             if self.attempted and self.recompute_outcome is None:
                 raise SemanticValidationError(
