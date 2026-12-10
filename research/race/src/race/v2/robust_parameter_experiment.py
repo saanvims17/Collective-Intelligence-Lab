@@ -192,6 +192,12 @@ def _summarize(rows: list[dict[str, Any]], method: str) -> dict[str, Any]:
         if item["reference_feasible"] is True and base["reference_feasible"] is True
     ]
     selected = [item for item in outcomes if item["planner_status"] == "optimal"]
+    nominal = [row["nominal_joint"] for row in rows]
+    paired_vs_nominal = [
+        item["direct_cost"] - baseline["direct_cost"]
+        for item, baseline in zip(outcomes, nominal)
+        if item["reference_feasible"] is True and baseline["reference_feasible"] is True
+    ]
     return {
         "scenario_count": len(rows),
         "selected_plan_count": len(selected),
@@ -212,6 +218,10 @@ def _summarize(rows: list[dict[str, Any]], method: str) -> dict[str, Any]:
         "paired_reference_feasible_count": len(regrets),
         "mean_cost_regret_vs_oracle": statistics.fmean(regrets) if regrets else None,
         "maximum_cost_regret_vs_oracle": max(regrets) if regrets else None,
+        "paired_vs_nominal_reference_feasible_count": len(paired_vs_nominal),
+        "mean_direct_cost_difference_vs_nominal_joint": (
+            statistics.fmean(paired_vs_nominal) if paired_vs_nominal else None
+        ),
         "mean_direct_cost_on_reference_feasible_selected": (
             statistics.fmean(item["direct_cost"] for item in outcomes if item["reference_feasible"] is True)
             if any(item["reference_feasible"] is True for item in outcomes) else None
