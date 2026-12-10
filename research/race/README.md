@@ -867,3 +867,16 @@ Run after the focused and full test suites pass:
 ```bash
 python research/race/scripts/run_phase_7g_h_validation.py
 ```
+
+
+## M6.6 — Stochastic observed-data likelihood foundation
+
+The M6.6 foundation freezes an observed-trace schema, a conservative primary-likelihood eligibility contract, an observed-data likelihood derivation, and ten independently hand-computed arithmetic fixtures (F1–F10). The fixtures are an implementation oracle, not an empirical result or identifiability proof.
+
+- [Observed-data likelihood derivation](v2/m66_observed_data_likelihood.md)
+- [Independent review](v2/m66_a3_independent_review.md)
+- [Trace/schema alignment contract](v2/m66_a3_schema_alignment_contract.md)
+- [F1–F10 hand-computable fixtures](v2/m66_a3_hand_computable_fixtures.md)
+- [Exact-enumeration evaluator design](v2/m66_a4_likelihood_evaluator_design.md)
+
+**Current status:** trace schema and primary-likelihood eligibility gate are implemented. The exact-enumeration evaluator is designed but not implemented. Parameter fitting is explicitly blocked until F1–F10 pass in code and receive independent review. Recent user-reported local regression: 252 tests passed in `research/race/tests/v2/` before the latest documentation-only commits; rerun after pulling new commits.
