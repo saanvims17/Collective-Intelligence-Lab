@@ -9,6 +9,7 @@ from race.v2.context_likelihood import (
 )
 from race.v2.observed_likelihood import ContextParameters, LikelihoodConfigurationError
 from race.v2.trace_schema import (
+    ActionAssignmentRegime,
     ArtifactObservation,
     ContextObservationMode,
     EpisodeMetadata,
@@ -41,7 +42,8 @@ def _trace(mode, *, label=None, telemetry=None, telemetry_observed=False):
         observed_context_label=label,
         artifacts=artifacts,
         action_policy=RecoveryActionRecord(
-            policy_id="policy-v1", assignment_probabilities_recorded=True,
+            policy_id="policy-v1", assignment_probabilities_recorded=False,
+            assignment_regime=ActionAssignmentRegime.HISTORICAL_POLICY,
         ),
     )
 
