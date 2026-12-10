@@ -317,3 +317,154 @@ def evaluate_transition_likelihood(
         branch_count=1,
     )
 
+@dataclass(frozen=True, slots=True)
+class VerifierParameters:
+    """Artifact-specific ordinary-verifier false-acceptance/rejection rates."""
+    error_rates: Mapping[str, Mapping[str, float]]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.error_rates, Mapping) or not self.error_rates:
+            raise LikelihoodConfigurationError("verifier error_rates must be a non-empty mapping")
+        normalized: dict[str, Mapping[str, float]] = {}
+        for artifact_id, rates in self.error_rates.items():
+            artifact = _name(artifact_id, "verifier artifact ID")
+            if not isinstance(rates, Mapping):
+                raise LikelihoodConfigurationError(f"verifier rates for {artifact} must be a mapping")
+            if set(rates) != {"false_acceptance", "false_rejection"}:
+                raise LikelihoodConfigurationError(
+                    f"verifier rates for {artifact} must contain exactly false_acceptance and false_rejection"
+                )
+            normalized[artifact] = MappingProxyType({
+                "false_acceptance": _probability(rates["false_acceptance"], f"alpha[{artifact}]"),
+                "false_rejection": _probability(rates["false_rejection"], f"beta[{artifact}]"),
+            })
+        object.__setattr__(self, "error_rates", MappingProxyType(normalized))
+
+    def validate_complete(self, *, artifact_ids: tuple[str, ...] = ARTIFACT_ORDER) -> None:
+        expected, supplied = set(artifact_ids), set(self.error_rates)
+        if supplied != expected:
+            raise LikelihoodConfigurationError(
+                "verifier artifact keys mismatch; "
+                f"missing={sorted(expected - supplied)}, extra={sorted(supplied - expected)}"
+            )
+
+    def observation_probability(
+        self, artifact_id: str, *, latent_valid: bool, observed_valid: bool
+    ) -> float:
+        try:
+            rates = self.error_rates[artifact_id]
+        except KeyError as exc:
+            raise LikelihoodConfigurationError(
+                f"missing verifier error rates for {artifact_id}"
+            ) from exc
+        alpha, beta = rates["false_acceptance"], rates["false_rejection"]
+        if latent_valid:
+            return 1.0 - beta if observed_valid else beta
+        return alpha if observed_valid else 1.0 - alpha
+
+
+@dataclass(frozen=True, slots=True)
+class IntegrityObservationEvaluation:
+    """Exact likelihood contribution from initial verifier and selected gold labels."""
+    probability: float
+    branch_count: int
+    compatible_state_count: int
+    diagnostics: tuple[str, ...] = ()
+
+
+def evaluate_integrity_observation_likelihood(
+    trace: object,
+    initial_state_parameters: InitialStateParameters,
+    verifier_parameters: VerifierParameters,
+    *,
+    known_initial_states: Mapping[str, bool] | None = None,
+    gold_audit_selection_supported: bool = False,
+) -> IntegrityObservationEvaluation:
+    """Marginalize initial integrity states against verifier and perfect gold labels.
+
+    known_initial_states is an explicit evaluator-side conditioning input for
+    controlled fixtures. It is never read from estimator-visible trace records.
+    Gold-audit labels are accepted only when the caller explicitly attests that
+    the selection design has been validated; selection probabilities are not
+    modeled by this component.
+    """
+    from race.v2.primary_likelihood import assess_primary_likelihood_eligibility
+    from race.v2.trace_schema import (
+        CalibrationTrace, IntegrityLabelSource, OperationalTrace,
+        validate_calibration_trace, validate_operational_trace,
+    )
+
+    if not isinstance(trace, (OperationalTrace, CalibrationTrace)):
+        raise LikelihoodConfigurationError("trace must be OperationalTrace or CalibrationTrace")
+    if not isinstance(initial_state_parameters, InitialStateParameters):
+        raise LikelihoodConfigurationError("initial_state_parameters must be InitialStateParameters")
+    if not isinstance(verifier_parameters, VerifierParameters):
+        raise LikelihoodConfigurationError("verifier_parameters must be VerifierParameters")
+    verifier_parameters.validate_complete()
+
+    if known_initial_states is None:
+        known: dict[str, bool] = {}
+    else:
+        if not isinstance(known_initial_states, Mapping):
+            raise LikelihoodConfigurationError("known_initial_states must be a mapping")
+        known = {}
+        for artifact_id, value in known_initial_states.items():
+            artifact = _name(artifact_id, "known initial-state artifact ID")
+            if artifact not in ARTIFACT_ORDER:
+                raise LikelihoodConfigurationError(f"unknown artifact in known_initial_states: {artifact}")
+            if type(value) is not bool:
+                raise LikelihoodConfigurationError(f"known initial state for {artifact} must be bool")
+            known[artifact] = value
+
+    if isinstance(trace, OperationalTrace):
+        validate_operational_trace(trace)
+    else:
+        validate_calibration_trace(trace)
+
+    assessment = assess_primary_likelihood_eligibility(
+        trace, gold_audit_selection_supported=gold_audit_selection_supported
+    )
+    if not assessment.eligible:
+        raise LikelihoodConfigurationError(
+            "trace is outside primary likelihood support: " + ",".join(assessment.exclusion_reasons)
+        )
+
+    by_id = {item.artifact_id: item for item in trace.artifacts}
+    if set(by_id) != set(ARTIFACT_ORDER):
+        raise LikelihoodConfigurationError(
+            "integrity observation evaluator requires exactly artifacts A, B, and C"
+        )
+
+    branches: list[float] = []
+    compatible_states = 0
+    for state, prior_probability in initial_state_parameters.enumerate_states():
+        state_by_id = dict(zip(ARTIFACT_ORDER, state))
+        if any(state_by_id[artifact] is not value for artifact, value in known.items()):
+            continue
+        compatible_states += 1
+        factors: list[float] = [prior_probability]
+        for artifact_id in ARTIFACT_ORDER:
+            observation = by_id[artifact_id]
+            latent_valid = state_by_id[artifact_id]
+            if observation.initial_verification is not None:
+                if observation.verification_source is not IntegrityLabelSource.STANDARD_VERIFIER:
+                    raise LikelihoodConfigurationError(
+                        f"{artifact_id}: only STANDARD_VERIFIER observations are supported"
+                    )
+                factors.append(verifier_parameters.observation_probability(
+                    artifact_id, latent_valid=latent_valid,
+                    observed_valid=observation.initial_verification,
+                ))
+            if observation.gold_audit_selected:
+                factors.append(
+                    1.0 if observation.gold_label is latent_valid else 0.0
+                )
+        branches.append(math.prod(factors))
+
+    return IntegrityObservationEvaluation(
+        probability=math.fsum(branches),
+        branch_count=len(branches),
+        compatible_state_count=compatible_states,
+        diagnostics=(),
+    )
+
