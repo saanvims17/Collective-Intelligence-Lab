@@ -879,7 +879,7 @@ The M6.6 foundation freezes an observed-trace schema, a conservative primary-lik
 - [F1–F10 hand-computable fixtures](v2/m66_a3_hand_computable_fixtures.md)
 - [Exact-enumeration evaluator design](v2/m66_a4_likelihood_evaluator_design.md)
 
-**Current status:** trace schema and primary-likelihood eligibility gate are implemented. The exact-enumeration evaluator is designed but not implemented. Parameter fitting is explicitly blocked until F1–F10 pass in code and receive independent review. Recent user-reported local regression: 252 tests passed in `research/race/tests/v2/` before the latest documentation-only commits; rerun after pulling new commits.
+**Current status:** trace schema, primary-likelihood eligibility gate, validated parameter/prior primitives, and the first conditional transition evaluator are implemented. Verifier, audit, telemetry, missingness, action-assignment factors, full F1–F10 integration, and independent review remain pending. Parameter fitting is blocked until all ten fixtures pass in code and receive independent review. User-reported local regression: 263 tests passed in `research/race/tests/v2/` after the parameter-primitives milestone; the transition-evaluator milestone still requires local validation.
 
 
 ### M6.6-A.4.1 — Likelihood parameter primitives
@@ -890,7 +890,7 @@ Implemented in `src/race/v2/observed_likelihood.py`:
 - Immutable artifact-by-context recomputation reliability parameters with explicit missing-key errors.
 - Public exports and focused unit tests in `tests/v2/test_observed_likelihood.py`.
 
-This is only the parameter/prior foundation. The observed-data likelihood evaluator, verifier/telemetry/missingness factors, transition enumeration, and F1–F10 integration remain pending. No parameter fitting or empirical validity claim is made.
+This is the parameter/prior foundation. The conditional transition evaluator is recorded in M6.6-A.4.2; verifier/audit/telemetry/missingness/action-assignment factors and full F1–F10 integration remain pending. No parameter fitting or empirical validity claim is made.
 
 ### M6.6-A.4.2 — Observed transition likelihood
 
