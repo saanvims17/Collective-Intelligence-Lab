@@ -17,13 +17,16 @@ experiment outputs in this milestone.
 - [x] Joint initial integrity requirement documented.
 - [x] Shared latent execution context documented.
 - [x] Eight counterfactuals documented.
-- [ ] Review scenario API and exact state encoding.
+- [x] Initial state encoding and probability validation contract implemented.
 
 ### M1 — Core probability types
-- [ ] Artifact state and immutable scenario definitions.
-- [ ] Joint integrity belief validation and normalization.
-- [ ] Shared execution context distribution validation.
-- [ ] Unit tests for malformed and valid probability distributions.
+- [x] Immutable binary `ArtifactState` model.
+- [x] Joint integrity belief with exact joint-state probabilities.
+- [x] Marginal and joint event probability queries derived from the joint belief.
+- [x] Shared execution-context distribution model.
+- [x] Validation for malformed states, probabilities, and normalization.
+- [x] Unit tests authored for valid and invalid model inputs.
+- [ ] Run focused tests in the user's local Python environment and record results.
 
 ### M2 — Exact transition engine
 - [ ] Enumerate initial joint states.
