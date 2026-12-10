@@ -1,6 +1,7 @@
 """Contract tests for paired RACE v2 experiment evaluation."""
 
 from dataclasses import replace
+import json
 
 import pytest
 
@@ -73,6 +74,7 @@ def test_runner_returns_all_methods_and_separates_prediction_from_sampling():
     assert record["sampled_reference_outcomes"]["sample_count"] == 250
     assert "task_success_rate" in record["sampled_reference_outcomes"]
     assert "sampling_interpretation" in result["manifest"]
+    json.dumps(result)
 
 
 def test_runner_is_reproducible_for_same_seed_and_inputs():
