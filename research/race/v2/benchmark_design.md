@@ -36,7 +36,7 @@ degraded. Thus:
 
 ```text
 P(both succeed) = 0.9 * 0.99^2 + 0.1 * 0.10^2 = 0.88309
-P(both fail)    = 0.9 * 0.01^2 + 0.1 * 0.90^2 = 0.08101
+P(both fail)    = 0.9 * 0.01^2 + 0.1 * 0.90^2 = 0.08109
 ```
 
 Marginal success is 0.901 for each artifact. An independence approximation
