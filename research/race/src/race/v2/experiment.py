@@ -12,7 +12,7 @@ import hashlib
 import math
 import random
 import statistics
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable
 
 from race.v2.baselines import (
     deterministic_threshold_recovery,
@@ -22,7 +22,6 @@ from race.v2.baselines import (
 )
 from race.v2.evaluation import (
     RecoveryCostModel,
-    RecoveryEvaluation,
     ReliabilityTargets,
     evaluate_recovery,
 )
@@ -344,7 +343,7 @@ def run_paired_experiment(
                     "recompute_count": evaluation.recompute_count,
                     "cost_regret": (
                         None
-                        if oracle.evaluation is None
+                        if oracle.evaluation is None or not evaluation.feasible
                         else evaluation.direct_action_cost - oracle.evaluation.direct_action_cost
                     ),
                 })
