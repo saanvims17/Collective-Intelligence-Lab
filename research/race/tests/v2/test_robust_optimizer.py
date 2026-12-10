@@ -103,6 +103,36 @@ def test_closed_form_matches_transition_at_parameter_boundaries(q, mu, graph):
         )
 
 
+@pytest.mark.parametrize("q", [0.80, 0.90])
+@pytest.mark.parametrize("mu", [0.0, 1.0])
+@pytest.mark.parametrize("rho", [0.0, 1.0])
+def test_closed_form_matches_transition_at_probability_boundaries(
+    q, mu, rho, graph
+):
+    point = RobustParameterPoint(
+        q=q,
+        mu=mu,
+        rho_a_healthy=rho,
+        rho_a_degraded=rho,
+        rho_b_healthy=rho,
+        rho_b_degraded=rho,
+        rho_c_healthy=rho,
+        rho_c_degraded=rho,
+    )
+    initial, context, reliability = build_m65_transition_inputs(point)
+
+    for actions in product(
+        (RecoveryAction.PRESERVE, RecoveryAction.RECOMPUTE),
+        repeat=3,
+    ):
+        plan = RecoveryPlan(dict(zip(("A", "B", "C"), actions)))
+        final = exact_transition(initial, context, graph, plan, reliability)
+        assert all_artifact_reliability(plan, point) == pytest.approx(
+            final.probability_all_valid(),
+            abs=1e-12,
+        )
+
+
 def test_robust_optimizer_enumerates_all_plans_and_vertices(
     parameters, graph, costs
 ):
