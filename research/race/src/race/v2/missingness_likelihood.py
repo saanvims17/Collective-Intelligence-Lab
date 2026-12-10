@@ -104,12 +104,42 @@ class MissingnessParameters:
 
 @dataclass(frozen=True, slots=True)
 class MissingnessTransitionEvaluation:
-    """Conditional likelihood and unnormalized final-state branch weights."""
+    """Conditional likelihood and unnormalized final-state branch weights.
+
+    Log-space fields preserve likelihood information when ordinary floating
+    point probabilities underflow to zero.
+    """
 
     probability: float
     branch_count: int
     final_state_weights: tuple[tuple[tuple[bool, bool, bool], float], ...]
     diagnostics: tuple[str, ...] = ()
+    log_probability: float = float("-inf")
+    final_state_log_weights: tuple[
+        tuple[tuple[bool, bool, bool], float], ...
+    ] = ()
+
+
+def _log_factor(probability: float) -> float:
+    return math.log(probability) if probability > 0.0 else float("-inf")
+
+
+def _logsumexp(values: list[float]) -> float:
+    if not values:
+        return float("-inf")
+    maximum = max(values)
+    if maximum == float("-inf"):
+        return maximum
+    return maximum + math.log(math.fsum(math.exp(value - maximum) for value in values))
+
+
+def _ordinary_probability(log_probability: float) -> float:
+    if log_probability == float("-inf"):
+        return 0.0
+    minimum_subnormal_log = math.log(float.fromhex("0x0.0000000000001p-1022"))
+    if log_probability < minimum_subnormal_log:
+        return 0.0
+    return math.exp(log_probability)
 
 
 def evaluate_missingness_transition_likelihood(
@@ -128,6 +158,9 @@ def evaluate_missingness_transition_likelihood(
     the Bernoulli factor is multiplied by P(M=1 | artifact, r) when an explicit
     MCAR/MNAR mechanism is recorded. Blocked and unattempted operations receive
     neither an outcome nor a missingness factor.
+
+    Branch masses are propagated in log space; ordinary probabilities and
+    final-state weights are retained as convenience projections.
     """
     if not isinstance(trace, (OperationalTrace, CalibrationTrace)):
         raise LikelihoodConfigurationError(
@@ -173,16 +206,16 @@ def evaluate_missingness_transition_likelihood(
             "missingness evaluator requires exactly artifacts A, B, and C"
         )
 
-    # Each branch carries a latent post-action state and its likelihood mass.
+    # Each branch carries a latent post-action state and its log likelihood.
     branches: list[tuple[tuple[bool, bool, bool], float]] = [
-        (exact_initial_state, 1.0)
+        (exact_initial_state, 0.0)
     ]
     diagnostics: list[str] = []
 
     for index, artifact_id in enumerate(ARTIFACT_ORDER):
         observation = by_id[artifact_id]
         next_branches: list[tuple[tuple[bool, bool, bool], float]] = []
-        for state, branch_weight in branches:
+        for state, branch_log_weight in branches:
             mutable_state = list(state)
             action = observation.action
 
@@ -191,7 +224,7 @@ def evaluate_missingness_transition_likelihood(
                     raise LikelihoodConfigurationError(
                         f"{artifact_id}: PRESERVE cannot have an attempted outcome"
                     )
-                next_branches.append((state, branch_weight))
+                next_branches.append((state, branch_log_weight))
                 continue
             if action is not RecoveryAction.RECOMPUTE:
                 raise LikelihoodConfigurationError(
@@ -210,7 +243,7 @@ def evaluate_missingness_transition_likelihood(
                     continue
                 diagnostics.append(f"BLOCKED_BY_INVALID_PREREQUISITE:{artifact_id}")
                 mutable_state[index] = False
-                next_branches.append((tuple(mutable_state), branch_weight))
+                next_branches.append((tuple(mutable_state), branch_log_weight))
                 continue
 
             if not (
@@ -223,42 +256,45 @@ def evaluate_missingness_transition_likelihood(
                 )
 
             mechanism = observation.missingness_mechanism
+            rho = recompute_parameters.success_probability(artifact_id, context_name)
             if observation.outcome_observed:
                 outcome = observation.recompute_outcome
                 if outcome is None:
                     raise LikelihoodConfigurationError(
                         f"{artifact_id}: observed outcome is missing its Boolean value"
                     )
-                rho = recompute_parameters.success_probability(artifact_id, context_name)
                 outcome_probability = rho if outcome else 1.0 - rho
+                outcome_log_factor = _log_factor(outcome_probability)
                 if mechanism in (MissingnessMechanism.MCAR, MissingnessMechanism.MNAR):
                     p_missing = missingness_parameters.probability_missing(
                         artifact_id, mechanism, outcome
                     )
-                    outcome_probability *= 1.0 - p_missing
+                    outcome_log_factor += _log_factor(1.0 - p_missing)
                 elif mechanism is not MissingnessMechanism.NONE:
                     raise LikelihoodConfigurationError(
                         f"{artifact_id}: unsupported missingness mechanism {mechanism.value}"
                     )
                 mutable_state[index] = outcome
                 next_branches.append((
-                    tuple(mutable_state), branch_weight * outcome_probability
+                    tuple(mutable_state), branch_log_weight + outcome_log_factor
                 ))
             else:
                 if mechanism not in (MissingnessMechanism.MCAR, MissingnessMechanism.MNAR):
                     raise LikelihoodConfigurationError(
                         f"{artifact_id}: missing completed outcome requires MCAR or MNAR"
                     )
-                rho = recompute_parameters.success_probability(artifact_id, context_name)
                 for outcome in (False, True):
                     p_missing = missingness_parameters.probability_missing(
                         artifact_id, mechanism, outcome
                     )
-                    outcome_probability = (rho if outcome else 1.0 - rho) * p_missing
+                    outcome_probability = rho if outcome else 1.0 - rho
+                    outcome_log_factor = (
+                        _log_factor(outcome_probability) + _log_factor(p_missing)
+                    )
                     outcome_state = list(mutable_state)
                     outcome_state[index] = outcome
                     next_branches.append((
-                        tuple(outcome_state), branch_weight * outcome_probability
+                        tuple(outcome_state), branch_log_weight + outcome_log_factor
                     ))
 
         branches = next_branches
@@ -268,11 +304,20 @@ def evaluate_missingness_transition_likelihood(
                 branch_count=0,
                 final_state_weights=(),
                 diagnostics=tuple(dict.fromkeys(diagnostics)),
+                log_probability=float("-inf"),
+                final_state_log_weights=(),
             )
 
+    final_state_log_weights = tuple(branches)
+    log_probability = _logsumexp([weight for _, weight in branches])
+    final_state_weights = tuple(
+        (state, _ordinary_probability(weight)) for state, weight in branches
+    )
     return MissingnessTransitionEvaluation(
-        probability=math.fsum(weight for _, weight in branches),
+        probability=_ordinary_probability(log_probability),
         branch_count=len(branches),
-        final_state_weights=tuple(branches),
+        final_state_weights=final_state_weights,
         diagnostics=tuple(dict.fromkeys(diagnostics)),
+        log_probability=log_probability,
+        final_state_log_weights=final_state_log_weights,
     )
