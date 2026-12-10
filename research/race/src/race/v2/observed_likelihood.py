@@ -261,6 +261,15 @@ def evaluate_transition_likelihood(
         action = observation.action
 
         if action is RecoveryAction.PRESERVE:
+            if observation.eligible:
+                diagnostic = f"PRESERVE_ACTION_MARKED_ELIGIBLE:{artifact_id}"
+                return TransitionEvaluation(
+                    probability=0.0,
+                    final_state=tuple(state),
+                    diagnostics=(diagnostic,),
+                    branch_count=1,
+                    log_probability=float("-inf"),
+                )
             if observation.attempted:
                 raise LikelihoodConfigurationError(
                     f"{artifact_id}: PRESERVE cannot have an attempted outcome"
