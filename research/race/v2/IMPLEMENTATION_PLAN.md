@@ -48,11 +48,14 @@ Implementation: `src/race/v2/transition_engine.py` provides an exact finite-stat
 Implementation: `src/race/v2/evaluation.py` evaluates exact reliability events from the final joint belief, computes deterministic direct action cost for a fixed plan, and reports whether optional reliability lower bounds and an action-cost budget are met. It does not yet model stochastic failure/interaction costs.
 
 ### M4 — Exact optimizer
-- [ ] Enumerate preserve/recompute action plans.
-- [ ] Filter by all active reliability targets and budget.
-- [ ] Deterministic tie-breaking.
-- [ ] Explicit infeasible result.
-- [ ] Compare selected plans with hand-calculated counterfactual oracles.
+- [x] Enumerate preserve/recompute action plans.
+- [x] Filter by all active reliability targets and budget.
+- [x] Deterministic tie-breaking.
+- [x] Explicit infeasible result.
+- [x] Add counterfactual tests for CF-01, CF-02, CF-05, CF-06, and CF-07.
+- [ ] Run optimizer and full v2 tests in the user's local Python environment and record results.
+
+Implementation: `src/race/v2/optimizer.py` exhaustively evaluates all `2**N` complete action plans using the exact stochastic transition engine. It minimizes deterministic direct action cost, then breaks ties by fewer recomputations and PRESERVE-first graph order. It refuses runs exceeding `max_plans`; it does not approximate or silently truncate the search.
 
 ### M5 — Baselines and experiment runner
 - [ ] Preserve All and Recompute All.
