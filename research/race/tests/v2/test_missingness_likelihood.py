@@ -24,6 +24,7 @@ from race.v2.transition_engine import RecoveryAction
 def _artifact(
     artifact_id, *, action=RecoveryAction.PRESERVE, missingness=MissingnessMechanism.NONE,
     observed_outcome=None, eligible=False, attempted=False, completed=False,
+    eligibility_evaluated=True,
 ):
     observed = observed_outcome is not None
     return ArtifactObservation(
@@ -33,6 +34,7 @@ def _artifact(
         action=action,
         action_assigned=True,
         action_assignment_probability=0.5,
+        eligibility_evaluated=eligibility_evaluated,
         eligible=eligible,
         attempted=attempted,
         completed=completed,
@@ -215,3 +217,26 @@ def test_missingness_evaluator_rejects_preserve_action_marked_eligible():
     assert result.log_probability == float("-inf")
     assert result.branch_count == 0
     assert result.diagnostics == ("PRESERVE_ACTION_MARKED_ELIGIBLE:A",)
+
+
+
+def test_blocked_missingness_recompute_requires_recorded_eligibility_evaluation():
+    trace = _trace(
+        _artifact("A"),
+        _artifact(
+            "B", action=RecoveryAction.RECOMPUTE,
+            missingness=MissingnessMechanism.MCAR,
+            eligibility_evaluated=False,
+        ),
+    )
+
+    result = evaluate_missingness_transition_likelihood(
+        trace, _recompute_parameters(),
+        MissingnessParameters(mcar_probability_missing=0.25),
+        exact_initial_state=(False, True, True), context_name="H",
+    )
+
+    assert result.probability == 0.0
+    assert result.log_probability == float("-inf")
+    assert result.branch_count == 0
+    assert result.diagnostics == ("RECOMPUTE_ELIGIBILITY_NOT_EVALUATED:B",)
