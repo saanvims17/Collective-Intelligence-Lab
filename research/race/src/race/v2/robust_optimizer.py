@@ -10,8 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import product
 import math
-from types import MappingProxyType
-from typing import Mapping
 
 from race.v2.evaluation import RecoveryCostModel, ReliabilityTargets
 from race.v2.optimizer import OptimizationStatus
@@ -91,8 +89,14 @@ def all_artifact_reliability(
     independent. Recompute outcomes are conditionally independent given the
     shared context and valid post-action parents.
     """
-    if set(plan.actions) != {"A", "B", "C"}:
-        raise ValueError("M6.5 plan must specify exactly artifacts A, B, and C")
+    if not isinstance(plan, RecoveryPlan):
+        raise TypeError("plan must be a RecoveryPlan")
+    if not isinstance(parameters, RobustParameterPoint):
+        raise TypeError("parameters must be a RobustParameterPoint")
+    if tuple(plan.actions) != ("A", "B", "C"):
+        raise ValueError(
+            "M6.5 plan must specify artifacts A, B, and C in canonical order"
+        )
 
     action_a = plan.actions["A"]
     action_b = plan.actions["B"]
@@ -181,7 +185,10 @@ def _validate_m65_inputs(
     targets: ReliabilityTargets,
     max_plans: int,
 ) -> None:
-    if dict(graph.prerequisites) != _M65_PREREQUISITES:
+    if (
+        graph.artifact_ids != ("A", "B", "C")
+        or dict(graph.prerequisites) != _M65_PREREQUISITES
+    ):
         raise ValueError(
             "M6.5 robust optimizer requires the exact dependency chain A -> B -> C"
         )
