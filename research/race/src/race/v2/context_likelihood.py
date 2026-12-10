@@ -211,17 +211,19 @@ def evaluate_context_observation_likelihood(
             else float("-inf")
         )
         log_weighted.append((context_name, log_weight))
+        minimum_subnormal_log = math.log(float.fromhex("0x0.0000000000001p-1022"))
         weight = (
             math.exp(log_weight)
-            if log_weight > math.log(float.fromhex("0x0.0000000000001p-1022"))
+            if log_weight >= minimum_subnormal_log
             else 0.0
         )
         weighted.append((context_name, weight))
 
     log_probability = _logsumexp([value for _, value in log_weighted])
+    minimum_subnormal_log = math.log(float.fromhex("0x0.0000000000001p-1022"))
     probability = (
         math.exp(log_probability)
-        if log_probability > math.log(float.fromhex("0x0.0000000000001p-1022"))
+        if log_probability >= minimum_subnormal_log
         else 0.0
     )
     return ContextObservationEvaluation(
