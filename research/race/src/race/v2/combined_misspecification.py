@@ -185,6 +185,8 @@ def run_combined_misspecification(
                             f"ctx-{context_index:02d}__recomp-{recompute_index:02d}"
                             f"__qAB-{joint_index:02d}__gamma-{target_index:02d}"
                         ),
+                        "context_shift_index": context_index,
+                        "recompute_shift_index": recompute_index,
                         "context_logit_shift": context_shift,
                         "recompute_logit_shift": recompute_shift,
                         "joint_validity_probability_AB": joint_ab,
@@ -240,6 +242,33 @@ def run_combined_misspecification(
         for row in rows
         if row["joint_cost_interaction"] is not None
     ]
+    by_shift_pair: dict[str, Any] = {}
+    for context_index, context_shift in enumerate(context_shifts):
+        for recompute_index, recompute_shift in enumerate(recompute_shifts):
+            cell = [
+                row for row in rows
+                if row["context_shift_index"] == context_index
+                and row["recompute_shift_index"] == recompute_index
+            ]
+            cell_interactions = [
+                row["joint_cost_interaction"]
+                for row in cell
+                if row["joint_cost_interaction"] is not None
+            ]
+            key = f"context-{context_index:02d}__recompute-{recompute_index:02d}"
+            by_shift_pair[key] = {
+                "context_logit_shift": context_shift,
+                "recompute_logit_shift": recompute_shift,
+                "scenario_count": len(cell),
+                "by_method": {
+                    method: _summarize(cell, method)
+                    for method in METHODS
+                },
+                "all_methods_reference_feasible_count": len(cell_interactions),
+                "mean_joint_cost_interaction": (
+                    statistics.fmean(cell_interactions) if cell_interactions else None
+                ),
+            }
     return {
         "schema_version": "race-v2-combined-misspecification-0.1.0",
         "methodology": {
@@ -269,6 +298,7 @@ def run_combined_misspecification(
         "summary": {
             "scenario_count": len(rows),
             "by_method": summary,
+            "by_shift_pair": by_shift_pair,
             "all_methods_reference_feasible_count": len(interactions),
             "mean_joint_cost_interaction": (
                 statistics.fmean(interactions) if interactions else None
