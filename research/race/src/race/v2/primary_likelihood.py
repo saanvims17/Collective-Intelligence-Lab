@@ -102,6 +102,8 @@ def assess_primary_likelihood_eligibility(
             mechanism = item.missingness_mechanism
             if mechanism is MissingnessMechanism.UNKNOWN:
                 exclude("UNKNOWN_OUTCOME_MISSINGNESS")
+            elif mechanism is MissingnessMechanism.MAR:
+                exclude("MAR_MISSINGNESS_NOT_SUPPORTED")
             elif mechanism not in configured:
                 exclude("MISSINGNESS_MODEL_NOT_CONFIGURED")
 
