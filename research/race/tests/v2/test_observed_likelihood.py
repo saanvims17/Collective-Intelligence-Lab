@@ -1,4 +1,5 @@
-"""Tests for M6.6 exact-enumeration parameter primitives."""
+"""Tests for M6.6 exact-enumeration parameter and transition primitives."""
+from datetime import datetime, timezone
 import math
 
 import pytest
@@ -8,7 +9,18 @@ from race.v2.observed_likelihood import (
     InitialStateParameters,
     LikelihoodConfigurationError,
     RecomputeParameters,
+    TransitionEvaluation,
+    evaluate_transition_likelihood,
 )
+from race.v2.trace_schema import (
+    ArtifactObservation,
+    ContextObservationMode,
+    EpisodeMetadata,
+    IntegrityLabelSource,
+    OperationalTrace,
+    RecoveryActionRecord,
+)
+from race.v2.transition_engine import RecoveryAction
 
 
 def test_initial_state_prior_enumerates_eight_states_and_normalizes():
@@ -83,23 +95,6 @@ def test_recompute_parameters_do_not_fill_missing_keys():
 def test_recompute_parameters_reject_invalid_probabilities():
     with pytest.raises(LikelihoodConfigurationError):
         RecomputeParameters({"A": {"H": float("nan")}})
-
-
-from datetime import datetime, timezone
-
-from race.v2.observed_likelihood import (
-    TransitionEvaluation,
-    evaluate_transition_likelihood,
-)
-from race.v2.trace_schema import (
-    ArtifactObservation,
-    ContextObservationMode,
-    EpisodeMetadata,
-    IntegrityLabelSource,
-    OperationalTrace,
-    RecoveryActionRecord,
-)
-from race.v2.transition_engine import RecoveryAction
 
 
 def _transition_trace(*artifacts):
