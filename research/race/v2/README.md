@@ -1,0 +1,291 @@
+# RACE v2 — Stochastic Recovery Simulator
+
+**Status:** Design and implementation scaffold. This module is isolated from RACE v1.
+
+## Purpose
+
+RACE v2 investigates recovery planning under uncertain artifact integrity and
+stochastic, potentially correlated recovery outcomes. The first milestone is a
+small exact-enumeration simulator that acts as a mathematical correctness
+oracle before larger experiments are attempted.
+
+## Isolation
+
+- RACE v1 remains under the existing `research/race/src/race` tree.
+- RACE v2 is implemented under `research/race/src/race/v2`.
+- The initial simulator uses no LLM calls, network services, GPU, or external
+  runtime dependencies.
+- No RACE v1 source, tests, or experiment outputs are modified by this milestone.
+
+## Initial six-artifact workflow
+
+The semantic chain is:
+
+```text
+E (retrieved evidence)
+          |
+          v
+P (analysis plan)
+          |
+          v
+C (generated code)
+          |
+          v
+T (test report)
+          |
+          v
+F (final result)
+
+L (execution log) is independent and noncritical to task success.
+```
+
+Edges point from prerequisite to dependent:
+
+```text
+E -> P -> C -> T -> F
+L
+```
+
+The initial task-success event is `F' = valid`. The all-artifact event is
+`E' AND P' AND C' AND T' AND F' AND L'`.
+
+## Mathematical model
+
+Each artifact has a binary integrity state (S_i in {0,1}). The simulator
+represents initial integrity as a joint distribution (b(S)), not merely as
+independent per-artifact marginal probabilities.
+
+For a fixed recovery plan, each artifact receives one action:
+
+- `PRESERVE`: retain its initial integrity state.
+- `RECOMPUTE`: attempt regeneration in topological order.
+
+A recomputation attempt requires all semantic prerequisites to be valid in
+their **post-action** states. Conditional on valid prerequisites, its success
+probability is determined by the execution-context model. The first shared
+context model is a finite latent variable (U), sampled once per execution.
+This allows recomputations in the same execution to have correlated outcomes.
+
+For a recomputed artifact (i):
+
+```text
+P(S_i' = 1 | prerequisites valid, U = u) = r_i(u)
+P(S_i' = 1 | any prerequisite invalid, U = u) = 0
+```
+
+This is an explicit AND-prerequisite baseline. More general Boolean dependency
+functions and action-conditioned side effects are future extensions.
+
+## Reliability constraints
+
+The evaluator reports three distinct probabilities:
+
+- Task reliability: (P(F'=1)).
+- Critical-artifact reliability: (P(all critical artifacts are valid)).
+- All-artifact reliability: (P(all artifacts are valid)).
+
+A recovery plan is feasible only if every configured reliability target and
+the configured deterministic action-cost budget are met. If there is no
+feasible plan, the optimizer must return an explicit infeasible result; it must
+not silently relax a target.
+
+## Optimization
+
+The initial optimizer enumerates all (2^n) preserve/recompute plans for small
+graphs. For every plan it computes the exact post-recovery joint distribution,
+expected direct action cost, and reliability values. It selects the
+minimum-cost feasible plan with deterministic tie-breaking.
+
+Exact enumeration is intended only for small correctness benchmarks. It is
+not presented as a scalable solver.
+
+## Reliability and cost evaluator
+
+The evaluator consumes a final joint integrity belief and a complete recovery
+plan. It reports:
+
+- Task reliability: probability that the designated task artifact is valid.
+- Critical-set reliability: joint probability that every designated critical
+  artifact is valid.
+- All-artifact reliability: joint probability that every modeled artifact is
+  valid.
+- Direct action cost: the deterministic sum of per-artifact preserve/recompute
+  costs for the selected plan.
+- Budget and reliability-target checks, including an explicit feasibility flag.
+
+Critical-set and all-artifact probabilities are computed from the joint
+distribution. They are not approximated by multiplying marginal probabilities.
+An empty critical set has reliability 1 by the mathematical convention for an
+empty conjunction. Stochastic failure, interaction, and external side-effect
+costs are not yet included.
+
+## Exact recovery optimizer
+
+The optimizer enumerates every complete PRESERVE/RECOMPUTE assignment
+(\(2^N\) plans), evaluates each with the exact transition engine, rejects plans
+that violate any configured reliability target or direct action budget, and
+returns the minimum-direct-cost feasible plan. Ties prefer fewer recomputations
+and then PRESERVE in declared graph order. If no plan is feasible, the result
+status is \`INFEASIBLE\`. The exact search has a configurable \`max_plans\`
+guard and never silently truncates the candidate set.
+
+This first optimizer minimizes deterministic direct action cost only. It does
+not yet optimize stochastic failure, interaction, or external side-effect
+costs.
+
+## Counterfactual benchmark
+
+The initial counterfactual suite covers:
+
+1. Preserve a valid artifact when recomputation is less reliable.
+2. Recompute an invalid artifact with valid prerequisites.
+3. Correlated recomputation failures caused by a shared execution context.
+4. Hidden upstream corruption and semantic dependency propagation.
+5. Independent noncritical artifact failure under task versus completeness objectives.
+6. Recovery under a deterministic action-cost budget.
+7. Explicit infeasibility when no plan can meet the reliability target.
+8. Equal marginals but different joint initial integrity distributions.
+
+All probabilities are synthetic design parameters. They are not observed
+system performance or calibrated empirical rates.
+
+## Evaluation and baselines
+
+The planned comparisons are:
+
+- Preserve All.
+- Recompute All.
+- Deterministic threshold Recovery.
+- Independent-integrity approximation (factorized initial belief, shared execution context retained).
+- Joint stochastic RACE v2.
+
+The evaluator will separate model-predicted probabilities from empirical
+frequencies in sampled executions. Repeated runs of one scenario will not be
+treated as independent scenario groups for statistical inference.
+
+## Current limitations
+
+- Synthetic, assumption-driven distributions only.
+- No learned or calibrated integrity estimator.
+- No adaptive multi-stage policy: the initial plan is fixed before outcomes.
+- No VERIFY action because verification is only decision-useful when later
+  actions can adapt to its result.
+- No rollback, external side-effect reconciliation, or compensation yet.
+- No claim of novelty or empirical superiority is made.
+
+
+## Reference baseline implementations
+
+The initial reference policies are implemented in \`src/race/v2/baselines.py\`:
+
+- \`preserve_all\`: preserve every artifact.
+- \`recompute_all\`: recompute every artifact.
+- \`deterministic_threshold_recovery\`: recompute artifacts whose initial marginal validity is below a fixed threshold.
+- \`independent_integrity_belief\`: construct a product-of-marginals approximation while preserving each marginal.
+- \`optimize_independent_integrity_approximation\`: run the exact optimizer on that factorized initial belief.
+
+The independent-integrity baseline intentionally retains the shared execution
+context. It tests sensitivity to initial cross-artifact dependence, not a
+fully independent model of every uncertainty source.
+
+
+## Paired experiment runner
+
+`src/race/v2/experiment.py` provides `RecoveryScenario` and
+`run_paired_experiment`. A scenario separates:
+
+- `observed_belief`: the joint belief visible to the recovery policy;
+- `reference_belief`: evaluator-only joint belief used to score the selected
+  plan and compute the exact reference oracle. If omitted, it defaults to the
+  observed belief.
+
+The runner compares Preserve All, Recompute All, deterministic threshold,
+independent-integrity optimization, and joint-belief RACE v2 on the same
+scenario. It records the policy's predicted reliability separately from
+reference-model predicted reliability and sampled reference-model outcomes.
+The independent-integrity method is re-evaluated under the original reference
+belief; its factorized planning score is never treated as its final score.
+
+Each result includes a scenario manifest, selected action map (or explicit
+infeasibility), exact reliability values, sampled state/event frequencies,
+per-method summaries, and cost regret against an exact oracle optimized on the
+reference belief. Stable per-scenario/per-method seeds make sampled outputs
+reproducible.
+
+Monte Carlo draws are diagnostic samples from the reference model, not
+independent scenarios and not real-world empirical evidence. Confidence
+intervals use independent group-level mean costs, with a normal approximation;
+they should be treated cautiously when the number of groups is small. The
+runner does not write files itself: callers can serialize its returned
+JSON-compatible dictionary as an experiment artifact.
+
+
+## Counterfactual scenario generator
+
+`src/race/v2/counterfactuals.py` provides
+`build_counterfactual_scenarios()` and the stable
+`COUNTERFACTUAL_SCENARIO_IDS` registry. It materializes the eight documented
+counterfactual families as ten scenario instances:
+
+- CF-01: preserve a high-validity artifact rather than risk a weaker recompute.
+- CF-02: repair an initially invalid artifact.
+- CF-03: two recomputations share a healthy/degraded execution context.
+- CF-04: an E -> P -> F chain has upstream-conditioned initial integrity.
+- CF-05: task-only and all-artifact completeness variants.
+- CF-06: recomputation exactly meets the direct action budget.
+- CF-07: no plan meets the requested reliability target.
+- CF-08: correlated and independent two-artifact beliefs have identical
+  marginals but different joint completeness probabilities.
+
+CF-05 and CF-08 each expand into two scenarios, so there are ten instances
+across eight conceptual counterfactual groups. All parameters are synthetic.
+The generator uses the same belief as the policy-visible observed belief and
+the evaluator reference belief in this initial analytical suite; the
+experiment API still keeps these fields separate so later benchmark variants
+can introduce belief misspecification without changing the runner.
+
+
+## Executable counterfactual benchmark
+
+`src/race/v2/counterfactual_benchmark.py` runs all five methods on the ten
+registered scenarios and creates paired per-scenario comparisons against
+`joint_stochastic_race`. It also reports group-level differences, separating
+the eight conceptual counterfactual groups from Monte Carlo draws.
+
+Run from the repository root:
+
+```bash
+python research/race/scripts/run_race_v2_counterfactual_benchmark.py
+```
+
+Optional controls:
+
+```bash
+python research/race/scripts/run_race_v2_counterfactual_benchmark.py \
+  --seed 20261210 --samples-per-plan 5000
+```
+
+The run writes five JSON artifacts under
+`research/race/outputs/race_v2_counterfactual_...`:
+
+- `raw_results.json`: manifest and per-scenario/per-method outputs.
+- `scenario_manifest.json`: graph, observed belief, evaluator-only belief,
+  execution context, costs and reliability targets.
+- `summary.json`: method, group and correlation summaries.
+- `paired_comparisons.json`: per-scenario cost differences against joint RACE
+  and group-level summaries.
+- `integrity_report.json`: registry, paired-matrix, probability-range and
+  analytic counterfactual checks, plus a content hash.
+
+The integrity audit checks CF-03's shared-context joint success (0.88309),
+CF-08's initial all-valid probabilities (0.90 versus 0.81), CF-07 explicit
+infeasibility, and CF-04's observed/reference belief mismatch. CF-04 now
+deliberately gives the policy an overconfident belief (P(E valid)=0.95) while
+the evaluator reference has P(E valid)=0.80. The evaluator-only distribution
+must never be used by the policy planner.
+
+The benchmark remains synthetic. Monte Carlo samples are draws from the
+declared evaluator model, not real-world observations. There are only eight
+conceptual groups, so group-level intervals are descriptive and cannot support
+strong population-level claims. The optimizer still minimizes direct action
+cost only.
