@@ -261,8 +261,8 @@ def evaluate_episode_likelihood(
             # The state is still an evaluated latent branch; it contributes zero.
             branch_count += len(context_result.context_weights)
             continue
-        for context_name, context_weight in context_result.context_weights:
-            if context_weight == 0.0:
+        for context_name, context_log_weight in context_result.context_log_weights:
+            if context_log_weight == float("-inf"):
                 branch_count += 1
                 continue
             if configuration.missingness is None:
@@ -280,13 +280,13 @@ def evaluate_episode_likelihood(
                 zero_support_diagnostics.extend(transition.diagnostics)
             else:
                 diagnostics.extend(transition.diagnostics)
-            if state_prior == 0.0 or context_weight == 0.0 or transition.probability == 0.0:
+            if state_prior == 0.0 or transition.probability == 0.0:
                 branch_log_terms.append(float("-inf"))
             else:
                 branch_log_terms.append(
                     math.log(state_prior)
                     + observation_log_factor
-                    + math.log(context_weight)
+                    + context_log_weight
                     + math.log(transition.probability)
                 )
 
