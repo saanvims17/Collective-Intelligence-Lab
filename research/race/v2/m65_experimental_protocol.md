@@ -160,6 +160,10 @@ Independent audit must:
 - Coverage and false-feasible/false-infeasible denominators are explicit.
 - Output includes code commit, config, environment, seeds (if any), and scenario manifest.
 
-## 12. Implementation record\n\nThe M6.5-D runner is implemented in `race.v2.robust_parameter_experiment` with CLI entry point `research/race/scripts/run_race_v2_m65_robust_parameter_experiment.py`. It writes raw scenario results, a scenario manifest, and aggregate summaries. The summary includes per-factor breakdowns, ambiguity-set coverage, and robust conditional diagnostics. The runner uses deterministic exact reliability calculations and no Monte Carlo. Local execution and independent scenario-level audit remain pending.\n\n## 13. Limitations
+## 12. Implementation record
+
+The M6.5-D runner is implemented in `race.v2.robust_parameter_experiment` with CLI entry point `research/race/scripts/run_race_v2_m65_robust_parameter_experiment.py`. It writes raw scenario results, a scenario manifest, and aggregate summaries. The summary includes per-factor breakdowns, ambiguity-set coverage, and robust conditional diagnostics. The runner uses deterministic exact reliability calculations and no Monte Carlo. Local execution and independent scenario-level audit remain pending.
+
+## 13. Limitations
 
 This experiment cannot establish statistical coverage, deployment reliability, generalization to large graphs, effectiveness on real agent traces, or superiority over all workflow recovery methods. It is a controlled study of robust parameter uncertainty in a small recovery model.
