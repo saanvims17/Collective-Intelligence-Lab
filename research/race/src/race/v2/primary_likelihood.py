@@ -11,6 +11,7 @@ from typing import Sequence
 
 from race.v2.trace_schema import (
     CalibrationTrace,
+    IntegrityLabelSource,
     MissingnessMechanism,
     OperationalTrace,
     validate_calibration_trace,
@@ -75,6 +76,12 @@ def assess_primary_likelihood_eligibility(
 
         if not item.action_assigned or item.action is None:
             exclude("UNASSIGNED_ACTION")
+
+        if (
+            item.initial_verification is not None
+            and item.verification_source is not IntegrityLabelSource.STANDARD_VERIFIER
+        ):
+            exclude("UNSUPPORTED_INITIAL_VERIFICATION_SOURCE")
 
         if item.attempted and not item.completed:
             exclude("ATTEMPTED_INCOMPLETE")
