@@ -154,10 +154,15 @@ def _validate_context_observation(
             raise SemanticValidationError(
                 "noisy telemetry mode requires observed telemetry"
             )
-    if mode is ContextObservationMode.LATENT and label is not None:
-        raise SemanticValidationError(
-            "latent context mode cannot expose a context label"
-        )
+    if mode is ContextObservationMode.LATENT:
+        if label is not None:
+            raise SemanticValidationError(
+                "latent context mode cannot expose a context label"
+            )
+        if telemetry_observed or telemetry:
+            raise SemanticValidationError(
+                "latent context mode cannot include observed telemetry"
+            )
     # PARTIAL_LABELS intentionally permits either a label (selected episode)
     # or None (unlabelled episode).
 
