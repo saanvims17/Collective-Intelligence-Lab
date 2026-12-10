@@ -173,6 +173,30 @@ def test_context_observation_modes_enforce_their_information_boundaries():
             artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
             action_policy=_policy(),
         )
+    with pytest.raises(SemanticValidationError, match="latent context mode cannot include observed telemetry"):
+        OperationalTrace(
+            metadata=_metadata(), telemetry={"signal": 1}, telemetry_observed=True,
+            context_observation_mode=ContextObservationMode.LATENT,
+            observed_context_label=None,
+            artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+            action_policy=_policy(),
+        )
+    with pytest.raises(SemanticValidationError, match="latent context mode cannot include observed telemetry"):
+        OperationalTrace(
+            metadata=_metadata(), telemetry={}, telemetry_observed=True,
+            context_observation_mode=ContextObservationMode.LATENT,
+            observed_context_label=None,
+            artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+            action_policy=_policy(),
+        )
+    latent_without_telemetry = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.LATENT,
+        observed_context_label=None,
+        artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+        action_policy=_policy(),
+    )
+    assert latent_without_telemetry.observed_context_label is None
     partial = OperationalTrace(
         metadata=_metadata(), telemetry={}, telemetry_observed=False,
         context_observation_mode=ContextObservationMode.PARTIAL_LABELS,
