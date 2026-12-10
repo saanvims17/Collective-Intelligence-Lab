@@ -3,7 +3,14 @@
 This package is intentionally isolated from the RACE v1 implementation.
 """
 
-from race.v2.baselines import (\n    deterministic_threshold_recovery,\n    independent_integrity_belief,\n    optimize_independent_integrity_approximation,\n    preserve_all,\n    recompute_all,\n)\nfrom race.v2.evaluation import (
+from race.v2.baselines import (
+    deterministic_threshold_recovery,
+    independent_integrity_belief,
+    optimize_independent_integrity_approximation,
+    preserve_all,
+    recompute_all,
+)
+from race.v2.evaluation import (
     RecoveryCostModel,
     RecoveryEvaluation,
     ReliabilityTargets,
@@ -25,7 +32,12 @@ from race.v2.transition_engine import (
 )
 
 __all__ = [
-    "ArtifactState",\n    "deterministic_threshold_recovery",\n    "independent_integrity_belief",\n    "optimize_independent_integrity_approximation",\n    "preserve_all",\n    "recompute_all",
+    "ArtifactState",
+    "deterministic_threshold_recovery",
+    "independent_integrity_belief",
+    "optimize_independent_integrity_approximation",
+    "preserve_all",
+    "recompute_all",
     "DependencyGraph",
     "ExecutionContextState",
     "JointIntegrityBelief",
