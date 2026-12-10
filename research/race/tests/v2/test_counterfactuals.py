@@ -85,17 +85,23 @@ def test_cf03_shared_context_matches_analytic_joint_recovery_probabilities():
 
 def test_cf04_preserves_documented_upstream_conditional_probabilities():
     scenario = _by_id()["CF-04-upstream-corruption"]
-    belief = scenario.observed_belief
+    observed = scenario.observed_belief
+    reference = scenario.reference_belief
 
-    p_e_valid = belief.marginal_validity("E")
-    p_p_valid = belief.marginal_validity("P")
-    p_p_and_e = belief.state_probability((True, True, True)) + belief.state_probability(
+    # The policy's belief is deliberately overconfident about upstream integrity.
+    assert observed.marginal_validity("E") == pytest.approx(0.95)
+    assert observed.marginal_validity("F") == pytest.approx(0.9425)
+    assert reference.marginal_validity("E") == pytest.approx(0.8)
+
+    p_e_valid = reference.marginal_validity("E")
+    p_p_valid = reference.marginal_validity("P")
+    p_p_and_e = reference.state_probability((True, True, True)) + reference.state_probability(
         (True, True, False)
     )
     assert p_e_valid == pytest.approx(0.8)
     assert p_p_and_e / p_e_valid == pytest.approx(0.99)
     assert (p_p_valid - p_p_and_e) / (1.0 - p_e_valid) == pytest.approx(0.05)
-    assert belief.marginal_validity("F") == pytest.approx(0.802)
+    assert reference.marginal_validity("F") == pytest.approx(0.802)
 
 
 def test_cf05_distinguishes_task_success_from_all_artifact_completeness():
