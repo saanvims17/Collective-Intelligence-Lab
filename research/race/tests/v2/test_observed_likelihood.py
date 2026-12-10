@@ -367,3 +367,25 @@ def test_transition_log_likelihood_remains_finite_when_outcome_product_underflow
     assert result.probability == 0.0
     assert math.isfinite(result.log_probability)
     assert result.log_probability == pytest.approx(3 * math.log(1e-200))
+
+def test_integrity_observation_log_likelihood_survives_verifier_product_underflow():
+    trace = _integrity_trace(
+        _integrity_artifact("A", verifier=True),
+        _integrity_artifact("B", verifier=True),
+        _integrity_artifact("C", verifier=True),
+    )
+    verifier = VerifierParameters({
+        artifact: {"false_acceptance": 1e-200, "false_rejection": 1.0}
+        for artifact in ("A", "B", "C")
+    })
+
+    result = evaluate_integrity_observation_likelihood(
+        trace, InitialStateParameters(q=0.85, p_c_valid=0.9), verifier,
+    )
+
+    assert result.probability == 0.0
+    assert math.isfinite(result.log_probability)
+    assert result.log_probability == pytest.approx(
+        math.log(0.005) + 3 * math.log(1e-200)
+    )
+
