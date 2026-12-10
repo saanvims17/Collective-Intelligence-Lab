@@ -470,6 +470,14 @@ def test_episode_log_likelihood_preserves_underflowed_missingness_transition():
     assert math.isfinite(result.log_probability)
     assert result.log_probability == pytest.approx(expected_log_probability)
 
+def test_log_probability_projection_preserves_smallest_subnormal_boundary():
+    from race.v2.episode_likelihood import _ordinary_probability_from_log
+
+    minimum_subnormal = math.ulp(0.0)
+
+    assert _ordinary_probability_from_log(math.log(minimum_subnormal)) == minimum_subnormal
+
+
 def test_action_assignment_log_likelihood_survives_underflowed_propensity_product():
     trace = _trace((
         _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=True,
