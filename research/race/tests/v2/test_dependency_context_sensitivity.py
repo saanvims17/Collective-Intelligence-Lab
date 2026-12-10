@@ -107,3 +107,17 @@ def test_default_grid_is_complete_exact_and_reproducible():
     assert first["methodology"]["dependency_edges"] == [["A", "B"], ["B", "C"]]
     assert first["summary"]["decision_disagreement_count"] > 0
     assert first["summary"]["independent_false_feasible_count"] > 0
+
+def test_infeasible_planner_has_no_selected_plan_reference_feasibility():
+    result = run_dependency_context_sensitivity(
+        joint_ab_values=(0.80,), completeness_targets=(0.90,)
+    )
+    row = result["results"][0]
+
+    assert row["joint_stochastic_race"]["planner_status"] == "infeasible"
+    assert row["joint_stochastic_race"]["selected_actions"] is None
+    assert row["joint_stochastic_race"]["reference_feasible"] is None
+    assert row["independent_integrity"]["planner_status"] == "infeasible"
+    assert row["independent_integrity"]["reference_feasible"] is None
+    assert row["independent_false_feasible"] is False
+    assert row["independent_false_infeasible"] is False
