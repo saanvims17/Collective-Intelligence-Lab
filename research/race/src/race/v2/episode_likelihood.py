@@ -187,6 +187,7 @@ def evaluate_episode_likelihood(
     *,
     exact_initial_state: tuple[bool, bool, bool] | None = None,
     include_action_assignment: bool = False,
+    action_assignment_factorization_supported: bool = False,
     gold_audit_selection_supported: bool = False,
 ) -> EpisodeLikelihoodEvaluation:
     """Evaluate one episode by exact finite summation over hidden states/context.
@@ -195,7 +196,10 @@ def evaluate_episode_likelihood(
     prior mass is retained; it is never read from or written into the trace.
     With None, all eight initial states are marginalized. The shared context is
     marginalized only after each context-specific transition likelihood has
-    been multiplied into that same branch.
+    been multiplied into that same branch. The optional product of marginal
+    action propensities is permitted only when the caller attests that the
+    randomized artifact assignments factorize jointly; randomized assignment
+    alone does not establish this independence.
     """
     if not isinstance(trace, (OperationalTrace, CalibrationTrace)):
         raise LikelihoodConfigurationError(
@@ -208,6 +212,14 @@ def evaluate_episode_likelihood(
     exact_state = _validate_exact_state(exact_initial_state)
     if type(include_action_assignment) is not bool:
         raise LikelihoodConfigurationError("include_action_assignment must be bool")
+    if type(action_assignment_factorization_supported) is not bool:
+        raise LikelihoodConfigurationError(
+            "action_assignment_factorization_supported must be bool"
+        )
+    if include_action_assignment and not action_assignment_factorization_supported:
+        raise LikelihoodConfigurationError(
+            "ACTION_ASSIGNMENT_FACTORIZATION_NOT_ATTESTED"
+        )
     if type(gold_audit_selection_supported) is not bool:
         raise LikelihoodConfigurationError("gold_audit_selection_supported must be bool")
 
