@@ -408,11 +408,13 @@ state/context branch. It reports the conditional-on-actions likelihood
 separately from the optional action-assignment factor. It is not an estimator,
 optimizer, or calibration procedure.
 
-The integrated tests independently assert the frozen F1, F2, F4, F8 and F10
-targets. F6/F7 integration, F5 perfect-audit contradiction, F9 action
-assignment, direct-label-plus-telemetry joint-model coverage, and additional
-support/diagnostic tests remain to be added or expanded. The new integrated
-tests and evaluator require local execution before this milestone is marked
+The integrated tests independently assert the frozen F1, F2, F4,
+F5, F6, F7, F8, F9 and F10 targets. F5 exercises a perfect-audit contradiction;
+F6/F7 exercise MCAR/MNAR missing-outcome marginalization; F9 checks that the
+optional randomized action-assignment factor remains separate from the
+conditional-on-actions likelihood. Direct-label-plus-telemetry joint-model
+coverage and additional support/diagnostic tests remain to be expanded. These
+integrated tests require local execution before this milestone is marked
 validated.
 
 
