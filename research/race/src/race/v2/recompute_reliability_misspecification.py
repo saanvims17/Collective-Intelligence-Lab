@@ -6,7 +6,6 @@ import math
 import statistics
 from typing import Any, Iterable
 
-from race.v2.baselines import independent_integrity_belief
 from race.v2.correlation_sensitivity import DEFAULT_JOINT_VALIDITY_VALUES
 from race.v2.dependency_context_sensitivity import (
     ARTIFACT_IDS,
@@ -146,7 +145,10 @@ def run_recompute_reliability_misspecification(
     """
     joint_values = tuple(float(value) for value in joint_ab_values)
     target_values = tuple(float(value) for value in completeness_targets)
-    shifts = tuple(float(value) for value in logit_shifts)
+    raw_shifts = tuple(logit_shifts)
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in raw_shifts):
+        raise TypeError("logit shifts must be real numbers")
+    shifts = tuple(float(value) for value in raw_shifts)
     if not joint_values or not target_values or not shifts:
         raise ValueError("all experiment grids must be non-empty")
     if len(set(joint_values)) != len(joint_values):
