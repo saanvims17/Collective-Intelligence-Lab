@@ -220,6 +220,16 @@ def evaluate_missingness_transition_likelihood(
             action = observation.action
 
             if action is RecoveryAction.PRESERVE:
+                if observation.eligible:
+                    diagnostic = f"PRESERVE_ACTION_MARKED_ELIGIBLE:{artifact_id}"
+                    return MissingnessTransitionEvaluation(
+                        probability=0.0,
+                        branch_count=0,
+                        final_state_weights=(),
+                        diagnostics=(diagnostic,),
+                        log_probability=float("-inf"),
+                        final_state_log_weights=(),
+                    )
                 if observation.attempted:
                     raise LikelihoodConfigurationError(
                         f"{artifact_id}: PRESERVE cannot have an attempted outcome"
