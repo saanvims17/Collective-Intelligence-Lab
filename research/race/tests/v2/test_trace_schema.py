@@ -615,3 +615,37 @@ def test_propensity_required_data_rejects_eligible_record_without_action_assignm
     )
     with pytest.raises(ProvenanceValidationError, match="must have an assigned action"):
         validate_operational_trace(trace, manifest)
+
+
+
+def test_randomized_assignment_requires_recorded_known_probabilities():
+    from race.v2.trace_schema import ProvenanceValidationError
+
+    with pytest.raises(ProvenanceValidationError, match="randomized assignment"):
+        RecoveryActionRecord(
+            policy_id="randomized_without_probabilities",
+            assignment_probabilities_recorded=False,
+        )
+
+
+def test_historical_policy_may_have_unavailable_assignment_probabilities():
+    from race.v2.trace_schema import ActionAssignmentRegime
+
+    policy = RecoveryActionRecord(
+        policy_id="legacy_policy_v3",
+        assignment_probabilities_recorded=False,
+        assignment_regime="historical_policy",
+        decision_inputs={"risk_score": 0.7},
+    )
+
+    assert policy.assignment_regime is ActionAssignmentRegime.HISTORICAL_POLICY
+    assert policy.assignment_probabilities_recorded is False
+
+
+def test_unknown_action_assignment_regime_is_rejected():
+    with pytest.raises(StructuralValidationError, match="invalid assignment_regime"):
+        RecoveryActionRecord(
+            policy_id="unknown_policy",
+            assignment_probabilities_recorded=True,
+            assignment_regime="adaptive_magic",
+        )
