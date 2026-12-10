@@ -65,6 +65,10 @@ def _artifact(artifact_id, **changes):
         outcome_observed=False,
     )
     values.update(changes)
+    if "action_assignment_probability" not in changes:
+        values["action_assignment_probability"] = (
+            0.5 if values["action_assigned"] else None
+        )
     return ArtifactObservation(**values)
 
 
@@ -314,7 +318,7 @@ def test_propensity_required_trace_requires_recorded_assignment_probability():
         context_observation_mode=ContextObservationMode.DIRECT,
         observed_context_label="H",
         artifacts=(
-            _artifact("A", eligible=True),
+            _artifact("A", eligible=True, action_assignment_probability=None),
             _artifact("B"), _artifact("C"),
         ),
         action_policy=_policy(),
@@ -616,6 +620,43 @@ def test_propensity_required_data_rejects_eligible_record_without_action_assignm
     with pytest.raises(ProvenanceValidationError, match="must have an assigned action"):
         validate_operational_trace(trace, manifest)
 
+
+
+
+def test_policy_probability_flag_requires_probabilities_for_assigned_actions():
+    trace = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(
+            _artifact("A", action_assignment_probability=None),
+            _artifact("B"), _artifact("C"),
+        ),
+        action_policy=_policy(),
+    )
+    with pytest.raises(ProvenanceValidationError, match="missing its recorded action assignment probability"):
+        validate_operational_trace(trace)
+
+
+def test_policy_without_probability_logging_rejects_artifact_propensity():
+    policy = RecoveryActionRecord(
+        policy_id="legacy_policy_v3",
+        assignment_probabilities_recorded=False,
+        assignment_regime="historical_policy",
+    )
+    trace = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(
+            _artifact("A", action_assignment_probability=None),
+            _artifact("B", action_assignment_probability=None),
+            _artifact("C", action_assignment_probability=0.5),
+        ),
+        action_policy=policy,
+    )
+    with pytest.raises(ProvenanceValidationError, match="declares assignment probabilities were not recorded"):
+        validate_operational_trace(trace)
 
 
 def test_randomized_assignment_requires_recorded_known_probabilities():
