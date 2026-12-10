@@ -37,6 +37,7 @@ from race.v2.robust_optimizer import (
     build_m65_transition_inputs,
     optimize_robust_recovery,
 )
+from race.v2.robust_parameter_experiment import run_robust_parameter_experiment
 from race.v2.robust_parameters import (
     ParameterInterval,
     RectangularAmbiguitySet,
@@ -87,6 +88,7 @@ __all__ = [
     "build_m65_transition_inputs",
     "all_artifact_reliability",
     "run_combined_misspecification",
+    "run_robust_parameter_experiment",
     "joint_belief_from_marginals",
     "run_correlation_sensitivity",
     "run_dependency_context_sensitivity",
