@@ -189,3 +189,23 @@ def test_multiple_exclusions_are_deterministic_and_artifact_attributed():
         ("A", "UNASSIGNED_ACTION"),
         ("B", "ATTEMPTED_INCOMPLETE"),
     )
+
+def test_external_validation_label_is_excluded_from_primary_likelihood():
+    result = assess_primary_likelihood_eligibility(
+        _trace(
+            _artifact(
+                "A",
+                verification_source=IntegrityLabelSource.EXTERNAL_VALIDATION,
+            ),
+            _artifact("B"),
+            _artifact("C"),
+        )
+    )
+    assert not result.eligible
+    assert result.exclusion_reasons == (
+        "UNSUPPORTED_INITIAL_VERIFICATION_SOURCE",
+    )
+    assert result.artifact_exclusion_reasons == (
+        ("A", "UNSUPPORTED_INITIAL_VERIFICATION_SOURCE"),
+    )
+
