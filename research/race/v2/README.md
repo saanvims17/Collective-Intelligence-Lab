@@ -187,3 +187,34 @@ The initial reference policies are implemented in \`src/race/v2/baselines.py\`:
 The independent-integrity baseline intentionally retains the shared execution
 context. It tests sensitivity to initial cross-artifact dependence, not a
 fully independent model of every uncertainty source.
+
+
+## Paired experiment runner
+
+`src/race/v2/experiment.py` provides `RecoveryScenario` and
+`run_paired_experiment`. A scenario separates:
+
+- `observed_belief`: the joint belief visible to the recovery policy;
+- `reference_belief`: evaluator-only joint belief used to score the selected
+  plan and compute the exact reference oracle. If omitted, it defaults to the
+  observed belief.
+
+The runner compares Preserve All, Recompute All, deterministic threshold,
+independent-integrity optimization, and joint-belief RACE v2 on the same
+scenario. It records the policy's predicted reliability separately from
+reference-model predicted reliability and sampled reference-model outcomes.
+The independent-integrity method is re-evaluated under the original reference
+belief; its factorized planning score is never treated as its final score.
+
+Each result includes a scenario manifest, selected action map (or explicit
+infeasibility), exact reliability values, sampled state/event frequencies,
+per-method summaries, and cost regret against an exact oracle optimized on the
+reference belief. Stable per-scenario/per-method seeds make sampled outputs
+reproducible.
+
+Monte Carlo draws are diagnostic samples from the reference model, not
+independent scenarios and not real-world empirical evidence. Confidence
+intervals use independent group-level mean costs, with a normal approximation;
+they should be treated cautiously when the number of groups is small. The
+runner does not write files itself: callers can serialize its returned
+JSON-compatible dictionary as an experiment artifact.
