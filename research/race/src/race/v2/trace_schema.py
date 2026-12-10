@@ -471,9 +471,9 @@ class DatasetManifest:
             _nonempty(self.split_name, "split_name")
         if self.source_dataset_id is not None:
             _nonempty(self.source_dataset_id, "source_dataset_id")
-        if self.role is DatasetRole.OPERATIONAL and self.contains_hidden_ground_truth:
+        if self.role in (DatasetRole.OPERATIONAL, DatasetRole.CALIBRATION) and self.contains_hidden_ground_truth:
             raise ProvenanceValidationError(
-                "operational dataset manifest cannot declare hidden ground truth"
+                "estimator-facing dataset manifest cannot declare hidden ground truth"
             )
         if self.propensity_required and not self.no_unmeasured_confounding_assumption:
             raise StatisticalValidationError(
@@ -537,9 +537,34 @@ def validate_calibration_trace(trace: CalibrationTrace,
             raise ProvenanceValidationError(
                 "trace context observation mode does not match dataset manifest"
             )
-    # One CalibrationTrace is one fixture: its artifact records must remain
-    # grouped together so the joint A/B/C exposure pattern is not fragmented.
-    # The dataset-level validator enforces the minimum number of distinct fixtures.
+    # A calibration fixture retains the same estimator-visible event contract
+    # as an operational episode. Do not collapse these records into marginal
+    # counts: shared-context inference needs the joint within-episode pattern.
+    if manifest is not None:
+        declared_missingness = set(manifest.missingness_mechanisms)
+        for item in trace.artifacts:
+            if item.missingness_mechanism not in declared_missingness:
+                raise ProvenanceValidationError(
+                    "artifact missingness mechanism is not declared in dataset manifest"
+                )
+            if manifest.propensity_required and item.eligible:
+                if not item.action_assigned:
+                    raise ProvenanceValidationError(
+                        "propensity-required eligible records must have an assigned action"
+                    )
+                if not trace.action_policy.assignment_probabilities_recorded:
+                    raise ProvenanceValidationError(
+                        "propensity-required data must record action assignment probabilities"
+                    )
+                probability = item.action_assignment_probability
+                if probability is None:
+                    raise ProvenanceValidationError(
+                        "eligible actions require a recorded action assignment probability"
+                    )
+                if not 0.0 < probability < 1.0:
+                    raise StatisticalValidationError(
+                        "eligible action assignment probabilities must satisfy overlap (0, 1)"
+                    )
 
 
 def validate_integrity_audit(trace: IntegrityAuditTrace,
@@ -562,8 +587,10 @@ def validate_dataset_manifest(manifest: DatasetManifest) -> None:
         raise StatisticalValidationError("non-empty dataset must declare independent groups")
     if manifest.independent_group_count > manifest.episode_count:
         raise StatisticalValidationError("independent_group_count cannot exceed episode_count")
-    if manifest.role is DatasetRole.OPERATIONAL and manifest.contains_hidden_ground_truth:
-        raise ProvenanceValidationError("operational data cannot include hidden ground truth")
+    if manifest.role in (DatasetRole.OPERATIONAL, DatasetRole.CALIBRATION) and manifest.contains_hidden_ground_truth:
+        raise ProvenanceValidationError(
+            "estimator-facing data cannot include hidden ground truth"
+        )
 
 
 def validate_dataset(dataset: Sequence[OperationalTrace | CalibrationTrace | IntegrityAuditTrace],
