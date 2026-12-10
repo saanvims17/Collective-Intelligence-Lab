@@ -388,10 +388,33 @@ trace generator, estimator, calibration procedure, and experiments remain pendin
 interpret the M6.5 fixed ambiguity radii as statistically calibrated confidence
 sets.
 
-### M6.6-A.4 staged likelihood components
+### M6.6-A.4 staged and unified likelihood implementation
 
-The implementation is being built as independently testable factors before a
-single episode-level evaluator is introduced:
+The independently testable factors are implemented in:
+
+- `observed_likelihood.py`: initial-state prior, verifier/audit factor, and
+  observed sequential transition factor.
+- `missingness_likelihood.py`: MCAR/MNAR completed-but-unobserved outcome
+  marginalization.
+- `context_likelihood.py`: direct/partial context labels and binary telemetry.
+- `episode_likelihood.py`: unified finite-sum episode likelihood.
+
+The unified API is `LikelihoodConfiguration` and
+`evaluate_episode_likelihood`. It enumerates initial states (or restricts to
+an explicit evaluator-only exact-state fixture), retains one shared context
+branch, multiplies initial verifier/audit and context-observation factors, and
+then evaluates the sequential transition likelihood inside each same
+state/context branch. It reports the conditional-on-actions likelihood
+separately from the optional action-assignment factor. It is not an estimator,
+optimizer, or calibration procedure.
+
+The integrated tests independently assert the frozen F1, F2, F4, F8 and F10
+targets. F6/F7 integration, F5 perfect-audit contradiction, F9 action
+assignment, direct-label-plus-telemetry joint-model coverage, and additional
+support/diagnostic tests remain to be added or expanded. The new integrated
+tests and evaluator require local execution before this milestone is marked
+validated.
+
 
 - Initial-state prior enumeration and initial verifier/perfect-audit factors.
 - Conditional sequential recomputation transitions.
