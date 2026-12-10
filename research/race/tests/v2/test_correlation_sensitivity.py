@@ -23,7 +23,7 @@ def test_joint_belief_parameterization_preserves_requested_marginals():
 
 @pytest.mark.parametrize(
     "marginal_a,marginal_b,joint",
-    [(0.9, 0.9, 0.79), (0.9, 0.9, 0.91), (0.2, 0.3, 0.0)],
+    [(0.9, 0.9, 0.79), (0.9, 0.9, 0.91), (0.2, 0.3, 0.21)],
 )
 def test_joint_belief_rejects_values_outside_frechet_bounds(marginal_a, marginal_b, joint):
     with pytest.raises(ValueError, match="Frechet"):
