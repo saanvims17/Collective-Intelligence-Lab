@@ -173,7 +173,7 @@ def test_propensity_adjustment_requires_confounding_assumption():
         _manifest(propensity_required=True)
 
 
-def test_calibration_trace_requires_three_artifact_fixture_records():
+def test_calibration_trace_keeps_artifact_records_grouped_within_one_fixture():
     trace = CalibrationTrace(
         metadata=_metadata(),
         context_observation_mode=ContextObservationMode.DIRECT,
@@ -181,12 +181,44 @@ def test_calibration_trace_requires_three_artifact_fixture_records():
         records=(
             CalibrationArtifactRecord("A", 2, 1, 1, 0),
             CalibrationArtifactRecord("B", 1, 1, 0, 0),
+            CalibrationArtifactRecord("C", 1, 0, 1, 0),
         ),
         action_policy=_policy(),
         calibration_fixture_id="fixture-1",
     )
-    with pytest.raises(StatisticalValidationError, match="at least three"):
-        validate_calibration_trace(trace)
+    validate_calibration_trace(trace)
+
+
+def test_calibration_dataset_requires_three_distinct_valid_fixtures():
+    records = (
+        CalibrationArtifactRecord("A", 2, 1, 1, 0),
+        CalibrationArtifactRecord("B", 1, 1, 0, 0),
+        CalibrationArtifactRecord("C", 1, 0, 1, 0),
+    )
+    rows = [
+        CalibrationTrace(
+            metadata=_metadata(f"e{i}", f"g{i}"),
+            context_observation_mode=ContextObservationMode.DIRECT,
+            observed_context_label="H",
+            records=records,
+            action_policy=_policy(),
+            calibration_fixture_id=f"fixture-{i}",
+        )
+        for i in range(1, 4)
+    ]
+    manifest = _manifest(
+        role=DatasetRole.CALIBRATION,
+        episode_count=3,
+        independent_group_count=3,
+    )
+    validate_dataset(rows, manifest)
+
+    with pytest.raises(StatisticalValidationError, match="three distinct fixtures"):
+        validate_dataset(rows[:2], _manifest(
+            role=DatasetRole.CALIBRATION,
+            episode_count=2,
+            independent_group_count=2,
+        ))
 
 
 def test_calibration_records_retain_separate_attempted_and_observed_counts():
