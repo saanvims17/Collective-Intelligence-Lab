@@ -62,7 +62,12 @@ from race.v2.observed_likelihood import (
     TransitionEvaluation,
     evaluate_transition_likelihood,
 )
-from race.v2.missingness_likelihood import (\n    MissingnessParameters,\n    MissingnessTransitionEvaluation,\n    evaluate_missingness_transition_likelihood,\n)\nfrom race.v2.primary_likelihood import (
+from race.v2.missingness_likelihood import (
+    MissingnessParameters,
+    MissingnessTransitionEvaluation,
+    evaluate_missingness_transition_likelihood,
+)
+from race.v2.primary_likelihood import (
     PrimaryLikelihoodAssessment,
     assess_primary_likelihood_eligibility,
 )
@@ -102,7 +107,10 @@ from race.v2.transition_engine import (
 )
 
 __all__ = [
-    "MissingnessParameters",\n    "MissingnessTransitionEvaluation",\n    "evaluate_missingness_transition_likelihood",\n    "PrimaryLikelihoodAssessment",
+    "MissingnessParameters",
+    "MissingnessTransitionEvaluation",
+    "evaluate_missingness_transition_likelihood",
+    "PrimaryLikelihoodAssessment",
     "assess_primary_likelihood_eligibility",
     "ActionAssignmentRegime",
     "ArtifactObservation",
