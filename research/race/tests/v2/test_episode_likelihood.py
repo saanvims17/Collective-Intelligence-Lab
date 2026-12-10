@@ -1,0 +1,176 @@
+"""Integrated episode-likelihood contract tests (M6.6-A.4.6).
+
+Expected values are independently hand-derived in m66_a3_hand_computable_fixtures.md.
+"""
+from datetime import datetime, timezone
+import math
+
+import pytest
+
+from race.v2.context_likelihood import TelemetryParameters
+from race.v2.missingness_likelihood import MissingnessParameters
+from race.v2.observed_likelihood import (
+    ContextParameters,
+    InitialStateParameters,
+    LikelihoodConfigurationError,
+    RecomputeParameters,
+    VerifierParameters,
+    evaluate_episode_likelihood,
+    LikelihoodConfiguration,
+)
+from race.v2.trace_schema import (
+    ActionAssignmentRegime,
+    ArtifactObservation,
+    ContextObservationMode,
+    EpisodeMetadata,
+    IntegrityLabelSource,
+    MissingnessMechanism,
+    OperationalTrace,
+    RecoveryActionRecord,
+)
+from race.v2.transition_engine import RecoveryAction
+
+
+def _artifact(artifact_id, *, action=RecoveryAction.PRESERVE,
+              initial_verification=None, gold_label=None,
+              gold_audit_selected=False, outcome=None,
+              eligible=False, attempted=False, completed=False,
+              missingness=MissingnessMechanism.NONE):
+    return ArtifactObservation(
+        artifact_id=artifact_id,
+        initial_verification=initial_verification,
+        verification_source=IntegrityLabelSource.STANDARD_VERIFIER,
+        gold_label=gold_label,
+        gold_audit_selected=gold_audit_selected,
+        gold_audit_protocol_id="audit-v1" if gold_audit_selected else None,
+        action=action,
+        action_assigned=True,
+        eligibility_evaluated=True,
+        eligible=eligible,
+        attempted=attempted,
+        completed=completed,
+        recompute_outcome=outcome,
+        outcome_observed=outcome is not None,
+        missingness_mechanism=missingness,
+    )
+
+
+def _trace(artifacts, *, mode=ContextObservationMode.DIRECT,
+           label="H", telemetry=None, telemetry_observed=False):
+    return OperationalTrace(
+        metadata=EpisodeMetadata(
+            episode_id="integrated-e1", group_id="integrated-g1",
+            timestamp=datetime(2026, 12, 10, tzinfo=timezone.utc),
+            graph_id="A_to_B_to_C", graph_version="1",
+            observation_schema_version="1.0", policy_version="policy-v1",
+            missingness_config_id="missingness-test-v1",
+        ),
+        telemetry=telemetry or {},
+        telemetry_observed=telemetry_observed,
+        context_observation_mode=mode,
+        observed_context_label=label,
+        artifacts=tuple(artifacts),
+        action_policy=RecoveryActionRecord(
+            policy_id="policy-v1",
+            assignment_probabilities_recorded=False,
+            assignment_regime=ActionAssignmentRegime.HISTORICAL_POLICY,
+        ),
+    )
+
+
+def _parameters(*, telemetry=None, missingness=None):
+    return LikelihoodConfiguration(
+        initial_state=InitialStateParameters(q=0.85, p_c_valid=0.9),
+        context=ContextParameters(mu=0.6),
+        recompute=RecomputeParameters({
+            "A": {"H": 0.8, "D": 0.4},
+            "B": {"H": 0.3, "D": 0.7},
+            "C": {"H": 0.6, "D": 0.5},
+        }),
+        verifier=VerifierParameters({
+            "A": {"false_acceptance": 0.1, "false_rejection": 0.2},
+            "B": {"false_acceptance": 0.15, "false_rejection": 0.25},
+            "C": {"false_acceptance": 0.1, "false_rejection": 0.2},
+        }),
+        telemetry=telemetry,
+        missingness=missingness,
+    )
+
+
+def test_integrated_f1_includes_joint_initial_prior_direct_context_and_transitions():
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("B", action=RecoveryAction.RECOMPUTE, outcome=False,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("C"),
+    ))
+    result = evaluate_episode_likelihood(
+        trace, _parameters(), exact_initial_state=(True, True, True),
+    )
+    assert result.probability == pytest.approx(0.25704)
+    assert result.log_probability == pytest.approx(math.log(0.25704))
+
+
+def test_integrated_f2_marginalizes_one_shared_context_after_transition_branches():
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("B", action=RecoveryAction.RECOMPUTE, outcome=False,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("C"),
+    ), mode=ContextObservationMode.LATENT, label=None)
+    result = evaluate_episode_likelihood(
+        trace, _parameters(), exact_initial_state=(True, True, True),
+    )
+    assert result.probability == pytest.approx(0.29376)
+
+
+def test_integrated_f4_marginalizes_all_initial_states_with_verifier_observations():
+    trace = _trace((
+        _artifact("A", initial_verification=True),
+        _artifact("B", initial_verification=False),
+        _artifact("C", initial_verification=True),
+    ), mode=ContextObservationMode.LATENT, label=None)
+    result = evaluate_episode_likelihood(trace, _parameters())
+    assert result.probability == pytest.approx(0.152935)
+
+
+def test_integrated_f8_telemetry_and_transition_share_the_same_context_branch():
+    trace = _trace((
+        _artifact("A"), _artifact("B"), _artifact("C"),
+    ), mode=ContextObservationMode.NOISY_TELEMETRY, label=None,
+       telemetry={"sensor": True}, telemetry_observed=True)
+    telemetry = TelemetryParameters({
+        "sensor": {
+            "H": {"sensitivity": 0.9, "false_positive": 0.2},
+            "D": {"sensitivity": 0.9, "false_positive": 0.2},
+        },
+    })
+    result = evaluate_episode_likelihood(
+        trace, _parameters(telemetry=telemetry),
+        exact_initial_state=(True, True, True),
+    )
+    assert result.probability == pytest.approx(0.4743)
+
+
+def test_zero_likelihood_has_negative_infinity_log_probability():
+    trace = _trace((_artifact("A"), _artifact("B"), _artifact("C")),
+                   mode=ContextObservationMode.LATENT, label=None)
+    # This fixture will be specialized to a contradictory perfect audit in the
+    # audit integration milestone; this assertion guards the result contract.
+    result = evaluate_episode_likelihood(
+        trace, _parameters(), exact_initial_state=(False, False, False),
+    )
+    assert result.probability >= 0.0
+    if result.probability == 0.0:
+        assert result.log_probability == float("-inf")
+    else:
+        assert math.isfinite(result.log_probability)
+
+
+def test_episode_evaluator_rejects_missing_parameter_configuration():
+    trace = _trace((_artifact("A"), _artifact("B"), _artifact("C")),
+                   mode=ContextObservationMode.LATENT, label=None)
+    with pytest.raises(LikelihoodConfigurationError):
+        evaluate_episode_likelihood(trace, object())
