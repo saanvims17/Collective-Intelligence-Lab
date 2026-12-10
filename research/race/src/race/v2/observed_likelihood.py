@@ -387,6 +387,7 @@ class IntegrityObservationEvaluation:
     branch_count: int
     compatible_state_count: int
     diagnostics: tuple[str, ...] = ()
+    log_probability: float = float("-inf")
 
 
 def evaluate_integrity_observation_likelihood(
@@ -452,14 +453,17 @@ def evaluate_integrity_observation_likelihood(
             "integrity observation evaluator requires exactly artifacts A, B, and C"
         )
 
-    branches: list[float] = []
+    branch_log_probabilities: list[float] = []
     compatible_states = 0
     for state, prior_probability in initial_state_parameters.enumerate_states():
         state_by_id = dict(zip(ARTIFACT_ORDER, state))
         if any(state_by_id[artifact] is not value for artifact, value in known.items()):
             continue
         compatible_states += 1
-        factors: list[float] = [prior_probability]
+        log_factors: list[float] = (
+            [math.log(prior_probability)] if prior_probability > 0.0
+            else [float("-inf")]
+        )
         for artifact_id in ARTIFACT_ORDER:
             observation = by_id[artifact_id]
             latent_valid = state_by_id[artifact_id]
@@ -468,20 +472,43 @@ def evaluate_integrity_observation_likelihood(
                     raise LikelihoodConfigurationError(
                         f"{artifact_id}: only STANDARD_VERIFIER observations are supported"
                     )
-                factors.append(verifier_parameters.observation_probability(
+                factor = verifier_parameters.observation_probability(
                     artifact_id, latent_valid=latent_valid,
                     observed_valid=observation.initial_verification,
-                ))
-            if observation.gold_audit_selected:
-                factors.append(
-                    1.0 if observation.gold_label is latent_valid else 0.0
                 )
-        branches.append(math.prod(factors))
+                log_factors.append(
+                    math.log(factor) if factor > 0.0 else float("-inf")
+                )
+            if observation.gold_audit_selected and observation.gold_label is not latent_valid:
+                log_factors.append(float("-inf"))
+        branch_log_probabilities.append(
+            float("-inf")
+            if any(value == float("-inf") for value in log_factors)
+            else math.fsum(log_factors)
+        )
+
+    finite_logs = [
+        value for value in branch_log_probabilities
+        if value != float("-inf")
+    ]
+    if not finite_logs:
+        log_probability = float("-inf")
+    else:
+        maximum = max(finite_logs)
+        log_probability = maximum + math.log(
+            math.fsum(math.exp(value - maximum) for value in finite_logs)
+        )
+    minimum_log = math.log(float.fromhex("0x0.0000000000001p-1022"))
+    probability = (
+        math.exp(log_probability)
+        if log_probability >= minimum_log else 0.0
+    )
 
     return IntegrityObservationEvaluation(
-        probability=math.fsum(branches),
-        branch_count=len(branches),
+        probability=probability,
+        branch_count=len(branch_log_probabilities),
         compatible_state_count=compatible_states,
         diagnostics=(),
+        log_probability=log_probability,
     )
 
