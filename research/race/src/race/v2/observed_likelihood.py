@@ -272,7 +272,10 @@ def evaluate_transition_likelihood(
                 f"{artifact_id}: unsupported or unassigned recovery action"
             )
 
-        prerequisites_valid = all(state[:index])
+        # The declared A -> B -> C chain uses immediate-parent gating:
+        # A has no prerequisite, B requires post-action A, and C requires
+        # post-action B. Earlier ancestors are not additional direct parents.
+        prerequisites_valid = index == 0 or state[index - 1]
         if not prerequisites_valid:
             if observation.eligible or observation.attempted or observation.completed:
                 diagnostic = f"IMPOSSIBLE_ATTEMPT_AFTER_INVALID_PREREQUISITE:{artifact_id}"
