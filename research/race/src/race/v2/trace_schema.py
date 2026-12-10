@@ -122,6 +122,11 @@ class IntegrityLabelSource(str, Enum):
     EXTERNAL_VALIDATION = "external_validation"
 
 
+class ActionAssignmentRegime(str, Enum):
+    RANDOMIZED = "randomized"
+    HISTORICAL_POLICY = "historical_policy"
+
+
 def _validate_context_observation(
     mode: ContextObservationMode,
     label: str | None,
@@ -289,13 +294,24 @@ class RecoveryActionRecord:
     policy_id: str
     assignment_probabilities_recorded: bool
     decision_inputs: Mapping[str, Any] = field(default_factory=dict)
-    assignment_regime: str = "randomized"
+    assignment_regime: ActionAssignmentRegime = ActionAssignmentRegime.RANDOMIZED
 
     def __post_init__(self) -> None:
         _nonempty(self.policy_id, "policy_id")
         _binary(self.assignment_probabilities_recorded,
                 "assignment_probabilities_recorded")
-        _nonempty(self.assignment_regime, "assignment_regime")
+        try:
+            object.__setattr__(
+                self, "assignment_regime",
+                ActionAssignmentRegime(self.assignment_regime),
+            )
+        except (TypeError, ValueError) as exc:
+            raise StructuralValidationError("invalid assignment_regime") from exc
+        if (self.assignment_regime is ActionAssignmentRegime.RANDOMIZED
+                and not self.assignment_probabilities_recorded):
+            raise ProvenanceValidationError(
+                "randomized assignment requires recorded known action probabilities"
+            )
         object.__setattr__(self, "decision_inputs",
                            _freeze_mapping(self.decision_inputs, "decision_inputs"))
 
