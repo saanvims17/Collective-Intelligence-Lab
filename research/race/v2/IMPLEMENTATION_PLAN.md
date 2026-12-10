@@ -128,8 +128,10 @@ or generalization claim is made by the runner itself.
 - [x] Record decision disagreements, false-feasible baseline plans, and paired costs.
 - [x] Add exact analytical decision-boundary documentation.
 - [x] Add reproducible CLI output and focused tests.
-- [ ] Run focused and complete v2 tests in the user's local environment.
-- [ ] Execute the full 176-scenario grid and audit the generated JSON output.
+- [x] Run focused correlation-sensitivity tests locally (6 passed).
+- [x] Run the complete v2 test suite locally (75 passed; Python 3.12.16).
+- [x] Execute the full 176-scenario grid locally (176 scenarios; 46 decision disagreements; 1 independent false-feasible; 0 false-infeasible).
+- [ ] Inspect the generated JSON scenario rows and audit all analytical boundary cases.
 
 Implementation:
 - `src/race/v2/correlation_sensitivity.py`
@@ -140,3 +142,32 @@ Implementation:
 The experiment uses synthetic fixed marginals (0.90), q values from 0.80 to
 0.90, completeness targets from 0.80 to 0.95, 0.99 recomputation reliability,
 and direct recomputation cost 1. It uses exact enumeration and no Monte Carlo.
+
+
+### M6.2 — Joint integrity with semantic dependencies and shared recovery context
+
+- [x] Specify a three-artifact semantic chain A -> B -> C.
+- [x] Construct a joint initial belief with fixed A/B/C marginals and varied P(A=1,B=1).
+- [x] Retain the shared healthy/degraded recovery context for both joint and factorized planners.
+- [x] Enforce post-action prerequisite validity for recomputation of B and C.
+- [x] Compare selected plans under a common original joint reference belief.
+- [x] Record planner-predicted versus reference reliability, feasibility, action cost, and decision disagreement.
+- [x] Add exact analytical diagnostic tests for shared context, dependency blocking, false feasibility, and unnecessary recomputation.
+- [x] Add a 231-scenario exact CLI runner and experiment design document.
+- [ ] Run focused M6.2 tests in the user's local environment.
+- [ ] Run the complete v2 test suite in the user's local environment.
+- [ ] Execute the 231-scenario experiment and audit the generated JSON output.
+
+Implementation files:
+- `src/race/v2/dependency_context_sensitivity.py`
+- `tests/v2/test_dependency_context_sensitivity.py`
+- `scripts/run_race_v2_dependency_context_sensitivity.py`
+- `v2/dependency_context_sensitivity.md`
+
+The model combines initial A/B integrity dependence, the semantic chain
+A -> B -> C, and one shared healthy/degraded context sampled once per recovery.
+All parameters are synthetic. The independent baseline factorizes only the
+initial integrity belief; it retains the same context and dependency model.
+Both selected plans are evaluated under the original joint initial belief.
+The optimizer remains an exact small-graph direct-cost optimizer; no stochastic
+failure-cost, external side-effect, or sequential-policy objective is added.
