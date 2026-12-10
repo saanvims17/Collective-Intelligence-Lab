@@ -29,12 +29,15 @@ experiment outputs in this milestone.
 - [ ] Run focused tests in the user's local Python environment and record results.
 
 ### M2 — Exact transition engine
-- [ ] Enumerate initial joint states.
-- [ ] Enumerate shared latent contexts.
-- [ ] Enumerate recomputation outcomes in topological order.
-- [ ] Preserve post-action prerequisite states for descendants.
-- [ ] Aggregate equal final states without losing probability mass.
-- [ ] Tests for normalization and CF-03 analytic probabilities.
+- [x] Enumerate initial joint states.
+- [x] Enumerate shared latent contexts.
+- [x] Enumerate recomputation outcomes in topological order.
+- [x] Preserve post-action prerequisite states for descendants.
+- [x] Aggregate equal final states without losing probability mass.
+- [x] Tests authored for normalization and the CF-03 analytic probabilities.
+- [ ] Run focused transition-engine tests in the user's local Python environment and record results.
+
+Implementation: `src/race/v2/transition_engine.py` provides an exact finite-state transition distribution for a complete preserve/recompute plan. A shared context is sampled once; recomputation outcomes are conditionally independent given that context and post-action semantic prerequisites. This conditional-independence assumption is explicit and should be challenged in later model validation.
 
 ### M3 — Reliability and cost evaluation
 - [ ] Task, critical-set, and all-artifact reliability.
