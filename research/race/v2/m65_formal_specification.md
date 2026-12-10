@@ -159,6 +159,10 @@ All selected plans are evaluated under the same true reference model. Report pla
 
 The robust optimizer in M6.5-B/C is deliberately limited to this exact A -> B -> C graph and the all-artifact target. It enumerates all eight action plans and all ambiguity-set vertices, minimizes deterministic direct action cost, then breaks ties by fewer recomputations and PRESERVE-first order A,B,C. It does not silently approximate the robust minimum or extend the claim to other graph structures.
 
-## 10. M6.5-D implementation\n\nThe controlled factorial runner is implemented in `race.v2.robust_parameter_experiment`. It constructs the four planners, records point estimates and ambiguity intervals, evaluates selected plans under the common true reference model, and reports per-factor summaries and coverage-conditional robust diagnostics. The independent baseline factorizes the estimated initial A/B marginals, setting q=0.81 while retaining the estimated context and recomputation parameters. The experiment remains synthetic; execution and independent audit are pending.\n\n## 11. Interpretation boundary
+## 10. M6.5-D implementation
+
+The controlled factorial runner is implemented in `race.v2.robust_parameter_experiment`. It constructs the four planners, records point estimates and ambiguity intervals, evaluates selected plans under the common true reference model, and reports per-factor summaries and coverage-conditional robust diagnostics. The independent baseline factorizes the estimated initial A/B marginals, setting q=0.81 while retaining the estimated context and recomputation parameters. The experiment remains synthetic; execution and independent audit are pending.
+
+## 11. Interpretation boundary
 
 A robust-feasibility guarantee is conditional on the true parameter vector belonging to Theta and on the transition model being correctly specified. The synthetic pilot does not establish statistical coverage, real-world reliability, or deployment effectiveness. M6.6 must construct and evaluate statistically grounded uncertainty sets from finite observations.
