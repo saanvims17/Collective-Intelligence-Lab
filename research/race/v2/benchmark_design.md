@@ -102,3 +102,20 @@ only to the evaluator/oracle, never to a policy.
 Use independent scenario groups as the statistical unit. Repeated stochastic
 executions within one scenario estimate its outcome distribution; they are
 not independent scenarios.
+
+
+## Executable scenario registry
+
+The first generator implementation is
+`src/race/v2/counterfactuals.py`. It returns ten scenario instances across
+the eight conceptual CF groups: CF-05 is split into task-only and completeness
+variants, and CF-08 is split into correlated and independent joint-belief
+variants. The stable scenario IDs are declared in
+`COUNTERFACTUAL_SCENARIO_IDS`.
+
+For this analytical correctness suite, the policy-visible belief and
+evaluator reference belief are equal. This means the scenarios test decision
+logic against known synthetic distributions; it does not test robustness to
+belief-estimation error. The runner retains separate fields, and a later
+benchmark increment should add misspecified observed beliefs while keeping
+the reference belief evaluator-only.
