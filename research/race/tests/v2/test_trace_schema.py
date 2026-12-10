@@ -133,6 +133,62 @@ def test_metadata_mapping_rejects_non_string_keys():
         )
 
 
+def test_context_observation_modes_enforce_their_information_boundaries():
+    with pytest.raises(SemanticValidationError, match="unobserved telemetry"):
+        OperationalTrace(
+            metadata=_metadata(), telemetry={"signal": 1}, telemetry_observed=False,
+            context_observation_mode=ContextObservationMode.DIRECT,
+            observed_context_label="H",
+            artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+            action_policy=_policy(),
+        )
+    with pytest.raises(SemanticValidationError, match="cannot expose a direct context label"):
+        OperationalTrace(
+            metadata=_metadata(), telemetry={"signal": 1}, telemetry_observed=True,
+            context_observation_mode=ContextObservationMode.NOISY_TELEMETRY,
+            observed_context_label="H",
+            artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+            action_policy=_policy(),
+        )
+    partial = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.PARTIAL_LABELS,
+        observed_context_label=None,
+        artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+        action_policy=_policy(),
+    )
+    assert partial.observed_context_label is None
+
+
+def test_trace_context_mode_must_match_dataset_manifest():
+    trace = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.PARTIAL_LABELS,
+        observed_context_label=None,
+        artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+        action_policy=_policy(),
+    )
+    with pytest.raises(ProvenanceValidationError, match="context observation mode"):
+        validate_operational_trace(trace, _manifest())
+
+
+def test_trace_missingness_mechanism_must_be_declared_by_manifest():
+    trace = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(
+            _artifact("A", action=RecoveryAction.RECOMPUTE, eligible=True,
+                      attempted=True, completed=True, outcome_observed=False,
+                      missingness_mechanism=MissingnessMechanism.MNAR),
+            _artifact("B"), _artifact("C"),
+        ),
+        action_policy=_policy(),
+    )
+    with pytest.raises(ProvenanceValidationError, match="not declared"):
+        validate_operational_trace(trace, _manifest())
+
+
 def test_attempted_implies_eligible():
     with pytest.raises(SemanticValidationError, match="attempted implies eligible"):
         _artifact("A", action=RecoveryAction.RECOMPUTE, attempted=True)
