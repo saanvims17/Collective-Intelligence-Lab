@@ -250,6 +250,30 @@ def test_integrated_f9_optional_action_assignment_factor_is_separate():
 
 
 
+def test_joint_action_factor_requires_factorized_randomization_attestation():
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True,
+                  action_assignment_probability=0.7),
+        _artifact("B", action=RecoveryAction.RECOMPUTE, outcome=False,
+                  eligible=True, attempted=True, completed=True,
+                  action_assignment_probability=0.4),
+        _artifact("C", action_assignment_probability=1.0),
+    ), assignment_recorded=True,
+       assignment_regime=ActionAssignmentRegime.RANDOMIZED)
+
+    # Randomization and marginal propensities alone do not establish that the
+    # three artifact assignments are mutually independent.
+    with pytest.raises(
+        LikelihoodConfigurationError,
+        match="ACTION_ASSIGNMENT_FACTORIZATION_NOT_ATTESTED",
+    ):
+        evaluate_episode_likelihood(
+            trace, _parameters(), exact_initial_state=(True, True, True),
+            include_action_assignment=True,
+        )
+
+
 def test_integrated_c_recompute_requires_only_its_direct_parent_b():
     trace = _trace((
         _artifact("A"),
