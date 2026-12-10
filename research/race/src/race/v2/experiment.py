@@ -109,7 +109,6 @@ def _sample_belief(
         running += probability
         cumulative.append((running, values))
 
-    task_index = belief.artifact_ids.index("__task_placeholder__") if False else None
     counts = {values: 0 for values, _ in states}
     task_success = 0
     all_success = 0
