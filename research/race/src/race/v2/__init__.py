@@ -3,6 +3,12 @@
 This package is intentionally isolated from the RACE v1 implementation.
 """
 
+from race.v2.evaluation import (
+    RecoveryCostModel,
+    RecoveryEvaluation,
+    ReliabilityTargets,
+    evaluate_recovery,
+)
 from race.v2.probability_models import (
     ArtifactState,
     ExecutionContextState,
@@ -23,8 +29,12 @@ __all__ = [
     "ExecutionContextState",
     "JointIntegrityBelief",
     "RecoveryAction",
+    "RecoveryCostModel",
+    "RecoveryEvaluation",
     "RecoveryPlan",
     "RecomputeReliability",
+    "ReliabilityTargets",
     "SharedExecutionContext",
+    "evaluate_recovery",
     "exact_transition",
 ]
