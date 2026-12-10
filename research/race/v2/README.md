@@ -383,10 +383,14 @@ implementation outputs.
 **Status:** A.1/A.2 design and A.3 derivation are documented; the first-pass
 mathematical/schema review and conservative schema-alignment contract are
 recorded. The derivation is not externally peer-reviewed or empirically
-validated. The M6.6-A.4 likelihood implementation is now integrated and its
-current RACE v2 test suite has passed locally (318 tests, 2026-12-11). The
-synthetic trace generator, estimator, calibration procedure, and empirical
-experiments remain pending. M6.5 remains unchanged. Do not interpret the M6.5
+validated. The M6.6-A.4 likelihood implementation is integrated; the current
+RACE v2 test suite passed locally (325 tests, 2026-12-11). Primary-fit
+eligibility now excludes assigned recomputes whose eligibility evaluation was
+not recorded, using the stable reason
+`RECOMPUTE_ELIGIBILITY_NOT_EVALUATED`; the assessor and both transition
+likelihood paths are regression-tested against this boundary. The synthetic
+trace generator, estimator, calibration procedure, and empirical experiments
+remain pending. M6.5 remains unchanged. Do not interpret the M6.5
 fixed ambiguity radii as statistically calibrated confidence sets.
 
 ### M6.6-A.4 staged and unified likelihood implementation
