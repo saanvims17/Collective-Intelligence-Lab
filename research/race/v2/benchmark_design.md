@@ -44,10 +44,15 @@ would estimate both-success as 0.811801 and both-failure as 0.009801.
 This case verifies that matching marginals do not determine joint risk.
 
 ### CF-04 — Hidden upstream corruption
+Evaluator reference:
 P(E=1)=0.8,
 P(P=1 | E=1)=0.99, and P(P=1 | E=0)=0.05.
+The policy-visible observed belief is deliberately overconfident:
+P(E=1)=0.95 and P(F=1)=0.9425. The evaluator-only reference has P(F=1)=0.802.
 Downstream semantic validity is dependent on the post-action prerequisite
-state. This tests upstream corruption propagation.
+state. This tests both hidden upstream corruption (belief mismatch) and
+semantic dependency propagation. The reference belief is not available to
+the policy planner.
 
 ### CF-05 — Independent noncritical artifact
 L is invalid while F is valid. Under a task-only requirement, L need not be
@@ -119,3 +124,13 @@ logic against known synthetic distributions; it does not test robustness to
 belief-estimation error. The runner retains separate fields, and a later
 benchmark increment should add misspecified observed beliefs while keeping
 the reference belief evaluator-only.
+
+
+## Executed benchmark artifacts
+
+The runner in `scripts/run_race_v2_counterfactual_benchmark.py` persists raw
+scenario-method results, the scenario manifest, method/group summaries,
+paired comparisons against joint stochastic RACE, and an integrity report.
+The integrity report includes analytic checks for CF-03, CF-04, CF-07 and
+CF-08. Monte Carlo sampling is from the evaluator model and does not create
+additional independent scenario groups.
