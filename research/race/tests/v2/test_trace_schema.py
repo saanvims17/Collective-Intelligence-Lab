@@ -173,6 +173,45 @@ def test_propensity_adjustment_requires_confounding_assumption():
         _manifest(propensity_required=True)
 
 
+
+def test_propensity_required_trace_requires_recorded_assignment_probability():
+    manifest = _manifest(
+        propensity_required=True,
+        no_unmeasured_confounding_assumption=True,
+    )
+    trace = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(
+            _artifact("A", eligible=True),
+            _artifact("B"), _artifact("C"),
+        ),
+        action_policy=_policy(),
+    )
+    with pytest.raises(ProvenanceValidationError, match="recorded action assignment probability"):
+        validate_operational_trace(trace, manifest)
+
+
+def test_propensity_required_trace_rejects_zero_or_one_assignment_probability():
+    manifest = _manifest(
+        propensity_required=True,
+        no_unmeasured_confounding_assumption=True,
+    )
+    trace = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(
+            _artifact("A", eligible=True, action_assignment_probability=1.0),
+            _artifact("B"), _artifact("C"),
+        ),
+        action_policy=_policy(),
+    )
+    with pytest.raises(StatisticalValidationError, match="overlap"):
+        validate_operational_trace(trace, manifest)
+
+
 def test_calibration_trace_keeps_artifact_records_grouped_within_one_fixture():
     trace = CalibrationTrace(
         metadata=_metadata(),
