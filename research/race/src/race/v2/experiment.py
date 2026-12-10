@@ -16,6 +16,7 @@ from typing import Any, Iterable
 
 from race.v2.baselines import (
     deterministic_threshold_recovery,
+    independent_integrity_belief,
     optimize_independent_integrity_approximation,
     preserve_all,
     recompute_all,
@@ -157,7 +158,6 @@ def _sample_belief(
         cumulative.append((running, values))
 
     counts = {values: 0 for values, _ in states}
-    task_success = 0
     all_success = 0
     # The returned state distribution is sampled here; event rates are added
     # by the caller because task/critical events are scenario-specific.
