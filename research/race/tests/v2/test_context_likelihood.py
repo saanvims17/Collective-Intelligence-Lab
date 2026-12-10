@@ -51,8 +51,8 @@ def _trace(mode, *, label=None, telemetry=None, telemetry_observed=False):
 def _telemetry_parameters():
     return TelemetryParameters({
         "sensor": {
-            "H": {"sensitivity": 0.9, "false_positive": 0.2},
-            "D": {"sensitivity": 0.9, "false_positive": 0.2},
+            "H": 0.9,
+            "D": 0.2,
         },
     })
 
