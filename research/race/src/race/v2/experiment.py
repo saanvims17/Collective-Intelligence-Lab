@@ -92,6 +92,54 @@ class RecoveryScenario:
         object.__setattr__(self, "deterministic_threshold", threshold)
 
 
+def _scenario_manifest(scenario: RecoveryScenario) -> dict[str, Any]:
+    """Serialize policy-visible and evaluator-only scenario inputs separately."""
+    return {
+        "scenario_id": scenario.scenario_id,
+        "group_id": scenario.group_id,
+        "graph": {
+            "artifact_ids": list(scenario.graph.artifact_ids),
+            "prerequisites": {
+                artifact_id: list(parents)
+                for artifact_id, parents in scenario.graph.prerequisites.items()
+            },
+        },
+        "policy_visible": {
+            "observed_joint_belief": [
+                {"state": list(state), "probability": probability}
+                for state, probability in scenario.observed_belief.probabilities.items()
+            ],
+        },
+        "evaluator_only": {
+            "reference_joint_belief": [
+                {"state": list(state), "probability": probability}
+                for state, probability in scenario.reference_belief.probabilities.items()
+            ],
+        },
+        "execution_context": [
+            {"name": state.name, "probability": state.probability}
+            for state in scenario.execution_context
+        ],
+        "recompute_reliability": {
+            artifact_id: dict(contexts)
+            for artifact_id, contexts in scenario.recompute_reliability.probabilities.items()
+        },
+        "costs": {
+            "preserve": dict(scenario.cost_model.preserve_costs),
+            "recompute": dict(scenario.cost_model.recompute_costs),
+        },
+        "task_artifact_id": scenario.task_artifact_id,
+        "critical_artifact_ids": list(scenario.critical_artifact_ids),
+        "targets": {
+            "task": scenario.targets.task,
+            "critical": scenario.targets.critical,
+            "all_artifacts": scenario.targets.all_artifacts,
+            "action_budget": scenario.targets.action_budget,
+        },
+        "deterministic_threshold": scenario.deterministic_threshold,
+    }
+
+
 def _stable_seed(master_seed: int, scenario_id: str, method: str) -> int:
     payload = f"{master_seed}|{scenario_id}|{method}".encode("utf-8")
     return int.from_bytes(hashlib.sha256(payload).digest()[:8], "big")
@@ -275,13 +323,16 @@ def run_paired_experiment(
             plan, planner_status, plans_evaluated, feasible_plan_count = _plan_for_method(
                 method, scenario, max_plans=max_plans
             )
+            sample_seed = _stable_seed(master_seed, scenario.scenario_id, method)
             record: dict[str, Any] = {
                 "scenario_id": scenario.scenario_id,
                 "group_id": scenario.group_id,
                 "method": method,
                 "planner_status": planner_status,
                 "selected_actions": None,
-                "predicted_reliability": None,
+                "planner_predicted_reliability": None,
+                "reference_predicted_reliability": None,
+                "sample_seed": sample_seed,
                 "sampled_reference_outcomes": None,
                 "reference_feasible": None,
                 "direct_cost": None,
@@ -308,7 +359,24 @@ def run_paired_experiment(
                     cost_model=scenario.cost_model,
                     targets=scenario.targets,
                 )
-                sample_seed = _stable_seed(master_seed, scenario.scenario_id, method)
+                planner_belief = scenario.observed_belief
+                if method == "independent_integrity":
+                    planner_belief = independent_integrity_belief(scenario.observed_belief)
+                planner_final_belief = exact_transition(
+                    planner_belief,
+                    scenario.execution_context,
+                    scenario.graph,
+                    plan,
+                    scenario.recompute_reliability,
+                )
+                planner_evaluation = evaluate_recovery(
+                    planner_final_belief,
+                    plan,
+                    task_artifact_id=scenario.task_artifact_id,
+                    critical_artifact_ids=scenario.critical_artifact_ids,
+                    cost_model=scenario.cost_model,
+                    targets=scenario.targets,
+                )
                 sampled = _sample_belief(
                     final_belief, sample_count=samples_per_plan, seed=sample_seed
                 )
@@ -332,7 +400,12 @@ def run_paired_experiment(
                         artifact_id: action.value
                         for artifact_id, action in plan.actions.items()
                     },
-                    "predicted_reliability": {
+                    "planner_predicted_reliability": {
+                        "task": planner_evaluation.task_reliability,
+                        "critical": planner_evaluation.critical_reliability,
+                        "all_artifacts": planner_evaluation.all_artifact_reliability,
+                    },
+                    "reference_predicted_reliability": {
                         "task": evaluation.task_reliability,
                         "critical": evaluation.critical_reliability,
                         "all_artifacts": evaluation.all_artifact_reliability,
@@ -347,9 +420,10 @@ def run_paired_experiment(
                         else evaluation.direct_action_cost - oracle.evaluation.direct_action_cost
                     ),
                 })
-                group_method_values[method].setdefault(scenario.group_id, []).append(
-                    evaluation.direct_action_cost
-                )
+                if evaluation.feasible:
+                    group_method_values[method].setdefault(scenario.group_id, []).append(
+                        evaluation.direct_action_cost
+                    )
             scenario_records.append(record)
 
     summaries: dict[str, Any] = {}
@@ -365,16 +439,19 @@ def run_paired_experiment(
             "selected_plan_count": sum(item["selected_actions"] is not None for item in records),
             "infeasible_plan_count": sum(item["selected_actions"] is None for item in records),
             "reference_feasible_count": len(feasible),
-            "mean_predicted_task_reliability": (
-                statistics.fmean(item["predicted_reliability"]["task"] for item in feasible)
+            "reference_infeasible_plan_count": sum(
+                item["reference_feasible"] is False for item in records
+            ),
+            "mean_reference_predicted_task_reliability": (
+                statistics.fmean(item["reference_predicted_reliability"]["task"] for item in feasible)
                 if feasible else None
             ),
-            "mean_predicted_critical_reliability": (
-                statistics.fmean(item["predicted_reliability"]["critical"] for item in feasible)
+            "mean_reference_predicted_critical_reliability": (
+                statistics.fmean(item["reference_predicted_reliability"]["critical"] for item in feasible)
                 if feasible else None
             ),
-            "mean_predicted_all_artifact_reliability": (
-                statistics.fmean(item["predicted_reliability"]["all_artifacts"] for item in feasible)
+            "mean_reference_predicted_all_artifact_reliability": (
+                statistics.fmean(item["reference_predicted_reliability"]["all_artifacts"] for item in feasible)
                 if feasible else None
             ),
             "mean_direct_cost": (
@@ -406,6 +483,7 @@ def run_paired_experiment(
                 "interpret cautiously for small group counts."
             ),
         },
+        "scenario_manifest": [_scenario_manifest(item) for item in scenario_list],
         "scenario_results": scenario_records,
         "method_summaries": summaries,
     }
