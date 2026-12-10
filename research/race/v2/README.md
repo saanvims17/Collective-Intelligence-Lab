@@ -359,3 +359,18 @@ See `recompute_reliability_misspecification.md` for the design and limits.
 The oracle is a diagnostic comparator, not an implementable method when true
 reliability is unknown. The experiment uses synthetic probabilities and does
 not establish calibration or deployment robustness.
+
+## M6.6 — Data-calibrated ambiguity sets (design)
+
+The formal research specification is in
+[`m66_data_calibrated_ambiguity_specification.md`](m66_data_calibrated_ambiguity_specification.md).
+It defines the compatibility model inherited from M6.5, the latent execution
+and observation processes, noisy verification, shared-context telemetry,
+action assignment and dependency gating, missingness regimes, trace schema,
+identifiability diagnostics, grouped data partitions, candidate uncertainty
+set methods, and coverage/decision evaluation.
+
+**Status:** Research design only. The observed-data likelihood (M6.6-A.3),
+synthetic trace generator, estimator, calibration procedure, and experiments
+are not yet implemented. M6.5 remains unchanged. Do not interpret the M6.5
+fixed ambiguity radii as statistically calibrated confidence sets.
