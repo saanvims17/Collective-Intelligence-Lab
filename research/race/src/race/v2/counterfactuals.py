@@ -33,6 +33,7 @@ def _scenario(
     artifact_ids: tuple[str, ...],
     prerequisites: dict[str, tuple[str, ...]],
     observed: dict[tuple[bool, ...], float],
+    reference: dict[tuple[bool, ...], float] | None = None,
     contexts: tuple[ExecutionContextState, ...] | None = None,
     recompute_by_context: dict[str, dict[str, float]] | None = None,
     task_artifact_id: str,
@@ -51,7 +52,7 @@ def _scenario(
         scenario_id=scenario_id,
         group_id=group_id,
         observed_belief=JointIntegrityBelief(artifact_ids, observed),
-        reference_belief=JointIntegrityBelief(artifact_ids, observed),
+        reference_belief=JointIntegrityBelief(artifact_ids, observed if reference is None else reference),
         graph=DependencyGraph(prerequisites),
         execution_context=SharedExecutionContext(context_states),
         recompute_reliability=RecomputeReliability(recompute_by_context),
@@ -122,7 +123,15 @@ def build_counterfactual_scenarios() -> tuple[RecoveryScenario, ...]:
             group_id="CF-04",
             artifact_ids=("E", "P", "F"),
             prerequisites={"E": (), "P": ("E",), "F": ("P",)},
+            # The policy sees an overconfident belief; the evaluator retains
+            # the hidden-corruption reference distribution below.
             observed={
+                (True, True, True): 0.9400,
+                (True, False, False): 0.0100,
+                (False, True, True): 0.0025,
+                (False, False, False): 0.0475,
+            },
+            reference={
                 (True, True, True): 0.792,
                 (True, False, False): 0.008,
                 (False, True, True): 0.010,
