@@ -217,7 +217,7 @@ For an attempted artifact with a missing outcome, sum its latent r_i over {0,1},
 
 ### 7.5 Structural gating
 
-For B and C, the probability of an attempted outcome is conditional on post-action prerequisite validity. The likelihood must sum over upstream latent states/outcomes that determine eligibility. An unattempted child caused by a failed prerequisite provides information about the upstream trajectory, but no direct Bernoulli failure observation for the child.
+For the declared chain A -> B -> C, gating uses the immediate parent only: A has no prerequisite, B requires post-action A to be valid, and C requires post-action B to be valid. Thus C is not additionally gated on A once B's post-action state is valid. The likelihood must sum over latent states/outcomes that determine each immediate-parent eligibility event. A blocked child has no recomputation Bernoulli outcome and no outcome-missingness factor; it is not coded as a failed recomputation.
 
 ## 8. Regime-by-regime estimability boundary
 
