@@ -59,3 +59,69 @@ def test_completeness_frontier_rejects_invalid_targets():
         run_completeness_frontier(_scenarios(), completeness_targets=(-0.1,))
     with pytest.raises(ValueError, match="unique"):
         run_completeness_frontier(_scenarios(), completeness_targets=(0.5, 0.5))
+
+def test_pareto_frontier_is_conditioned_on_objective_and_scope():
+    summaries = [
+        {
+            "objective_target": 0.95,
+            "scope_id": "TASK_ONLY",
+            "completeness_target": 0.25,
+            "mean_cost": 8.0,
+            "mean_predicted_all_artifact_reliability": 0.90,
+            "feasibility_rate": 1.0,
+        },
+        {
+            "objective_target": 0.95,
+            "scope_id": "TASK_ONLY",
+            "completeness_target": 0.50,
+            "mean_cost": 9.0,
+            "mean_predicted_all_artifact_reliability": 0.99,
+            "feasibility_rate": 1.0,
+        },
+        {
+            "objective_target": 0.99,
+            "scope_id": "TASK_ONLY",
+            "completeness_target": 0.25,
+            "mean_cost": 7.0,
+            "mean_predicted_all_artifact_reliability": 0.95,
+            "feasibility_rate": 1.0,
+        },
+    ]
+
+    frontier = compute_pareto_frontier(summaries)
+
+    assert len(frontier) == 3
+
+
+def test_pareto_frontier_removes_dominated_points_but_retains_equivalents():
+    summaries = [
+        {
+            "objective_target": 0.95,
+            "scope_id": "TASK_ONLY",
+            "completeness_target": 0.05,
+            "mean_cost": 10.0,
+            "mean_predicted_all_artifact_reliability": 0.80,
+            "feasibility_rate": 1.0,
+        },
+        {
+            "objective_target": 0.95,
+            "scope_id": "TASK_ONLY",
+            "completeness_target": 0.25,
+            "mean_cost": 8.0,
+            "mean_predicted_all_artifact_reliability": 0.95,
+            "feasibility_rate": 1.0,
+        },
+        {
+            "objective_target": 0.95,
+            "scope_id": "TASK_ONLY",
+            "completeness_target": 0.50,
+            "mean_cost": 8.0,
+            "mean_predicted_all_artifact_reliability": 0.95,
+            "feasibility_rate": 1.0,
+        },
+    ]
+
+    frontier = compute_pareto_frontier(summaries)
+
+    assert len(frontier) == 2
+    assert {row["completeness_target"] for row in frontier} == {0.25, 0.50}

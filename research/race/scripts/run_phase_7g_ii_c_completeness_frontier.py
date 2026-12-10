@@ -70,7 +70,13 @@ def main() -> None:
         "objective_scope_conditions": "Predeclared OBJECTIVE_SCOPE_CONFIGS; unchanged from Phase 7G-I.",
         "paired_design": "Every target/scope condition receives the same held-out scenario objects.",
         "infeasibility": "Recorded per scenario and condition; infeasible rows are retained.",
-        "frontier_definition": "Non-dominated points by mean recovery cost (minimize) and mean predicted all-artifact reliability (maximize).",
+               "frontier_definition": (
+            "Conditional non-dominated points by mean recovery cost "
+            "(minimize) and mean predicted all-artifact reliability "
+            "(maximize), computed independently for each objective "
+            "reliability target and recovery scope across completeness "
+            "reliability targets. Equivalent performance points are retained."
+        ),
         "interpretation_limits": [
             "The benchmark uses hand-authored synthetic posterior assumptions and deterministic synthetic recovery transitions.",
             "Predicted reliability is not calibrated probability without independent calibration evidence.",

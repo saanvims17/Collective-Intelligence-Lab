@@ -24,3 +24,7 @@ dist/
 datasets/
 research_project_2/
 research/runtime_architecture_switching/data/checkpoints/
+
+# Generated RACE experiment outputs and local audit backup
+/research/race/outputs/
+/research/race/audit_phase_7g_ii_c.py.save
