@@ -470,3 +470,61 @@ def test_group_cannot_cross_train_calibration_and_test_splits():
     )]
     with pytest.raises(StatisticalValidationError, match="appears in both"):
         validate_group_split_isolation({"train": rows_a, "test": rows_b})
+
+
+
+def test_eligibility_evaluation_is_distinct_from_ineligible_result():
+    not_evaluated = _artifact("A", eligibility_evaluated=False)
+    evaluated_ineligible = _artifact(
+        "A", eligibility_evaluated=True, eligible=False
+    )
+    assert not_evaluated.eligibility_evaluated is False
+    assert evaluated_ineligible.eligibility_evaluated is True
+    with pytest.raises(SemanticValidationError, match="eligibility to have been evaluated"):
+        _artifact("A", eligibility_evaluated=False, eligible=True)
+
+
+def test_execution_cannot_be_recorded_before_eligibility_evaluation():
+    with pytest.raises(SemanticValidationError, match="before eligibility is evaluated"):
+        _artifact(
+            "A", eligibility_evaluated=False, action=RecoveryAction.RECOMPUTE,
+            attempted=True, eligible=True,
+        )
+
+
+def test_unassigned_action_is_distinct_from_assigned_preserve():
+    unassigned = _artifact("A", action=None, action_assigned=False)
+    assigned_preserve = _artifact("A", action=RecoveryAction.PRESERVE)
+    assert unassigned.action is None
+    assert unassigned.action_assigned is False
+    assert assigned_preserve.action is RecoveryAction.PRESERVE
+    assert assigned_preserve.action_assigned is True
+
+
+def test_unassigned_action_rejects_action_value_or_propensity():
+    with pytest.raises(SemanticValidationError, match="unassigned action must have action=None"):
+        _artifact("A", action_assigned=False)
+    with pytest.raises(SemanticValidationError, match="cannot have an action assignment probability"):
+        _artifact(
+            "A", action=None, action_assigned=False,
+            action_assignment_probability=0.5,
+        )
+
+
+def test_propensity_required_data_rejects_eligible_record_without_action_assignment():
+    manifest = _manifest(
+        propensity_required=True,
+        no_unmeasured_confounding_assumption=True,
+    )
+    trace = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(
+            _artifact("A", eligible=True, action=None, action_assigned=False),
+            _artifact("B"), _artifact("C"),
+        ),
+        action_policy=_policy(),
+    )
+    with pytest.raises(ProvenanceValidationError, match="must have an assigned action"):
+        validate_operational_trace(trace, manifest)
