@@ -137,3 +137,22 @@ def test_noisy_telemetry_requires_exact_sensor_fields_and_boolean_observations()
         evaluate_context_observation_likelihood(
             trace, ContextParameters(mu=0.6), _telemetry_parameters(),
         )
+
+
+
+def test_telemetry_probabilities_are_explicit_for_each_named_context():
+    trace = _trace(
+        ContextObservationMode.NOISY_TELEMETRY,
+        telemetry={"sensor": True},
+        telemetry_observed=True,
+    )
+    result = evaluate_context_observation_likelihood(
+        trace,
+        ContextParameters(mu=0.7, context_names=("healthy", "degraded")),
+        TelemetryParameters({"sensor": {"healthy": 0.8, "degraded": 0.1}}),
+    )
+    assert result.context_weights == (
+        ("healthy", pytest.approx(0.56)),
+        ("degraded", pytest.approx(0.03)),
+    )
+    assert result.probability == pytest.approx(0.59)
