@@ -126,7 +126,7 @@ def _transition_trace(*artifacts):
 
 def _transition_artifact(artifact_id, *, action=RecoveryAction.PRESERVE,
                          outcome=None, eligible=False, attempted=False,
-                         completed=False):
+                         completed=False, eligibility_evaluated=True):
     observed = outcome is not None
     return ArtifactObservation(
         artifact_id=artifact_id,
@@ -135,6 +135,7 @@ def _transition_artifact(artifact_id, *, action=RecoveryAction.PRESERVE,
         action=action,
         action_assigned=True,
         action_assignment_probability=0.5,
+        eligibility_evaluated=eligibility_evaluated,
         eligible=eligible,
         attempted=attempted,
         completed=completed,
@@ -406,3 +407,24 @@ def test_preserve_action_marked_eligible_has_zero_likelihood_support():
     assert result.probability == 0.0
     assert result.log_probability == float("-inf")
     assert result.diagnostics == ("PRESERVE_ACTION_MARKED_ELIGIBLE:A",)
+
+
+
+def test_blocked_recompute_requires_recorded_eligibility_evaluation():
+    trace = _transition_trace(
+        _transition_artifact("A"),
+        _transition_artifact(
+            "B", action=RecoveryAction.RECOMPUTE,
+            eligibility_evaluated=False,
+        ),
+        _transition_artifact("C"),
+    )
+
+    result = evaluate_transition_likelihood(
+        trace, _transition_parameters(),
+        exact_initial_state=(False, True, True), context_name="H",
+    )
+
+    assert result.probability == 0.0
+    assert result.log_probability == float("-inf")
+    assert result.diagnostics == ("RECOMPUTE_ELIGIBILITY_NOT_EVALUATED:B",)
