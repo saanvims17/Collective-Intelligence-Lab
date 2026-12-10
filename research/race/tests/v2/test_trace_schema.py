@@ -397,6 +397,65 @@ def test_latent_calibration_episode_cannot_expose_direct_context_label():
         )
 
 
+def test_calibration_manifest_rejects_hidden_ground_truth():
+    with pytest.raises(ProvenanceValidationError, match="hidden ground truth"):
+        _manifest(
+            role=DatasetRole.CALIBRATION,
+            contains_hidden_ground_truth=True,
+        )
+
+
+def test_calibration_trace_enforces_declared_missingness_mechanism():
+    trace = CalibrationTrace(
+        metadata=_metadata(),
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(
+            _artifact("A"),
+            _artifact(
+                "B", action=RecoveryAction.RECOMPUTE, eligible=True,
+                attempted=True, completed=True, outcome_verified=True,
+                outcome_observed=False,
+                missingness_mechanism=MissingnessMechanism.MNAR,
+            ),
+            _artifact("C"),
+        ),
+        action_policy=_policy(),
+        calibration_fixture_id="fixture-mnar",
+    )
+    with pytest.raises(ProvenanceValidationError, match="not declared"):
+        validate_calibration_trace(trace, _manifest(
+            role=DatasetRole.CALIBRATION,
+            context_observation_mode=ContextObservationMode.DIRECT,
+        ))
+
+
+def test_propensity_required_calibration_trace_requires_overlap_probability():
+    trace = CalibrationTrace(
+        metadata=_metadata(),
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(
+            _artifact("A"),
+            _artifact(
+                "B", action=RecoveryAction.RECOMPUTE, eligible=True,
+                action_assignment_probability=1.0,
+            ),
+            _artifact("C"),
+        ),
+        action_policy=_policy(),
+        calibration_fixture_id="fixture-propensity",
+    )
+    manifest = _manifest(
+        role=DatasetRole.CALIBRATION,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        propensity_required=True,
+        no_unmeasured_confounding_assumption=True,
+    )
+    with pytest.raises(StatisticalValidationError, match="overlap"):
+        validate_calibration_trace(trace, manifest)
+
+
 def test_integrity_audit_is_distinct_and_requires_selected_gold_records():
     trace = IntegrityAuditTrace(
         metadata=_metadata(),
