@@ -101,15 +101,14 @@ def _validate_exact_state(
     return state
 
 
-def _initial_observation_factor(
+def _initial_observation_log_factor(
     trace: OperationalTrace | CalibrationTrace,
     state: tuple[bool, bool, bool],
     verifier: VerifierParameters,
 ) -> float:
-    from race.v2.trace_schema import IntegrityLabelSource
-
+    """Return the initial-observation factor in log space."""
     by_id = {item.artifact_id: item for item in trace.artifacts}
-    factors: list[float] = []
+    log_factors: list[float] = []
     for index, artifact_id in enumerate(ARTIFACT_ORDER):
         observation = by_id[artifact_id]
         latent_valid = state[index]
@@ -118,13 +117,26 @@ def _initial_observation_factor(
                 raise LikelihoodConfigurationError(
                     f"{artifact_id}: only STANDARD_VERIFIER initial observations are supported"
                 )
-            factors.append(verifier.observation_probability(
+            factor = verifier.observation_probability(
                 artifact_id, latent_valid=latent_valid,
                 observed_valid=observation.initial_verification,
-            ))
+            )
+            if factor == 0.0:
+                return float("-inf")
+            log_factors.append(math.log(factor))
         if observation.gold_audit_selected:
-            factors.append(1.0 if observation.gold_label is latent_valid else 0.0)
-    return math.prod(factors)
+            if observation.gold_label is not latent_valid:
+                return float("-inf")
+    return math.fsum(log_factors)
+
+
+def _logsumexp(values: list[float]) -> float:
+    """Stable log(sum(exp(values))); returns -inf for an empty/zero sum."""
+    finite = [value for value in values if value != float("-inf")]
+    if not finite:
+        return float("-inf")
+    maximum = max(finite)
+    return maximum + math.log(math.fsum(math.exp(value - maximum) for value in finite))
 
 
 def _action_assignment_factor(
@@ -237,15 +249,15 @@ def evaluate_episode_likelihood(
             for state, probability in initial_states if state == exact_state
         )
 
-    branch_terms: list[float] = []
+    branch_log_terms: list[float] = []
     diagnostics: list[str] = []
     zero_support_diagnostics: list[str] = []
     branch_count = 0
     for state, state_prior in initial_states:
-        observation_factor = _initial_observation_factor(
+        observation_log_factor = _initial_observation_log_factor(
             trace, state, configuration.verifier
         )
-        if observation_factor == 0.0:
+        if observation_log_factor == float("-inf"):
             # The state is still an evaluated latent branch; it contributes zero.
             branch_count += len(context_result.context_weights)
             continue
@@ -268,13 +280,23 @@ def evaluate_episode_likelihood(
                 zero_support_diagnostics.extend(transition.diagnostics)
             else:
                 diagnostics.extend(transition.diagnostics)
-            branch_terms.append(
-                state_prior * observation_factor * context_weight
-                * transition.probability
-            )
+            if state_prior == 0.0 or context_weight == 0.0 or transition.probability == 0.0:
+                branch_log_terms.append(float("-inf"))
+            else:
+                branch_log_terms.append(
+                    math.log(state_prior)
+                    + observation_log_factor
+                    + math.log(context_weight)
+                    + math.log(transition.probability)
+                )
 
-    conditional_probability = math.fsum(branch_terms)
-    if conditional_probability > 0.0:
+    log_conditional_probability = _logsumexp(branch_log_terms)
+    conditional_probability = (
+        math.exp(log_conditional_probability)
+        if log_conditional_probability > math.log(float.fromhex("0x1.fffffffffffffp+1023")) - 1
+        else 0.0
+    )
+    if log_conditional_probability != float("-inf"):
         diagnostics.extend(
             f"ZERO_SUPPORT_LATENT_BRANCH:{item}"
             for item in zero_support_diagnostics
@@ -288,7 +310,11 @@ def evaluate_episode_likelihood(
         _action_assignment_factor(trace) if include_action_assignment else 1.0
     )
     probability = conditional_probability * action_probability
-    log_probability = math.log(probability) if probability > 0.0 else float("-inf")
+    log_probability = (
+        log_conditional_probability + math.log(action_probability)
+        if action_probability > 0.0 and log_conditional_probability != float("-inf")
+        else float("-inf")
+    )
     return EpisodeLikelihoodEvaluation(
         probability=probability,
         log_probability=log_probability,
