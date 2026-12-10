@@ -224,7 +224,7 @@ P(r_A=1)P(M_A=0\mid r_A=1)\\
 \end{aligned}
 \]
 
-**Assertions:** likelihood equals 0.14688. (The value is not 0.17442; the correct weighted missingness sum is 0.32.) Changing the outcome-specific missingness probabilities must change the likelihood.
+**Assertions:** likelihood equals 0.14688. (The correct weighted missingness sum is 0.32.) Changing the outcome-specific missingness probabilities must change the likelihood.
 
 ## F8 — Context telemetry: direct versus marginalized context
 
