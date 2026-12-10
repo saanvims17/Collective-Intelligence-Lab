@@ -345,3 +345,25 @@ def test_verifier_parameters_reject_invalid_or_incomplete_rate_fields():
             "A": {"false_acceptance": float("nan"), "false_rejection": 0.2},
         })
 
+
+
+def test_transition_log_likelihood_remains_finite_when_outcome_product_underflows():
+    trace = _transition_trace(
+        _transition_artifact("A", action=RecoveryAction.RECOMPUTE,
+                             outcome=True, eligible=True, attempted=True, completed=True),
+        _transition_artifact("B", action=RecoveryAction.RECOMPUTE,
+                             outcome=True, eligible=True, attempted=True, completed=True),
+        _transition_artifact("C", action=RecoveryAction.RECOMPUTE,
+                             outcome=True, eligible=True, attempted=True, completed=True),
+    )
+    parameters = RecomputeParameters({
+        artifact: {"H": 1e-200, "D": 0.5}
+        for artifact in ("A", "B", "C")
+    })
+    result = evaluate_transition_likelihood(
+        trace, parameters,
+        exact_initial_state=(True, True, True), context_name="H",
+    )
+    assert result.probability == 0.0
+    assert math.isfinite(result.log_probability)
+    assert result.log_probability == pytest.approx(3 * math.log(1e-200))
