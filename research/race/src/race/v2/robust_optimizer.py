@@ -92,10 +92,8 @@ def all_artifact_reliability(
         raise TypeError("plan must be a RecoveryPlan")
     if not isinstance(parameters, RobustParameterPoint):
         raise TypeError("parameters must be a RobustParameterPoint")
-    if tuple(plan.actions) != ("A", "B", "C"):
-        raise ValueError(
-            "M6.5 plan must specify artifacts A, B, and C in canonical order"
-        )
+    if set(plan.actions) != {"A", "B", "C"}:
+        raise ValueError("M6.5 plan must specify exactly artifacts A, B, and C")
 
     action_a = plan.actions["A"]
     action_b = plan.actions["B"]
@@ -135,6 +133,9 @@ def build_m65_transition_inputs(
     parameters: RobustParameterPoint,
 ) -> tuple[JointIntegrityBelief, SharedExecutionContext, RecomputeReliability]:
     """Build the simulator inputs implied by one M6.5 parameter point."""
+    if not isinstance(parameters, RobustParameterPoint):
+        raise TypeError("parameters must be a RobustParameterPoint")
+
     q = parameters.q
     ab_distribution = {
         (True, True): q,
