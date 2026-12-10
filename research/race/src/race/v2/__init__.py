@@ -9,6 +9,7 @@ from race.v2.evaluation import (
     ReliabilityTargets,
     evaluate_recovery,
 )
+from race.v2.optimizer import OptimizationResult, OptimizationStatus, optimize_recovery
 from race.v2.probability_models import (
     ArtifactState,
     ExecutionContextState,
@@ -28,6 +29,8 @@ __all__ = [
     "DependencyGraph",
     "ExecutionContextState",
     "JointIntegrityBelief",
+    "OptimizationResult",
+    "OptimizationStatus",
     "RecoveryAction",
     "RecoveryCostModel",
     "RecoveryEvaluation",
@@ -37,4 +40,5 @@ __all__ = [
     "SharedExecutionContext",
     "evaluate_recovery",
     "exact_transition",
+    "optimize_recovery",
 ]
