@@ -136,8 +136,8 @@ def test_plan_must_cover_exactly_graph_artifacts():
         )
 
 
-def test_recompute_requires_context_reliability_entry():
-    with pytest.raises(KeyError, match="missing recompute reliability"):
+def test_recompute_rejects_unknown_context_reliability_entry():
+    with pytest.raises(ValueError, match="unknown execution contexts"):
         exact_transition(
             _belief(("a",), {(True,): 1.0}),
             _context([("normal", 1.0)]),
