@@ -97,7 +97,7 @@ def _record_plan(
             "planner_predicted_all_artifact_reliability": None,
             "reference_all_artifact_reliability": None,
             "direct_cost": None,
-            "reference_feasible": False,
+            "reference_feasible": None,
             "plans_evaluated": result.plans_evaluated,
             "feasible_plan_count": result.feasible_plan_count,
         }
@@ -216,11 +216,11 @@ def run_dependency_context_sensitivity(
                 ),
                 "independent_false_feasible": (
                     independent["planner_status"] == "optimal"
-                    and not independent["reference_feasible"]
+                    and independent["reference_feasible"] is False
                 ),
                 "independent_false_infeasible": (
                     independent["planner_status"] == "infeasible"
-                    and joint["reference_feasible"]
+                    and joint["reference_feasible"] is True
                 ),
             })
 
