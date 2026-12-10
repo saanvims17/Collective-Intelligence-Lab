@@ -30,8 +30,8 @@ def _scenario(*, observed=None, reference=None, group="g1"):
             ExecutionContextState("degraded", 0.2),
         )),
         recompute_reliability=RecomputeReliability({
-            "a": {"healthy": 0.99, "degraded": 0.5},
-            "final": {"healthy": 0.98, "degraded": 0.4},
+            "a": {"healthy": 0.99, "degraded": 0.99},
+            "final": {"healthy": 0.99, "degraded": 0.99},
         }),
         cost_model=RecoveryCostModel(
             {"a": 0.0, "final": 0.0},
