@@ -80,9 +80,13 @@ def _freeze_value(value: Any, name: str) -> Any:
         return MappingProxyType(frozen_items)
     if isinstance(value, (list, tuple)):
         return tuple(_freeze_value(item, f"{name}[]") for item in value)
-    if isinstance(value, (set, frozenset)):
-        return frozenset(_freeze_value(item, f"{name}[]") for item in value)
-    if value is None or isinstance(value, (str, bool, int, float)):
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise StructuralValidationError(
+                f"{name} must not contain NaN or infinite numbers"
+            )
+        return value
+    if value is None or isinstance(value, (str, bool, int)):
         return value
     raise StructuralValidationError(
         f"{name} contains unsupported mutable or non-JSON value type: {type(value).__name__}"
