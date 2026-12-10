@@ -879,7 +879,7 @@ The M6.6 foundation freezes an observed-trace schema, a conservative primary-lik
 - [F1–F10 hand-computable fixtures](v2/m66_a3_hand_computable_fixtures.md)
 - [Exact-enumeration evaluator design](v2/m66_a4_likelihood_evaluator_design.md)
 
-**Current status:** trace schema, primary-likelihood eligibility gate, validated parameter/prior primitives, conditional transition evaluation, and initial-integrity verifier/perfect-audit factors are implemented. Telemetry, missingness, action-assignment factors, unified episode-likelihood integration, full F1–F10 integration, and independent review remain pending. Parameter fitting is blocked until all ten fixtures pass in code and receive independent review. User-reported local regression: 270 tests passed in `research/race/tests/v2/` after the transition-evaluator milestone; the verifier/audit milestone still requires local validation.
+**Current status:** trace schema, primary-likelihood eligibility gate, validated parameter/prior primitives, conditional transition evaluation, initial-integrity verifier/perfect-audit factors, and a separate MCAR/MNAR missing-outcome transition component are implemented. Telemetry, action-assignment factors, unified episode-likelihood integration, full F1–F10 integration, and independent review remain pending. Parameter fitting is blocked until all ten fixtures pass in code and receive independent review. Latest user-reported local regression: 275 tests passed in `research/race/tests/v2/` after verifier/audit implementation; the missingness milestone is awaiting local validation.
 
 
 ### M6.6-A.4.1 — Likelihood parameter primitives
@@ -915,3 +915,16 @@ Implemented the initial-integrity observation component:
 
 F4 and F5 tests use the frozen hand-derived targets (0.152935 and zero). This component does not yet combine verifier/audit factors with recomputation transitions into one unified episode likelihood. Local execution is pending.
 
+
+
+### M6.6-A.4.4 — MCAR/MNAR missing-outcome transition component
+
+Implemented in `src/race/v2/missingness_likelihood.py`:
+- Explicit MCAR `P(M=0)` and artifact-specific MNAR `P(M=0 | R=r)` parameter records.
+- Completed-but-unobserved recomputation outcomes are marginalized over both Boolean outcomes; they are never coerced to failure.
+- Observed outcomes receive the Bernoulli factor and, when a configured MCAR/MNAR mechanism is recorded, the corresponding observation-probability factor.
+- Sequential A -> B -> C branching carries latent post-action states forward, so child eligibility is checked against each branch's prerequisite state.
+- Blocked/unattempted actions receive no recomputation-outcome or missingness factor. Impossible attempted child actions have zero branch support.
+- MAR and UNKNOWN remain unsupported and are not mapped to MCAR/MNAR.
+
+F6 and F7 conditional transition targets are 0.25 (MCAR) and 0.32 (MNAR), respectively. Multiplying by the frozen known initial-state/context mass 0.459 gives the full-fixture arithmetic targets 0.11475 and 0.14688. These tests validate this staged transition/missingness component only; verifier/audit, shared-context marginalization, and initial-state priors are not yet integrated into one episode likelihood. Local validation is pending.
