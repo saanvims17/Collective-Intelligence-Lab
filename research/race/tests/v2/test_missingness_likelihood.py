@@ -230,13 +230,12 @@ def test_blocked_missingness_recompute_requires_recorded_eligibility_evaluation(
         ),
     )
 
-    result = evaluate_missingness_transition_likelihood(
-        trace, _recompute_parameters(),
-        MissingnessParameters(mcar_probability_missing=0.25),
-        exact_initial_state=(False, True, True), context_name="H",
-    )
-
-    assert result.probability == 0.0
-    assert result.log_probability == float("-inf")
-    assert result.branch_count == 0
-    assert result.diagnostics == ("RECOMPUTE_ELIGIBILITY_NOT_EVALUATED:B",)
+    with pytest.raises(
+        LikelihoodConfigurationError,
+        match="RECOMPUTE_ELIGIBILITY_NOT_EVALUATED",
+    ):
+        evaluate_missingness_transition_likelihood(
+            trace, _recompute_parameters(),
+            MissingnessParameters(mcar_probability_missing=0.25),
+            exact_initial_state=(False, True, True), context_name="H",
+        )
