@@ -78,7 +78,7 @@ A direct label and noisy telemetry may both be used only under an explicit joint
 An episode is eligible for the primary conditional-on-actions likelihood only if:
 1. all required artifact IDs are present exactly once;
 2. all required actions are assigned and observed;
-3. every attempted outcome has a declared supported missingness mechanism;
+3. every completed attempted operation with an unobserved terminal outcome has a declared supported missingness mechanism;
 4. no attempted-but-incomplete operation is present;
 5. all event flags satisfy the primary support in Section 2;
 6. context observation fields are valid for the declared context mode;
@@ -86,7 +86,31 @@ An episode is eligible for the primary conditional-on-actions likelihood only if
 
 An episode failing one of these conditions is excluded from the primary fit with a machine-readable exclusion reason. Structural contradictions remain hard validation errors, not exclusions.
 
-## 7. Required reporting
+## 7. Executable eligibility boundary
+
+The first implementation keeps general trace validity separate from primary-fit
+eligibility:
+
+- `race.v2.trace_schema` validates record structure and event consistency.
+- `race.v2.primary_likelihood.assess_primary_likelihood_eligibility` returns a
+  `PrimaryLikelihoodAssessment` with stable exclusion codes and artifact-level
+  attribution. It does not mutate, discard, or coerce the trace.
+- An attempted but incomplete operation is represented with
+  `attempted=True`, `completed=False`, no terminal outcome, and
+  `MissingnessMechanism.NONE`. It is an interruption, not an outcome-missingness
+  event. The generic schema therefore requires a missingness mechanism only
+  for a completed attempted operation whose outcome is unobserved.
+- The caller may pass a non-NONE mechanism as configured only when the
+  corresponding likelihood parameters/covariates or explicit sensitivity
+  model are actually supplied to the fitting procedure.
+- Gold-audit labels remain excluded unless the caller has independently
+  validated the audit-selection design against the dataset protocol.
+
+The assessment is an eligibility gate, not a likelihood evaluator. It does not
+establish statistical identifiability, fit a missingness model, or prove that
+audit selection is ignorable.
+
+## 8. Required reporting
 
 Every fit must publish:
 - total episodes/groups and primary-fit episodes/groups;
@@ -98,7 +122,7 @@ Every fit must publish:
 - context-mode counts and telemetry/direct-label availability;
 - blocked counts separately from attempted counts.
 
-## 8. Freeze status and non-goals
+## 9. Freeze status and non-goals
 
 This contract freezes a conservative support definition for the first hand-computable likelihood fixtures. It does not implement a stochastic completion model, partial-action policy model, informative audit-selection model, telemetry-plus-direct-label joint model, or a general missingness model for unknown mechanisms.
 
