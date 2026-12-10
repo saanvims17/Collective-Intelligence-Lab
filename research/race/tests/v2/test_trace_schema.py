@@ -1,0 +1,260 @@
+"""Contract tests for the M6.6 immutable trace schema."""
+from dataclasses import FrozenInstanceError
+from datetime import datetime, timezone
+
+import pytest
+
+from race.v2.trace_schema import (
+    ArtifactObservation,
+    AuditArtifactRecord,
+    CalibrationArtifactRecord,
+    CalibrationTrace,
+    ContextObservationMode,
+    DatasetManifest,
+    DatasetRole,
+    EpisodeMetadata,
+    IntegrityAuditTrace,
+    IntegrityLabelSource,
+    MissingnessMechanism,
+    OperationalTrace,
+    RecoveryActionRecord,
+    ProvenanceValidationError,
+    SemanticValidationError,
+    StatisticalValidationError,
+    validate_calibration_trace,
+    validate_dataset,
+    validate_group_split_isolation,
+    validate_integrity_audit,
+    validate_operational_trace,
+)
+from race.v2.transition_engine import RecoveryAction
+
+
+def _metadata(episode="e1", group="g1"):
+    return EpisodeMetadata(
+        episode_id=episode,
+        group_id=group,
+        timestamp=datetime(2026, 12, 10, tzinfo=timezone.utc),
+        graph_id="A_to_B_to_C",
+        graph_version="1",
+        observation_schema_version="1.0",
+        policy_version="randomized_v1",
+        missingness_config_id="none",
+    )
+
+
+def _policy():
+    return RecoveryActionRecord(
+        policy_id="randomized_v1",
+        assignment_probabilities_recorded=True,
+        decision_inputs={"telemetry": "health_signal"},
+    )
+
+
+def _artifact(artifact_id, **changes):
+    values = dict(
+        artifact_id=artifact_id,
+        initial_verification=True,
+        verification_source=IntegrityLabelSource.STANDARD_VERIFIER,
+        action=RecoveryAction.PRESERVE,
+        eligible=False,
+        attempted=False,
+        completed=False,
+        outcome_verified=False,
+        recompute_outcome=None,
+        outcome_observed=False,
+    )
+    values.update(changes)
+    return ArtifactObservation(**values)
+
+
+def _manifest(role=DatasetRole.OPERATIONAL, **changes):
+    values = dict(
+        dataset_id="ds1",
+        role=role,
+        schema_version="1.0",
+        graph_id="A_to_B_to_C",
+        graph_version="1",
+        episode_count=1,
+        independent_group_count=1,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        missingness_mechanisms=(MissingnessMechanism.NONE,),
+        contains_hidden_ground_truth=False,
+    )
+    values.update(changes)
+    return DatasetManifest(**values)
+
+
+def test_operational_trace_accepts_observed_schema_and_exact_artifact_set():
+    trace = OperationalTrace(
+        metadata=_metadata(),
+        telemetry={},
+        telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+        action_policy=_policy(),
+    )
+    validate_operational_trace(trace, _manifest())
+
+
+def test_records_are_frozen_and_nested_mappings_are_read_only():
+    policy = _policy()
+    with pytest.raises(FrozenInstanceError):
+        policy.policy_id = "changed"
+    with pytest.raises(TypeError):
+        policy.decision_inputs["new"] = True
+
+
+def test_attempted_implies_eligible():
+    with pytest.raises(SemanticValidationError, match="attempted implies eligible"):
+        _artifact("A", action=RecoveryAction.RECOMPUTE, attempted=True)
+
+
+def test_completed_implies_attempted():
+    with pytest.raises(SemanticValidationError, match="completed implies attempted"):
+        _artifact("A", action=RecoveryAction.RECOMPUTE, eligible=True, completed=True)
+
+
+def test_preserve_cannot_be_attempted():
+    with pytest.raises(SemanticValidationError, match="PRESERVE"):
+        _artifact("A", attempted=True, eligible=True)
+
+
+def test_attempted_missing_outcome_is_not_encoded_as_failure_or_zero():
+    record = _artifact(
+        "A",
+        action=RecoveryAction.RECOMPUTE,
+        eligible=True,
+        attempted=True,
+        completed=True,
+        outcome_observed=False,
+        recompute_outcome=None,
+        missingness_mechanism=MissingnessMechanism.MNAR,
+    )
+    assert record.recompute_outcome is None
+    assert record.outcome_observed is False
+
+
+def test_attempted_unobserved_outcome_requires_missingness_declaration():
+    with pytest.raises(SemanticValidationError, match="missingness mechanism"):
+        _artifact(
+            "A", action=RecoveryAction.RECOMPUTE, eligible=True,
+            attempted=True, completed=True, outcome_observed=False,
+        )
+
+
+def test_observed_attempt_requires_explicit_boolean_outcome():
+    with pytest.raises(SemanticValidationError, match="must contain recompute_outcome"):
+        _artifact(
+            "A", action=RecoveryAction.RECOMPUTE, eligible=True,
+            attempted=True, completed=True, outcome_observed=True,
+        )
+
+
+def test_gold_label_requires_audit_selection_and_correct_provenance():
+    with pytest.raises(SemanticValidationError, match="gold_audit_selected"):
+        _artifact("A", gold_label=True)
+    with pytest.raises(ProvenanceValidationError, match="GOLD_STANDARD_AUDIT"):
+        AuditArtifactRecord(
+            artifact_id="A", ordinary_label=True, gold_label=True,
+            verifier_source=IntegrityLabelSource.STANDARD_VERIFIER,
+            audit_selected=True,
+        )
+
+
+def test_operational_manifest_rejects_hidden_ground_truth():
+    with pytest.raises(ProvenanceValidationError, match="hidden ground truth"):
+        _manifest(contains_hidden_ground_truth=True)
+
+
+def test_propensity_adjustment_requires_confounding_assumption():
+    with pytest.raises(StatisticalValidationError, match="no-unmeasured-confounding"):
+        _manifest(propensity_required=True)
+
+
+def test_calibration_trace_requires_three_artifact_fixture_records():
+    trace = CalibrationTrace(
+        metadata=_metadata(),
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        records=(
+            CalibrationArtifactRecord("A", 2, 1, 1, 0),
+            CalibrationArtifactRecord("B", 1, 1, 0, 0),
+        ),
+        action_policy=_policy(),
+        calibration_fixture_id="fixture-1",
+    )
+    with pytest.raises(StatisticalValidationError, match="at least three"):
+        validate_calibration_trace(trace)
+
+
+def test_calibration_records_retain_separate_attempted_and_observed_counts():
+    trace = CalibrationTrace(
+        metadata=_metadata(),
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        records=(
+            CalibrationArtifactRecord("A", 3, 1, 1, 1),
+            CalibrationArtifactRecord("B", 2, 1, 0, 1),
+            CalibrationArtifactRecord("C", 1, 0, 1, 0),
+        ),
+        action_policy=_policy(),
+        calibration_fixture_id="fixture-1",
+    )
+    validate_calibration_trace(trace)
+
+
+def test_integrity_audit_is_distinct_and_requires_selected_gold_records():
+    trace = IntegrityAuditTrace(
+        metadata=_metadata(),
+        records=tuple(
+            AuditArtifactRecord(
+                artifact_id=a, ordinary_label=True, gold_label=True,
+                verifier_source=IntegrityLabelSource.GOLD_STANDARD_AUDIT,
+                audit_selected=True,
+            )
+            for a in ("A", "B", "C")
+        ),
+        audit_protocol_id="double_review_v1",
+        audit_selection_probability=0.2,
+    )
+    validate_integrity_audit(trace, _manifest(
+        role=DatasetRole.INTEGRITY_AUDIT,
+        context_observation_mode=ContextObservationMode.DIRECT,
+    ))
+
+
+def test_dataset_enforces_manifest_episode_and_group_counts():
+    rows = [
+        OperationalTrace(
+            metadata=_metadata(), telemetry={}, telemetry_observed=False,
+            context_observation_mode=ContextObservationMode.DIRECT,
+            observed_context_label="H",
+            artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+            action_policy=_policy(),
+        )
+    ]
+    validate_dataset(rows, _manifest())
+    wrong = _manifest(independent_group_count=2)
+    with pytest.raises(StatisticalValidationError, match="group count"):
+        validate_dataset(rows, wrong)
+
+
+def test_group_cannot_cross_train_calibration_and_test_splits():
+    rows_a = [OperationalTrace(
+        metadata=_metadata("e1", "same-group"), telemetry={},
+        telemetry_observed=False, context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+        action_policy=_policy(),
+    )]
+    rows_b = [OperationalTrace(
+        metadata=_metadata("e2", "same-group"), telemetry={},
+        telemetry_observed=False, context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+        action_policy=_policy(),
+    )]
+    with pytest.raises(StatisticalValidationError, match="appears in both"):
+        validate_group_split_isolation({"train": rows_a, "test": rows_b})
