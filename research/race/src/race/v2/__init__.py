@@ -3,6 +3,7 @@
 This package is intentionally isolated from the RACE v1 implementation.
 """
 
+from race.v2.counterfactuals import COUNTERFACTUAL_SCENARIO_IDS, build_counterfactual_scenarios
 from race.v2.baselines import (
     deterministic_threshold_recovery,
     independent_integrity_belief,
@@ -34,6 +35,7 @@ from race.v2.transition_engine import (
 
 __all__ = [
     "ArtifactState",
+    "COUNTERFACTUAL_SCENARIO_IDS",
     "deterministic_threshold_recovery",
     "independent_integrity_belief",
     "optimize_independent_integrity_approximation",
@@ -52,6 +54,7 @@ __all__ = [
     "RecomputeReliability",
     "ReliabilityTargets",
     "SharedExecutionContext",
+    "build_counterfactual_scenarios",
     "evaluate_recovery",
     "exact_transition",
     "optimize_recovery",
