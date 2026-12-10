@@ -502,11 +502,33 @@ class DatasetManifest:
             )
 
 
+def _validate_action_assignment_provenance(
+    artifacts: Sequence[ArtifactObservation],
+    policy: RecoveryActionRecord,
+) -> None:
+    """Keep the policy-level propensity flag consistent with artifact records."""
+    for item in artifacts:
+        probability = item.action_assignment_probability
+        if not item.action_assigned:
+            continue
+        if policy.assignment_probabilities_recorded and probability is None:
+            raise ProvenanceValidationError(
+                "policy records action assignment probabilities, but an assigned action "
+                "is missing its recorded action assignment probability"
+            )
+        if not policy.assignment_probabilities_recorded and probability is not None:
+            raise ProvenanceValidationError(
+                "artifact contains an action assignment probability, but the policy "
+                "declares assignment probabilities were not recorded"
+            )
+
+
 def validate_operational_trace(trace: OperationalTrace,
                                manifest: DatasetManifest | None = None) -> None:
     if not isinstance(trace, OperationalTrace):
         raise StructuralValidationError("expected OperationalTrace")
     actual = {item.artifact_id for item in trace.artifacts}
+    _validate_action_assignment_provenance(trace.artifacts, trace.action_policy)
     if manifest is not None:
         _require_role(manifest, DatasetRole.OPERATIONAL)
         if actual != set(manifest.required_artifact_ids):
@@ -549,6 +571,7 @@ def validate_calibration_trace(trace: CalibrationTrace,
                                manifest: DatasetManifest | None = None) -> None:
     if not isinstance(trace, CalibrationTrace):
         raise StructuralValidationError("expected CalibrationTrace")
+    _validate_action_assignment_provenance(trace.artifacts, trace.action_policy)
     if manifest is not None:
         _require_role(manifest, DatasetRole.CALIBRATION)
         if {item.artifact_id for item in trace.artifacts} != set(manifest.required_artifact_ids):
