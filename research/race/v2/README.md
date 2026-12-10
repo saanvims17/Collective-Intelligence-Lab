@@ -397,6 +397,11 @@ The independently testable factors are implemented in:
 - `missingness_likelihood.py`: MCAR/MNAR completed-but-unobserved outcome
   marginalization.
 - `context_likelihood.py`: direct/partial context labels and binary telemetry.
+  Telemetry configuration maps each observed sensor field directly to
+  `P(sensor=1 | context)` for every configured context. Under the standard
+  H/D interpretation, these are the sensitivity under H and false-positive
+  rate under D. Each configured value is used directly; no unused duplicate
+  rates are accepted.
 - `episode_likelihood.py`: unified finite-sum episode likelihood.
 
 The unified API is `LikelihoodConfiguration` and
