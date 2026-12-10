@@ -60,7 +60,7 @@ def main() -> None:
     robust = result["summary"]["robust_conditional_diagnostics"]
     print(
         f"\nTrue-parameter ambiguity coverage: {coverage['covered_scenario_count']}/"
-        f"{coverage['scenario_count']}"
+        f"{(coverage['covered_scenario_count'] + coverage['uncovered_scenario_count'])}"
     )
     print(
         "Robust false-feasible when covered: "
