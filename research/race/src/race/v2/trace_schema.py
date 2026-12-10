@@ -206,6 +206,11 @@ class ArtifactObservation:
             raise StructuralValidationError("invalid artifact observation enum value") from exc
         _binary(self.initial_verification, "initial_verification", optional=True)
         _binary(self.gold_label, "gold_label", optional=True)
+        if self.verification_source is IntegrityLabelSource.GOLD_STANDARD_AUDIT:
+            raise ProvenanceValidationError(
+                "gold-standard labels must be recorded separately in gold_label, "
+                "not as the ordinary initial_verification source"
+            )
         for name in ("gold_audit_selected", "action_assigned",
                      "eligibility_evaluated", "eligible", "attempted", "completed",
                      "outcome_verified", "outcome_observed", "independently_verified"):
