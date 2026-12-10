@@ -81,8 +81,8 @@ functions and action-conditioned side effects are future extensions.
 The evaluator reports three distinct probabilities:
 
 - Task reliability: (P(F'=1)).
-- Critical-artifact reliability: (P(igwedge_{i in V_c} S_i'=1)).
-- All-artifact reliability: (P(igwedge_{i in V} S_i'=1)).
+- Critical-artifact reliability: (P(all critical artifacts are valid)).
+- All-artifact reliability: (P(all artifacts are valid)).
 
 A recovery plan is feasible only if every configured reliability target and
 the configured deterministic action-cost budget are met. If there is no
