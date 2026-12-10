@@ -10,8 +10,9 @@ This contract resolves review gates R1–R5 for the first likelihood implementat
 
 ### Primary likelihood
 - `NONE` is valid only when no attempted outcome is missing. It contributes no outcome-missingness factor.
-- `MCAR` and `MAR` are supported only when the corresponding mechanism is explicitly configured and its parameters/covariates are supplied.
-- `MNAR` is supported only in an explicitly configured joint sensitivity model with outcome-dependent observation probabilities.
+- `MCAR` is implemented when its missing-outcome probability is explicitly configured.
+- `MNAR` is implemented only as an explicitly configured artifact- and outcome-specific sensitivity model with outcome-dependent observation probabilities.
+- `MAR` is part of the broader research specification, but is **not implemented** in the M6.6-A.4 likelihood. The unified evaluator must exclude MAR records from its primary likelihood until an observed-covariate model is implemented and tested. Supplying a MAR label or covariates alone does not make the current likelihood support MAR.
 - `UNKNOWN` is excluded from the primary likelihood fit. It is not mapped to MCAR, MAR, or MNAR.
 
 ### Required accounting
