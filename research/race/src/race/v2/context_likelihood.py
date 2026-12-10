@@ -24,11 +24,12 @@ from race.v2.trace_schema import (
 class TelemetryParameters:
     """Binary sensor models: P(x=1|H-like context) and P(x=1|D-like context).
 
-    Each sensor field explicitly supplies sensitivity and false-positive rate
-    for every context. The field is interpreted as a binary sensor output.
+    Each sensor field explicitly supplies P(observed=1 | context) for every
+    context. For the standard H/D interpretation these are the sensitivity
+    under H and false-positive rate under D, respectively.
     """
 
-    binary_sensor_models: Mapping[str, Mapping[str, Mapping[str, float]]]
+    binary_sensor_models: Mapping[str, Mapping[str, float]]
 
     def __post_init__(self) -> None:
         if not isinstance(self.binary_sensor_models, Mapping) or not self.binary_sensor_models:
@@ -42,24 +43,12 @@ class TelemetryParameters:
                 raise LikelihoodConfigurationError(
                     f"telemetry models for {field} must be a non-empty mapping"
                 )
-            contexts: dict[str, Mapping[str, float]] = {}
-            for context_name, rates in context_models.items():
+            contexts: dict[str, float] = {}
+            for context_name, probability in context_models.items():
                 context = _name(context_name, "telemetry context")
-                if not isinstance(rates, Mapping) or set(rates) != {
-                    "sensitivity", "false_positive"
-                }:
-                    raise LikelihoodConfigurationError(
-                        f"telemetry model {field}/{context} must contain exactly "
-                        "sensitivity and false_positive"
-                    )
-                contexts[context] = MappingProxyType({
-                    "sensitivity": _probability(
-                        rates["sensitivity"], f"sensitivity[{field},{context}]"
-                    ),
-                    "false_positive": _probability(
-                        rates["false_positive"], f"false_positive[{field},{context}]"
-                    ),
-                })
+                contexts[context] = _probability(
+                    probability, f"P(telemetry=1|{field},{context})"
+                )
             normalized[field] = MappingProxyType(contexts)
         object.__setattr__(self, "binary_sensor_models", MappingProxyType(normalized))
 
@@ -80,7 +69,7 @@ class TelemetryParameters:
         *, context_names: tuple[str, str] = DEFAULT_CONTEXT_NAMES,
     ) -> float:
         try:
-            rates = self.binary_sensor_models[field][context_name]
+            p_one = self.binary_sensor_models[field][context_name]
         except KeyError as exc:
             raise LikelihoodConfigurationError(
                 f"missing telemetry sensor model for {field}/{context_name}"
@@ -89,10 +78,6 @@ class TelemetryParameters:
             raise LikelihoodConfigurationError(
                 f"telemetry observation {field} must be bool"
             )
-        p_one = (
-            rates["sensitivity"] if context_name == context_names[0]
-            else rates["false_positive"]
-        )
         return p_one if observed_value else 1.0 - p_one
 
 
