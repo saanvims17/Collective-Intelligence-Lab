@@ -212,8 +212,8 @@ def run_counterfactual_benchmark(
     context_states = tuple(cf03.execution_context)
     p_healthy = next(item.probability for item in context_states if item.name == "healthy")
     p_degraded = next(item.probability for item in context_states if item.name == "degraded")
-    p_h = cf03.recompute_reliability.probability("A", "healthy")
-    p_d = cf03.recompute_reliability.probability("A", "degraded")
+    p_h = cf03.recompute_reliability.success_probability("A", "healthy")
+    p_d = cf03.recompute_reliability.success_probability("A", "degraded")
     shared_both_success = p_healthy * p_h**2 + p_degraded * p_d**2
     marginal_success = p_healthy * p_h + p_degraded * p_d
     correlation_diagnostics = {
