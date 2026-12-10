@@ -73,6 +73,19 @@ def test_f8_latent_context_marginalizes_one_shared_context_with_telemetry():
     assert result.branch_count == 2
 
 
+def test_context_probability_projection_preserves_smallest_subnormal_boundary():
+    minimum_subnormal = math.ulp(0.0)
+    trace = _trace(ContextObservationMode.DIRECT, label="H")
+
+    result = evaluate_context_observation_likelihood(
+        trace, ContextParameters(mu=minimum_subnormal), None,
+    )
+
+    assert result.probability == minimum_subnormal
+    assert result.context_weights[0] == ("H", minimum_subnormal)
+    assert result.log_probability == math.log(minimum_subnormal)
+
+
 def test_direct_context_and_telemetry_require_explicit_joint_independence_assumption():
     trace = _trace(
         ContextObservationMode.DIRECT, label="H",
