@@ -246,6 +246,22 @@ def test_gold_label_requires_audit_selection_and_correct_provenance():
         )
 
 
+def test_operational_gold_label_requires_audit_protocol_provenance():
+    with pytest.raises(StructuralValidationError, match="gold_audit_protocol_id"):
+        _artifact("A", gold_label=True, gold_audit_selected=True)
+
+    audited = _artifact(
+        "A", gold_label=True, gold_audit_selected=True,
+        gold_audit_protocol_id="double_review_v1",
+    )
+    assert audited.gold_audit_protocol_id == "double_review_v1"
+
+
+def test_audit_protocol_id_is_rejected_without_gold_audit_selection():
+    with pytest.raises(SemanticValidationError, match="requires a selected"):
+        _artifact("A", gold_audit_protocol_id="double_review_v1")
+
+
 def test_operational_manifest_rejects_hidden_ground_truth():
     with pytest.raises(ProvenanceValidationError, match="hidden ground truth"):
         _manifest(contains_hidden_ground_truth=True)
