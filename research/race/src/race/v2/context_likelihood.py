@@ -36,7 +36,7 @@ class TelemetryParameters:
             raise LikelihoodConfigurationError(
                 "binary_sensor_models must be a non-empty mapping"
             )
-        normalized: dict[str, Mapping[str, Mapping[str, float]]] = {}
+        normalized: dict[str, Mapping[str, float]] = {}
         for field_name, context_models in self.binary_sensor_models.items():
             field = _name(field_name, "telemetry field")
             if not isinstance(context_models, Mapping) or not context_models:
@@ -66,7 +66,6 @@ class TelemetryParameters:
 
     def observation_probability(
         self, field: str, context_name: str, observed_value: bool,
-        *, context_names: tuple[str, str] = DEFAULT_CONTEXT_NAMES,
     ) -> float:
         try:
             p_one = self.binary_sensor_models[field][context_name]
@@ -197,7 +196,7 @@ def evaluate_context_observation_likelihood(
         if has_telemetry:
             telemetry_factor = math.prod(
                 telemetry_parameters.observation_probability(
-                    field, context_name, value, context_names=contexts
+                    field, context_name, value
                 )
                 for field, value in telemetry.items()
             )
