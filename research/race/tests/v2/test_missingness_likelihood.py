@@ -196,3 +196,22 @@ def test_missingness_transition_log_likelihood_survives_underflowed_outcome_prod
     assert math.isfinite(result.log_probability)
     assert result.log_probability == pytest.approx(3 * math.log(1e-200))
 
+
+
+def test_missingness_evaluator_rejects_preserve_action_marked_eligible():
+    trace = _trace(
+        _artifact("A", eligible=True),
+        _artifact("B"),
+        _artifact("C"),
+    )
+
+    result = evaluate_missingness_transition_likelihood(
+        trace, _recompute_parameters(),
+        MissingnessParameters(mcar_probability_missing=0.25),
+        exact_initial_state=(True, True, True), context_name="H",
+    )
+
+    assert result.probability == 0.0
+    assert result.log_probability == float("-inf")
+    assert result.branch_count == 0
+    assert result.diagnostics == ("PRESERVE_ACTION_MARKED_ELIGIBLE:A",)
