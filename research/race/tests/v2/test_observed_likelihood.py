@@ -389,3 +389,20 @@ def test_integrity_observation_log_likelihood_survives_verifier_product_underflo
         math.log(0.005) + 3 * math.log(1e-200)
     )
 
+
+
+def test_preserve_action_marked_eligible_has_zero_likelihood_support():
+    trace = _transition_trace(
+        _transition_artifact("A", eligible=True),
+        _transition_artifact("B"),
+        _transition_artifact("C"),
+    )
+
+    result = evaluate_transition_likelihood(
+        trace, _transition_parameters(),
+        exact_initial_state=(True, True, True), context_name="H",
+    )
+
+    assert result.probability == 0.0
+    assert result.log_probability == float("-inf")
+    assert result.diagnostics == ("PRESERVE_ACTION_MARKED_ELIGIBLE:A",)
