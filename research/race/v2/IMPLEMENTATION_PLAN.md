@@ -43,7 +43,7 @@ Implementation: `src/race/v2/transition_engine.py` provides an exact finite-stat
 - [x] Task, critical-set, and all-artifact reliability.
 - [x] Direct action cost and deterministic action budget.
 - [x] Tests authored for CF-05 and CF-06.
-- [ ] Run focused evaluation tests in the user's local Python environment and record results.
+- [x] Run focused evaluation tests in the user's local Python environment and record results (36 total v2 tests passed).
 
 Implementation: `src/race/v2/evaluation.py` evaluates exact reliability events from the final joint belief, computes deterministic direct action cost for a fixed plan, and reports whether optional reliability lower bounds and an action-cost budget are met. It does not yet model stochastic failure/interaction costs.
 
