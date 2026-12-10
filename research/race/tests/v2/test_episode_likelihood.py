@@ -247,3 +247,18 @@ def test_integrated_f9_optional_action_assignment_factor_is_separate():
     assert result.conditional_probability == pytest.approx(0.25704)
     assert result.action_assignment_probability == pytest.approx(0.28)
     assert result.probability == pytest.approx(0.0719712)
+
+
+
+def test_integrated_f3_blocked_child_has_no_recompute_outcome_factor():
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=False,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("B", action=RecoveryAction.RECOMPUTE),
+        _artifact("C"),
+    ))
+    result = evaluate_episode_likelihood(
+        trace, _parameters(), exact_initial_state=(True, True, True),
+    )
+    assert result.probability == pytest.approx(0.0918)
+    assert "BLOCKED_BY_INVALID_PREREQUISITE:B" in result.diagnostics
