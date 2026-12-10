@@ -85,7 +85,9 @@ class ContextObservationEvaluation:
     """Context-prior-weighted measurement contribution, retaining context branches."""
 
     probability: float
+    log_probability: float
     context_weights: tuple[tuple[str, float], ...]
+    context_log_weights: tuple[tuple[str, float], ...]
     branch_count: int
     diagnostics: tuple[str, ...] = ()
 
@@ -185,6 +187,7 @@ def evaluate_context_observation_likelihood(
     probabilities = dict(context_parameters.probabilities())
     label = trace.observed_context_label
     weighted: list[tuple[str, float]] = []
+    log_weighted: list[tuple[str, float]] = []
     for context_name in contexts:
         context_prior = probabilities[context_name]
         if mode in (ContextObservationMode.DIRECT, ContextObservationMode.PARTIAL_LABELS):
@@ -192,22 +195,49 @@ def evaluate_context_observation_likelihood(
         else:
             label_factor = 1.0
 
-        telemetry_factor = 1.0
+        log_telemetry_factor = 0.0
         if has_telemetry:
-            telemetry_factor = math.prod(
-                telemetry_parameters.observation_probability(
+            for field, value in telemetry.items():
+                factor = telemetry_parameters.observation_probability(
                     field, context_name, value
                 )
-                for field, value in telemetry.items()
-            )
-        weighted.append((
-            context_name,
-            context_prior * label_factor * telemetry_factor,
-        ))
+                if factor == 0.0:
+                    log_telemetry_factor = float("-inf")
+                    break
+                log_telemetry_factor += math.log(factor)
+        log_weight = (
+            math.log(context_prior) + log_telemetry_factor
+            if context_prior > 0.0 and label_factor > 0.0
+            else float("-inf")
+        )
+        log_weighted.append((context_name, log_weight))
+        weight = (
+            math.exp(log_weight)
+            if log_weight > math.log(float.fromhex("0x0.0000000000001p-1022"))
+            else 0.0
+        )
+        weighted.append((context_name, weight))
 
+    log_probability = _logsumexp([value for _, value in log_weighted])
+    probability = (
+        math.exp(log_probability)
+        if log_probability > math.log(float.fromhex("0x0.0000000000001p-1022"))
+        else 0.0
+    )
     return ContextObservationEvaluation(
-        probability=math.fsum(value for _, value in weighted),
+        probability=probability,
+        log_probability=log_probability,
         context_weights=tuple(weighted),
+        context_log_weights=tuple(log_weighted),
         branch_count=len(weighted),
         diagnostics=(),
     )
+
+
+def _logsumexp(values: list[float]) -> float:
+    """Stable log(sum(exp(values))); returns -inf for a zero or empty sum."""
+    finite = [value for value in values if value != float("-inf")]
+    if not finite:
+        return float("-inf")
+    maximum = max(finite)
+    return maximum + math.log(math.fsum(math.exp(value - maximum) for value in finite))
