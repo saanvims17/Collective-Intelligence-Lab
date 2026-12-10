@@ -218,3 +218,28 @@ intervals use independent group-level mean costs, with a normal approximation;
 they should be treated cautiously when the number of groups is small. The
 runner does not write files itself: callers can serialize its returned
 JSON-compatible dictionary as an experiment artifact.
+
+
+## Counterfactual scenario generator
+
+`src/race/v2/counterfactuals.py` provides
+`build_counterfactual_scenarios()` and the stable
+`COUNTERFACTUAL_SCENARIO_IDS` registry. It materializes the eight documented
+counterfactual families as ten scenario instances:
+
+- CF-01: preserve a high-validity artifact rather than risk a weaker recompute.
+- CF-02: repair an initially invalid artifact.
+- CF-03: two recomputations share a healthy/degraded execution context.
+- CF-04: an E -> P -> F chain has upstream-conditioned initial integrity.
+- CF-05: task-only and all-artifact completeness variants.
+- CF-06: recomputation exactly meets the direct action budget.
+- CF-07: no plan meets the requested reliability target.
+- CF-08: correlated and independent two-artifact beliefs have identical
+  marginals but different joint completeness probabilities.
+
+CF-05 and CF-08 each expand into two scenarios, so there are ten instances
+across eight conceptual counterfactual groups. All parameters are synthetic.
+The generator uses the same belief as the policy-visible observed belief and
+the evaluator reference belief in this initial analytical suite; the
+experiment API still keeps these fields separate so later benchmark variants
+can introduce belief misspecification without changing the runner.
