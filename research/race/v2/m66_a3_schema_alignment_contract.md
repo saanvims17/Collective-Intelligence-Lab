@@ -84,6 +84,7 @@ An episode is eligible for the primary conditional-on-actions likelihood only if
 5. all event flags satisfy the primary support in Section 2;
 6. context observation fields are valid for the declared context mode;
 7. gold-audit selection follows a declared supported design whenever gold labels are used.
+8. every assigned `RECOMPUTE` action has `eligibility_evaluated=True`.
 
 An episode failing one of these conditions is excluded from the primary fit with a machine-readable exclusion reason. Structural contradictions remain hard validation errors, not exclusions.
 
