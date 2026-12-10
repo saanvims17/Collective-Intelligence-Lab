@@ -8,14 +8,12 @@ assumption, not an empirical claim.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-import math
 from types import MappingProxyType
 from typing import Mapping
 
 from race.v2.probability_models import (
-    ArtifactState,
     JointIntegrityBelief,
     SharedExecutionContext,
     _validate_probability,
@@ -33,6 +31,7 @@ class DependencyGraph:
     """A directed acyclic graph mapping each artifact to its prerequisites."""
 
     prerequisites: Mapping[str, tuple[str, ...]]
+    _topological_order: tuple[str, ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.prerequisites, Mapping):
