@@ -122,6 +122,37 @@ class IntegrityLabelSource(str, Enum):
     EXTERNAL_VALIDATION = "external_validation"
 
 
+def _validate_context_observation(
+    mode: ContextObservationMode,
+    label: str | None,
+    telemetry: Mapping[str, Any],
+    telemetry_observed: bool,
+) -> None:
+    if label is not None:
+        _nonempty(label, "observed_context_label")
+    if not telemetry_observed and telemetry:
+        raise SemanticValidationError(
+            "unobserved telemetry must not contain telemetry values"
+        )
+    if mode is ContextObservationMode.DIRECT and label is None:
+        raise SemanticValidationError("direct context mode requires a context label")
+    if mode is ContextObservationMode.NOISY_TELEMETRY:
+        if label is not None:
+            raise SemanticValidationError(
+                "noisy telemetry mode cannot expose a direct context label"
+            )
+        if not telemetry_observed or not telemetry:
+            raise SemanticValidationError(
+                "noisy telemetry mode requires observed telemetry"
+            )
+    if mode is ContextObservationMode.LATENT and label is not None:
+        raise SemanticValidationError(
+            "latent context mode cannot expose a context label"
+        )
+    # PARTIAL_LABELS intentionally permits either a label (selected episode)
+    # or None (unlabelled episode).
+
+
 @dataclass(frozen=True, slots=True)
 class EpisodeMetadata:
     episode_id: str
@@ -257,8 +288,12 @@ class OperationalTrace:
                                ContextObservationMode(self.context_observation_mode))
         except (TypeError, ValueError) as exc:
             raise StructuralValidationError("invalid context_observation_mode") from exc
-        if self.observed_context_label is not None:
-            _nonempty(self.observed_context_label, "observed_context_label")
+        _validate_context_observation(
+            self.context_observation_mode,
+            self.observed_context_label,
+            self.telemetry,
+            self.telemetry_observed,
+        )
         artifacts = tuple(self.artifacts)
         if not artifacts or any(not isinstance(x, ArtifactObservation) for x in artifacts):
             raise StructuralValidationError("artifacts must contain ArtifactObservation records")
@@ -266,15 +301,6 @@ class OperationalTrace:
         if len(set(ids)) != len(ids):
             raise StructuralValidationError("artifact IDs must be unique within an episode")
         object.__setattr__(self, "artifacts", artifacts)
-        if self.context_observation_mode is ContextObservationMode.DIRECT:
-            if self.observed_context_label is None:
-                raise SemanticValidationError("direct context mode requires a context label")
-        if self.context_observation_mode is ContextObservationMode.NOISY_TELEMETRY:
-            if not self.telemetry_observed or not self.telemetry:
-                raise SemanticValidationError("noisy telemetry mode requires observed telemetry")
-        if self.context_observation_mode is ContextObservationMode.LATENT:
-            if self.observed_context_label is not None:
-                raise SemanticValidationError("latent context mode cannot expose a context label")
 
 
 @dataclass(frozen=True, slots=True)
@@ -308,6 +334,8 @@ class CalibrationTrace:
     records: tuple[CalibrationArtifactRecord, ...]
     action_policy: RecoveryActionRecord
     calibration_fixture_id: str
+    telemetry: Mapping[str, Any] = field(default_factory=dict)
+    telemetry_observed: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.metadata, EpisodeMetadata):
@@ -326,8 +354,15 @@ class CalibrationTrace:
                                ContextObservationMode(self.context_observation_mode))
         except (TypeError, ValueError) as exc:
             raise StructuralValidationError("invalid context_observation_mode") from exc
-        if self.observed_context_label is not None:
-            _nonempty(self.observed_context_label, "observed_context_label")
+        object.__setattr__(self, "telemetry",
+                           _freeze_mapping(self.telemetry, "telemetry"))
+        _binary(self.telemetry_observed, "telemetry_observed")
+        _validate_context_observation(
+            self.context_observation_mode,
+            self.observed_context_label,
+            self.telemetry,
+            self.telemetry_observed,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -446,6 +481,16 @@ def validate_operational_trace(trace: OperationalTrace,
         if actual != set(manifest.required_artifact_ids):
             raise StructuralValidationError("operational trace must contain exactly required artifacts")
         _validate_metadata_manifest(trace.metadata, manifest)
+        if trace.context_observation_mode is not manifest.context_observation_mode:
+            raise ProvenanceValidationError(
+                "trace context observation mode does not match dataset manifest"
+            )
+        declared_missingness = set(manifest.missingness_mechanisms)
+        for item in trace.artifacts:
+            if item.missingness_mechanism not in declared_missingness:
+                raise ProvenanceValidationError(
+                    "artifact missingness mechanism is not declared in dataset manifest"
+                )
     for item in trace.artifacts:
         if item.action is RecoveryAction.RECOMPUTE and not item.eligible and item.attempted:
             raise SemanticValidationError("ineligible recomputation cannot be attempted")
@@ -474,6 +519,10 @@ def validate_calibration_trace(trace: CalibrationTrace,
         if {r.artifact_id for r in trace.records} != set(manifest.required_artifact_ids):
             raise StructuralValidationError("calibration trace must contain exactly required artifacts")
         _validate_metadata_manifest(trace.metadata, manifest)
+        if trace.context_observation_mode is not manifest.context_observation_mode:
+            raise ProvenanceValidationError(
+                "trace context observation mode does not match dataset manifest"
+            )
     # One CalibrationTrace is one fixture: its artifact records must remain
     # grouped together so the joint A/B/C exposure pattern is not fragmented.
     # The dataset-level validator enforces the minimum number of distinct fixtures.
