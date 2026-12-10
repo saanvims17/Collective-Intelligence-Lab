@@ -156,3 +156,26 @@ def test_unknown_and_mar_are_not_silently_mapped_to_supported_models():
 def test_mnar_parameters_require_both_binary_outcome_probabilities():
     with pytest.raises(LikelihoodConfigurationError, match="exactly False and True"):
         MissingnessParameters(mnar_probabilities_missing={"A": {True: 0.2}})
+
+def test_missingness_transition_log_likelihood_survives_underflowed_outcome_product():
+    trace = _trace(
+        _artifact("A", action=RecoveryAction.RECOMPUTE, observed_outcome=True,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("B", action=RecoveryAction.RECOMPUTE, observed_outcome=True,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("C", action=RecoveryAction.RECOMPUTE, observed_outcome=True,
+                  eligible=True, attempted=True, completed=True),
+    )
+    parameters = RecomputeParameters({
+        artifact: {"H": 1e-200, "D": 0.5}
+        for artifact in ("A", "B", "C")
+    })
+    result = evaluate_missingness_transition_likelihood(
+        trace, parameters, MissingnessParameters(mcar_probability_missing=0.25),
+        exact_initial_state=(True, True, True), context_name="H",
+    )
+
+    assert result.probability == 0.0
+    assert math.isfinite(result.log_probability)
+    assert result.log_probability == pytest.approx(3 * math.log(1e-200))
+
