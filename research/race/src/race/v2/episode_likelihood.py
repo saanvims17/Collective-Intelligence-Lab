@@ -139,9 +139,10 @@ def _logsumexp(values: list[float]) -> float:
     return maximum + math.log(math.fsum(math.exp(value - maximum) for value in finite))
 
 
-def _action_assignment_factor(
+def _action_assignment_log_factor(
     trace: OperationalTrace | CalibrationTrace,
 ) -> float:
+    """Return the randomized action-assignment factor in log space."""
     if not trace.action_policy.assignment_probabilities_recorded:
         raise LikelihoodConfigurationError(
             "ACTION_ASSIGNMENT_PROBABILITIES_NOT_RECORDED"
@@ -150,7 +151,7 @@ def _action_assignment_factor(
         raise LikelihoodConfigurationError(
             "ACTION_ASSIGNMENT_REGIME_NOT_SUPPORTED_FOR_JOINT_FACTOR"
         )
-    probabilities: list[float] = []
+    log_probabilities: list[float] = []
     for item in trace.artifacts:
         if not item.action_assigned or item.action is None:
             raise LikelihoodConfigurationError(
@@ -160,11 +161,24 @@ def _action_assignment_factor(
             raise LikelihoodConfigurationError(
                 f"{item.artifact_id}: action assignment probability is missing"
             )
-        probabilities.append(_probability(
+        probability = _probability(
             item.action_assignment_probability,
             f"action_assignment_probability[{item.artifact_id}]",
-        ))
-    return math.prod(probabilities)
+        )
+        if probability == 0.0:
+            return float("-inf")
+        log_probabilities.append(math.log(probability))
+    return math.fsum(log_probabilities)
+
+
+def _ordinary_probability_from_log(log_probability: float) -> float:
+    """Project a log probability to float without corrupting its log value."""
+    if log_probability == float("-inf"):
+        return 0.0
+    minimum_subnormal_log = math.log(float.fromhex("0x0.0000000000001p-1022"))
+    if log_probability < minimum_subnormal_log:
+        return 0.0
+    return math.exp(log_probability)
 
 
 def evaluate_episode_likelihood(
@@ -311,15 +325,18 @@ def evaluate_episode_likelihood(
         # diagnostic so callers can identify the episode-level support failure.
         diagnostics.extend(zero_support_diagnostics)
 
-    action_probability = (
-        _action_assignment_factor(trace) if include_action_assignment else 1.0
+    action_log_probability = (
+        _action_assignment_log_factor(trace)
+        if include_action_assignment else 0.0
     )
-    probability = conditional_probability * action_probability
+    action_probability = _ordinary_probability_from_log(action_log_probability)
     log_probability = (
-        log_conditional_probability + math.log(action_probability)
-        if action_probability > 0.0 and log_conditional_probability != float("-inf")
+        log_conditional_probability + action_log_probability
+        if log_conditional_probability != float("-inf")
+        and action_log_probability != float("-inf")
         else float("-inf")
     )
+    probability = _ordinary_probability_from_log(log_probability)
     return EpisodeLikelihoodEvaluation(
         probability=probability,
         log_probability=log_probability,
