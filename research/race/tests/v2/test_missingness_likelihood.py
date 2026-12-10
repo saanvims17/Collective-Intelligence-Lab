@@ -121,6 +121,23 @@ def test_blocked_recomputation_has_no_outcome_or_missingness_factor():
     )
 
 
+def test_c_recompute_requires_only_its_direct_parent_b():
+    trace = _trace(
+        _artifact("A"),
+        _artifact("B"),
+        _artifact("C", action=RecoveryAction.RECOMPUTE, observed_outcome=True,
+                  eligible=True, attempted=True, completed=True),
+    )
+    result = evaluate_missingness_transition_likelihood(
+        trace, _recompute_parameters(),
+        MissingnessParameters(mcar_probability_missing=0.25),
+        exact_initial_state=(False, True, True), context_name="H",
+    )
+    # C's direct prerequisite B is valid; invalid A is not a second C prerequisite.
+    assert result.probability == pytest.approx(0.6)
+    assert "IMPOSSIBLE_ATTEMPT_AFTER_INVALID_PREREQUISITE:C" not in result.diagnostics
+
+
 def test_attempted_child_after_failed_parent_has_zero_support():
     trace = _trace(
         _artifact("A", action=RecoveryAction.RECOMPUTE, observed_outcome=False,
