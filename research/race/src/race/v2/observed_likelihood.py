@@ -192,6 +192,7 @@ class TransitionEvaluation:
     final_state: tuple[bool, bool, bool]
     diagnostics: tuple[str, ...] = ()
     branch_count: int = 1
+    log_probability: float = float("-inf")
 
 
 def evaluate_transition_likelihood(
@@ -252,7 +253,7 @@ def evaluate_transition_likelihood(
         )
 
     state = list(exact_initial_state)
-    probability_factors: list[float] = []
+    log_probability_factors: list[float] = []
     diagnostics: list[str] = []
 
     for index, artifact_id in enumerate(ARTIFACT_ORDER):
@@ -280,6 +281,7 @@ def evaluate_transition_likelihood(
                     final_state=tuple(state),
                     diagnostics=(diagnostic,),
                     branch_count=1,
+                    log_probability=float("-inf"),
                 )
             if observation.outcome_observed or observation.recompute_outcome is not None:
                 diagnostic = f"BLOCKED_ACTION_HAS_OUTCOME:{artifact_id}"
@@ -307,15 +309,29 @@ def evaluate_transition_likelihood(
 
         rho = recompute_parameters.success_probability(artifact_id, context_name)
         outcome = observation.recompute_outcome
-        probability_factors.append(rho if outcome else 1.0 - rho)
+        outcome_probability = rho if outcome else 1.0 - rho
+        log_probability_factors.append(
+            math.log(outcome_probability) if outcome_probability > 0.0
+            else float("-inf")
+        )
         state[index] = outcome
 
-    probability = math.prod(probability_factors)
+    log_probability = (
+        float("-inf")
+        if any(value == float("-inf") for value in log_probability_factors)
+        else math.fsum(log_probability_factors)
+    )
+    minimum_log = math.log(float.fromhex("0x0.0000000000001p-1022"))
+    probability = (
+        math.exp(log_probability)
+        if log_probability >= minimum_log else 0.0
+    )
     return TransitionEvaluation(
         probability=probability,
         final_state=tuple(state),
         diagnostics=tuple(diagnostics),
         branch_count=1,
+        log_probability=log_probability,
     )
 
 @dataclass(frozen=True, slots=True)
