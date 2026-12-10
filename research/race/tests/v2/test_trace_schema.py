@@ -292,6 +292,14 @@ def test_attempted_unobserved_outcome_requires_missingness_declaration():
         )
 
 
+def test_outcome_cannot_be_observed_without_an_attempt():
+    with pytest.raises(SemanticValidationError, match="requires an attempted operation"):
+        _artifact(
+            "A", action=RecoveryAction.RECOMPUTE, eligible=True,
+            attempted=False, completed=False, outcome_observed=True,
+        )
+
+
 def test_observed_attempt_requires_explicit_boolean_outcome():
     with pytest.raises(SemanticValidationError, match="must contain recompute_outcome"):
         _artifact(
