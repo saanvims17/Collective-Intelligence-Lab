@@ -209,3 +209,23 @@ def test_external_validation_label_is_excluded_from_primary_likelihood():
         ("A", "UNSUPPORTED_INITIAL_VERIFICATION_SOURCE"),
     )
 
+def test_recompute_without_eligibility_evaluation_is_excluded():
+    result = assess_primary_likelihood_eligibility(
+        _trace(
+            _artifact(
+                "A",
+                action=RecoveryAction.RECOMPUTE,
+                eligibility_evaluated=False,
+                eligible=False,
+            ),
+            _artifact("B"),
+            _artifact("C"),
+        )
+    )
+    assert not result.eligible
+    assert result.exclusion_reasons == (
+        "RECOMPUTE_ELIGIBILITY_NOT_EVALUATED",
+    )
+    assert result.artifact_exclusion_reasons == (
+        ("A", "RECOMPUTE_ELIGIBILITY_NOT_EVALUATED"),
+    )
