@@ -179,6 +179,7 @@ class ArtifactObservation:
     verification_source: IntegrityLabelSource
     gold_label: bool | None = None
     gold_audit_selected: bool = False
+    gold_audit_protocol_id: str | None = None
     action: RecoveryAction = RecoveryAction.PRESERVE
     action_assignment_probability: float | None = None
     eligible: bool = False
@@ -211,6 +212,12 @@ class ArtifactObservation:
         if self.gold_audit_selected != (self.gold_label is not None):
             raise SemanticValidationError(
                 "gold_audit_selected must agree with presence of gold_label"
+            )
+        if self.gold_audit_selected:
+            _nonempty(self.gold_audit_protocol_id, "gold_audit_protocol_id")
+        elif self.gold_audit_protocol_id is not None:
+            raise SemanticValidationError(
+                "gold_audit_protocol_id requires a selected gold-standard audit"
             )
         if self.action is RecoveryAction.PRESERVE and self.attempted:
             raise SemanticValidationError("PRESERVE actions cannot be attempted")
