@@ -208,6 +208,7 @@ def evaluate_missingness_transition_likelihood(
                 if observation.outcome_observed or observation.recompute_outcome is not None:
                     diagnostics.append(f"BLOCKED_ACTION_HAS_OUTCOME:{artifact_id}")
                     continue
+                diagnostics.append(f"BLOCKED_BY_INVALID_PREREQUISITE:{artifact_id}")
                 mutable_state[index] = False
                 next_branches.append((tuple(mutable_state), branch_weight))
                 continue
