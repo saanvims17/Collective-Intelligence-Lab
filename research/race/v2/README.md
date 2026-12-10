@@ -155,8 +155,8 @@ The planned comparisons are:
 
 - Preserve All.
 - Recompute All.
-- Deterministic Recovery.
-- Independent Probabilistic Recovery.
+- Deterministic threshold Recovery.
+- Independent-integrity approximation (factorized initial belief, shared execution context retained).
 - Joint stochastic RACE v2.
 
 The evaluator will separate model-predicted probabilities from empirical
@@ -172,3 +172,18 @@ treated as independent scenario groups for statistical inference.
   actions can adapt to its result.
 - No rollback, external side-effect reconciliation, or compensation yet.
 - No claim of novelty or empirical superiority is made.
+
+
+## Reference baseline implementations
+
+The initial reference policies are implemented in \`src/race/v2/baselines.py\`:
+
+- \`preserve_all\`: preserve every artifact.
+- \`recompute_all\`: recompute every artifact.
+- \`deterministic_threshold_recovery\`: recompute artifacts whose initial marginal validity is below a fixed threshold.
+- \`independent_integrity_belief\`: construct a product-of-marginals approximation while preserving each marginal.
+- \`optimize_independent_integrity_approximation\`: run the exact optimizer on that factorized initial belief.
+
+The independent-integrity baseline intentionally retains the shared execution
+context. It tests sensitivity to initial cross-artifact dependence, not a
+fully independent model of every uncertainty source.
