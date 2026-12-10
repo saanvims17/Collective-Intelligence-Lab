@@ -69,10 +69,30 @@ def _timestamp(value: datetime, name: str = "timestamp") -> datetime:
     return value
 
 
+def _freeze_value(value: Any, name: str) -> Any:
+    """Recursively freeze JSON-like values used in estimator-visible metadata."""
+    if isinstance(value, Mapping):
+        frozen_items: dict[str, Any] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise StructuralValidationError(f"{name} mapping keys must be strings")
+            frozen_items[key] = _freeze_value(item, f"{name}.{key}")
+        return MappingProxyType(frozen_items)
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_value(item, f"{name}[]") for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze_value(item, f"{name}[]") for item in value)
+    if value is None or isinstance(value, (str, bool, int, float)):
+        return value
+    raise StructuralValidationError(
+        f"{name} contains unsupported mutable or non-JSON value type: {type(value).__name__}"
+    )
+
+
 def _freeze_mapping(value: Mapping[str, Any], name: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         raise StructuralValidationError(f"{name} must be a mapping")
-    return MappingProxyType(dict(value))
+    return _freeze_value(value, name)
 
 
 class DatasetRole(str, Enum):
