@@ -228,7 +228,7 @@ def test_integrity_audit_is_distinct_and_requires_selected_gold_records():
 def test_dataset_enforces_manifest_episode_and_group_counts():
     rows = [
         OperationalTrace(
-            metadata=_metadata(), telemetry={}, telemetry_observed=False,
+            metadata=_metadata("e1", "g1"), telemetry={}, telemetry_observed=False,
             context_observation_mode=ContextObservationMode.DIRECT,
             observed_context_label="H",
             artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
@@ -236,7 +236,15 @@ def test_dataset_enforces_manifest_episode_and_group_counts():
         )
     ]
     validate_dataset(rows, _manifest())
-    wrong = _manifest(independent_group_count=2)
+    # Two episodes are valid, but they belong to only one independent group.
+    rows.append(OperationalTrace(
+        metadata=_metadata("e2", "g1"), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+        action_policy=_policy(),
+    ))
+    wrong = _manifest(episode_count=2, independent_group_count=2)
     with pytest.raises(StatisticalValidationError, match="group count"):
         validate_dataset(rows, wrong)
 
