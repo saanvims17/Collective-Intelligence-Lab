@@ -904,3 +904,14 @@ Implemented a conditional transition evaluator for the fixed A -> B -> C chain:
 
 Focused tests cover F1, F2's conditional fixed-context transition, F3, F10, and malformed exact-state inputs. Local execution is pending; no test pass or likelihood-fitting claim is made by this milestone.
 
+### M6.6-A.4.3 — Initial integrity verifier and gold-audit factors
+
+Implemented the initial-integrity observation component:
+- Artifact-specific false-acceptance and false-rejection parameters for ordinary STANDARD_VERIFIER observations.
+- Exact enumeration under the correlated A/B and independent C initial-state prior.
+- Perfect selected gold-audit labels as hard state indicators, never as noisy verifier observations.
+- Optional evaluator-side partial known-state conditioning for controlled fixture cases; oracle values are not stored in estimator-visible traces.
+- Gold-audit observations are rejected unless the caller explicitly attests that the selection design has been validated. The evaluator conditions on selection and does not model selection probabilities.
+
+F4 and F5 tests use the frozen hand-derived targets (0.152935 and zero). This component does not yet combine verifier/audit factors with recomputation transitions into one unified episode likelihood. Local execution is pending.
+
