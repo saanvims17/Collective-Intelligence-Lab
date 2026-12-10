@@ -36,7 +36,8 @@ def _artifact(artifact_id, *, action=RecoveryAction.PRESERVE,
               initial_verification=None, gold_label=None,
               gold_audit_selected=False, outcome=None,
               eligible=False, attempted=False, completed=False,
-              missingness=MissingnessMechanism.NONE):
+              missingness=MissingnessMechanism.NONE,
+              action_assignment_probability=None):
     return ArtifactObservation(
         artifact_id=artifact_id,
         initial_verification=initial_verification,
@@ -46,6 +47,7 @@ def _artifact(artifact_id, *, action=RecoveryAction.PRESERVE,
         gold_audit_protocol_id="audit-v1" if gold_audit_selected else None,
         action=action,
         action_assigned=True,
+        action_assignment_probability=action_assignment_probability,
         eligibility_evaluated=True,
         eligible=eligible,
         attempted=attempted,
@@ -57,7 +59,9 @@ def _artifact(artifact_id, *, action=RecoveryAction.PRESERVE,
 
 
 def _trace(artifacts, *, mode=ContextObservationMode.DIRECT,
-           label="H", telemetry=None, telemetry_observed=False):
+           label="H", telemetry=None, telemetry_observed=False,
+           assignment_recorded=False,
+           assignment_regime=ActionAssignmentRegime.HISTORICAL_POLICY):
     return OperationalTrace(
         metadata=EpisodeMetadata(
             episode_id="integrated-e1", group_id="integrated-g1",
@@ -73,8 +77,8 @@ def _trace(artifacts, *, mode=ContextObservationMode.DIRECT,
         artifacts=tuple(artifacts),
         action_policy=RecoveryActionRecord(
             policy_id="policy-v1",
-            assignment_probabilities_recorded=False,
-            assignment_regime=ActionAssignmentRegime.HISTORICAL_POLICY,
+            assignment_probabilities_recorded=assignment_recorded,
+            assignment_regime=assignment_regime,
         ),
     )
 
@@ -176,3 +180,69 @@ def test_episode_evaluator_rejects_missing_parameter_configuration():
                    mode=ContextObservationMode.LATENT, label=None)
     with pytest.raises(LikelihoodConfigurationError):
         evaluate_episode_likelihood(trace, object())
+
+
+def test_integrated_f5_perfect_gold_audit_contradiction_has_zero_support():
+    trace = _trace((
+        _artifact("A", gold_label=False, gold_audit_selected=True),
+        _artifact("B"), _artifact("C"),
+    ))
+    result = evaluate_episode_likelihood(
+        trace, _parameters(), exact_initial_state=(True, True, True),
+        gold_audit_selection_supported=True,
+    )
+    assert result.probability == 0.0
+    assert result.log_probability == float("-inf")
+
+
+@pytest.mark.parametrize(
+    ("mechanism", "parameters", "expected"),
+    [
+        (
+            MissingnessMechanism.MCAR,
+            MissingnessParameters(mcar_probability_missing=0.25),
+            0.11475,
+        ),
+        (
+            MissingnessMechanism.MNAR,
+            MissingnessParameters(mnar_probabilities_missing={
+                "A": {False: 0.8, True: 0.2},
+            }),
+            0.14688,
+        ),
+    ],
+)
+def test_integrated_f6_f7_marginalizes_missing_outcome_with_initial_and_context_prior(
+    mechanism, parameters, expected
+):
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE,
+                  eligible=True, attempted=True, completed=True,
+                  missingness=mechanism),
+        _artifact("B"), _artifact("C"),
+    ))
+    result = evaluate_episode_likelihood(
+        trace, _parameters(missingness=parameters),
+        exact_initial_state=(True, True, True),
+    )
+    assert result.probability == pytest.approx(expected)
+
+
+def test_integrated_f9_optional_action_assignment_factor_is_separate():
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True,
+                  action_assignment_probability=0.7),
+        _artifact("B", action=RecoveryAction.RECOMPUTE, outcome=False,
+                  eligible=True, attempted=True, completed=True,
+                  action_assignment_probability=0.4),
+        _artifact("C", action_assignment_probability=1.0),
+    ), assignment_recorded=True,
+       assignment_regime=ActionAssignmentRegime.RANDOMIZED)
+    result = evaluate_episode_likelihood(
+        trace, _parameters(), exact_initial_state=(True, True, True),
+        include_action_assignment=True,
+    )
+    assert result.conditional_probability == pytest.approx(0.25704)
+    assert result.action_assignment_probability == pytest.approx(0.28)
+    assert result.probability == pytest.approx(0.0719712)
