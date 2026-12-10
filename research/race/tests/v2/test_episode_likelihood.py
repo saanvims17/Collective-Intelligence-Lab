@@ -262,3 +262,103 @@ def test_integrated_f3_blocked_child_has_no_recompute_outcome_factor():
     )
     assert result.probability == pytest.approx(0.0918)
     assert "BLOCKED_BY_INVALID_PREREQUISITE:B" in result.diagnostics
+
+
+
+@pytest.mark.parametrize(
+    ("mechanism", "expected_reason"),
+    [
+        (MissingnessMechanism.UNKNOWN, "UNKNOWN_OUTCOME_MISSINGNESS"),
+        (MissingnessMechanism.MAR, "MISSINGNESS_MODEL_NOT_CONFIGURED"),
+    ],
+)
+def test_episode_evaluator_excludes_unknown_and_unsupported_mar_missingness(
+    mechanism, expected_reason
+):
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE,
+                  eligible=True, attempted=True, completed=True,
+                  missingness=mechanism),
+        _artifact("B"), _artifact("C"),
+    ))
+    with pytest.raises(
+        LikelihoodConfigurationError,
+        match=expected_reason,
+    ):
+        evaluate_episode_likelihood(trace, _parameters())
+
+
+def test_episode_evaluator_excludes_unassigned_action_instead_of_coercing_to_preserve():
+    unassigned_a = ArtifactObservation(
+        artifact_id="A",
+        initial_verification=None,
+        verification_source=IntegrityLabelSource.STANDARD_VERIFIER,
+        action=None,
+        action_assigned=False,
+        eligibility_evaluated=True,
+    )
+    trace = _trace((unassigned_a, _artifact("B"), _artifact("C")))
+    with pytest.raises(LikelihoodConfigurationError, match="UNASSIGNED_ACTION"):
+        evaluate_episode_likelihood(trace, _parameters())
+
+
+def test_episode_evaluator_rejects_gold_audit_without_selection_design_support():
+    trace = _trace((
+        _artifact("A", gold_label=True, gold_audit_selected=True),
+        _artifact("B"), _artifact("C"),
+    ))
+    with pytest.raises(
+        LikelihoodConfigurationError,
+        match="GOLD_AUDIT_SELECTION_DESIGN_UNSUPPORTED",
+    ):
+        evaluate_episode_likelihood(trace, _parameters())
+
+
+def test_integrated_direct_context_plus_telemetry_requires_explicit_joint_assumption():
+    trace = _trace((
+        _artifact("A"), _artifact("B"), _artifact("C"),
+    ), mode=ContextObservationMode.DIRECT, label="H",
+       telemetry={"sensor": True}, telemetry_observed=True)
+    telemetry = TelemetryParameters({
+        "sensor": {
+            "H": {"sensitivity": 0.9, "false_positive": 0.2},
+            "D": {"sensitivity": 0.9, "false_positive": 0.2},
+        },
+    })
+    with pytest.raises(LikelihoodConfigurationError):
+        evaluate_episode_likelihood(
+            trace, _parameters(telemetry=telemetry),
+            exact_initial_state=(True, True, True),
+        )
+
+    configuration = LikelihoodConfiguration(
+        initial_state=InitialStateParameters(q=0.85, p_c_valid=0.9),
+        context=ContextParameters(mu=0.6),
+        recompute=RecomputeParameters({
+            "A": {"H": 0.8, "D": 0.4},
+            "B": {"H": 0.3, "D": 0.7},
+            "C": {"H": 0.6, "D": 0.5},
+        }),
+        verifier=VerifierParameters({
+            "A": {"false_acceptance": 0.1, "false_rejection": 0.2},
+            "B": {"false_acceptance": 0.15, "false_rejection": 0.25},
+            "C": {"false_acceptance": 0.1, "false_rejection": 0.2},
+        }),
+        telemetry=telemetry,
+        assume_conditional_independence_with_direct_label=True,
+    )
+    result = evaluate_episode_likelihood(
+        trace, configuration, exact_initial_state=(True, True, True),
+    )
+    assert result.probability == pytest.approx(0.4131)
+
+
+def test_episode_evaluator_rejects_joint_action_factor_without_randomized_propensities():
+    trace = _trace((_artifact("A"), _artifact("B"), _artifact("C")))
+    with pytest.raises(
+        LikelihoodConfigurationError,
+        match="ACTION_ASSIGNMENT_PROBABILITIES_NOT_RECORDED",
+    ):
+        evaluate_episode_likelihood(
+            trace, _parameters(), include_action_assignment=True,
+        )
