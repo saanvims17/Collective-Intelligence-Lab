@@ -80,6 +80,9 @@ def assess_primary_likelihood_eligibility(
         if item.action is not None and item.action.value == "recompute" and not item.eligibility_evaluated:
             exclude("RECOMPUTE_ELIGIBILITY_NOT_EVALUATED")
 
+        if item.action is not None and item.action.value == "preserve" and item.eligible:
+            exclude("PRESERVE_ACTION_MARKED_ELIGIBLE")
+
         if (
             item.initial_verification is not None
             and item.verification_source is not IntegrityLabelSource.STANDARD_VERIFIER
