@@ -74,6 +74,11 @@ def test_default_factorial_grid_has_expected_size_and_plan_count():
     assert result["methodology"]["plan_evaluations"] == 184800
     assert result["methodology"]["monte_carlo"] is False
     assert set(result["summary"]["by_method"]) == set(METHODS)
+    assert len(result["summary"]["by_shift_pair"]) == 25
+    assert {
+        cell["scenario_count"]
+        for cell in result["summary"]["by_shift_pair"].values()
+    } == {231}
 
 
 @pytest.mark.parametrize(
