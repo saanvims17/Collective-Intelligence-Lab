@@ -17,7 +17,6 @@ from race.v2.recompute_reliability_misspecification import (
     DEFAULT_LOGIT_SHIFTS,
     REFERENCE_RECOMPUTE_BY_CONTEXT,
     _fixed_components,
-    _logit_shift,
     _reliability_table,
 )
 from race.v2.shared_context_misspecification import (
@@ -26,7 +25,11 @@ from race.v2.shared_context_misspecification import (
     _context_distribution,
     _validated_grid,
 )
-from race.v2.transition_engine import DependencyGraph, RecomputeReliability
+from race.v2.transition_engine import (
+    DependencyGraph,
+    RecomputeReliability,
+    exact_transition,
+)
 
 METHODS = ("oracle_joint", "context_only", "recompute_only", "joint_misspecified")
 
@@ -53,9 +56,9 @@ def _evaluate_plan(
         }
 
     plan = result.selected_plan
-    final_belief = __import__(
-        "race.v2.transition_engine", fromlist=["exact_transition"]
-    ).exact_transition(belief, reference_context, graph, plan, reference_reliability)
+    final_belief = exact_transition(
+        belief, reference_context, graph, plan, reference_reliability
+    )
     evaluation = evaluate_recovery(
         final_belief,
         plan,
