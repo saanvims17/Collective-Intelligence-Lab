@@ -28,7 +28,6 @@ from race.v2.transition_engine import (
     RecomputeReliability,
     RecoveryAction,
     RecoveryPlan,
-    exact_transition,
 )
 
 
