@@ -359,6 +359,40 @@ def test_calibration_records_retain_separate_attempted_and_observed_counts():
     validate_calibration_trace(trace)
 
 
+
+def test_calibration_artifact_context_labels_cannot_override_episode_context():
+    records = (
+        CalibrationArtifactRecord("A", 1, 1, 0, 0, context_label="D"),
+        CalibrationArtifactRecord("B", 1, 1, 0, 0),
+        CalibrationArtifactRecord("C", 1, 1, 0, 0),
+    )
+    with pytest.raises(SemanticValidationError, match="shared episode context"):
+        CalibrationTrace(
+            metadata=_metadata(),
+            context_observation_mode=ContextObservationMode.DIRECT,
+            observed_context_label="H",
+            records=records,
+            action_policy=_policy(),
+            calibration_fixture_id="fixture-context-conflict",
+        )
+
+
+def test_latent_calibration_episode_cannot_smuggle_artifact_context_label():
+    records = (
+        CalibrationArtifactRecord("A", 1, 1, 0, 0, context_label="H"),
+        CalibrationArtifactRecord("B", 1, 1, 0, 0),
+        CalibrationArtifactRecord("C", 1, 1, 0, 0),
+    )
+    with pytest.raises(SemanticValidationError, match="shared episode context"):
+        CalibrationTrace(
+            metadata=_metadata(),
+            context_observation_mode=ContextObservationMode.LATENT,
+            observed_context_label=None,
+            records=records,
+            action_policy=_policy(),
+            calibration_fixture_id="fixture-latent-label-leak",
+        )
+
 def test_integrity_audit_is_distinct_and_requires_selected_gold_records():
     trace = IntegrityAuditTrace(
         metadata=_metadata(),
