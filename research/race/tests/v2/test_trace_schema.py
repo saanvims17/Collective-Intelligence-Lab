@@ -164,6 +164,24 @@ def test_context_observation_modes_enforce_their_information_boundaries():
     assert partial.observed_context_label is None
 
 
+def test_trace_missingness_config_id_must_be_declared_in_manifest():
+    trace = OperationalTrace(
+        metadata=_metadata(), telemetry={}, telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+        action_policy=_policy(),
+    )
+    manifest = _manifest(missingness_config_ids=("mcar_v1",))
+    with pytest.raises(ProvenanceValidationError, match="missingness configuration ID"):
+        validate_operational_trace(trace, manifest)
+
+
+def test_manifest_accepts_multiple_declared_missingness_config_ids():
+    manifest = _manifest(missingness_config_ids=("none", "mcar_v1"))
+    assert manifest.missingness_config_ids == ("none", "mcar_v1")
+
+
 def test_trace_context_mode_must_match_dataset_manifest():
     trace = OperationalTrace(
         metadata=_metadata(), telemetry={}, telemetry_observed=False,
