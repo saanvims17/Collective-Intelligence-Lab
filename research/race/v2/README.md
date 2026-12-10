@@ -375,6 +375,10 @@ The first-pass mathematical/schema review is recorded in
 [`m66_a3_independent_review.md`](m66_a3_independent_review.md), and the conservative
 implementation support is frozen in
 [`m66_a3_schema_alignment_contract.md`](m66_a3_schema_alignment_contract.md).
+The hand-derived numerical oracle for fixtures F1-F10 is specified in
+[`m66_a3_hand_computable_fixtures.md`](m66_a3_hand_computable_fixtures.md).
+These expected values are independently derived arithmetic, not likelihood
+implementation outputs.
 
 **Status:** A.1/A.2 design and A.3 derivation are drafted; a first-pass
 internal mathematical/schema review and conservative schema-alignment contract
