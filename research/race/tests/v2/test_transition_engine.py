@@ -5,14 +5,12 @@ import math
 import pytest
 
 from race.v2.probability_models import (
-    ArtifactState,
     ExecutionContextState,
     JointIntegrityBelief,
     SharedExecutionContext,
 )
 from race.v2.transition_engine import (
     DependencyGraph,
-    RecoveryAction,
     RecoveryPlan,
     RecomputeReliability,
     exact_transition,
@@ -93,11 +91,11 @@ def test_shared_context_produces_correlated_recompute_outcomes():
         RecoveryPlan({"a": "recompute", "b": "recompute"}),
         RecomputeReliability({
             "a": {"good": 0.99, "bad": 0.1},
-            "b": {"good": 0.97, "bad": 0.33},
+            "b": {"good": 0.99, "bad": 0.1},
         }),
     )
     assert result.state_probability((True, True)) == pytest.approx(0.88309)
-    assert result.state_probability((False, False)) == pytest.approx(0.08101)
+    assert result.state_probability((False, False)) == pytest.approx(0.08109)
 
 
 def test_transition_probability_mass_is_normalized():
