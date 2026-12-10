@@ -363,6 +363,15 @@ class CalibrationTrace:
             self.telemetry,
             self.telemetry_observed,
         )
+        # Context is shared at episode level. Per-artifact labels may only
+        # repeat that observed label; they cannot introduce a second context
+        # assignment or expose labels in a latent/unlabelled episode.
+        for record in self.records:
+            if record.context_label is not None:
+                if record.context_label != self.observed_context_label:
+                    raise SemanticValidationError(
+                        "calibration artifact context labels must agree with the shared episode context label"
+                    )
 
 
 @dataclass(frozen=True, slots=True)
