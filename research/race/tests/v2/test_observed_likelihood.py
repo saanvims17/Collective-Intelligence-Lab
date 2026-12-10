@@ -10,6 +10,9 @@ from race.v2.observed_likelihood import (
     LikelihoodConfigurationError,
     RecomputeParameters,
     TransitionEvaluation,
+    VerifierParameters,
+    IntegrityObservationEvaluation,
+    evaluate_integrity_observation_likelihood,
     evaluate_transition_likelihood,
 )
 from race.v2.trace_schema import (
