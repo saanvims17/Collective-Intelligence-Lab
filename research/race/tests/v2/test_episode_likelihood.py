@@ -382,3 +382,32 @@ def test_impossible_transition_in_one_latent_branch_is_not_reported_as_episode_i
         "ZERO_SUPPORT_LATENT_BRANCH:IMPOSSIBLE_ATTEMPT_AFTER_INVALID_PREREQUISITE:B"
         in result.diagnostics
     )
+
+
+def test_log_likelihood_remains_finite_when_probability_underflows_float_range():
+    trace = _trace((
+        _artifact("A", initial_verification=False),
+        _artifact("B", initial_verification=False),
+        _artifact("C", initial_verification=False),
+    ))
+    base = _parameters()
+    configuration = LikelihoodConfiguration(
+        initial_state=base.initial_state,
+        context=base.context,
+        recompute=base.recompute,
+        verifier=VerifierParameters({
+            "A": {"false_acceptance": 0.1, "false_rejection": 1e-200},
+            "B": {"false_acceptance": 0.1, "false_rejection": 1e-200},
+            "C": {"false_acceptance": 0.1, "false_rejection": 1e-200},
+        }),
+    )
+
+    result = evaluate_episode_likelihood(
+        trace, configuration, exact_initial_state=(True, True, True),
+    )
+
+    expected_log_probability = math.log(0.85 * 0.9 * 0.6) + 3 * math.log(1e-200)
+    assert result.probability == 0.0
+    assert math.isfinite(result.log_probability)
+    assert result.log_probability == pytest.approx(expected_log_probability)
+
