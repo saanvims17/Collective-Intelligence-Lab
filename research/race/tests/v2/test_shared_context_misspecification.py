@@ -39,10 +39,15 @@ def test_zero_misspecification_matches_reference_oracle():
     for row in result["results"]:
         nominal = row["nominal_joint_race"]
         oracle = row["oracle_joint"]
+        assert nominal["planner_status"] == oracle["planner_status"]
         assert nominal["selected_actions"] == oracle["selected_actions"]
-        assert nominal["planner_predicted_all_artifact_reliability"] == pytest.approx(
-            nominal["reference_all_artifact_reliability"]
-        )
+        if nominal["planner_status"] == "optimal":
+            assert nominal["planner_predicted_all_artifact_reliability"] == pytest.approx(
+                nominal["reference_all_artifact_reliability"]
+            )
+        else:
+            assert nominal["planner_predicted_all_artifact_reliability"] is None
+            assert nominal["reference_all_artifact_reliability"] is None
 
 
 def test_optimistic_context_estimate_can_create_false_feasible_plan():
