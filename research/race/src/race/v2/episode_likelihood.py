@@ -276,18 +276,23 @@ def evaluate_episode_likelihood(
                     exact_initial_state=state, context_name=context_name,
                 )
             branch_count += max(transition.branch_count, 1)
-            if transition.probability == 0.0:
+            transition_log_probability = getattr(
+                transition, "log_probability",
+                math.log(transition.probability)
+                if transition.probability > 0.0 else float("-inf"),
+            )
+            if transition_log_probability == float("-inf"):
                 zero_support_diagnostics.extend(transition.diagnostics)
             else:
                 diagnostics.extend(transition.diagnostics)
-            if state_prior == 0.0 or transition.probability == 0.0:
+            if state_prior == 0.0 or transition_log_probability == float("-inf"):
                 branch_log_terms.append(float("-inf"))
             else:
                 branch_log_terms.append(
                     math.log(state_prior)
                     + observation_log_factor
                     + context_log_weight
-                    + math.log(transition.probability)
+                    + transition_log_probability
                 )
 
     log_conditional_probability = _logsumexp(branch_log_terms)
