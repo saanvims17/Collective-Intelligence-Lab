@@ -8,15 +8,16 @@ import math
 import pytest
 
 from race.v2.context_likelihood import TelemetryParameters
-from race.v2.missingness_likelihood import MissingnessParameters
 from race.v2.observed_likelihood import (
     ContextParameters,
     InitialStateParameters,
     LikelihoodConfigurationError,
     RecomputeParameters,
     VerifierParameters,
-    evaluate_episode_likelihood,
+)
+from race.v2.episode_likelihood import (
     LikelihoodConfiguration,
+    evaluate_episode_likelihood,
 )
 from race.v2.trace_schema import (
     ActionAssignmentRegime,
