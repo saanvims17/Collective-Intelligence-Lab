@@ -1,5 +1,7 @@
 """Contract tests for paired RACE v2 experiment evaluation."""
 
+from dataclasses import replace
+
 import pytest
 
 from race.v2.evaluation import RecoveryCostModel, ReliabilityTargets
@@ -60,9 +62,14 @@ def test_runner_returns_all_methods_and_separates_prediction_from_sampling():
         item for item in result["scenario_results"]
         if item["method"] == "joint_stochastic_race"
     )
-    assert set(record["predicted_reliability"]) == {
+    assert set(record["planner_predicted_reliability"]) == {
         "task", "critical", "all_artifacts"
     }
+    assert set(record["reference_predicted_reliability"]) == {
+        "task", "critical", "all_artifacts"
+    }
+    assert len(result["scenario_manifest"]) == 1
+    assert "evaluator_only" in result["scenario_manifest"][0]
     assert record["sampled_reference_outcomes"]["sample_count"] == 250
     assert "task_success_rate" in record["sampled_reference_outcomes"]
     assert "sampling_interpretation" in result["manifest"]
@@ -96,7 +103,10 @@ def test_independent_baseline_is_evaluated_under_reference_joint_belief():
             (False, True): 0.1,
         },
     )
-    scenario = _scenario(observed=observed, reference=reference)
+    scenario = replace(
+        _scenario(observed=observed, reference=reference),
+        targets=ReliabilityTargets(critical=0.85),
+    )
     result = run_paired_experiment(
         [scenario],
         master_seed=9,
@@ -108,8 +118,10 @@ def test_independent_baseline_is_evaluated_under_reference_joint_belief():
     # The plan is evaluated against reference belief, not the factorized
     # planning approximation. Its reliability is bounded by the reference
     # transition distribution and need not match the optimizer's proxy score.
-    assert record["predicted_reliability"]["task"] <= 1.0
-    assert record["reference_feasible"] in (True, False)
+    assert record["planner_predicted_reliability"]["critical"] >= 0.85
+    assert record["reference_predicted_reliability"]["critical"] >= 0.85
+    assert record["reference_feasible"] is True
+    assert record["cost_regret"] == pytest.approx(1.0)
 
 
 def test_runner_records_infeasible_optimizer_without_fabricating_a_plan():
