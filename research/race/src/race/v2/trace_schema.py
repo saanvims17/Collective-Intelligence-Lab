@@ -295,7 +295,7 @@ class ArtifactObservation:
             if self.recompute_outcome is not None:
                 raise SemanticValidationError("unattempted outcome must be None")
         if self.missingness_mechanism is MissingnessMechanism.NONE and (
-            self.attempted and not self.outcome_observed
+            self.attempted and self.completed and not self.outcome_observed
         ):
             raise SemanticValidationError(
                 "an attempted but unobserved outcome requires a missingness mechanism"
