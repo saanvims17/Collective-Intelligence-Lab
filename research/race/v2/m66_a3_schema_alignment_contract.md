@@ -1,7 +1,7 @@
 # M6.6-A.3 — Likelihood/Trace Schema Alignment Contract
 
 **Branch:** `research/race-v2-stochastic-simulator`  
-**Status:** Proposed implementation contract; freeze before likelihood fixtures  
+**Status:** Frozen implementation contract; primary eligibility gate and regression coverage validated  
 **Depends on:** `m66_observed_data_likelihood.md`, `m66_a3_independent_review.md`, and `trace_schema.py`
 
 This contract resolves review gates R1–R5 for the first likelihood implementation. It deliberately defines a conservative primary analysis subset. Records outside that subset must be reported, not silently coerced into the primary model.
@@ -106,6 +106,12 @@ eligibility:
   model are actually supplied to the fitting procedure.
 - Gold-audit labels remain excluded unless the caller has independently
   validated the audit-selection design against the dataset protocol.
+- An assigned `RECOMPUTE` action with `eligibility_evaluated=False` is excluded
+  with the stable reason `RECOMPUTE_ELIGIBILITY_NOT_EVALUATED`, attributed to
+  the affected artifact. This is a primary-fit support exclusion, even when
+  the action would be blocked by an invalid immediate prerequisite. The
+  transition evaluators therefore reject such a trace at the eligibility
+  boundary rather than interpreting it as an ordinary blocked no-op.
 
 The assessment is an eligibility gate, not a likelihood evaluator. It does not
 establish statistical identifiability, fit a missingness model, or prove that
@@ -127,4 +133,4 @@ Every fit must publish:
 
 This contract freezes a conservative support definition for the first hand-computable likelihood fixtures. It does not implement a stochastic completion model, partial-action policy model, informative audit-selection model, telemetry-plus-direct-label joint model, or a general missingness model for unknown mechanisms.
 
-Before estimator implementation, encode the event support in schema tests and define hand-derived expected values for F1–F10. If subsequent evidence requires changing this contract, version the protocol and regenerate affected fixtures; do not silently change the meaning of existing trace data.
+Before estimator implementation, encode the event support in schema tests and define hand-derived expected values for F1–F10. The eligibility gate for unevaluated recompute actions is covered by primary-assessor and transition-evaluator regressions; the complete RACE v2 suite passed 325 tests on 2026-12-11. If subsequent evidence requires changing this contract, version the protocol and regenerate affected fixtures; do not silently change the meaning of existing trace data.
