@@ -88,11 +88,11 @@ def test_shared_context_produces_correlated_recompute_outcomes():
     belief = _belief(("a", "b"), {(True, True): 1.0})
     result = exact_transition(
         belief,
-        _context([("good", 0.91), ("bad", 0.09)]),
+        _context([("good", 0.9), ("bad", 0.1)]),
         DependencyGraph({"a": (), "b": ()}),
         RecoveryPlan({"a": "recompute", "b": "recompute"}),
         RecomputeReliability({
-            "a": {"good": 0.97, "bad": 0.33},
+            "a": {"good": 0.99, "bad": 0.1},
             "b": {"good": 0.97, "bad": 0.33},
         }),
     )
