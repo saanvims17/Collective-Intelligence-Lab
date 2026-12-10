@@ -31,6 +31,18 @@ from race.v2.evaluation import (
     evaluate_recovery,
 )
 from race.v2.optimizer import OptimizationResult, OptimizationStatus, optimize_recovery
+from race.v2.robust_optimizer import (
+    RobustOptimizationResult,
+    all_artifact_reliability,
+    build_m65_transition_inputs,
+    optimize_robust_recovery,
+)
+from race.v2.robust_parameters import (
+    ParameterInterval,
+    RectangularAmbiguitySet,
+    RobustParameterPoint,
+    build_ambiguity_set,
+)
 from race.v2.probability_models import (
     ArtifactState,
     ExecutionContextState,
@@ -58,6 +70,10 @@ __all__ = [
     "JointIntegrityBelief",
     "OptimizationResult",
     "OptimizationStatus",
+    "ParameterInterval",
+    "RectangularAmbiguitySet",
+    "RobustOptimizationResult",
+    "RobustParameterPoint",
     "RecoveryAction",
     "RecoveryCostModel",
     "RecoveryEvaluation",
@@ -66,7 +82,10 @@ __all__ = [
     "RecomputeReliability",
     "ReliabilityTargets",
     "SharedExecutionContext",
+    "build_ambiguity_set",
     "build_counterfactual_scenarios",
+    "build_m65_transition_inputs",
+    "all_artifact_reliability",
     "run_combined_misspecification",
     "joint_belief_from_marginals",
     "run_correlation_sensitivity",
@@ -76,5 +95,6 @@ __all__ = [
     "evaluate_recovery",
     "exact_transition",
     "optimize_recovery",
+    "optimize_robust_recovery",
     "run_paired_experiment",
 ]
