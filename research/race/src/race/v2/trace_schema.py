@@ -429,6 +429,20 @@ def validate_operational_trace(trace: OperationalTrace,
     for item in trace.artifacts:
         if item.action is RecoveryAction.RECOMPUTE and not item.eligible and item.attempted:
             raise SemanticValidationError("ineligible recomputation cannot be attempted")
+        if manifest is not None and manifest.propensity_required and item.eligible:
+            if not trace.action_policy.assignment_probabilities_recorded:
+                raise ProvenanceValidationError(
+                    "propensity-required data must record action assignment probabilities"
+                )
+            probability = item.action_assignment_probability
+            if probability is None:
+                raise ProvenanceValidationError(
+                    "eligible actions require a recorded action assignment probability"
+                )
+            if not 0.0 < probability < 1.0:
+                raise StatisticalValidationError(
+                    "eligible action assignment probabilities must satisfy overlap (0, 1)"
+                )
 
 
 def validate_calibration_trace(trace: CalibrationTrace,
