@@ -209,6 +209,21 @@ def test_external_validation_label_is_excluded_from_primary_likelihood():
         ("A", "UNSUPPORTED_INITIAL_VERIFICATION_SOURCE"),
     )
 
+def test_preserve_action_marked_eligible_is_excluded():
+    result = assess_primary_likelihood_eligibility(
+        _trace(
+            _artifact("A", eligible=True),
+            _artifact("B"),
+            _artifact("C"),
+        )
+    )
+    assert not result.eligible
+    assert result.exclusion_reasons == ("PRESERVE_ACTION_MARKED_ELIGIBLE",)
+    assert result.artifact_exclusion_reasons == (
+        ("A", "PRESERVE_ACTION_MARKED_ELIGIBLE"),
+    )
+
+
 def test_recompute_without_eligibility_evaluation_is_excluded():
     result = assess_primary_likelihood_eligibility(
         _trace(
