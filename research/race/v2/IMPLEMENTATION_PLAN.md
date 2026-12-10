@@ -118,3 +118,25 @@ The integrity report treats the eight conceptual CF groups—not Monte Carlo
 draws—as the independent grouping unit. It explicitly records the synthetic
 nature of the model and the small-group limitation. No empirical superiority
 or generalization claim is made by the runner itself.
+
+
+### M6.1 — Initial-integrity correlation sensitivity
+- [x] Parameterize a two-artifact joint belief from fixed marginals and a varied joint-validity probability.
+- [x] Enforce Fréchet bounds and retain exact joint-state probabilities.
+- [x] Compare joint-belief and product-of-marginals planners over a q × completeness-target grid.
+- [x] Evaluate both selected plans against the same original joint belief.
+- [x] Record decision disagreements, false-feasible baseline plans, and paired costs.
+- [x] Add exact analytical decision-boundary documentation.
+- [x] Add reproducible CLI output and focused tests.
+- [ ] Run focused and complete v2 tests in the user's local environment.
+- [ ] Execute the full 176-scenario grid and audit the generated JSON output.
+
+Implementation:
+- `src/race/v2/correlation_sensitivity.py`
+- `scripts/run_race_v2_correlation_sensitivity.py`
+- `tests/v2/test_correlation_sensitivity.py`
+- `v2/correlation_sensitivity.md`
+
+The experiment uses synthetic fixed marginals (0.90), q values from 0.80 to
+0.90, completeness targets from 0.80 to 0.95, 0.99 recomputation reliability,
+and direct recomputation cost 1. It uses exact enumeration and no Monte Carlo.
