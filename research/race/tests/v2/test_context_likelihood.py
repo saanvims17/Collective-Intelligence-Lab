@@ -156,3 +156,21 @@ def test_telemetry_probabilities_are_explicit_for_each_named_context():
         ("degraded", pytest.approx(0.03)),
     )
     assert result.probability == pytest.approx(0.59)
+
+
+def test_telemetry_log_likelihood_remains_finite_when_sensor_product_underflows():
+    trace = _trace(
+        ContextObservationMode.NOISY_TELEMETRY,
+        telemetry={f"sensor_{index}": True for index in range(4)},
+        telemetry_observed=True,
+    )
+    telemetry = TelemetryParameters({
+        f"sensor_{index}": {"H": 1e-200, "D": 0.5}
+        for index in range(4)
+    })
+    result = evaluate_context_observation_likelihood(
+        trace, ContextParameters(mu=1.0), telemetry,
+    )
+    assert result.probability == 0.0
+    assert math.isfinite(result.log_probability)
+    assert result.log_probability == pytest.approx(4 * math.log(1e-200))
