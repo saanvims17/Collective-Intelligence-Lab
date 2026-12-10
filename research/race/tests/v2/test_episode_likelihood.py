@@ -154,19 +154,20 @@ def test_integrated_f8_telemetry_and_transition_share_the_same_context_branch():
     assert result.probability == pytest.approx(0.4743)
 
 
-def test_zero_likelihood_has_negative_infinity_log_probability():
-    trace = _trace((_artifact("A"), _artifact("B"), _artifact("C")),
-                   mode=ContextObservationMode.LATENT, label=None)
-    # This fixture will be specialized to a contradictory perfect audit in the
-    # audit integration milestone; this assertion guards the result contract.
+def test_integrated_f10_impossible_child_attempt_has_zero_probability_and_log():
+    trace = _trace((
+        _artifact("A", action=RecoveryAction.RECOMPUTE, outcome=False,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("B", action=RecoveryAction.RECOMPUTE, outcome=True,
+                  eligible=True, attempted=True, completed=True),
+        _artifact("C"),
+    ), mode=ContextObservationMode.DIRECT, label="H")
     result = evaluate_episode_likelihood(
-        trace, _parameters(), exact_initial_state=(False, False, False),
+        trace, _parameters(), exact_initial_state=(True, True, True),
     )
-    assert result.probability >= 0.0
-    if result.probability == 0.0:
-        assert result.log_probability == float("-inf")
-    else:
-        assert math.isfinite(result.log_probability)
+    assert result.probability == 0.0
+    assert result.log_probability == float("-inf")
+    assert "IMPOSSIBLE_ATTEMPT_AFTER_INVALID_PREREQUISITE:B" in result.diagnostics
 
 
 def test_episode_evaluator_rejects_missing_parameter_configuration():
