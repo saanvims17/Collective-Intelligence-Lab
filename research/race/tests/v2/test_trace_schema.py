@@ -358,6 +358,10 @@ def test_calibration_dataset_requires_three_distinct_valid_fixtures():
         role=DatasetRole.CALIBRATION,
         episode_count=3,
         independent_group_count=3,
+        missingness_mechanisms=(
+            MissingnessMechanism.NONE,
+            MissingnessMechanism.MCAR,
+        ),
     )
     validate_dataset(rows, manifest)
 
@@ -366,6 +370,10 @@ def test_calibration_dataset_requires_three_distinct_valid_fixtures():
             role=DatasetRole.CALIBRATION,
             episode_count=2,
             independent_group_count=2,
+            missingness_mechanisms=(
+                MissingnessMechanism.NONE,
+                MissingnessMechanism.MCAR,
+            ),
         ))
 
 
