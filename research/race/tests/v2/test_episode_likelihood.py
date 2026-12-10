@@ -149,8 +149,8 @@ def test_integrated_f8_telemetry_and_transition_share_the_same_context_branch():
        telemetry={"sensor": True}, telemetry_observed=True)
     telemetry = TelemetryParameters({
         "sensor": {
-            "H": {"sensitivity": 0.9, "false_positive": 0.2},
-            "D": {"sensitivity": 0.9, "false_positive": 0.2},
+            "H": 0.9,
+            "D": 0.2,
         },
     })
     result = evaluate_episode_likelihood(
@@ -321,8 +321,8 @@ def test_integrated_direct_context_plus_telemetry_requires_explicit_joint_assump
        telemetry={"sensor": True}, telemetry_observed=True)
     telemetry = TelemetryParameters({
         "sensor": {
-            "H": {"sensitivity": 0.9, "false_positive": 0.2},
-            "D": {"sensitivity": 0.9, "false_positive": 0.2},
+            "H": 0.9,
+            "D": 0.2,
         },
     })
     with pytest.raises(LikelihoodConfigurationError):
