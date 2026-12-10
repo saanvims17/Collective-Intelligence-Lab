@@ -182,3 +182,138 @@ class RecomputeParameters:
                     f"recompute context keys mismatch for {artifact_id}; "
                     f"missing={missing}, extra={extra}"
                 )
+
+@dataclass(frozen=True, slots=True)
+class TransitionEvaluation:
+    """Conditional transition likelihood for one fully observed episode path."""
+
+    probability: float
+    final_state: tuple[bool, bool, bool]
+    diagnostics: tuple[str, ...] = ()
+    branch_count: int = 1
+
+
+def evaluate_transition_likelihood(
+    trace: object,
+    recompute_parameters: RecomputeParameters,
+    *,
+    exact_initial_state: tuple[bool, bool, bool],
+    context_name: str,
+) -> TransitionEvaluation:
+    """Evaluate observed A -> B -> C transitions conditional on initial state/context.
+
+    This first transition-only evaluator supports completed, observed recompute
+    outcomes and deterministic prerequisite blocking. It deliberately excludes
+    verifier, context-observation, missingness, audit, and action-assignment
+    factors. Exact initial state is an evaluator-only fixture input and must
+    never be added to estimator-visible trace records.
+    """
+    from race.v2.primary_likelihood import assess_primary_likelihood_eligibility
+    from race.v2.trace_schema import (
+        CalibrationTrace,
+        OperationalTrace,
+        validate_calibration_trace,
+        validate_operational_trace,
+    )
+    from race.v2.transition_engine import RecoveryAction
+
+    if not isinstance(trace, (OperationalTrace, CalibrationTrace)):
+        raise LikelihoodConfigurationError(
+            "trace must be OperationalTrace or CalibrationTrace"
+        )
+    if (
+        not isinstance(exact_initial_state, tuple)
+        or len(exact_initial_state) != 3
+        or any(type(value) is not bool for value in exact_initial_state)
+    ):
+        raise LikelihoodConfigurationError(
+            "exact_initial_state must be a three-element tuple of bool values (A, B, C)"
+        )
+    _name(context_name, "context_name")
+    recompute_parameters.validate_complete()
+
+    if isinstance(trace, OperationalTrace):
+        validate_operational_trace(trace)
+    else:
+        validate_calibration_trace(trace)
+
+    assessment = assess_primary_likelihood_eligibility(trace)
+    if not assessment.eligible:
+        raise LikelihoodConfigurationError(
+            "trace is outside primary likelihood support: "
+            + ",".join(assessment.exclusion_reasons)
+        )
+
+    by_id = {item.artifact_id: item for item in trace.artifacts}
+    if set(by_id) != set(ARTIFACT_ORDER):
+        raise LikelihoodConfigurationError(
+            "transition evaluator requires exactly artifacts A, B, and C"
+        )
+
+    state = list(exact_initial_state)
+    probability_factors: list[float] = []
+    diagnostics: list[str] = []
+
+    for index, artifact_id in enumerate(ARTIFACT_ORDER):
+        observation = by_id[artifact_id]
+        action = observation.action
+
+        if action is RecoveryAction.PRESERVE:
+            if observation.attempted:
+                raise LikelihoodConfigurationError(
+                    f"{artifact_id}: PRESERVE cannot have an attempted outcome"
+                )
+            continue
+
+        if action is not RecoveryAction.RECOMPUTE:
+            raise LikelihoodConfigurationError(
+                f"{artifact_id}: unsupported or unassigned recovery action"
+            )
+
+        prerequisites_valid = all(state[:index])
+        if not prerequisites_valid:
+            if observation.eligible or observation.attempted or observation.completed:
+                diagnostic = f"IMPOSSIBLE_ATTEMPT_AFTER_INVALID_PREREQUISITE:{artifact_id}"
+                return TransitionEvaluation(
+                    probability=0.0,
+                    final_state=tuple(state),
+                    diagnostics=(diagnostic,),
+                    branch_count=1,
+                )
+            if observation.outcome_observed or observation.recompute_outcome is not None:
+                diagnostic = f"BLOCKED_ACTION_HAS_OUTCOME:{artifact_id}"
+                return TransitionEvaluation(
+                    probability=0.0,
+                    final_state=tuple(state),
+                    diagnostics=(diagnostic,),
+                    branch_count=1,
+                )
+            state[index] = False
+            diagnostics.append(f"BLOCKED_BY_INVALID_PREREQUISITE:{artifact_id}")
+            continue
+
+        if not (
+            observation.eligible
+            and observation.attempted
+            and observation.completed
+            and observation.outcome_observed
+            and observation.recompute_outcome is not None
+        ):
+            raise LikelihoodConfigurationError(
+                f"{artifact_id}: eligible recomputation requires an attempted, "
+                "completed, observed outcome in this transition-only milestone"
+            )
+
+        rho = recompute_parameters.success_probability(artifact_id, context_name)
+        outcome = observation.recompute_outcome
+        probability_factors.append(rho if outcome else 1.0 - rho)
+        state[index] = outcome
+
+    probability = math.prod(probability_factors)
+    return TransitionEvaluation(
+        probability=probability,
+        final_state=tuple(state),
+        diagnostics=tuple(diagnostics),
+        branch_count=1,
+    )
+
