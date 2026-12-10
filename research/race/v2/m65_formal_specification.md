@@ -2,7 +2,7 @@
 
 **Project:** RACE — Reliability-Aware Recovery and Coordination in Multi-Agent Systems  
 **Milestone:** M6.5-A  
-**Status:** Formal model frozen; robust parameter and optimizer implementation in progress  
+**Status:** Formal model frozen; M6.5-B implementation committed; local test verification pending  
 **Baseline:** RACE v2 stochastic simulator; M6.4 combined misspecification study
 
 ## 1. Research question
