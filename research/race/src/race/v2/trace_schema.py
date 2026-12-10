@@ -440,12 +440,9 @@ def validate_calibration_trace(trace: CalibrationTrace,
         if {r.artifact_id for r in trace.records} != set(manifest.required_artifact_ids):
             raise StructuralValidationError("calibration trace must contain exactly required artifacts")
         _validate_metadata_manifest(trace.metadata, manifest)
-    if len(trace.records) < 3:
-        raise StatisticalValidationError(
-            "calibration trace requires at least three artifact records"
-        )
-    # Each artifact record is one aggregated exposure block; counts preserve
-    # the eligible/attempted/observed distinction, including missing outcomes.
+    # One CalibrationTrace is one fixture: its artifact records must remain
+    # grouped together so the joint A/B/C exposure pattern is not fragmented.
+    # The dataset-level validator enforces the minimum number of distinct fixtures.
 
 
 def validate_integrity_audit(trace: IntegrityAuditTrace,
@@ -487,6 +484,17 @@ def validate_dataset(dataset: Sequence[OperationalTrace | CalibrationTrace | Int
     group_ids = {row.metadata.group_id for row in rows}
     if len(group_ids) != manifest.independent_group_count:
         raise StatisticalValidationError("group count does not match manifest")
+    if manifest.role is DatasetRole.CALIBRATION:
+        fixture_ids = [row.calibration_fixture_id
+                       for row in rows if isinstance(row, CalibrationTrace)]
+        if len(fixture_ids) < 3:
+            raise StatisticalValidationError(
+                "calibration dataset requires at least three distinct fixtures"
+            )
+        if len(set(fixture_ids)) != len(fixture_ids):
+            raise StructuralValidationError(
+                "calibration_fixture_id values must be unique within a calibration dataset"
+            )
     expected_type = {
         DatasetRole.OPERATIONAL: OperationalTrace,
         DatasetRole.CALIBRATION: CalibrationTrace,
