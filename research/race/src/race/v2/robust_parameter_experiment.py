@@ -12,8 +12,6 @@ from race.v2.optimizer import OptimizationStatus
 from race.v2.robust_optimizer import all_artifact_reliability, optimize_robust_recovery
 from race.v2.robust_parameters import (
     PARAMETER_NAMES,
-    PARAMETER_RADII,
-    PARAMETER_DOMAINS,
     ParameterInterval,
     RectangularAmbiguitySet,
     RobustParameterPoint,
@@ -338,6 +336,36 @@ def run_robust_parameter_experiment(
                             })
 
     summaries = {method: _summarize(rows, method) for method in METHODS}
+    factor_values = {
+        "true_q": qs,
+        "gamma": gammas,
+        "q_bias": biases,
+        "context_logit_shift": context_shifts,
+        "recompute_logit_shift": recompute_shifts,
+        "ambiguity_width_multiplier": widths,
+    }
+    by_factor: dict[str, Any] = {}
+    for factor_name, values in factor_values.items():
+        by_factor[factor_name] = {}
+        for value_index, value in enumerate(values):
+            cell = [
+                row for row in rows
+                if row["factor_indices"][{
+                    "true_q": "q", "gamma": "gamma", "q_bias": "q_bias",
+                    "context_logit_shift": "context_shift",
+                    "recompute_logit_shift": "recompute_shift",
+                    "ambiguity_width_multiplier": "width",
+                }[factor_name]] == value_index
+            ]
+            by_factor[factor_name][str(value)] = {
+                "scenario_count": len(cell),
+                "by_method": {
+                    method: _summarize(cell, method) for method in METHODS
+                },
+                "ambiguity_coverage_count": sum(
+                    row["true_parameter_covered"] for row in cell
+                ),
+            }
     covered_rows = [row for row in rows if row["true_parameter_covered"]]
     robust_covered = [row["robust_joint"] for row in covered_rows]
     robust_uncovered = [row["robust_joint"] for row in rows if not row["true_parameter_covered"]]
@@ -345,6 +373,7 @@ def run_robust_parameter_experiment(
         "scenario_count": len(rows),
         "method_count": len(METHODS),
         "by_method": summaries,
+        "by_factor": by_factor,
         "ambiguity_coverage": {
             "covered_scenario_count": len(covered_rows),
             "uncovered_scenario_count": len(rows) - len(covered_rows),
