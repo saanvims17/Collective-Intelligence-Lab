@@ -93,3 +93,29 @@ def test_default_grid_is_deterministic_and_complete():
     assert first["summary"]["scenario_count"] == 1155
     assert first["methodology"]["context_logit_shifts"] == list(DEFAULT_CONTEXT_LOGIT_SHIFTS)
     assert first["methodology"]["monte_carlo"] is False
+
+@pytest.mark.parametrize(
+    ("kwargs", "error"),
+    [
+        ({"joint_ab_values": (True,)}, TypeError),
+        ({"completeness_targets": (False,)}, TypeError),
+        ({"logit_shifts": (True,)}, TypeError),
+        ({"joint_ab_values": (1.01,)}, ValueError),
+        ({"completeness_targets": (-0.01,)}, ValueError),
+        ({"logit_shifts": (float("nan"),)}, ValueError),
+    ],
+)
+def test_parameter_grids_reject_invalid_raw_values(kwargs, error):
+    with pytest.raises(error):
+        run_shared_context_misspecification(**kwargs)
+
+
+def test_scenario_ids_remain_unique_for_close_custom_grid_values():
+    result = run_shared_context_misspecification(
+        joint_ab_values=(0.80, 0.8001),
+        completeness_targets=(0.70, 0.7001),
+        logit_shifts=(0.10, 0.1001),
+    )
+    identifiers = [row["scenario_id"] for row in result["results"]]
+    assert len(identifiers) == 8
+    assert len(set(identifiers)) == len(identifiers)
