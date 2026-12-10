@@ -384,11 +384,12 @@ implementation outputs.
 mathematical/schema review and conservative schema-alignment contract are
 recorded. The derivation is not externally peer-reviewed or empirically
 validated. The M6.6-A.4 likelihood implementation is integrated; the current
-RACE v2 test suite passed locally (325 tests, 2026-12-11). Primary-fit
-eligibility now excludes assigned recomputes whose eligibility evaluation was
-not recorded, using the stable reason
-`RECOMPUTE_ELIGIBILITY_NOT_EVALUATED`; the assessor and both transition
-likelihood paths are regression-tested against this boundary. The synthetic
+RACE v2 test suite passed locally (326 tests, 2026-12-11). Primary-fit
+eligibility excludes assigned recomputes whose eligibility evaluation was
+not recorded, using `RECOMPUTE_ELIGIBILITY_NOT_EVALUATED`, and rejects
+assigned PRESERVE actions incorrectly marked eligible, using
+`PRESERVE_ACTION_MARKED_ELIGIBLE`. The assessor and observed/missingness-aware
+transition paths are regression-tested against these support boundaries. The synthetic
 trace generator, estimator, calibration procedure, and empirical experiments
 remain pending. M6.5 remains unchanged. Do not interpret the M6.5
 fixed ambiguity radii as statistically calibrated confidence sets.
