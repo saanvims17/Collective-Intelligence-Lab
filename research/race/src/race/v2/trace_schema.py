@@ -334,34 +334,13 @@ class OperationalTrace:
 
 
 @dataclass(frozen=True, slots=True)
-class CalibrationArtifactRecord:
-    artifact_id: str
-    eligible_attempt_count: int
-    observed_success_count: int
-    observed_failure_count: int
-    missing_attempt_count: int
-    context_label: str | None = None
-
-    def __post_init__(self) -> None:
-        _nonempty(self.artifact_id, "artifact_id")
-        for name in ("eligible_attempt_count", "observed_success_count",
-                     "observed_failure_count", "missing_attempt_count"):
-            value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise StructuralValidationError(f"{name} must be a non-negative integer")
-        if (self.observed_success_count + self.observed_failure_count
-                + self.missing_attempt_count > self.eligible_attempt_count):
-            raise SemanticValidationError("calibration outcome counts exceed eligible attempts")
-        if self.context_label is not None:
-            _nonempty(self.context_label, "context_label")
-
-
-@dataclass(frozen=True, slots=True)
 class CalibrationTrace:
+    """One episode-level calibration fixture with jointly grouped observations."""
+
     metadata: EpisodeMetadata
     context_observation_mode: ContextObservationMode
     observed_context_label: str | None
-    records: tuple[CalibrationArtifactRecord, ...]
+    artifacts: tuple[ArtifactObservation, ...]
     action_policy: RecoveryActionRecord
     calibration_fixture_id: str
     telemetry: Mapping[str, Any] = field(default_factory=dict)
@@ -373,12 +352,14 @@ class CalibrationTrace:
         if not isinstance(self.action_policy, RecoveryActionRecord):
             raise StructuralValidationError("action_policy must be RecoveryActionRecord")
         _nonempty(self.calibration_fixture_id, "calibration_fixture_id")
-        records = tuple(self.records)
-        if not records or any(not isinstance(x, CalibrationArtifactRecord) for x in records):
-            raise StructuralValidationError("records must contain CalibrationArtifactRecord values")
-        if len({x.artifact_id for x in records}) != len(records):
+        artifacts = tuple(self.artifacts)
+        if not artifacts or any(not isinstance(x, ArtifactObservation) for x in artifacts):
+            raise StructuralValidationError(
+                "artifacts must contain ArtifactObservation records"
+            )
+        if len({x.artifact_id for x in artifacts}) != len(artifacts):
             raise StructuralValidationError("calibration artifact IDs must be unique")
-        object.__setattr__(self, "records", records)
+        object.__setattr__(self, "artifacts", artifacts)
         try:
             object.__setattr__(self, "context_observation_mode",
                                ContextObservationMode(self.context_observation_mode))
@@ -393,16 +374,6 @@ class CalibrationTrace:
             self.telemetry,
             self.telemetry_observed,
         )
-        # Context is shared at episode level. Per-artifact labels may only
-        # repeat that observed label; they cannot introduce a second context
-        # assignment or expose labels in a latent/unlabelled episode.
-        for record in self.records:
-            if record.context_label is not None:
-                if record.context_label != self.observed_context_label:
-                    raise SemanticValidationError(
-                        "calibration artifact context labels must agree with the shared episode context label"
-                    )
-
 
 @dataclass(frozen=True, slots=True)
 class AuditArtifactRecord:
@@ -559,7 +530,7 @@ def validate_calibration_trace(trace: CalibrationTrace,
         raise StructuralValidationError("expected CalibrationTrace")
     if manifest is not None:
         _require_role(manifest, DatasetRole.CALIBRATION)
-        if {r.artifact_id for r in trace.records} != set(manifest.required_artifact_ids):
+        if {item.artifact_id for item in trace.artifacts} != set(manifest.required_artifact_ids):
             raise StructuralValidationError("calibration trace must contain exactly required artifacts")
         _validate_metadata_manifest(trace.metadata, manifest)
         if trace.context_observation_mode is not manifest.context_observation_mode:
