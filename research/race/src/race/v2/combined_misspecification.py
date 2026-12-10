@@ -150,7 +150,7 @@ def run_combined_misspecification(
             estimated_reliability = _reliability_table(recompute_shift)
             for joint_index, joint_ab in enumerate(joint_values):
                 for target_index, gamma in enumerate(target_values):
-                    belief, graph, costs, targets = _fixed_components(joint_ab, gamma)
+                    belief, reference_context, graph, costs, targets = _fixed_components(joint_ab, gamma)
                     planner_inputs = {
                         "oracle_joint": (reference_context, reference_reliability),
                         "context_only": (estimated_context, reference_reliability),
