@@ -283,3 +283,8 @@ def test_worst_case_value_equals_minimum_over_all_vertices(
     assert result.worst_case_all_artifact_reliability == pytest.approx(
         exact_minimum
     )
+    assert result.worst_case_parameters in ambiguity.vertices()
+    assert all_artifact_reliability(
+        result.selected_plan,
+        result.worst_case_parameters,
+    ) == pytest.approx(exact_minimum)
