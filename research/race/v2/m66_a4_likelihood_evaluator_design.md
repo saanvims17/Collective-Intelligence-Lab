@@ -25,6 +25,7 @@ Add `race.v2.observed_likelihood` with immutable, validated configuration record
 - `LikelihoodConfiguration(...)`: bundles the above, the required artifact order, and an explicit action-likelihood mode.
 
 Expose:
+
 - `evaluate_episode_likelihood(trace, configuration, *, exact_initial_state=None, include_action_assignment=False, action_assignment_factorization_supported=False, gold_audit_selection_supported=False)`
 - a result record containing probability, log_probability (negative infinity at zero), event-support diagnostics, and the number of latent branches evaluated.
 
@@ -103,22 +104,36 @@ MCAR must be independent of r. MNAR may depend on r. MAR is not implemented unti
 
 ### Action assignment
 
-The default likelihood is conditional on the recorded action vector. If explicitly enabled, multiply the per-artifact recorded assignment probabilities as a separate action factor. This first version supports only the fixture's known parameter-independent assignment factor; it does not model historical-policy confounding or partially assigned action vectors. Never fold assignment probability into recomputation reliability.
+The default likelihood is conditional on the recorded action vector. The optional
+joint-action factor is restricted to randomized, fully assigned action vectors
+with recorded, known, parameter-independent assignment probabilities.
+
+The evaluator multiplies per-artifact assignment probabilities only when the
+caller explicitly attests that the assignments factorize jointly. Randomization
+alone does not establish this independence, and the evaluator does not infer
+the factorization from marginal propensities. This attestation is an external
+design assertion.
+
+Historical-policy joint-action factors, partially assigned vectors, and
+dependent joint or sequential assignment mechanisms are unsupported. A future
+extension must accept the actual joint propensity or sequential conditional
+propensities. Assignment probabilities must never be folded into recomputation
+reliability or silently included in the default conditional likelihood.
 
 ## 7. F1–F10 implementation mapping
 
-| Fixture | Required evaluator path |
-|---|---|
-| F1 | Exact initial state, direct H context, two observed recomputation outcomes |
-| F2 | Exact initial state, latent context, one shared context mixture |
-| F3 | Exact initial state, failed A, blocked B with no B outcome factor |
-| F4 | Hidden initial state, latent context, ordinary verifier factors, all eight states |
-| F5 | Exact initial A=1 plus contradictory selected perfect gold label A=0; likelihood zero |
-| F6 | Exact initial state, direct H, MCAR missing A outcome integrated over r |
-| F7 | Exact initial state, direct H, MNAR missing A outcome integrated over r |
-| F8 | Exact initial state, latent telemetry and direct-context-plus-telemetry comparison only if schema/config supports the declared direct joint mode |
-| F9 | F1 conditional likelihood and separate known action-assignment factor |
-| F10 | Exact initial state, failed A followed by impossible attempted B; zero with event-support diagnostic |
+| Fixture | Required evaluator path                                                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| F1      | Exact initial state, direct H context, two observed recomputation outcomes                                                                       |
+| F2      | Exact initial state, latent context, one shared context mixture                                                                                  |
+| F3      | Exact initial state, failed A, blocked B with no B outcome factor                                                                                |
+| F4      | Hidden initial state, latent context, ordinary verifier factors, all eight states                                                                |
+| F5      | Exact initial A=1 plus contradictory selected perfect gold label A=0; likelihood zero                                                            |
+| F6      | Exact initial state, direct H, MCAR missing A outcome integrated over r                                                                          |
+| F7      | Exact initial state, direct H, MNAR missing A outcome integrated over r                                                                          |
+| F8      | Exact initial state, latent telemetry and direct-context-plus-telemetry comparison only if schema/config supports the declared direct joint mode |
+| F9      | F1 conditional likelihood plus a separate joint-action factor, with recorded randomized assignment probabilities and explicit joint-factorization attestation |
+| F10     | Exact initial state, failed A followed by impossible attempted B; zero with event-support diagnostic                                             |
 
 F8's direct-context-plus-telemetry subcase is a known schema/design tension: the current `DIRECT` trace validator permits telemetry fields, but the alignment contract requires an explicit joint measurement model. The evaluator must reject that combination unless the configuration declares the joint model. The latent-telemetry case remains supported.
 
@@ -140,7 +155,7 @@ F8's direct-context-plus-telemetry subcase is a known schema/design tension: the
 3. Add ordinary verifier and perfect gold-audit factors; pass F4–F5.
 4. Add MCAR/MNAR missing-outcome integration; pass F6–F7.
 5. Add context telemetry modes and explicit joint-mode guard; pass F8.
-6. Add optional action-assignment factor; pass F9.
+6. Add optional joint-action factor with explicit factorization attestation; pass F9.
 7. Add API exports, full regression suite, and a reproducibility note.
 
 Do not begin optimization, fitting, asymptotic inference, or identifiability claims until all ten fixture tests pass and the implementation has independent review.

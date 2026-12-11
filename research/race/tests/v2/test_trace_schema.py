@@ -393,6 +393,20 @@ def test_propensity_adjustment_requires_confounding_assumption():
         _manifest(propensity_required=True)
 
 
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("propensity_required", "false"),
+        ("propensity_required", 1),
+        ("propensity_required", None),
+        ("no_unmeasured_confounding_assumption", "true"),
+        ("no_unmeasured_confounding_assumption", 1),
+        ("no_unmeasured_confounding_assumption", None),
+    ],
+)
+def test_manifest_rejects_non_boolean_propensity_flags(field, value):
+    with pytest.raises(StructuralValidationError, match=f"{field} must be bool"):
+        _manifest(**{field: value})
 
 def test_propensity_required_trace_requires_recorded_assignment_probability():
     manifest = _manifest(

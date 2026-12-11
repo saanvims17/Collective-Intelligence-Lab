@@ -238,3 +238,123 @@ def test_blocked_missingness_recompute_requires_recorded_eligibility_evaluation(
             MissingnessParameters(mcar_probability_missing=0.25),
             exact_initial_state=(False, True, True), context_name="H",
         )
+@pytest.mark.parametrize(
+    ("mechanism", "outcome", "missingness_parameters", "expected"),
+    [
+        (
+            MissingnessMechanism.MCAR,
+            True,
+            MissingnessParameters(mcar_probability_missing=0.25),
+            0.8 * 0.75,
+        ),
+        (
+            MissingnessMechanism.MCAR,
+            False,
+            MissingnessParameters(mcar_probability_missing=0.25),
+            0.2 * 0.75,
+        ),
+        (
+            MissingnessMechanism.MNAR,
+            True,
+            MissingnessParameters(
+                mnar_probabilities_missing={"A": {False: 0.8, True: 0.2}}
+            ),
+            0.8 * 0.8,
+        ),
+        (
+            MissingnessMechanism.MNAR,
+            False,
+            MissingnessParameters(
+                mnar_probabilities_missing={"A": {False: 0.8, True: 0.2}}
+            ),
+            0.2 * 0.2,
+        ),
+    ],
+)
+def test_observed_outcome_includes_probability_of_being_observed(
+    mechanism, outcome, missingness_parameters, expected
+):
+    trace = _trace(_artifact(
+        "A",
+        action=RecoveryAction.RECOMPUTE,
+        missingness=mechanism,
+        observed_outcome=outcome,
+        eligible=True,
+        attempted=True,
+        completed=True,
+    ))
+
+    result = evaluate_missingness_transition_likelihood(
+        trace,
+        _recompute_parameters(),
+        missingness_parameters,
+        exact_initial_state=(True, True, True),
+        context_name="H",
+    )
+
+    assert result.probability == pytest.approx(expected)
+    assert result.branch_count == 1
+
+@pytest.mark.parametrize(
+    ("mechanism", "parameters", "expected_observed_true",
+     "expected_observed_false", "expected_missing"),
+    [
+        (
+            MissingnessMechanism.MCAR,
+            MissingnessParameters(mcar_probability_missing=0.25),
+            0.60, 0.15, 0.25,
+        ),
+        (
+            MissingnessMechanism.MNAR,
+            MissingnessParameters(
+                mnar_probabilities_missing={"A": {False: 0.8, True: 0.2}}
+            ),
+            0.64, 0.04, 0.32,
+        ),
+    ],
+)
+def test_missingness_likelihood_observation_branches_normalize(
+    mechanism, parameters, expected_observed_true,
+    expected_observed_false, expected_missing,
+):
+    def evaluate(outcome_marker):
+        trace = _trace(_artifact(
+            "A",
+            action=RecoveryAction.RECOMPUTE,
+            missingness=mechanism,
+            observed_outcome=outcome_marker,
+            eligible=True,
+            attempted=True,
+            completed=True,
+        ))
+        return evaluate_missingness_transition_likelihood(
+            trace,
+            _recompute_parameters(),
+            parameters,
+            exact_initial_state=(True, True, True),
+            context_name="H",
+        ).probability
+
+    observed_true = evaluate(True)
+    observed_false = evaluate(False)
+
+    missing_trace = _trace(_artifact(
+        "A",
+        action=RecoveryAction.RECOMPUTE,
+        missingness=mechanism,
+        eligible=True,
+        attempted=True,
+        completed=True,
+    ))
+    missing = evaluate_missingness_transition_likelihood(
+        missing_trace,
+        _recompute_parameters(),
+        parameters,
+        exact_initial_state=(True, True, True),
+        context_name="H",
+    ).probability
+
+    assert observed_true == pytest.approx(expected_observed_true)
+    assert observed_false == pytest.approx(expected_observed_false)
+    assert missing == pytest.approx(expected_missing)
+    assert observed_true + observed_false + missing == pytest.approx(1.0)
