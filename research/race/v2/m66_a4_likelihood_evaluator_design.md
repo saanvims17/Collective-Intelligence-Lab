@@ -1,7 +1,7 @@
 # M6.6-A.4 — Exact-Enumeration Likelihood Evaluator Design
 
 **Branch:** `research/race-v2-stochastic-simulator`  
-**Status:** Implementation design; no evaluator or parameter fitting is claimed  
+**Status:** Implemented and regression-tested single-episode evaluator; no estimator or parameter fitting is claimed  
 **Depends on:** M6.6 observed-data likelihood, schema alignment contract, and F1–F10 hand-computable fixtures
 
 ## 1. Objective and boundary
@@ -25,7 +25,7 @@ Add `race.v2.observed_likelihood` with immutable, validated configuration record
 - `LikelihoodConfiguration(...)`: bundles the above, the required artifact order, and an explicit action-likelihood mode.
 
 Expose:
-- `evaluate_episode_likelihood(trace, configuration, *, exact_initial_state=None, include_action_assignment=False, gold_audit_selection_supported=False)`
+- `evaluate_episode_likelihood(trace, configuration, *, exact_initial_state=None, include_action_assignment=False, action_assignment_factorization_supported=False, gold_audit_selection_supported=False)`
 - a result record containing probability, log_probability (negative infinity at zero), event-support diagnostics, and the number of latent branches evaluated.
 
 All probabilities and nuisance parameters must be finite and in [0,1]. Missing required parameter keys must raise a clear configuration error; no defaults may silently fill missing model parameters.
