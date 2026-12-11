@@ -106,12 +106,6 @@ class DatasetRole(str, Enum):
     AUDIT_SELECTION = "audit_selection"
 
 
-class AuditSamplingDesign(str, Enum):
-    INDEPENDENT_BERNOULLI = "independent_bernoulli"
-    FIXED_SIZE_WITHOUT_REPLACEMENT = "fixed_size_without_replacement"
-    OTHER_DEPENDENT_DESIGN = "other_dependent_design"
-
-
 class MissingnessMechanism(str, Enum):
     NONE = "none"
     MCAR = "mcar"
@@ -136,6 +130,24 @@ class IntegrityLabelSource(str, Enum):
 class ActionAssignmentRegime(str, Enum):
     RANDOMIZED = "randomized"
     HISTORICAL_POLICY = "historical_policy"
+
+
+class AuditSelectionRegime(str, Enum):
+    UNIFORM_RANDOM = "uniform_random"
+    COVARIATE_DEPENDENT = "covariate_dependent"
+    OUTCOME_DEPENDENT = "outcome_dependent"
+
+
+class AuditSamplingDesign(str, Enum):
+    """Sampling mechanism; distinct from the variables driving selection."""
+
+    INDEPENDENT_BERNOULLI = "independent_bernoulli"
+    FIXED_SIZE_WITHOUT_REPLACEMENT = "fixed_size_without_replacement"
+    OTHER_DEPENDENT_DESIGN = "other_dependent_design"
+
+
+class AuditSelectionUnit(str, Enum):
+    EPISODE_ARTIFACT = "episode_artifact"
 
 
 def _validate_context_observation(
@@ -213,6 +225,7 @@ class ArtifactObservation:
     outcome_observed: bool = False
     independently_verified: bool = False
     missingness_mechanism: MissingnessMechanism = MissingnessMechanism.NONE
+    audit_eligible: bool | None = None
 
     def __post_init__(self) -> None:
         _nonempty(self.artifact_id, "artifact_id")
@@ -237,11 +250,16 @@ class ArtifactObservation:
                      "outcome_verified", "outcome_observed", "independently_verified"):
             _binary(getattr(self, name), name)
         _binary(self.recompute_outcome, "recompute_outcome", optional=True)
+        _binary(self.audit_eligible, "audit_eligible", optional=True)
         _probability(self.action_assignment_probability,
                      "action_assignment_probability", optional=True)
         if self.gold_audit_selected != (self.gold_label is not None):
             raise SemanticValidationError(
                 "gold_audit_selected must agree with presence of gold_label"
+            )
+        if self.gold_audit_selected and self.audit_eligible is False:
+            raise SemanticValidationError(
+                "an audit-selected artifact must be audit-eligible"
             )
         if self.gold_audit_selected:
             _nonempty(self.gold_audit_protocol_id, "gold_audit_protocol_id")
@@ -447,6 +465,8 @@ class IntegrityAuditTrace:
     metadata: EpisodeMetadata
     records: tuple[AuditArtifactRecord, ...]
     audit_protocol_id: str
+    # Legacy episode-level field retained for backwards compatibility only.
+    # M6.6 selection inference must use per-unit AuditSelectionRecord probabilities.
     audit_selection_probability: float | None = None
 
     def __post_init__(self) -> None:
@@ -461,6 +481,81 @@ class IntegrityAuditTrace:
         object.__setattr__(self, "records", records)
         _probability(self.audit_selection_probability,
                      "audit_selection_probability", optional=True)
+
+
+@dataclass(frozen=True, slots=True)
+class AuditSelectionRecord:
+    """Selection information for one eligible episode-artifact unit."""
+
+    artifact_id: str
+    audit_selected: bool
+    inclusion_probability: float
+    selection_covariates: Mapping[str, Any] = field(default_factory=dict)
+    covariates_observed_at: datetime | None = None
+    covariate_observation_stage: str | None = None
+    covariates_pre_audit: bool | None = None
+    selection_timestamp: datetime | None = None
+
+    def __post_init__(self) -> None:
+        _nonempty(self.artifact_id, "artifact_id")
+        _binary(self.audit_selected, "audit_selected")
+
+        probability = _probability(
+            self.inclusion_probability, "inclusion_probability"
+        )
+        if probability <= 0.0:
+            raise StatisticalValidationError(
+                "inclusion_probability must be greater than zero"
+            )
+        object.__setattr__(self, "inclusion_probability", probability)
+        if probability == 1.0 and not self.audit_selected:
+            raise StatisticalValidationError(
+                "an inclusion probability of 1 requires audit_selected=True"
+            )
+
+        if self.covariates_observed_at is not None:
+            _timestamp(self.covariates_observed_at, "covariates_observed_at")
+        if self.selection_timestamp is not None:
+            _timestamp(self.selection_timestamp, "selection_timestamp")
+        if self.covariate_observation_stage is not None:
+            _nonempty(self.covariate_observation_stage, "covariate_observation_stage")
+        _binary(self.covariates_pre_audit, "covariates_pre_audit", optional=True)
+
+        object.__setattr__(
+            self,
+            "selection_covariates",
+            _freeze_mapping(self.selection_covariates, "selection_covariates"),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class AuditSelectionTrace:
+    """Complete eligible audit sampling frame for one episode."""
+
+    metadata: EpisodeMetadata
+    sampling_frame_id: str
+    records: tuple[AuditSelectionRecord, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.metadata, EpisodeMetadata):
+            raise StructuralValidationError(
+                "metadata must be EpisodeMetadata"
+            )
+        _nonempty(self.sampling_frame_id, "sampling_frame_id")
+
+        records = tuple(self.records)
+        if not records or any(
+            not isinstance(record, AuditSelectionRecord)
+            for record in records
+        ):
+            raise StructuralValidationError(
+                "records must contain AuditSelectionRecord values"
+            )
+        if len({record.artifact_id for record in records}) != len(records):
+            raise StructuralValidationError(
+                "audit selection artifact IDs must be unique"
+            )
+        object.__setattr__(self, "records", records)
 
 
 @dataclass(frozen=True, slots=True)
@@ -482,7 +577,12 @@ class DatasetManifest:
     propensity_required: bool = False
     no_unmeasured_confounding_assumption: bool = False
     missingness_config_ids: tuple[str, ...] = ("none",)
+    audit_selection_regime: AuditSelectionRegime | None = None
+    audit_selection_unit: AuditSelectionUnit | None = None
     audit_sampling_design: AuditSamplingDesign | None = None
+    sampling_frame_id: str | None = None
+    selection_rule_id: str | None = None
+    selection_rule_version: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("dataset_id", "schema_version", "graph_id", "graph_version"):
@@ -503,9 +603,22 @@ class DatasetManifest:
                                ContextObservationMode(self.context_observation_mode))
             object.__setattr__(self, "missingness_mechanisms",
                                tuple(MissingnessMechanism(x) for x in self.missingness_mechanisms))
+            if self.audit_selection_regime is not None:
+                object.__setattr__(
+                    self,
+                    "audit_selection_regime",
+                    AuditSelectionRegime(self.audit_selection_regime),
+                )
+            if self.audit_selection_unit is not None:
+                object.__setattr__(
+                    self,
+                    "audit_selection_unit",
+                    AuditSelectionUnit(self.audit_selection_unit),
+                )
             if self.audit_sampling_design is not None:
                 object.__setattr__(
-                    self, "audit_sampling_design",
+                    self,
+                    "audit_sampling_design",
                     AuditSamplingDesign(self.audit_sampling_design),
                 )
         except (TypeError, ValueError) as exc:
@@ -530,23 +643,37 @@ class DatasetManifest:
             _nonempty(self.split_name, "split_name")
         if self.source_dataset_id is not None:
             _nonempty(self.source_dataset_id, "source_dataset_id")
+
+        selection_fields = (
+            self.audit_selection_regime,
+            self.audit_selection_unit,
+            self.audit_sampling_design,
+            self.sampling_frame_id,
+            self.selection_rule_id,
+            self.selection_rule_version,
+        )
         if self.role is DatasetRole.AUDIT_SELECTION:
-            if self.audit_sampling_design is None:
-                raise ProvenanceValidationError(
-                    "audit-selection manifest requires audit_sampling_design"
-                )
             if self.source_dataset_id is None:
                 raise ProvenanceValidationError(
-                    "audit-selection manifest requires source_dataset_id"
+                    "audit-selection dataset requires source_dataset_id"
                 )
+            if any(value is None for value in selection_fields):
+                raise ProvenanceValidationError(
+                    "audit-selection dataset requires regime, unit, sampling design, "
+                    "sampling_frame_id, selection_rule_id, and selection_rule_version"
+                )
+            _nonempty(self.sampling_frame_id, "sampling_frame_id")
+            _nonempty(self.selection_rule_id, "selection_rule_id")
+            _nonempty(self.selection_rule_version, "selection_rule_version")
             if self.contains_hidden_ground_truth:
                 raise ProvenanceValidationError(
-                    "audit-selection manifest cannot contain hidden ground truth"
+                    "audit-selection dataset must not contain hidden ground truth"
                 )
-        elif self.audit_sampling_design is not None:
+        elif any(value is not None for value in selection_fields):
             raise ProvenanceValidationError(
-                "audit_sampling_design is only valid for audit-selection datasets"
+                "audit-selection metadata is only valid for AUDIT_SELECTION datasets"
             )
+
         if self.role in (DatasetRole.OPERATIONAL, DatasetRole.CALIBRATION) and self.contains_hidden_ground_truth:
             raise ProvenanceValidationError(
                 "estimator-facing dataset manifest cannot declare hidden ground truth"
@@ -666,6 +793,76 @@ def validate_calibration_trace(trace: CalibrationTrace,
                     )
 
 
+def validate_audit_selection_trace(
+    trace: AuditSelectionTrace,
+    manifest: DatasetManifest | None = None,
+) -> None:
+    if not isinstance(trace, AuditSelectionTrace):
+        raise StructuralValidationError("expected AuditSelectionTrace")
+
+    if manifest is not None:
+        _require_role(manifest, DatasetRole.AUDIT_SELECTION)
+        _validate_metadata_manifest(trace.metadata, manifest)
+
+        if trace.sampling_frame_id != manifest.sampling_frame_id:
+            raise ProvenanceValidationError(
+                "audit selection sampling frame does not match dataset manifest"
+            )
+
+        if manifest.audit_selection_regime is AuditSelectionRegime.COVARIATE_DEPENDENT:
+            for record in trace.records:
+                if not record.selection_covariates:
+                    raise ProvenanceValidationError(
+                        "covariate-dependent selection requires pre-audit covariates "
+                        "for every sampling unit"
+                    )
+                if (
+                    record.covariates_observed_at is None
+                    or record.selection_timestamp is None
+                    or record.covariate_observation_stage is None
+                    or record.covariates_pre_audit is not True
+                ):
+                    raise ProvenanceValidationError(
+                        "covariate-dependent selection requires covariate timestamp, "
+                        "observation stage, explicit pre-audit confirmation, and "
+                        "selection timestamp"
+                    )
+                if record.covariates_observed_at >= record.selection_timestamp:
+                    raise ProvenanceValidationError(
+                        "selection covariates must be observed before audit selection"
+                    )
+
+
+def validate_audit_selection_likelihood_eligibility(
+    manifest: DatasetManifest,
+) -> None:
+    """Gate the initial audit-selection likelihood to supported identifiable designs.
+
+    This is an eligibility check, not a likelihood correction. The initial
+    implementation supports independent Bernoulli sampling under uniform-random
+    or covariate-dependent selection. Outcome-dependent and dependent sampling
+    designs require separate statistical models.
+    """
+    _require_role(manifest, DatasetRole.AUDIT_SELECTION)
+    if manifest.audit_selection_regime is AuditSelectionRegime.OUTCOME_DEPENDENT:
+        raise StatisticalValidationError(
+            "outcome-dependent audit selection requires an explicit informative-selection "
+            "model and is unsupported by the initial likelihood"
+        )
+    if manifest.audit_sampling_design is not AuditSamplingDesign.INDEPENDENT_BERNOULLI:
+        raise StatisticalValidationError(
+            "the initial audit-selection likelihood supports independent Bernoulli "
+            "sampling only; fixed-size and other dependent designs need separate models"
+        )
+    if manifest.audit_selection_regime not in (
+        AuditSelectionRegime.UNIFORM_RANDOM,
+        AuditSelectionRegime.COVARIATE_DEPENDENT,
+    ):
+        raise StatisticalValidationError(
+            "audit-selection regime is unsupported by the initial likelihood"
+        )
+
+
 def validate_integrity_audit(trace: IntegrityAuditTrace,
                              manifest: DatasetManifest | None = None) -> None:
     if not isinstance(trace, IntegrityAuditTrace):
@@ -692,7 +889,7 @@ def validate_dataset_manifest(manifest: DatasetManifest) -> None:
         )
 
 
-def validate_dataset(dataset: Sequence[OperationalTrace | CalibrationTrace | IntegrityAuditTrace],
+def validate_dataset(dataset: Sequence[OperationalTrace | CalibrationTrace | IntegrityAuditTrace | AuditSelectionTrace],
                      manifest: DatasetManifest) -> None:
     validate_dataset_manifest(manifest)
     rows = tuple(dataset)
@@ -722,6 +919,7 @@ def validate_dataset(dataset: Sequence[OperationalTrace | CalibrationTrace | Int
         DatasetRole.OPERATIONAL: OperationalTrace,
         DatasetRole.CALIBRATION: CalibrationTrace,
         DatasetRole.INTEGRITY_AUDIT: IntegrityAuditTrace,
+        DatasetRole.AUDIT_SELECTION: AuditSelectionTrace,
     }[manifest.role]
     for row in rows:
         if not isinstance(row, expected_type):
@@ -730,8 +928,225 @@ def validate_dataset(dataset: Sequence[OperationalTrace | CalibrationTrace | Int
             validate_operational_trace(row, manifest)
         elif isinstance(row, CalibrationTrace):
             validate_calibration_trace(row, manifest)
-        else:
+        elif isinstance(row, IntegrityAuditTrace):
             validate_integrity_audit(row, manifest)
+        else:
+            validate_audit_selection_trace(row, manifest)
+
+    if manifest.role is DatasetRole.AUDIT_SELECTION:
+        if manifest.audit_selection_regime is AuditSelectionRegime.UNIFORM_RANDOM:
+            for row in rows:
+                probabilities = {
+                    record.inclusion_probability for record in row.records
+                }
+                if len(probabilities) > 1:
+                    raise StatisticalValidationError(
+                        "uniform-random audit selection requires equal inclusion "
+                        "probabilities within each episode sampling frame"
+                    )
+
+
+def validate_audit_selection_linkage(
+    operational_dataset: Sequence[OperationalTrace],
+    operational_manifest: DatasetManifest,
+    selection_dataset: Sequence[AuditSelectionTrace],
+    selection_manifest: DatasetManifest,
+    integrity_audit_dataset: Sequence[IntegrityAuditTrace],
+    integrity_audit_manifest: DatasetManifest,
+) -> None:
+    """Validate episode/artifact linkage across operational, selection, and gold-audit data.
+
+    Integrity-audit traces may contain different selected artifact subsets per
+    episode. They are therefore validated structurally and against the exact
+    selected units, rather than against a fixed manifest-wide artifact set.
+    """
+    if operational_manifest.role is not DatasetRole.OPERATIONAL:
+        raise ProvenanceValidationError("operational manifest must have OPERATIONAL role")
+    if selection_manifest.role is not DatasetRole.AUDIT_SELECTION:
+        raise ProvenanceValidationError("selection manifest must have AUDIT_SELECTION role")
+    if integrity_audit_manifest.role is not DatasetRole.INTEGRITY_AUDIT:
+        raise ProvenanceValidationError("integrity manifest must have INTEGRITY_AUDIT role")
+    if integrity_audit_manifest.source_dataset_id != operational_manifest.dataset_id:
+        raise ProvenanceValidationError(
+            "integrity-audit source_dataset_id does not match operational dataset"
+        )
+    if selection_manifest.audit_selection_unit is not AuditSelectionUnit.EPISODE_ARTIFACT:
+        raise ProvenanceValidationError(
+            "audit-selection linkage requires EPISODE_ARTIFACT sampling units"
+        )
+    if selection_manifest.source_dataset_id != operational_manifest.dataset_id:
+        raise ProvenanceValidationError(
+            "audit-selection source_dataset_id does not match operational dataset"
+        )
+
+    validate_dataset(operational_dataset, operational_manifest)
+    validate_dataset(selection_dataset, selection_manifest)
+    validate_dataset_manifest(integrity_audit_manifest)
+
+    operational_rows = tuple(operational_dataset)
+    selection_rows = tuple(selection_dataset)
+    audit_rows = tuple(integrity_audit_dataset)
+
+    if len(audit_rows) != integrity_audit_manifest.episode_count:
+        raise StructuralValidationError(
+            "integrity-audit row count does not match manifest episode_count"
+        )
+    if any(not isinstance(row, IntegrityAuditTrace) for row in audit_rows):
+        raise StructuralValidationError(
+            "integrity-audit dataset must contain IntegrityAuditTrace values"
+        )
+    if any(
+        row.metadata.graph_id != integrity_audit_manifest.graph_id
+        or row.metadata.graph_version != integrity_audit_manifest.graph_version
+        for row in audit_rows
+    ):
+        raise ProvenanceValidationError(
+            "integrity-audit graph provenance does not match manifest"
+        )
+    audit_episode_ids = [row.metadata.episode_id for row in audit_rows]
+    if len(set(audit_episode_ids)) != len(audit_episode_ids):
+        raise StructuralValidationError(
+            "episode IDs must be unique within integrity-audit dataset"
+        )
+    if len({row.metadata.group_id for row in audit_rows}) != (
+        integrity_audit_manifest.independent_group_count
+    ):
+        raise StatisticalValidationError(
+            "integrity-audit group count does not match manifest"
+        )
+
+    operational_by_episode = {row.metadata.episode_id: row for row in operational_rows}
+    selection_by_episode = {row.metadata.episode_id: row for row in selection_rows}
+    audit_by_episode = {row.metadata.episode_id: row for row in audit_rows}
+
+    if set(selection_by_episode) != set(operational_by_episode):
+        raise ProvenanceValidationError(
+            "audit-selection episodes must match operational episodes exactly"
+        )
+    if not set(audit_by_episode).issubset(operational_by_episode):
+        raise ProvenanceValidationError(
+            "integrity-audit dataset contains an episode absent from operational data"
+        )
+
+    def _check_episode_metadata(reference: EpisodeMetadata, candidate: EpisodeMetadata,
+                                source: str) -> None:
+        fields = (
+            "episode_id",
+            "group_id",
+            "timestamp",
+            "graph_id",
+            "graph_version",
+            "policy_version",
+            "missingness_config_id",
+        )
+        mismatches = [
+            name for name in fields
+            if getattr(reference, name) != getattr(candidate, name)
+        ]
+        if mismatches:
+            raise ProvenanceValidationError(
+                f"{source} metadata mismatch for episode "
+                f"{reference.episode_id!r}: {', '.join(mismatches)}"
+            )
+
+    for episode_id, operational in operational_by_episode.items():
+        selection = selection_by_episode[episode_id]
+        _check_episode_metadata(
+            operational.metadata, selection.metadata, "audit-selection"
+        )
+
+        operational_artifacts = {
+            item.artifact_id: item for item in operational.artifacts
+        }
+        selection_records = {
+            item.artifact_id: item for item in selection.records
+        }
+        if any(item.audit_eligible is None for item in operational.artifacts):
+            raise ProvenanceValidationError(
+                f"operational episode {episode_id!r} must explicitly declare "
+                "audit_eligible for every artifact before audit linkage"
+            )
+
+        eligible_ids = {
+            artifact_id
+            for artifact_id, artifact in operational_artifacts.items()
+            if artifact.audit_eligible
+        }
+        ineligible_selected = {
+            artifact_id
+            for artifact_id, artifact in operational_artifacts.items()
+            if not artifact.audit_eligible and artifact.gold_audit_selected
+        }
+        if ineligible_selected:
+            raise ProvenanceValidationError(
+                f"audit-ineligible artifacts cannot be selected in episode "
+                f"{episode_id!r}: {sorted(ineligible_selected)}"            )
+
+        if set(selection_records) != eligible_ids:
+            raise ProvenanceValidationError(
+                f"audit-selection frame for episode {episode_id!r} "
+                "must cover exactly the audit-eligible artifact IDs"
+            )
+
+        selected_ids = set()
+        selected_protocols = set()
+        for artifact_id in eligible_ids:
+            artifact = operational_artifacts[artifact_id]
+            selected = selection_records[artifact_id].audit_selected
+            if selected != artifact.gold_audit_selected:
+                raise ProvenanceValidationError(
+                    f"audit-selection flag disagrees with operational record "
+                    f"for episode {episode_id!r}, artifact {artifact_id!r}"
+                )
+            if selected:
+                selected_ids.add(artifact_id)
+                selected_protocols.add(artifact.gold_audit_protocol_id)
+
+        audit = audit_by_episode.get(episode_id)
+        if not selected_ids:
+            if audit is not None:
+                raise ProvenanceValidationError(
+                    f"episode {episode_id!r} has an integrity-audit trace "
+                    "but no selected audit units"
+                )
+            continue
+
+        if audit is None:
+            raise ProvenanceValidationError(
+                f"episode {episode_id!r} has selected audit units but no "
+                "integrity-audit trace"
+            )
+
+        validate_integrity_audit(audit)
+        _validate_metadata_manifest(audit.metadata, integrity_audit_manifest)
+        _check_episode_metadata(
+            operational.metadata, audit.metadata, "integrity-audit"
+        )
+
+        audit_records = {record.artifact_id: record for record in audit.records}
+        if set(audit_records) != selected_ids:
+            raise ProvenanceValidationError(
+                f"integrity-audit artifact IDs for episode {episode_id!r} "
+                "must match selected audit units exactly"
+            )
+        if selected_protocols != {audit.audit_protocol_id}:
+            raise ProvenanceValidationError(
+                f"integrity-audit protocol mismatch for episode {episode_id!r}"
+            )
+
+        for artifact_id in selected_ids:
+            operational_artifact = operational_artifacts[artifact_id]
+            audit_record = audit_records[artifact_id]
+            if audit_record.ordinary_label != operational_artifact.initial_verification:
+                raise ProvenanceValidationError(
+                    f"ordinary audit label mismatch for episode {episode_id!r}, "
+                    f"artifact {artifact_id!r}"
+                )
+            if audit_record.gold_label != operational_artifact.gold_label:
+                raise ProvenanceValidationError(
+                    f"gold audit label mismatch for episode {episode_id!r}, "
+                    f"artifact {artifact_id!r}"
+                )
 
 
 def validate_group_split_isolation(datasets: Mapping[str, Sequence[Any]]) -> None:
@@ -752,11 +1167,11 @@ def validate_group_split_isolation(datasets: Mapping[str, Sequence[Any]]) -> Non
         for row in rows:
             if not isinstance(
                 row,
-                (OperationalTrace, CalibrationTrace, IntegrityAuditTrace),
+                (OperationalTrace, CalibrationTrace, IntegrityAuditTrace, AuditSelectionTrace),
             ):
                 raise StructuralValidationError(
                     "split rows must be OperationalTrace, CalibrationTrace, "
-                    "or IntegrityAuditTrace instances"
+                    "IntegrityAuditTrace, or AuditSelectionTrace instances"
                 )
 
             group_id = row.metadata.group_id
