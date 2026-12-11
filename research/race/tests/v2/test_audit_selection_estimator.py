@@ -195,3 +195,23 @@ def test_estimator_rejects_wrong_dataset_role():
         estimate_audit_validity_probabilities(
             simulation.traces, wrong_manifest, _gold_audits(simulation)
         )
+
+
+def test_incomplete_episode_sampling_frame_is_rejected():
+    simulation = generate_audit_selection_dataset(
+        AuditSelectionSimulationConfig(
+            master_seed=706,
+            group_count=8,
+            episodes_per_group=1,
+            uniform_inclusion_probability=1.0,
+        )
+    )
+    incomplete = list(simulation.traces)
+    incomplete[0] = replace(
+        incomplete[0],
+        records=incomplete[0].records[:-1],
+    )
+    with pytest.raises(StatisticalValidationError, match="complete"):
+        estimate_audit_validity_probabilities(
+            tuple(incomplete), simulation.manifest, _gold_audits(simulation)
+        )
