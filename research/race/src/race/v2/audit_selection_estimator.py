@@ -100,7 +100,14 @@ def estimate_audit_validity_probabilities(
     }
     groups = {trace.metadata.group_id for trace in selection_rows}
 
+    required_artifacts = set(selection_manifest.required_artifact_ids)
     for trace in selection_rows:
+        trace_artifacts = {record.artifact_id for record in trace.records}
+        if trace_artifacts != required_artifacts:
+            raise StatisticalValidationError(
+                f"episode {trace.metadata.episode_id} does not contain the complete "
+                "declared episode-artifact sampling frame"
+            )
         for record in trace.records:
             if record.artifact_id not in frame_by_artifact:
                 raise StatisticalValidationError(
@@ -126,9 +133,9 @@ def estimate_audit_validity_probabilities(
             raise StatisticalValidationError(
                 f"gold-audit episode {episode_id} is absent from the selection frame"
             )
-        if audit.metadata.group_id != selection_trace.metadata.group_id:
+        if audit.metadata != selection_trace.metadata:
             raise StatisticalValidationError(
-                f"group_id mismatch for gold-audit episode {episode_id}"
+                f"episode metadata mismatch for gold-audit episode {episode_id}"
             )
         protocol_ids.add(audit.audit_protocol_id)
         for record in audit.records:
