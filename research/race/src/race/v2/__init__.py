@@ -83,6 +83,7 @@ from race.v2.primary_likelihood import (
 )
 from race.v2.trace_schema import (
     ActionAssignmentRegime,
+    AuditSamplingDesign,
     ArtifactObservation,
     AuditArtifactRecord,
     CalibrationTrace,
@@ -129,6 +130,7 @@ __all__ = [
     "PrimaryLikelihoodAssessment",
     "assess_primary_likelihood_eligibility",
     "ActionAssignmentRegime",
+    "AuditSamplingDesign",
     "ArtifactObservation",
     "AuditArtifactRecord",
     "CalibrationTrace",
