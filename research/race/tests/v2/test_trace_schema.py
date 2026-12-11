@@ -5,8 +5,12 @@ from datetime import datetime, timezone
 import pytest
 
 from race.v2.trace_schema import (
-    ArtifactObservation,
     AuditSamplingDesign,
+    AuditSelectionRecord,
+    AuditSelectionRegime,
+    AuditSelectionTrace,
+    AuditSelectionUnit,
+    ArtifactObservation,
     AuditArtifactRecord,
     CalibrationTrace,
     ContextObservationMode,
@@ -24,6 +28,8 @@ from race.v2.trace_schema import (
     StructuralValidationError,
     validate_calibration_trace,
     validate_dataset,
+    validate_audit_selection_linkage,
+    validate_audit_selection_likelihood_eligibility,
     validate_group_split_isolation,
     validate_integrity_audit,
     validate_operational_trace,
@@ -601,6 +607,130 @@ def test_propensity_required_calibration_trace_requires_overlap_probability():
         validate_calibration_trace(trace, manifest)
 
 
+def test_audit_selection_trace_accepts_complete_sampling_frame():
+    trace = AuditSelectionTrace(
+        metadata=_metadata(),
+        sampling_frame_id="frame-001",
+        records=(
+            AuditSelectionRecord(
+                artifact_id="A",
+                audit_selected=True,
+                inclusion_probability=0.2,
+                selection_covariates={"risk_score": 0.7},
+            ),
+            AuditSelectionRecord(
+                artifact_id="B",
+                audit_selected=False,
+                inclusion_probability=0.2,
+                selection_covariates={"risk_score": 0.3},
+            ),
+        ),
+    )
+
+    assert trace.sampling_frame_id == "frame-001"
+    assert len(trace.records) == 2
+    assert trace.records[0].audit_selected is True
+    assert trace.records[1].audit_selected is False
+    assert trace.records[0].inclusion_probability == 0.2
+
+
+def test_audit_selection_record_rejects_zero_inclusion_probability():
+    with pytest.raises(StatisticalValidationError, match="greater than zero"):
+        AuditSelectionRecord(
+            artifact_id="A",
+            audit_selected=True,
+            inclusion_probability=0.0,
+        )
+
+
+def test_audit_selection_record_rejects_negative_probability():
+    with pytest.raises(StructuralValidationError, match="between 0 and 1"):
+        AuditSelectionRecord(
+            artifact_id="A",
+            audit_selected=True,
+            inclusion_probability=-0.1,
+        )
+
+
+def test_audit_selection_record_rejects_non_finite_probability():
+    for invalid in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(StructuralValidationError, match="finite"):
+            AuditSelectionRecord(
+                artifact_id="A",
+                audit_selected=True,
+                inclusion_probability=invalid,
+            )
+
+
+def test_audit_selection_record_accepts_probability_one():
+    record = AuditSelectionRecord(
+        artifact_id="A",
+        audit_selected=True,
+        inclusion_probability=1.0,
+    )
+    assert record.inclusion_probability == 1.0
+
+
+def test_audit_selection_record_requires_boolean_selection_flag():
+    with pytest.raises(StructuralValidationError, match="audit_selected must be bool"):
+        AuditSelectionRecord(
+            artifact_id="A",
+            audit_selected=1,
+            inclusion_probability=0.5,
+        )
+
+
+def test_audit_selection_trace_rejects_duplicate_artifact_ids():
+    record = AuditSelectionRecord(
+        artifact_id="A",
+        audit_selected=True,
+        inclusion_probability=0.5,
+    )
+    with pytest.raises(StructuralValidationError, match="must be unique"):
+        AuditSelectionTrace(
+            metadata=_metadata(),
+            sampling_frame_id="frame-duplicate",
+            records=(record, record),
+        )
+
+
+def test_audit_selection_trace_requires_selection_records():
+    with pytest.raises(StructuralValidationError, match="AuditSelectionRecord"):
+        AuditSelectionTrace(
+            metadata=_metadata(),
+            sampling_frame_id="frame-empty",
+            records=(),
+        )
+
+
+def test_audit_selection_covariates_are_deeply_immutable():
+    record = AuditSelectionRecord(
+        artifact_id="A",
+        audit_selected=True,
+        inclusion_probability=0.5,
+        selection_covariates={
+            "risk": {"score": 0.8},
+            "signals": ["warning", "timeout"],
+        },
+    )
+
+    with pytest.raises(TypeError):
+        record.selection_covariates["new"] = True
+
+    with pytest.raises(TypeError):
+        record.selection_covariates["risk"]["score"] = 0.1
+
+    with pytest.raises(AttributeError):
+        record.selection_covariates["signals"].append("changed")
+
+
+def test_audit_selection_regime_and_unit_enums_are_stable():
+    assert AuditSelectionRegime.UNIFORM_RANDOM.value == "uniform_random"
+    assert AuditSelectionRegime.COVARIATE_DEPENDENT.value == "covariate_dependent"
+    assert AuditSelectionRegime.OUTCOME_DEPENDENT.value == "outcome_dependent"
+    assert AuditSelectionUnit.EPISODE_ARTIFACT.value == "episode_artifact"
+
+
 def test_integrity_audit_is_distinct_and_requires_selected_gold_records():
     trace = IntegrityAuditTrace(
         metadata=_metadata(),
@@ -836,50 +966,519 @@ def test_unknown_action_assignment_regime_is_rejected():
             assignment_regime="adaptive_magic",
         )
 
-def test_audit_selection_manifest_requires_explicit_sampling_design():
-    with pytest.raises(ProvenanceValidationError, match="requires audit_sampling_design"):
-        _manifest(
-            role=DatasetRole.AUDIT_SELECTION,
-            source_dataset_id="operational_ds",
-        )
+def _audit_selection_manifest(**changes):
+    values = dict(
+        role=DatasetRole.AUDIT_SELECTION,
+        source_dataset_id="ds1",
+        audit_selection_regime=AuditSelectionRegime.UNIFORM_RANDOM,
+        audit_selection_unit=AuditSelectionUnit.EPISODE_ARTIFACT,
+        sampling_frame_id="frame_v1",
+        selection_rule_id="uniform_random_v1",
+        selection_rule_version="1.0",
+        audit_sampling_design=AuditSamplingDesign.INDEPENDENT_BERNOULLI,
+    )
+    values.update(changes)
+    return _manifest(**values)
+
+
+def test_audit_selection_manifest_accepts_complete_design_contract():
+    manifest = _audit_selection_manifest()
+    assert manifest.role is DatasetRole.AUDIT_SELECTION
+    assert manifest.source_dataset_id == "ds1"
+    assert manifest.audit_selection_regime is AuditSelectionRegime.UNIFORM_RANDOM
+    assert manifest.audit_selection_unit is AuditSelectionUnit.EPISODE_ARTIFACT
+
+
+def test_audit_selection_manifest_requires_source_dataset_id():
+    with pytest.raises(ProvenanceValidationError):
+        _audit_selection_manifest(source_dataset_id=None)
 
 
 @pytest.mark.parametrize(
-    "design",
-    [
-        AuditSamplingDesign.INDEPENDENT_BERNOULLI,
-        AuditSamplingDesign.FIXED_SIZE_WITHOUT_REPLACEMENT,
-        AuditSamplingDesign.OTHER_DEPENDENT_DESIGN,
-    ],
+    "field",
+    ["audit_selection_regime", "audit_selection_unit", "audit_sampling_design",
+     "sampling_frame_id", "selection_rule_id", "selection_rule_version"],
 )
-def test_audit_selection_manifest_accepts_declared_sampling_design(design):
-    manifest = _manifest(
-        role=DatasetRole.AUDIT_SELECTION,
-        source_dataset_id="operational_ds",
-        audit_sampling_design=design,
-    )
-    assert manifest.audit_sampling_design is design
+def test_audit_selection_manifest_requires_every_design_field(field):
+    with pytest.raises(ProvenanceValidationError):
+        _audit_selection_manifest(**{field: None})
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("sampling_frame_id", ""), ("selection_rule_id", " ")],
+)
+def test_audit_selection_manifest_rejects_empty_design_identifiers(field, value):
+    with pytest.raises(StructuralValidationError):
+        _audit_selection_manifest(**{field: value})
 
 
-def test_audit_selection_manifest_normalizes_sampling_design_string():
-    manifest = _manifest(
-        role=DatasetRole.AUDIT_SELECTION,
-        source_dataset_id="operational_ds",
-        audit_sampling_design="independent_bernoulli",
-    )
-    assert manifest.audit_sampling_design is AuditSamplingDesign.INDEPENDENT_BERNOULLI
+def test_audit_selection_manifest_rejects_hidden_ground_truth():
+    with pytest.raises(ProvenanceValidationError):
+        _audit_selection_manifest(contains_hidden_ground_truth=True)
 
 
-def test_invalid_audit_sampling_design_is_rejected():
-    with pytest.raises(StructuralValidationError, match="invalid dataset manifest enum value"):
+@pytest.mark.parametrize(
+    "role",
+    [DatasetRole.OPERATIONAL, DatasetRole.CALIBRATION,
+     DatasetRole.INTEGRITY_AUDIT],
+)
+def test_non_selection_manifest_rejects_audit_selection_metadata(role):
+    with pytest.raises(ProvenanceValidationError):
         _manifest(
-            role=DatasetRole.AUDIT_SELECTION,
-            source_dataset_id="operational_ds",
-            audit_sampling_design="unknown_design",
+            role=role,
+            audit_selection_regime=AuditSelectionRegime.UNIFORM_RANDOM,
         )
 
 
-def test_non_audit_selection_manifest_rejects_sampling_design():
-    with pytest.raises(ProvenanceValidationError, match="only valid for audit-selection"):
-        _manifest(audit_sampling_design=AuditSamplingDesign.INDEPENDENT_BERNOULLI)
+def test_existing_integrity_audit_manifest_remains_backward_compatible():
+    manifest = _manifest(role=DatasetRole.INTEGRITY_AUDIT)
+    assert manifest.audit_selection_regime is None
+    assert manifest.audit_selection_unit is None
+    assert manifest.sampling_frame_id is None
+    assert manifest.selection_rule_id is None
 
+
+
+def _audit_selection_trace(
+    *,
+    episode="e1",
+    group="g1",
+    frame="frame_v1",
+    probabilities=(0.5, 0.5),
+    covariates=None,
+):
+    covariates = covariates or ({}, {})
+    return AuditSelectionTrace(
+        metadata=_metadata(episode=episode, group=group),
+        sampling_frame_id=frame,
+        records=tuple(
+            AuditSelectionRecord(
+                artifact_id=artifact_id,
+                audit_selected=(index == 0),
+                inclusion_probability=probability,
+                selection_covariates=covariates[index],
+                covariates_observed_at=(
+                    datetime(2026, 12, 9, tzinfo=timezone.utc)
+                    if covariates[index] else None
+                ),
+                covariate_observation_stage=("pre_audit" if covariates[index] else None),
+                covariates_pre_audit=(True if covariates[index] else None),
+                selection_timestamp=(
+                    datetime(2026, 12, 10, tzinfo=timezone.utc)
+                    if covariates[index] else None
+                ),
+            )
+            for index, (artifact_id, probability) in enumerate(
+                zip(("A", "B"), probabilities)
+            )
+        ),
+    )
+
+
+def _audit_selection_dataset_manifest(**changes):
+    values = dict(
+        role=DatasetRole.AUDIT_SELECTION,
+        source_dataset_id="ds1",
+        audit_selection_regime=AuditSelectionRegime.UNIFORM_RANDOM,
+        audit_selection_unit=AuditSelectionUnit.EPISODE_ARTIFACT,
+        sampling_frame_id="frame_v1",
+        selection_rule_id="uniform_random_v1",
+        selection_rule_version="1.0",
+        audit_sampling_design=AuditSamplingDesign.INDEPENDENT_BERNOULLI,
+    )
+    values.update(changes)
+    return _manifest(**values)
+
+
+
+def _linked_audit_fixture(
+    *,
+    selected=True,
+    selection_source="ops_ds",
+    audit_source="ops_ds",
+    selection_artifacts=("A", "B", "C"),
+    audit_artifacts=("A",),
+    ordinary_label=True,
+    gold_label=True,
+    audit_protocol="double_review_v1",
+    audit_eligible_artifacts=("A", "B", "C"),
+    declare_audit_eligibility=True,
+):
+    operational_artifacts = []
+    for artifact_id in ("A", "B", "C"):
+        changes = {
+            "audit_eligible": (
+                artifact_id in audit_eligible_artifacts
+                if declare_audit_eligibility
+                else None
+            )
+        }
+        if artifact_id == "A":
+            changes.update(
+                gold_audit_selected=selected,
+                gold_label=True if selected else None,
+                gold_audit_protocol_id=(
+                    "double_review_v1" if selected else None
+                ),
+            )
+        operational_artifacts.append(_artifact(artifact_id, **changes))
+
+    operational = OperationalTrace(
+        metadata=_metadata(),
+        telemetry={},
+        telemetry_observed=False,
+        context_observation_mode=ContextObservationMode.DIRECT,
+        observed_context_label="H",
+        artifacts=tuple(operational_artifacts),
+        action_policy=_policy(),
+    )
+
+    selection = AuditSelectionTrace(
+        metadata=_metadata(),
+        sampling_frame_id="frame_v1",
+        records=tuple(
+            AuditSelectionRecord(
+                artifact_id=artifact_id,
+                audit_selected=(selected and artifact_id == "A"),
+                inclusion_probability=0.5,
+            )
+            for artifact_id in selection_artifacts
+        ),
+    )
+
+    audit = (
+        IntegrityAuditTrace(
+            metadata=_metadata(),
+            records=tuple(
+                AuditArtifactRecord(
+                    artifact_id=artifact_id,
+                    ordinary_label=ordinary_label,
+                    gold_label=gold_label,
+                    verifier_source=IntegrityLabelSource.GOLD_STANDARD_AUDIT,
+                    audit_selected=True,
+                )
+                for artifact_id in audit_artifacts
+            ),
+            audit_protocol_id=audit_protocol,
+        )
+        if audit_artifacts
+        else None
+    )
+
+    operational_manifest = _manifest(dataset_id="ops_ds")
+    selection_manifest = _audit_selection_dataset_manifest(
+        source_dataset_id=selection_source,
+    )
+    audit_manifest = _manifest(
+        role=DatasetRole.INTEGRITY_AUDIT,
+        dataset_id="audit_ds",
+        source_dataset_id=audit_source,
+    )
+
+    return (
+        [operational],
+        operational_manifest,
+        [selection],
+        selection_manifest,
+        [audit] if selected and audit is not None else [],
+        audit_manifest if selected and audit is not None else _manifest(
+            role=DatasetRole.INTEGRITY_AUDIT,
+            dataset_id="audit_ds",
+            source_dataset_id=audit_source,
+            episode_count=0,
+            independent_group_count=0,
+        ),
+    )
+
+
+def _validate_linked_fixture(fixture):
+    validate_audit_selection_linkage(*fixture)
+
+
+def test_audit_selection_linkage_accepts_consistent_selected_subset():
+    _validate_linked_fixture(_linked_audit_fixture())
+
+
+def test_audit_selection_linkage_rejects_wrong_integrity_audit_source():
+    fixture = _linked_audit_fixture(audit_source="different_ops_ds")
+    with pytest.raises(ProvenanceValidationError, match="integrity-audit source_dataset_id"):
+        _validate_linked_fixture(fixture)
+
+
+def test_audit_selection_linkage_rejects_wrong_source_dataset():
+    fixture = _linked_audit_fixture(selection_source="different_ops_ds")
+    with pytest.raises(ProvenanceValidationError, match="source_dataset_id"):
+        _validate_linked_fixture(fixture)
+
+
+def test_audit_selection_linkage_requires_complete_sampling_frame():
+    fixture = _linked_audit_fixture(selection_artifacts=("A", "B"))
+    with pytest.raises(ProvenanceValidationError, match="cover exactly"):
+        _validate_linked_fixture(fixture)
+
+
+def test_audit_selection_linkage_accepts_only_eligible_artifacts_in_frame():
+    fixture = _linked_audit_fixture(
+        audit_eligible_artifacts=("A", "B"),
+        selection_artifacts=("A", "B"),
+    )
+    _validate_linked_fixture(fixture)
+
+
+def test_audit_selection_linkage_requires_explicit_eligibility():
+    fixture = _linked_audit_fixture(declare_audit_eligibility=False)
+    with pytest.raises(ProvenanceValidationError, match="explicitly declare"):
+        _validate_linked_fixture(fixture)
+
+
+def test_audit_selection_linkage_rejects_missing_integrity_audit_record():
+    fixture = _linked_audit_fixture(audit_artifacts=("B",))
+    with pytest.raises(ProvenanceValidationError, match="artifact IDs"):
+        _validate_linked_fixture(fixture)
+
+
+def test_audit_selection_linkage_rejects_ordinary_label_mismatch():
+    fixture = _linked_audit_fixture(ordinary_label=False)
+    with pytest.raises(ProvenanceValidationError, match="ordinary audit label mismatch"):
+        _validate_linked_fixture(fixture)
+
+
+def test_audit_selection_linkage_rejects_gold_label_mismatch():
+    fixture = _linked_audit_fixture(gold_label=False)
+    with pytest.raises(ProvenanceValidationError, match="gold audit label mismatch"):
+        _validate_linked_fixture(fixture)
+
+
+def test_audit_selection_linkage_rejects_protocol_mismatch():
+    fixture = _linked_audit_fixture(audit_protocol="different_protocol")
+    with pytest.raises(ProvenanceValidationError, match="protocol mismatch"):
+        _validate_linked_fixture(fixture)
+
+
+def test_audit_selection_linkage_allows_episode_with_no_selected_audits():
+    fixture = _linked_audit_fixture(selected=False, audit_artifacts=())
+    _validate_linked_fixture(fixture)
+
+
+
+def test_validate_dataset_accepts_audit_selection_trace():
+    trace = _audit_selection_trace()
+    manifest = _audit_selection_dataset_manifest()
+
+    validate_dataset([trace], manifest)
+
+
+def test_audit_selection_trace_rejects_sampling_frame_mismatch():
+    trace = _audit_selection_trace(frame="different_frame")
+    manifest = _audit_selection_dataset_manifest()
+
+    with pytest.raises(ProvenanceValidationError):
+        validate_dataset([trace], manifest)
+
+
+def test_uniform_random_selection_requires_equal_probabilities():
+    trace = _audit_selection_trace(probabilities=(0.2, 0.8))
+    manifest = _audit_selection_dataset_manifest()
+
+    with pytest.raises(StatisticalValidationError):
+        validate_dataset([trace], manifest)
+
+
+def test_uniform_random_selection_accepts_equal_probabilities():
+    trace = _audit_selection_trace(probabilities=(0.4, 0.4))
+    manifest = _audit_selection_dataset_manifest()
+
+    validate_dataset([trace], manifest)
+
+
+def test_uniform_random_probabilities_are_checked_within_each_episode():
+    first = _audit_selection_trace(
+        episode="e1", group="g1", probabilities=(0.2, 0.2)
+    )
+    second = _audit_selection_trace(
+        episode="e2", group="g2", probabilities=(0.8, 0.8)
+    )
+    manifest = _audit_selection_dataset_manifest(
+        episode_count=2,
+        independent_group_count=2,
+    )
+
+    validate_dataset([first, second], manifest)
+
+
+def test_covariate_dependent_selection_requires_pre_audit_covariates():
+    trace = _audit_selection_trace()
+    manifest = _audit_selection_dataset_manifest(
+        audit_selection_regime=AuditSelectionRegime.COVARIATE_DEPENDENT,
+    )
+
+    with pytest.raises(ProvenanceValidationError):
+        validate_dataset([trace], manifest)
+
+
+def test_covariate_dependent_selection_accepts_recorded_covariates():
+    trace = _audit_selection_trace(
+        covariates=(
+            {"risk_score": 0.8},
+            {"risk_score": 0.2},
+        )
+    )
+    manifest = _audit_selection_dataset_manifest(
+        audit_selection_regime=AuditSelectionRegime.COVARIATE_DEPENDENT,
+    )
+
+    validate_dataset([trace], manifest)
+
+
+def test_outcome_dependent_selection_is_representable_in_schema():
+    trace = _audit_selection_trace()
+    manifest = _audit_selection_dataset_manifest(
+        audit_selection_regime=AuditSelectionRegime.OUTCOME_DEPENDENT,
+    )
+
+    validate_dataset([trace], manifest)
+
+
+def test_audit_selection_traces_participate_in_group_split_isolation():
+    train = _audit_selection_trace(episode="e1", group="shared_group")
+    test = _audit_selection_trace(episode="e2", group="shared_group")
+
+    with pytest.raises(StatisticalValidationError):
+        validate_group_split_isolation(
+            {"train": [train], "test": [test]}
+        )
+
+
+def test_audit_selection_probability_one_requires_selection():
+    with pytest.raises(StatisticalValidationError, match="probability of 1"):
+        AuditSelectionRecord(
+            artifact_id="A",
+            audit_selected=False,
+            inclusion_probability=1.0,
+        )
+
+
+def test_covariate_dependent_selection_rejects_missing_pre_audit_provenance():
+    trace = AuditSelectionTrace(
+        metadata=_metadata(),
+        sampling_frame_id="frame_v1",
+        records=(
+            AuditSelectionRecord(
+                artifact_id="A", audit_selected=True, inclusion_probability=0.5,
+                selection_covariates={"risk": 0.8},
+            ),
+            AuditSelectionRecord(
+                artifact_id="B", audit_selected=False, inclusion_probability=0.5,
+                selection_covariates={"risk": 0.2},
+            ),
+        ),
+    )
+    manifest = _audit_selection_dataset_manifest(
+        audit_selection_regime=AuditSelectionRegime.COVARIATE_DEPENDENT,
+    )
+    with pytest.raises(ProvenanceValidationError, match="timestamp"):
+        validate_dataset([trace], manifest)
+
+
+def test_covariate_dependent_selection_rejects_post_audit_covariates():
+    trace = AuditSelectionTrace(
+        metadata=_metadata(),
+        sampling_frame_id="frame_v1",
+        records=(
+            AuditSelectionRecord(
+                artifact_id="A", audit_selected=True, inclusion_probability=0.5,
+                selection_covariates={"risk": 0.8},
+                covariates_observed_at=datetime(2026, 12, 10, tzinfo=timezone.utc),
+                covariate_observation_stage="after_audit",
+                covariates_pre_audit=True,
+                selection_timestamp=datetime(2026, 12, 9, tzinfo=timezone.utc),
+            ),
+            AuditSelectionRecord(
+                artifact_id="B", audit_selected=False, inclusion_probability=0.5,
+                selection_covariates={"risk": 0.2},
+                covariates_observed_at=datetime(2026, 12, 8, tzinfo=timezone.utc),
+                covariate_observation_stage="pre_audit",
+                covariates_pre_audit=True,
+                selection_timestamp=datetime(2026, 12, 9, tzinfo=timezone.utc),
+            ),
+        ),
+    )
+    manifest = _audit_selection_dataset_manifest(
+        audit_selection_regime=AuditSelectionRegime.COVARIATE_DEPENDENT,
+    )
+    with pytest.raises(ProvenanceValidationError, match="before audit selection"):
+        validate_dataset([trace], manifest)
+
+
+def test_covariate_dependent_selection_requires_explicit_pre_audit_attestation():
+    trace = AuditSelectionTrace(
+        metadata=_metadata(),
+        sampling_frame_id="frame_v1",
+        records=(
+            AuditSelectionRecord(
+                artifact_id="A", audit_selected=True, inclusion_probability=0.5,
+                selection_covariates={"risk": 0.8},
+                covariates_observed_at=datetime(2026, 12, 8, tzinfo=timezone.utc),
+                covariate_observation_stage="pre_audit",
+                covariates_pre_audit=False,
+                selection_timestamp=datetime(2026, 12, 9, tzinfo=timezone.utc),
+            ),
+            AuditSelectionRecord(
+                artifact_id="B", audit_selected=False, inclusion_probability=0.5,
+                selection_covariates={"risk": 0.2},
+                covariates_observed_at=datetime(2026, 12, 8, tzinfo=timezone.utc),
+                covariate_observation_stage="pre_audit",
+                covariates_pre_audit=True,
+                selection_timestamp=datetime(2026, 12, 9, tzinfo=timezone.utc),
+            ),
+        ),
+    )
+    manifest = _audit_selection_dataset_manifest(
+        audit_selection_regime=AuditSelectionRegime.COVARIATE_DEPENDENT,
+    )
+    with pytest.raises(ProvenanceValidationError, match="explicit pre-audit confirmation"):
+        validate_dataset([trace], manifest)
+
+
+@pytest.mark.parametrize(
+    "regime,design",
+    [
+        (AuditSelectionRegime.UNIFORM_RANDOM, AuditSamplingDesign.INDEPENDENT_BERNOULLI),
+        (AuditSelectionRegime.COVARIATE_DEPENDENT, AuditSamplingDesign.INDEPENDENT_BERNOULLI),
+    ],
+)
+def test_initial_selection_likelihood_accepts_supported_designs(regime, design):
+    manifest = _audit_selection_dataset_manifest(
+        audit_selection_regime=regime,
+        audit_sampling_design=design,
+    )
+    validate_audit_selection_likelihood_eligibility(manifest)
+
+
+@pytest.mark.parametrize(
+    "regime,design,match",
+    [
+        (
+            AuditSelectionRegime.OUTCOME_DEPENDENT,
+            AuditSamplingDesign.INDEPENDENT_BERNOULLI,
+            "outcome-dependent",
+        ),
+        (
+            AuditSelectionRegime.UNIFORM_RANDOM,
+            AuditSamplingDesign.FIXED_SIZE_WITHOUT_REPLACEMENT,
+            "independent Bernoulli",
+        ),
+        (
+            AuditSelectionRegime.COVARIATE_DEPENDENT,
+            AuditSamplingDesign.OTHER_DEPENDENT_DESIGN,
+            "independent Bernoulli",
+        ),
+    ],
+)
+def test_initial_selection_likelihood_rejects_unsupported_designs(regime, design, match):
+    manifest = _audit_selection_dataset_manifest(
+        audit_selection_regime=regime,
+        audit_sampling_design=design,
+    )
+    with pytest.raises(StatisticalValidationError, match=match):
+        validate_audit_selection_likelihood_eligibility(manifest)
