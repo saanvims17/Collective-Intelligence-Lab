@@ -663,6 +663,50 @@ def test_group_cannot_cross_train_calibration_and_test_splits():
         validate_group_split_isolation({"train": rows_a, "test": rows_b})
 
 
+def test_group_split_isolation_allows_repeated_group_within_same_split():
+    rows = [
+        OperationalTrace(
+            metadata=_metadata("e1", "group-1"), telemetry={},
+            telemetry_observed=False,
+            context_observation_mode=ContextObservationMode.DIRECT,
+            observed_context_label="H",
+            artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+            action_policy=_policy(),
+        ),
+        OperationalTrace(
+            metadata=_metadata("e2", "group-1"), telemetry={},
+            telemetry_observed=False,
+            context_observation_mode=ContextObservationMode.DIRECT,
+            observed_context_label="H",
+            artifacts=(_artifact("A"), _artifact("B"), _artifact("C")),
+            action_policy=_policy(),
+        ),
+    ]
+
+    validate_group_split_isolation({"train": rows})
+
+
+def test_group_split_isolation_allows_empty_splits():
+    validate_group_split_isolation({
+        "train": [],
+        "calibration": [],
+        "test": [],
+    })
+
+
+def test_group_split_isolation_rejects_empty_split_name():
+    with pytest.raises(StructuralValidationError, match="split name"):
+        validate_group_split_isolation({"": []})
+
+
+def test_group_split_isolation_rejects_malformed_row():
+    with pytest.raises(
+        StructuralValidationError,
+        match="split rows must be",
+    ):
+        validate_group_split_isolation({"train": [object()]})
+
+
 
 def test_eligibility_evaluation_is_distinct_from_ineligible_result():
     not_evaluated = _artifact("A", eligibility_evaluated=False)
