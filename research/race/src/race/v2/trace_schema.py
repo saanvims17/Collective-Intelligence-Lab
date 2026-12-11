@@ -103,6 +103,13 @@ class DatasetRole(str, Enum):
     OPERATIONAL = "operational"
     CALIBRATION = "calibration"
     INTEGRITY_AUDIT = "integrity_audit"
+    AUDIT_SELECTION = "audit_selection"
+
+
+class AuditSamplingDesign(str, Enum):
+    INDEPENDENT_BERNOULLI = "independent_bernoulli"
+    FIXED_SIZE_WITHOUT_REPLACEMENT = "fixed_size_without_replacement"
+    OTHER_DEPENDENT_DESIGN = "other_dependent_design"
 
 
 class MissingnessMechanism(str, Enum):
@@ -475,6 +482,7 @@ class DatasetManifest:
     propensity_required: bool = False
     no_unmeasured_confounding_assumption: bool = False
     missingness_config_ids: tuple[str, ...] = ("none",)
+    audit_sampling_design: AuditSamplingDesign | None = None
 
     def __post_init__(self) -> None:
         for name in ("dataset_id", "schema_version", "graph_id", "graph_version"):
@@ -495,6 +503,11 @@ class DatasetManifest:
                                ContextObservationMode(self.context_observation_mode))
             object.__setattr__(self, "missingness_mechanisms",
                                tuple(MissingnessMechanism(x) for x in self.missingness_mechanisms))
+            if self.audit_sampling_design is not None:
+                object.__setattr__(
+                    self, "audit_sampling_design",
+                    AuditSamplingDesign(self.audit_sampling_design),
+                )
         except (TypeError, ValueError) as exc:
             raise StructuralValidationError("invalid dataset manifest enum value") from exc
         if not self.missingness_mechanisms:
@@ -517,6 +530,23 @@ class DatasetManifest:
             _nonempty(self.split_name, "split_name")
         if self.source_dataset_id is not None:
             _nonempty(self.source_dataset_id, "source_dataset_id")
+        if self.role is DatasetRole.AUDIT_SELECTION:
+            if self.audit_sampling_design is None:
+                raise ProvenanceValidationError(
+                    "audit-selection manifest requires audit_sampling_design"
+                )
+            if self.source_dataset_id is None:
+                raise ProvenanceValidationError(
+                    "audit-selection manifest requires source_dataset_id"
+                )
+            if self.contains_hidden_ground_truth:
+                raise ProvenanceValidationError(
+                    "audit-selection manifest cannot contain hidden ground truth"
+                )
+        elif self.audit_sampling_design is not None:
+            raise ProvenanceValidationError(
+                "audit_sampling_design is only valid for audit-selection datasets"
+            )
         if self.role in (DatasetRole.OPERATIONAL, DatasetRole.CALIBRATION) and self.contains_hidden_ground_truth:
             raise ProvenanceValidationError(
                 "estimator-facing dataset manifest cannot declare hidden ground truth"
