@@ -161,3 +161,86 @@ def estimate_audit_validity_probabilities(
     if set(observed_labels) - selected_keys:
         raise StatisticalValidationError("gold-audit labels include non-selected units")
 
+
+    estimates: list[ArtifactAuditValidityEstimate] = []
+    for artifact_id in selection_manifest.required_artifact_ids:
+        frame = frame_by_artifact[artifact_id]
+        selected_rows = []
+        for trace in selection_rows:
+            for record in trace.records:
+                if record.artifact_id == artifact_id and record.audit_selected:
+                    group_id, label = observed_labels[
+                        (trace.metadata.episode_id, artifact_id)
+                    ]
+                    selected_rows.append(
+                        (group_id, label, record.inclusion_probability)
+                    )
+
+        if not selected_rows:
+            raise StatisticalValidationError(
+                f"no selected gold audits are available for artifact {artifact_id}"
+            )
+
+        weights = [1.0 / probability for _, _, probability in selected_rows]
+        labels = [1.0 if label else 0.0 for _, label, _ in selected_rows]
+        weight_sum = math.fsum(weights)
+        weighted_label_sum = math.fsum(
+            weight * label for weight, label in zip(weights, labels)
+        )
+        estimate = weighted_label_sum / weight_sum
+        unweighted = math.fsum(labels) / len(labels)
+        effective_n = weight_sum * weight_sum / math.fsum(
+            weight * weight for weight in weights
+        )
+
+        group_scores = {group_id: 0.0 for group_id in groups}
+        contributing_groups: set[str] = set()
+        for (group_id, label, _), weight in zip(selected_rows, weights):
+            group_scores[group_id] += weight * (float(label) - estimate)
+            contributing_groups.add(group_id)
+
+        standard_error = None
+        interval = None
+        group_count = len(groups)
+        if group_count > 1:
+            variance = (
+                group_count / (group_count - 1)
+                * math.fsum(score * score for score in group_scores.values())
+                / (weight_sum * weight_sum)
+            )
+            standard_error = math.sqrt(max(0.0, variance))
+            interval = (
+                max(0.0, estimate - 1.96 * standard_error),
+                min(1.0, estimate + 1.96 * standard_error),
+            )
+
+        observed_rate = len(selected_rows) / len(frame)
+        mean_probability = math.fsum(row[2] for row in frame) / len(frame)
+        estimates.append(
+            ArtifactAuditValidityEstimate(
+                artifact_id=artifact_id,
+                frame_units=len(frame),
+                audited_units=len(selected_rows),
+                observed_selection_rate=observed_rate,
+                mean_recorded_inclusion_probability=mean_probability,
+                selection_rate_residual=observed_rate - mean_probability,
+                unweighted_audit_validity_rate=unweighted,
+                ipw_hajek_validity_probability=estimate,
+                effective_sample_size=effective_n,
+                contributing_groups=len(contributing_groups),
+                cluster_robust_standard_error=standard_error,
+                approximate_95_percent_interval=interval,
+            )
+        )
+
+    return AuditValidityEstimationResult(
+        dataset_id=selection_manifest.dataset_id,
+        selection_regime=selection_manifest.audit_selection_regime.value,
+        sampling_design=selection_manifest.audit_sampling_design.value,
+        independent_group_count=selection_manifest.independent_group_count,
+        total_frame_units=sum(
+            len(rows) for rows in frame_by_artifact.values()
+        ),
+        audit_protocol_ids=tuple(sorted(protocol_ids)),
+        estimates=tuple(estimates),
+    )
