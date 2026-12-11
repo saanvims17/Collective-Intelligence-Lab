@@ -200,21 +200,7 @@ def _cross_fitted_model_assisted(
     # Preserve a stable mapping from selected outcomes to episode-artifact units
     # by joining on episode_id carried in the frame. A group can contain several
     # episodes, so group_id alone is intentionally not used as the key.
-    selected_by_episode: dict[str, _SelectedUnit] = {}
-    for unit in frame:
-        if unit.selected:
-            match = next(
-                (
-                    row for row in selected
-                    if row.group_id == unit.group_id
-                    and row.inclusion_probability == unit.inclusion_probability
-                    and row.covariates == unit.covariates
-                    and row.episode_id == unit.episode_id
-                ),
-                None,
-            )
-            if match is not None:
-                selected_by_episode[unit.episode_id] = match
+    selected_by_episode = {row.episode_id: row for row in selected}
 
     if len(selected_by_episode) != len(selected):
         return None, "selected gold labels could not be aligned to the frame"
