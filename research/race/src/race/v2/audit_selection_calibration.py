@@ -19,6 +19,7 @@ from race.v2.audit_selection_simulator import (
 )
 from race.v2.trace_schema import (
     AuditArtifactRecord,
+    StatisticalValidationError,
     AuditSelectionRegime,
     IntegrityAuditTrace,
     IntegrityLabelSource,
@@ -34,6 +35,28 @@ class AuditSelectionCalibrationScenario:
     uniform_probability: float | None = None
     selection_intercept: float | None = None
     selection_slope: float | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.scenario_id, str) or not self.scenario_id.strip():
+            raise ValueError("scenario_id must be a non-empty string")
+        try:
+            regime = AuditSelectionRegime(self.regime)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("unsupported audit selection regime") from exc
+        object.__setattr__(self, "regime", regime)
+        if regime is AuditSelectionRegime.UNIFORM_RANDOM:
+            value = self.uniform_probability
+            if value is None or isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not 0.0 < float(value) <= 1.0:
+                raise ValueError("uniform scenarios require uniform_probability in (0, 1]")
+            if self.selection_intercept is not None or self.selection_slope is not None:
+                raise ValueError("uniform scenarios cannot declare covariate selection parameters")
+        else:
+            if self.uniform_probability is not None:
+                raise ValueError("covariate-dependent scenarios cannot declare uniform_probability")
+            for name in ("selection_intercept", "selection_slope"):
+                value = getattr(self, name)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                    raise ValueError(f"covariate-dependent scenarios require finite {name}")
 
 
 def default_audit_selection_calibration_scenarios() -> tuple[AuditSelectionCalibrationScenario, ...]:
@@ -241,8 +264,8 @@ def run_audit_selection_calibration(
                     simulation.manifest,
                     gold_audits,
                 )
-            except Exception as exc:
-                # Preserve the replication rather than silently dropping it.
+            except StatisticalValidationError as exc:
+                # Preserve a statistically unusable replication rather than dropping it.
                 replications.append(
                     AuditSelectionCalibrationReplicationResult(
                         scenario_id=scenario.scenario_id,
