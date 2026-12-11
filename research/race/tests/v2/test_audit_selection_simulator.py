@@ -1,5 +1,5 @@
 """Tests for the reproducible M6.6 audit-selection simulator."""
-from datetime import datetime, timezone
+from datetime import datetime
 import math
 
 import pytest
@@ -60,14 +60,13 @@ def test_generator_is_deterministic_for_fixed_configuration():
 
 
 def test_covariate_dependent_selection_records_pre_audit_provenance():
-    result = generate_audit_selection_dataset(
-        AuditSelectionSimulationConfig(
-            master_seed=812,
-            group_count=5,
-            episodes_per_group=2,
-            selection_regime=AuditSelectionRegime.COVARIATE_DEPENDENT,
-        )
+    config = AuditSelectionSimulationConfig(
+        master_seed=812,
+        group_count=5,
+        episodes_per_group=2,
+        selection_regime=AuditSelectionRegime.COVARIATE_DEPENDENT,
     )
+    result = generate_audit_selection_dataset(config)
 
     for trace in result.traces:
         for record in trace.records:
@@ -81,21 +80,14 @@ def test_covariate_dependent_selection_records_pre_audit_provenance():
                 1.0
                 + math.exp(
                     -(
-                        result_config.selection_intercept
-                        + result_config.selection_risk_coefficient
+                        config.selection_intercept
+                        + config.selection_risk_coefficient
                         * record.selection_covariates["risk_score"]
                     )
                 )
             )
             assert record.inclusion_probability == pytest.approx(expected)
 
-
-result_config = AuditSelectionSimulationConfig(
-    master_seed=812,
-    group_count=5,
-    episodes_per_group=2,
-    selection_regime=AuditSelectionRegime.COVARIATE_DEPENDENT,
-)
 
 
 def test_truth_is_aligned_one_to_one_with_observable_episode_artifact_units():
