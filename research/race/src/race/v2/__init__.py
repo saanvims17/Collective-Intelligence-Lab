@@ -121,6 +121,13 @@ from race.v2.audit_selection_estimator import (
     AuditValidityEstimationResult,
     estimate_audit_validity_probabilities,
 )
+from race.v2.audit_selection_methods import (
+    AuditMethodEstimate,
+    ArtifactAuditMethodComparison,
+    AuditValidityMethodComparisonResult,
+    compare_audit_validity_estimators,
+)
+
 from race.v2.audit_selection_simulator import (
     AuditSelectionSimulationConfig,
     AuditSelectionSimulationResult,
