@@ -107,7 +107,11 @@ def estimate_audit_validity_probabilities(
                     f"unexpected artifact in sampling frame: {record.artifact_id}"
                 )
             key = (trace.metadata.episode_id, record.artifact_id)
-            expected_selected[key] = (\n                trace.metadata.group_id,\n                record.inclusion_probability,\n                record.audit_selected,\n            )
+            expected_selected[key] = (
+                trace.metadata.group_id,
+                record.inclusion_probability,
+                record.audit_selected,
+            )
             frame_by_artifact[record.artifact_id].append(
                 (trace.metadata.group_id, record.audit_selected, record.inclusion_probability)
             )
