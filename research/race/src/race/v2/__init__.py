@@ -128,6 +128,17 @@ from race.v2.audit_selection_methods import (
     compare_audit_validity_estimators,
 )
 
+from race.v2.audit_selection_calibration import (
+    AuditSelectionCalibrationArtifactResult,
+    AuditSelectionCalibrationConfig,
+    AuditSelectionCalibrationEstimate,
+    AuditSelectionCalibrationReplicationResult,
+    AuditSelectionCalibrationRun,
+    AuditSelectionCalibrationScenario,
+    default_audit_selection_calibration_scenarios,
+    run_audit_selection_calibration,
+)
+
 from race.v2.audit_selection_simulator import (
     AuditSelectionSimulationConfig,
     AuditSelectionSimulationResult,
@@ -169,6 +180,14 @@ __all__ = [
     "ArtifactAuditMethodComparison",
     "AuditValidityMethodComparisonResult",
     "compare_audit_validity_estimators",
+    "AuditSelectionCalibrationArtifactResult",
+    "AuditSelectionCalibrationConfig",
+    "AuditSelectionCalibrationEstimate",
+    "AuditSelectionCalibrationReplicationResult",
+    "AuditSelectionCalibrationRun",
+    "AuditSelectionCalibrationScenario",
+    "default_audit_selection_calibration_scenarios",
+    "run_audit_selection_calibration",
     "AuditSelectionSimulationConfig",
     "AuditSelectionSimulationResult",
     "AuditSelectionSimulationTruth",
