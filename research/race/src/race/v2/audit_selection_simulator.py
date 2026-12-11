@@ -24,6 +24,7 @@ from race.v2.trace_schema import (
     ContextObservationMode,
     DatasetManifest,
     DatasetRole,
+    EpisodeMetadata,
     MissingnessMechanism,
     validate_audit_selection_likelihood_eligibility,
     validate_dataset,
@@ -167,7 +168,8 @@ def _stable_seed(master_seed: int, *parts: str) -> int:
 
 
 def _logistic(value: float) -> float:
-    # Stable for large positive and negative linear predictors.
+    # Bound extreme finite predictors to avoid floating-point underflow to zero.
+    value = max(-30.0, min(30.0, value))
     if value >= 0.0:
         return 1.0 / (1.0 + math.exp(-value))
     exp_value = math.exp(value)
@@ -281,9 +283,7 @@ def generate_audit_selection_dataset(
 
             traces.append(
                 AuditSelectionTrace(
-                    metadata=__import__(
-                        "race.v2.trace_schema", fromlist=["EpisodeMetadata"]
-                    ).EpisodeMetadata(
+                    metadata=EpisodeMetadata(
                         episode_id=episode_id,
                         group_id=group_id,
                         timestamp=episode_timestamp,
