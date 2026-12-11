@@ -941,4 +941,10 @@ Implemented in `src/race/v2/audit_selection_estimator.py`:
 
 This first estimator uses known, recorded design propensities; it does not fit an unknown propensity model. Its cluster-robust interval is an asymptotic diagnostic, not a finite-sample coverage guarantee. It estimates artifact-level initial validity proportions only; it does not yet fit the M6.5 compatibility vector `(q, mu, rho_i,u)` or construct statistical ambiguity sets.
 
-See [M6.6-B.1 estimator specification](v2/m66_b1_audit_validity_estimator.md). Focused estimator tests and the full regression suite must be run locally before this milestone is marked validated.
+See [M6.6-B.1 estimator specification](v2/m66_b1_audit_validity_estimator.md). The focused estimator/simulator/public-API tests passed (21 tests), and the user-reported complete RACE v2 regression passed (422 tests in 26.98 seconds). These are implementation/regression checks, not evidence of statistical calibration or confidence-interval coverage.
+
+### M6.6-B.2 — Repeated simulation calibration design
+
+The statistical protocol is frozen in [M6.6-B.2 calibration design](v2/m66_b2_repeated_simulation_calibration_design.md). It predeclares the finite-frame validity estimand, unweighted / Horvitz–Thompson / Hájek / cross-fitted model-assisted estimators, independent-Bernoulli variance estimators, seven audit-selection scenarios (including positivity stress), 500 replications per scenario, group-level cross-fitting, metrics, acceptance checks, and interpretation limits.
+
+**Status:** Design only. The calibration estimators and runner have not yet been implemented or statistically evaluated.
