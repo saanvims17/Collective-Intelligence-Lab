@@ -85,6 +85,10 @@ def test_probability_one_makes_all_point_estimators_exact():
             (expected, expected)
         )
         assert estimate.hajek.interval_95 == pytest.approx((expected, expected))
+        assert estimate.model_assisted is not None
+        assert estimate.model_assisted.point_estimate == pytest.approx(expected)
+        assert estimate.model_assisted.standard_error == pytest.approx(0.0)
+        assert estimate.model_assisted.interval_95 == pytest.approx((expected, expected))
 
 
 def test_weighted_estimators_match_hand_computed_bernoulli_formulas():
@@ -144,6 +148,10 @@ def test_weighted_estimators_match_hand_computed_bernoulli_formulas():
     assert estimate.audited_units == len(selected)
     assert estimate.frame_units == frame_count
     assert 0.0 < estimate.effective_sample_size <= len(selected) + 1e-12
+    assert estimate.model_assisted is not None
+    assert estimate.model_assisted.method == "cross_fitted_model_assisted"
+    assert estimate.model_assisted.standard_error is not None
+    assert estimate.model_assisted.interval_95 is not None
 
 
 def test_unweighted_and_weighted_estimators_are_distinguished_under_unequal_selection():
@@ -190,3 +198,47 @@ def test_comparison_reuses_b1_linkage_validation():
             simulation.manifest,
             _gold_audits(simulation)[:-1],
         )
+
+
+
+def test_model_assisted_reports_unavailable_when_group_cross_fitting_is_impossible():
+    simulation = generate_audit_selection_dataset(
+        AuditSelectionSimulationConfig(
+            master_seed=8105,
+            group_count=1,
+            episodes_per_group=2,
+            artifact_ids=("A",),
+            uniform_inclusion_probability=1.0,
+        )
+    )
+    result = compare_audit_validity_estimators(
+        simulation.traces, simulation.manifest, _gold_audits(simulation)
+    )
+    estimate = result.estimates[0]
+
+    assert estimate.model_assisted is None
+    assert estimate.model_assisted_unavailable_reason == (
+        "cross-fitting requires at least two independent groups"
+    )
+
+
+def test_covariate_model_assisted_fit_failure_is_explicit_not_silently_downgraded():
+    simulation = generate_audit_selection_dataset(
+        AuditSelectionSimulationConfig(
+            master_seed=8106,
+            group_count=2,
+            episodes_per_group=1,
+            artifact_ids=("A",),
+            selection_regime=AuditSelectionRegime.COVARIATE_DEPENDENT,
+            selection_intercept=5.0,
+            selection_risk_coefficient=0.0,
+        )
+    )
+    result = compare_audit_validity_estimators(
+        simulation.traces, simulation.manifest, _gold_audits(simulation)
+    )
+    estimate = result.estimates[0]
+
+    assert estimate.model_assisted is None
+    assert estimate.model_assisted_unavailable_reason is not None
+    assert "fewer than two selected rows" in estimate.model_assisted_unavailable_reason
