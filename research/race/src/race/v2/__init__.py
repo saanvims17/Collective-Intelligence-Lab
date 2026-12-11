@@ -116,6 +116,11 @@ from race.v2.trace_schema import (
     validate_dataset_manifest,
 )
 
+from race.v2.audit_selection_estimator import (
+    ArtifactAuditValidityEstimate,
+    AuditValidityEstimationResult,
+    estimate_audit_validity_probabilities,
+)
 from race.v2.audit_selection_simulator import (
     AuditSelectionSimulationConfig,
     AuditSelectionSimulationResult,
@@ -150,6 +155,9 @@ __all__ = [
     "AuditSelectionRegime",
     "AuditSelectionTrace",
     "AuditSelectionUnit",
+    "ArtifactAuditValidityEstimate",
+    "AuditValidityEstimationResult",
+    "estimate_audit_validity_probabilities",
     "AuditSelectionSimulationConfig",
     "AuditSelectionSimulationResult",
     "AuditSelectionSimulationTruth",
