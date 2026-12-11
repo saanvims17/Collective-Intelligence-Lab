@@ -68,6 +68,7 @@ class _FrameUnit:
 
 @dataclass(frozen=True, slots=True)
 class _SelectedUnit:
+    episode_id: str
     group_id: str
     inclusion_probability: float
     outcome: float
@@ -196,7 +197,6 @@ def _cross_fitted_model_assisted(
     if len(predictions) != len(frame):
         return None, "cross-fitting did not produce one prediction per frame unit"
 
-    selected_lookup = {row.group_id for row in selected}
     # Preserve a stable mapping from selected outcomes to episode-artifact units
     # by joining on episode_id carried in the frame. A group can contain several
     # episodes, so group_id alone is intentionally not used as the key.
