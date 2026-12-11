@@ -88,7 +88,6 @@ from race.v2.trace_schema import (
     AuditSelectionRegime,
     AuditSelectionTrace,
     AuditSelectionUnit,
-    AuditSamplingDesign,
     ArtifactObservation,
     AuditArtifactRecord,
     CalibrationTrace,
@@ -117,6 +116,14 @@ from race.v2.trace_schema import (
     validate_dataset_manifest,
 )
 
+from race.v2.audit_selection_simulator import (
+    AuditSelectionSimulationConfig,
+    AuditSelectionSimulationResult,
+    AuditSelectionSimulationTruth,
+    AuditSelectionSimulationTruthRecord,
+    generate_audit_selection_dataset,
+)
+
 from race.v2.transition_engine import (
     DependencyGraph,
     RecoveryAction,
@@ -143,6 +150,11 @@ __all__ = [
     "AuditSelectionRegime",
     "AuditSelectionTrace",
     "AuditSelectionUnit",
+    "AuditSelectionSimulationConfig",
+    "AuditSelectionSimulationResult",
+    "AuditSelectionSimulationTruth",
+    "AuditSelectionSimulationTruthRecord",
+    "generate_audit_selection_dataset",
     "ArtifactObservation",
     "AuditArtifactRecord",
     "CalibrationTrace",
