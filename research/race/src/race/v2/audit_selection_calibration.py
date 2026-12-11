@@ -355,3 +355,283 @@ def run_audit_selection_calibration(
         group_validity_sd=0.35,
         replications=tuple(replications),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class AuditSelectionCalibrationMetric:
+    """Monte Carlo performance for one scenario/artifact/method/estimand."""
+
+    scenario_id: str
+    artifact_id: str
+    method: str
+    estimand: str
+    requested_replications: int
+    estimable_replications: int
+    unavailable_replications: int
+    simulation_failed_replications: int
+    mean_bias: float | None
+    monte_carlo_se_bias: float | None
+    rmse: float | None
+    mean_absolute_error: float | None
+    interval_coverage: float | None
+    interval_coverage_wilson_95: tuple[float, float] | None
+    interval_coverage_n: int
+    mean_interval_width: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class AuditSelectionCalibrationDiagnostics:
+    """Aggregated sampling and positivity diagnostics for one scenario/artifact."""
+
+    scenario_id: str
+    artifact_id: str
+    requested_replications: int
+    successful_replications: int
+    simulation_failed_replications: int
+    mean_audited_units: float | None
+    mean_effective_sample_size: float | None
+    mean_observed_selection_rate: float | None
+    minimum_inclusion_probability: float | None
+    mean_inclusion_probability_p01: float | None
+    mean_inclusion_probability_median: float | None
+    mean_inclusion_probability: float | None
+    maximum_inclusion_probability: float | None
+    maximum_inverse_weight: float | None
+    mean_fraction_inclusion_below_001: float | None
+    model_assisted_unavailable_replications: int
+
+
+@dataclass(frozen=True, slots=True)
+class AuditSelectionCalibrationSummary:
+    """Aggregated metrics; raw replications remain available on the run."""
+
+    metrics: tuple[AuditSelectionCalibrationMetric, ...]
+    diagnostics: tuple[AuditSelectionCalibrationDiagnostics, ...]
+
+
+def _sample_mean(values: list[float]) -> float | None:
+    return math.fsum(values) / len(values) if values else None
+
+
+def _sample_sd(values: list[float]) -> float | None:
+    if len(values) < 2:
+        return None
+    mean = math.fsum(values) / len(values)
+    return math.sqrt(math.fsum((value - mean) ** 2 for value in values) / (len(values) - 1))
+
+
+def _wilson_interval(successes: int, trials: int, z: float = 1.959963984540054) -> tuple[float, float] | None:
+    """Two-sided Wilson score interval for a binomial proportion."""
+    if trials <= 0:
+        return None
+    proportion = successes / trials
+    z2 = z * z
+    denominator = 1.0 + z2 / trials
+    center = (proportion + z2 / (2.0 * trials)) / denominator
+    radius = (
+        z
+        * math.sqrt(
+            proportion * (1.0 - proportion) / trials
+            + z2 / (4.0 * trials * trials)
+        )
+        / denominator
+    )
+    return max(0.0, center - radius), min(1.0, center + radius)
+
+
+def summarize_audit_selection_calibration(
+    run: AuditSelectionCalibrationRun,
+) -> AuditSelectionCalibrationSummary:
+    """Aggregate every retained replication without silently dropping failures.
+
+    Bias/RMSE/MAE are conditional on an estimator being available. Counts of
+    unavailable estimates and simulation failures are reported separately.
+    Coverage is N/A for methods without a predeclared interval.
+    """
+    if not isinstance(run, AuditSelectionCalibrationRun):
+        raise TypeError("run must be AuditSelectionCalibrationRun")
+
+    metrics: list[AuditSelectionCalibrationMetric] = []
+    diagnostics: list[AuditSelectionCalibrationDiagnostics] = []
+    requested = run.config.replications_per_scenario
+
+    for scenario in run.scenarios:
+        scenario_rows = [row for row in run.replications if row.scenario_id == scenario.scenario_id]
+        failed_rows = [row for row in scenario_rows if row.failure_reason is not None]
+        successful_rows = [row for row in scenario_rows if row.failure_reason is None]
+
+        artifact_ids = run.config.artifact_ids
+        for artifact_id in artifact_ids:
+            artifact_rows = [
+                artifact
+                for replication in successful_rows
+                for artifact in replication.artifact_results
+                if artifact.artifact_id == artifact_id
+            ]
+            # The four method names are fixed by the B.2 design. A method can
+            # be absent from a particular artifact result when model fitting
+            # is unavailable; that absence is counted, never imputed.
+            for method_name in (
+                "unweighted",
+                "horvitz_thompson",
+                "hajek",
+                "cross_fitted_model_assisted",
+            ):
+                for estimand_name, target_field in (
+                    ("finite_frame", "finite_frame_target"),
+                    ("generator_oracle", "generator_oracle_target"),
+                ):
+                    errors: list[float] = []
+                    covered = 0
+                    coverage_n = 0
+                    interval_widths: list[float] = []
+                    method_available = 0
+
+                    for artifact in artifact_rows:
+                        estimate = next(
+                            (item for item in artifact.estimates if item.method == method_name),
+                            None,
+                        )
+                        if estimate is None:
+                            continue
+                        method_available += 1
+                        target = getattr(artifact, target_field)
+                        errors.append(estimate.point_estimate - target)
+                        if estimate.interval_95 is not None:
+                            coverage_n += 1
+                            lower, upper = estimate.interval_95
+                            if lower <= target <= upper:
+                                covered += 1
+                            interval_widths.append(upper - lower)
+
+                    # A model-assisted fit failure is an estimator-level
+                    # unavailability, while a failed replication is separate.
+                    unavailable = max(0, requested - method_available)
+                    metrics.append(
+                        AuditSelectionCalibrationMetric(
+                            scenario_id=scenario.scenario_id,
+                            artifact_id=artifact_id,
+                            method=method_name,
+                            estimand=estimand_name,
+                            requested_replications=requested,
+                            estimable_replications=len(errors),
+                            unavailable_replications=unavailable,
+                            simulation_failed_replications=len(failed_rows),
+                            mean_bias=_sample_mean(errors),
+                            monte_carlo_se_bias=(
+                                _sample_sd(errors) / math.sqrt(len(errors))
+                                if len(errors) >= 2
+                                else None
+                            ),
+                            rmse=(
+                                math.sqrt(math.fsum(error * error for error in errors) / len(errors))
+                                if errors
+                                else None
+                            ),
+                            mean_absolute_error=(
+                                math.fsum(abs(error) for error in errors) / len(errors)
+                                if errors
+                                else None
+                            ),
+                            interval_coverage=(
+                                covered / coverage_n if coverage_n else None
+                            ),
+                            interval_coverage_wilson_95=_wilson_interval(covered, coverage_n),
+                            interval_coverage_n=coverage_n,
+                            mean_interval_width=_sample_mean(interval_widths),
+                        )
+                    )
+
+            model_unavailable = sum(
+                artifact.model_assisted_unavailable_reason is not None
+                for artifact in artifact_rows
+            )
+            diagnostics.append(
+                AuditSelectionCalibrationDiagnostics(
+                    scenario_id=scenario.scenario_id,
+                    artifact_id=artifact_id,
+                    requested_replications=requested,
+                    successful_replications=len(artifact_rows),
+                    simulation_failed_replications=len(failed_rows),
+                    mean_audited_units=_sample_mean([float(a.audited_units) for a in artifact_rows]),
+                    mean_effective_sample_size=_sample_mean([a.effective_sample_size for a in artifact_rows]),
+                    mean_observed_selection_rate=_sample_mean([a.observed_selection_rate for a in artifact_rows]),
+                    minimum_inclusion_probability=(
+                        min(a.inclusion_probability_min for a in artifact_rows)
+                        if artifact_rows else None
+                    ),
+                    mean_inclusion_probability_p01=_sample_mean(
+                        [a.inclusion_probability_p01 for a in artifact_rows]
+                    ),
+                    mean_inclusion_probability_median=_sample_mean(
+                        [a.inclusion_probability_median for a in artifact_rows]
+                    ),
+                    mean_inclusion_probability=_sample_mean(
+                        [a.inclusion_probability_mean for a in artifact_rows]
+                    ),
+                    maximum_inclusion_probability=(
+                        max(a.inclusion_probability_max for a in artifact_rows)
+                        if artifact_rows else None
+                    ),
+                    maximum_inverse_weight=(
+                        max(a.maximum_inverse_weight for a in artifact_rows)
+                        if artifact_rows else None
+                    ),
+                    mean_fraction_inclusion_below_001=_sample_mean(
+                        [a.fraction_inclusion_below_001 for a in artifact_rows]
+                    ),
+                    model_assisted_unavailable_replications=model_unavailable,
+                )
+            )
+
+    return AuditSelectionCalibrationSummary(
+        metrics=tuple(metrics),
+        diagnostics=tuple(diagnostics),
+    )
+
+
+def audit_selection_calibration_to_json(
+    run: AuditSelectionCalibrationRun,
+    summary: AuditSelectionCalibrationSummary | None = None,
+) -> str:
+    """Return deterministic JSON containing manifest, raw results, and aggregates."""
+    import json
+    from dataclasses import asdict
+
+    if not isinstance(run, AuditSelectionCalibrationRun):
+        raise TypeError("run must be AuditSelectionCalibrationRun")
+    aggregate = summary or summarize_audit_selection_calibration(run)
+    payload = {
+        "schema_version": "m66_b2_calibration_v1",
+        "manifest": {
+            "master_seed": run.config.master_seed,
+            "replications_per_scenario": run.config.replications_per_scenario,
+            "group_count": run.config.group_count,
+            "episodes_per_group": run.config.episodes_per_group,
+            "artifact_ids": list(run.config.artifact_ids),
+            "validity_intercept": run.validity_intercept,
+            "validity_risk_coefficient": run.validity_risk_coefficient,
+            "group_validity_sd": run.group_validity_sd,
+            "scenarios": [
+                {
+                    "scenario_id": scenario.scenario_id,
+                    "regime": scenario.regime.value,
+                    "uniform_probability": scenario.uniform_probability,
+                    "selection_intercept": scenario.selection_intercept,
+                    "selection_slope": scenario.selection_slope,
+                }
+                for scenario in run.scenarios
+            ],
+        },
+        "replications": [asdict(replication) for replication in run.replications],
+        "aggregate": {
+            "metrics": [asdict(metric) for metric in aggregate.metrics],
+            "diagnostics": [asdict(item) for item in aggregate.diagnostics],
+        },
+    }
+    return json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
