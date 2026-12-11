@@ -706,15 +706,35 @@ def validate_dataset(dataset: Sequence[OperationalTrace | CalibrationTrace | Int
 
 def validate_group_split_isolation(datasets: Mapping[str, Sequence[Any]]) -> None:
     """Ensure an independent group never crosses train/calibration/test splits."""
+    if not isinstance(datasets, Mapping):
+        raise StructuralValidationError(
+            "datasets must be a mapping of split names to rows"
+        )
+
     seen: dict[str, str] = {}
     for split_name, rows in datasets.items():
         _nonempty(split_name, "split name")
+        if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)):
+            raise StructuralValidationError(
+                f"rows for split {split_name!r} must be a sequence"
+            )
+
         for row in rows:
+            if not isinstance(
+                row,
+                (OperationalTrace, CalibrationTrace, IntegrityAuditTrace),
+            ):
+                raise StructuralValidationError(
+                    "split rows must be OperationalTrace, CalibrationTrace, "
+                    "or IntegrityAuditTrace instances"
+                )
+
             group_id = row.metadata.group_id
             previous = seen.get(group_id)
             if previous is not None and previous != split_name:
                 raise StatisticalValidationError(
-                    f"group {group_id!r} appears in both {previous!r} and {split_name!r}"
+                    f"group {group_id!r} appears in both "
+                    f"{previous!r} and {split_name!r}"
                 )
             seen[group_id] = split_name
 
