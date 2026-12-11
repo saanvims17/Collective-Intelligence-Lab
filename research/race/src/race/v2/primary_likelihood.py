@@ -46,7 +46,8 @@ def assess_primary_likelihood_eligibility(
     likelihood parameters/covariates (or explicit MNAR sensitivity model) are
     available to the fitting procedure. Gold labels are excluded unless the
     caller has independently validated the audit-selection design against the
-    dataset protocol.
+    dataset protocol. This flag is an eligibility attestation only: it does not
+    add a selection-mechanism likelihood factor or correct informative sampling.
     """
     if isinstance(trace, OperationalTrace):
         validate_operational_trace(trace)
