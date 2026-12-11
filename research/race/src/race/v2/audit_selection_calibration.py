@@ -497,7 +497,10 @@ def summarize_audit_selection_calibration(
                         method_available += 1
                         target = getattr(artifact, target_field)
                         errors.append(estimate.point_estimate - target)
-                        if estimate.interval_95 is not None:
+                        # The predeclared intervals target the realized
+                        # finite-frame estimand. Oracle-target coverage is
+                        # intentionally N/A; its errors remain descriptive.
+                        if estimand_name == "finite_frame" and estimate.interval_95 is not None:
                             coverage_n += 1
                             lower, upper = estimate.interval_95
                             if lower <= target <= upper:
