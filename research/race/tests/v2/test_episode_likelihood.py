@@ -309,8 +309,14 @@ def test_integrated_f3_blocked_child_has_no_recompute_outcome_factor():
 @pytest.mark.parametrize(
     ("mechanism", "expected_reason"),
     [
-        (MissingnessMechanism.UNKNOWN, "UNKNOWN_OUTCOME_MISSINGNESS"),
-        (MissingnessMechanism.MAR, "MISSINGNESS_MODEL_NOT_CONFIGURED"),
+        (
+            MissingnessMechanism.UNKNOWN,
+            "UNKNOWN_OUTCOME_MISSINGNESS",
+        ),
+        (
+            MissingnessMechanism.MAR,
+            "MAR_MISSINGNESS_NOT_SUPPORTED",
+        ),
     ],
 )
 def test_episode_evaluator_excludes_unknown_and_unsupported_mar_missingness(

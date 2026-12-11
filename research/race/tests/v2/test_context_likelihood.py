@@ -188,3 +188,32 @@ def test_telemetry_log_likelihood_remains_finite_when_sensor_product_underflows(
     assert result.probability == 0.0
     assert math.isfinite(result.log_probability)
     assert result.log_probability == pytest.approx(4 * math.log(1e-200))
+
+def test_correlated_sensor_reference_exposes_independent_model_limitation():
+    """Document likelihood bias when the true sensors are conditionally correlated."""
+    trace = _trace(
+        ContextObservationMode.NOISY_TELEMETRY,
+        telemetry={"sensor_1": True, "sensor_2": True},
+        telemetry_observed=True,
+    )
+
+    # The production evaluator assumes conditional independence.
+    independent_model = TelemetryParameters({
+        "sensor_1": {"H": 0.9, "D": 0.2},
+        "sensor_2": {"H": 0.9, "D": 0.2},
+    })
+
+    result = evaluate_context_observation_likelihood(
+        trace,
+        ContextParameters(mu=0.6),
+        independent_model,
+    )
+
+    # Hypothetical correlated data-generating process:
+    # P(X1=1, X2=1 | H) = 0.80
+    # P(X1=1, X2=1 | D) = 0.10
+    correlated_reference = 0.6 * 0.80 + 0.4 * 0.10
+
+    assert result.probability == pytest.approx(0.502)
+    assert correlated_reference == pytest.approx(0.52)
+    assert abs(result.probability - correlated_reference) == pytest.approx(0.018)

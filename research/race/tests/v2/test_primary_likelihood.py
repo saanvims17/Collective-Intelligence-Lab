@@ -244,3 +244,29 @@ def test_recompute_without_eligibility_evaluation_is_excluded():
     assert result.artifact_exclusion_reasons == (
         ("A", "RECOMPUTE_ELIGIBILITY_NOT_EVALUATED"),
     )
+
+def test_mar_missingness_is_excluded_even_when_declared_configured():
+    result = assess_primary_likelihood_eligibility(
+        _trace(
+            _complete_recompute(
+                "A",
+                outcome_observed=False,
+                recompute_outcome=None,
+                missingness_mechanism=MissingnessMechanism.MAR,
+            ),
+            _artifact("B"),
+            _artifact("C"),
+        ),
+        configured_missingness_mechanisms=(
+            MissingnessMechanism.NONE,
+            MissingnessMechanism.MAR,
+        ),
+    )
+
+    assert not result.eligible
+    assert result.exclusion_reasons == (
+        "MAR_MISSINGNESS_NOT_SUPPORTED",
+    )
+    assert result.artifact_exclusion_reasons == (
+        ("A", "MAR_MISSINGNESS_NOT_SUPPORTED"),
+    )

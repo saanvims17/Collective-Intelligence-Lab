@@ -301,6 +301,38 @@ def test_f4_hidden_initial_states_sum_all_eight_verifier_weighted_branches():
     assert result.diagnostics == ()
 
 
+@pytest.mark.parametrize(
+    ("p_c_valid", "expected"),
+    [
+        (0.0, 0.10),
+        (0.6, 0.52),
+        (1.0, 0.80),
+    ],
+)
+def test_integrity_likelihood_uses_configured_c_initial_marginal(
+    p_c_valid, expected
+):
+    trace = _integrity_trace(
+        _integrity_artifact("A"),
+        _integrity_artifact("B"),
+        _integrity_artifact("C", verifier=True),
+    )
+
+    result = evaluate_integrity_observation_likelihood(
+        trace,
+        InitialStateParameters(q=0.85, p_c_valid=p_c_valid),
+        _verifier_parameters(),
+    )
+
+    # Independent calculation:
+    # P(verifier_C=True) = p_C * (1 - beta_C)
+    #                       + (1 - p_C) * alpha_C
+    # alpha_C = 0.10; beta_C = 0.20.
+    assert result.probability == pytest.approx(expected)
+    assert result.branch_count == 8
+    assert result.compatible_state_count == 8
+
+
 def test_f5_contradictory_perfect_gold_audit_has_zero_support():
     trace = _integrity_trace(
         _integrity_artifact("A", gold=False),
