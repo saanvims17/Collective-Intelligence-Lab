@@ -12,8 +12,8 @@ This contract resolves review gates R1–R5 for the first likelihood implementat
 - `NONE` is valid only when no attempted outcome is missing. It contributes no outcome-missingness factor.
 - `MCAR` is implemented when its missing-outcome probability is explicitly configured.
 - `MNAR` is implemented only as an explicitly configured artifact- and outcome-specific sensitivity model with outcome-dependent observation probabilities.
-- `MAR` is part of the broader research specification, but is **not implemented** in the M6.6-A.4 likelihood. The unified evaluator must exclude MAR records from its primary likelihood until an observed-covariate model is implemented and tested. Supplying a MAR label or covariates alone does not make the current likelihood support MAR.
-- `UNKNOWN` is excluded from the primary likelihood fit. It is not mapped to MCAR, MAR, or MNAR.
+- `MAR` is part of the broader research specification, but is **not implemented** in the M6.6-A.4 likelihood. The unified evaluator must exclude MAR records from its primary likelihood until an observed-covariate model is implemented and tested. Supplying a MAR label or covariates alone does not make the current likelihood support MAR. Attempted, unobserved MAR outcomes are rejected with `MAR_MISSINGNESS_NOT_SUPPORTED`.
+- `UNKNOWN` is excluded from the primary likelihood fit with `UNKNOWN_OUTCOME_MISSINGNESS`. It is not mapped to MCAR, MAR, or MNAR.
 
 ### Required accounting
 Report UNKNOWN attempted-outcome counts by artifact, dataset split, and independent group. Report excluded episode/group counts. Do not report primary-fit estimates as representative of excluded UNKNOWN records without an explicit selection/generalization assumption.
@@ -141,4 +141,4 @@ Every fit must publish:
 
 This contract freezes a conservative support definition for the first hand-computable likelihood fixtures. It does not implement a stochastic completion model, partial-action policy model, informative audit-selection model, telemetry-plus-direct-label joint model, or a general missingness model for unknown mechanisms.
 
-Before estimator implementation, encode the event support in schema tests and define hand-derived expected values for F1–F10. The eligibility gate for unevaluated recompute actions and the exclusion of preserve actions incorrectly marked eligible are covered by primary-assessor and transition/missingness-evaluator regressions. The complete RACE v2 suite passed 326 tests on 2026-12-11. If subsequent evidence requires changing this contract, version the protocol and regenerate affected fixtures; do not silently change the meaning of existing trace data.
+Before estimator implementation, encode the event support in schema tests and define hand-derived expected values for F1–F10. The eligibility gate for unevaluated recompute actions and the exclusion of preserve actions incorrectly marked eligible are covered by primary-assessor and transition/missingness-evaluator regressions. The complete RACE v2 suite passed 327 tests on 2026-12-11. If subsequent evidence requires changing this contract, version the protocol and regenerate affected fixtures; do not silently change the meaning of existing trace data.
