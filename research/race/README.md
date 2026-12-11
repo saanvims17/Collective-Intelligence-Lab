@@ -879,7 +879,7 @@ The M6.6 foundation freezes an observed-trace schema, a conservative primary-lik
 - [F1–F10 hand-computable fixtures](v2/m66_a3_hand_computable_fixtures.md)
 - [Exact-enumeration evaluator design](v2/m66_a4_likelihood_evaluator_design.md)
 
-**Current status:** trace schema, primary-likelihood eligibility gate, validated parameter/prior primitives, conditional transition evaluation, initial-integrity verifier/perfect-audit factors, and a separate MCAR/MNAR missing-outcome transition component are implemented. Telemetry, action-assignment factors, unified episode-likelihood integration, full F1–F10 integration, and independent review remain pending. Parameter fitting is blocked until all ten fixtures pass in code and receive independent review. Latest user-reported local regression: 275 tests passed in `research/race/tests/v2/` after verifier/audit implementation; the missingness milestone is awaiting local validation.
+**Current status:** the observed-trace schema, primary-likelihood eligibility gate, telemetry, action-assignment, missingness, unified episode-likelihood components, and F1–F10 regression coverage are implemented. The A.5 audit of the audit-selection contract is complete. M6.6-B has started with a reproducible audit-selection simulator and the initial design-based audit-validity estimator described below. The latest user-reported full RACE v2 regression before adding the estimator was 416 passed in 28.04 seconds; estimator-specific validation is pending. Full compatibility-parameter fitting, calibrated ambiguity-set construction, identifiability analysis, and held-out empirical evaluation remain outstanding.
 
 
 ### M6.6-A.4.1 — Likelihood parameter primitives
@@ -928,3 +928,17 @@ Implemented in `src/race/v2/missingness_likelihood.py`:
 - MAR and UNKNOWN remain unsupported and are not mapped to MCAR/MNAR.
 
 F6 and F7 conditional transition targets are 0.25 (MCAR) and 0.32 (MNAR), respectively. Multiplying by the frozen known initial-state/context mass 0.459 gives the full-fixture arithmetic targets 0.11475 and 0.14688. These tests validate this staged transition/missingness component only; verifier/audit, shared-context marginalization, and initial-state priors are not yet integrated into one episode likelihood. Local validation is pending.
+
+
+### M6.6-B.1 — Design-based audit-validity estimator
+
+Implemented in `src/race/v2/audit_selection_estimator.py`:
+- Validates a complete episode-artifact sampling frame and exact linkage to selected gold-audit labels.
+- Supports independent Bernoulli sampling under uniform-random or covariate-dependent selection only.
+- Uses recorded unit-level inclusion probabilities in an artifact-wise Hájek inverse-probability-weighted validity estimator.
+- Reports the unweighted audit rate, observed versus expected selection-rate diagnostics, effective sample size, and group-clustered standard errors.
+- Keeps simulator truth outside the estimator interface and rejects missing selected labels, out-of-frame labels, and unsupported dependent designs.
+
+This first estimator uses known, recorded design propensities; it does not fit an unknown propensity model. Its cluster-robust interval is an asymptotic diagnostic, not a finite-sample coverage guarantee. It estimates artifact-level initial validity proportions only; it does not yet fit the M6.5 compatibility vector `(q, mu, rho_i,u)` or construct statistical ambiguity sets.
+
+See [M6.6-B.1 estimator specification](v2/m66_b1_audit_validity_estimator.md). Focused estimator tests and the full regression suite must be run locally before this milestone is marked validated.
