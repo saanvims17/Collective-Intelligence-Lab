@@ -150,6 +150,20 @@ def test_missingness_model_must_be_declared_to_assessment():
     assert result.exclusion_reasons == ("MISSINGNESS_MODEL_NOT_CONFIGURED",)
 
 
+def test_gold_audit_support_flag_only_overrides_eligibility_gate():
+    result = assess_primary_likelihood_eligibility(
+        _trace(
+            _artifact("A", gold_label=True, gold_audit_selected=True,
+                      gold_audit_protocol_id="audit-v1"),
+            _artifact("B"),
+            _artifact("C"),
+        ),
+        gold_audit_selection_supported=True,
+    )
+    assert result.eligible is True
+    assert result.exclusion_reasons == ()
+
+
 def test_gold_audit_requires_explicitly_supported_selection_design():
     result = assess_primary_likelihood_eligibility(
         _trace(
