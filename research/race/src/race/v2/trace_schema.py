@@ -484,6 +484,11 @@ class DatasetManifest:
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise StructuralValidationError(f"{name} must be a non-negative integer")
         _binary(self.contains_hidden_ground_truth, "contains_hidden_ground_truth")
+        _binary(self.propensity_required, "propensity_required")
+        _binary(
+            self.no_unmeasured_confounding_assumption,
+            "no_unmeasured_confounding_assumption",
+        )
         try:
             object.__setattr__(self, "role", DatasetRole(self.role))
             object.__setattr__(self, "context_observation_mode",
