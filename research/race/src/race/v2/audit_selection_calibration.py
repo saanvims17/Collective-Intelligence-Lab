@@ -298,7 +298,7 @@ def run_audit_selection_calibration(
                     if record.artifact_id == estimate.artifact_id
                 ]
                 inverse_weights = [
-                    1.0 / probability
+                    1.0 / record.inclusion_probability
                     for trace in simulation.traces
                     for record in trace.records
                     if record.artifact_id == estimate.artifact_id and record.audit_selected
