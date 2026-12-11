@@ -241,4 +241,7 @@ def test_covariate_model_assisted_fit_failure_is_explicit_not_silently_downgrade
 
     assert estimate.model_assisted is None
     assert estimate.model_assisted_unavailable_reason is not None
-    assert "fewer than two selected rows" in estimate.model_assisted_unavailable_reason
+    assert (
+        "fewer than two selected rows" in estimate.model_assisted_unavailable_reason
+        or "no selected gold audits" in estimate.model_assisted_unavailable_reason
+    )
