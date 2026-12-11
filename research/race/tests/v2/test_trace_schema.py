@@ -6,6 +6,7 @@ import pytest
 
 from race.v2.trace_schema import (
     ArtifactObservation,
+    AuditSamplingDesign,
     AuditArtifactRecord,
     CalibrationTrace,
     ContextObservationMode,
@@ -834,3 +835,51 @@ def test_unknown_action_assignment_regime_is_rejected():
             assignment_probabilities_recorded=True,
             assignment_regime="adaptive_magic",
         )
+
+def test_audit_selection_manifest_requires_explicit_sampling_design():
+    with pytest.raises(ProvenanceValidationError, match="requires audit_sampling_design"):
+        _manifest(
+            role=DatasetRole.AUDIT_SELECTION,
+            source_dataset_id="operational_ds",
+        )
+
+
+@pytest.mark.parametrize(
+    "design",
+    [
+        AuditSamplingDesign.INDEPENDENT_BERNOULLI,
+        AuditSamplingDesign.FIXED_SIZE_WITHOUT_REPLACEMENT,
+        AuditSamplingDesign.OTHER_DEPENDENT_DESIGN,
+    ],
+)
+def test_audit_selection_manifest_accepts_declared_sampling_design(design):
+    manifest = _manifest(
+        role=DatasetRole.AUDIT_SELECTION,
+        source_dataset_id="operational_ds",
+        audit_sampling_design=design,
+    )
+    assert manifest.audit_sampling_design is design
+
+
+def test_audit_selection_manifest_normalizes_sampling_design_string():
+    manifest = _manifest(
+        role=DatasetRole.AUDIT_SELECTION,
+        source_dataset_id="operational_ds",
+        audit_sampling_design="independent_bernoulli",
+    )
+    assert manifest.audit_sampling_design is AuditSamplingDesign.INDEPENDENT_BERNOULLI
+
+
+def test_invalid_audit_sampling_design_is_rejected():
+    with pytest.raises(StructuralValidationError, match="invalid dataset manifest enum value"):
+        _manifest(
+            role=DatasetRole.AUDIT_SELECTION,
+            source_dataset_id="operational_ds",
+            audit_sampling_design="unknown_design",
+        )
+
+
+def test_non_audit_selection_manifest_rejects_sampling_design():
+    with pytest.raises(ProvenanceValidationError, match="only valid for audit-selection"):
+        _manifest(audit_sampling_design=AuditSamplingDesign.INDEPENDENT_BERNOULLI)
+
