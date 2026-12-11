@@ -199,7 +199,9 @@ def evaluate_episode_likelihood(
     been multiplied into that same branch. The optional product of marginal
     action propensities is permitted only when the caller attests that the
     randomized artifact assignments factorize jointly; randomized assignment
-    alone does not establish this independence.
+    alone does not establish this independence. The gold-audit support flag is
+    only an eligibility attestation; this evaluator does not model audit
+    selection probabilities or correct informative audit sampling.
     """
     if not isinstance(trace, (OperationalTrace, CalibrationTrace)):
         raise LikelihoodConfigurationError(
