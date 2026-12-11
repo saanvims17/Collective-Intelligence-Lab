@@ -245,3 +245,49 @@ def test_covariate_model_assisted_fit_failure_is_explicit_not_silently_downgrade
         "fewer than two selected rows" in estimate.model_assisted_unavailable_reason
         or "no selected gold audits" in estimate.model_assisted_unavailable_reason
     )
+
+
+@pytest.mark.parametrize(
+    ("regime", "config_kwargs"),
+    [
+        (
+            AuditSelectionRegime.UNIFORM_RANDOM,
+            {"uniform_inclusion_probability": 0.65},
+        ),
+        (
+            AuditSelectionRegime.COVARIATE_DEPENDENT,
+            {
+                "selection_intercept": -0.2,
+                "selection_risk_coefficient": 1.0,
+            },
+        ),
+    ],
+)
+def test_model_assisted_successfully_fits_supported_selection_regimes(
+    regime, config_kwargs
+):
+    simulation = generate_audit_selection_dataset(
+        AuditSelectionSimulationConfig(
+            master_seed=8110,
+            group_count=80,
+            episodes_per_group=1,
+            artifact_ids=("A",),
+            selection_regime=regime,
+            **config_kwargs,
+        )
+    )
+    result = compare_audit_validity_estimators(
+        simulation.traces, simulation.manifest, _gold_audits(simulation)
+    )
+    estimate = result.estimates[0].model_assisted
+
+    assert estimate is not None
+    assert estimate.method == "cross_fitted_model_assisted"
+    assert math.isfinite(estimate.point_estimate)
+    assert estimate.standard_error is not None
+    assert math.isfinite(estimate.standard_error)
+    assert estimate.standard_error >= 0.0
+    assert estimate.interval_95 is not None
+    assert len(estimate.interval_95) == 2
+    assert 0.0 <= estimate.interval_95[0] <= estimate.interval_95[1] <= 1.0
+
