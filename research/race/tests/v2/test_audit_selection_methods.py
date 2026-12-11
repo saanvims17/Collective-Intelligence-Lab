@@ -13,6 +13,7 @@ from race.v2.trace_schema import (
     AuditSelectionRegime,
     IntegrityAuditTrace,
     IntegrityLabelSource,
+    StatisticalValidationError,
 )
 
 
@@ -183,7 +184,7 @@ def test_comparison_reuses_b1_linkage_validation():
             uniform_inclusion_probability=1.0,
         )
     )
-    with pytest.raises(Exception, match="missing its gold-audit label"):
+    with pytest.raises(StatisticalValidationError, match="missing its gold-audit label"):
         compare_audit_validity_estimators(
             simulation.traces,
             simulation.manifest,
