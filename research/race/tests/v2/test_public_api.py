@@ -8,6 +8,10 @@ def test_trace_schema_types_and_validators_are_exported_from_package():
         "ActionAssignmentRegime",
         "ArtifactObservation",
         "AuditArtifactRecord",
+        "AuditSelectionRecord",
+        "AuditSelectionRegime",
+        "AuditSelectionTrace",
+        "AuditSelectionUnit",
         "CalibrationTrace",
         "ContextObservationMode",
         "DatasetManifest",
@@ -29,6 +33,7 @@ def test_trace_schema_types_and_validators_are_exported_from_package():
         "validate_dataset_manifest",
         "validate_dataset",
         "validate_group_split_isolation",
+        "validate_audit_selection_linkage",
     )
 
     for name in public_names:
