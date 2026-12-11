@@ -151,3 +151,105 @@ def test_calibration_seed_derivation_and_numerical_results_are_reproducible():
     second = run_audit_selection_calibration(_small_config(), (scenario,))
 
     assert first.replications == second.replications
+
+
+def test_b24_aggregation_reports_errors_coverage_and_unavailability():
+    from race.v2.audit_selection_calibration import (
+        audit_selection_calibration_to_json,
+        summarize_audit_selection_calibration,
+    )
+    import json
+
+    scenario = AuditSelectionCalibrationScenario(
+        "TEST_U25",
+        AuditSelectionRegime.UNIFORM_RANDOM,
+        uniform_probability=0.25,
+    )
+    run = run_audit_selection_calibration(_small_config(), (scenario,))
+    summary = summarize_audit_selection_calibration(run)
+
+    assert len(summary.metrics) == 8  # 4 methods x 2 estimands
+    assert len(summary.diagnostics) == 1
+
+    def metric(method, estimand):
+        return next(
+            row for row in summary.metrics
+            if row.method == method and row.estimand == estimand
+        )
+
+    ht_finite = metric("horvitz_thompson", "finite_frame")
+    assert ht_finite.requested_replications == 20
+    assert ht_finite.estimable_replications == 20
+    assert ht_finite.unavailable_replications == 0
+    assert ht_finite.simulation_failed_replications == 0
+    assert ht_finite.mean_bias is not None
+    assert ht_finite.monte_carlo_se_bias is not None
+    assert ht_finite.rmse is not None
+    assert ht_finite.mean_absolute_error is not None
+    assert ht_finite.interval_coverage is not None
+    assert ht_finite.interval_coverage_n == 20
+    assert ht_finite.interval_coverage_wilson_95 is not None
+    assert ht_finite.mean_interval_width is not None
+
+    ht_oracle = metric("horvitz_thompson", "generator_oracle")
+    assert ht_oracle.mean_bias is not None
+    assert ht_oracle.interval_coverage is None
+    assert ht_oracle.interval_coverage_n == 0
+    assert ht_oracle.mean_interval_width is None
+
+    unweighted = metric("unweighted", "finite_frame")
+    assert unweighted.interval_coverage is None
+    assert unweighted.interval_coverage_n == 0
+
+    diagnostic = summary.diagnostics[0]
+    assert diagnostic.successful_replications == 20
+    assert diagnostic.simulation_failed_replications == 0
+    assert diagnostic.mean_audited_units is not None
+    assert diagnostic.mean_effective_sample_size is not None
+    assert diagnostic.maximum_inverse_weight == pytest.approx(4.0)
+
+    payload = audit_selection_calibration_to_json(run, summary)
+    parsed = json.loads(payload)
+    assert parsed["schema_version"] == "m66_b2_calibration_v1"
+    assert len(parsed["replications"]) == 20
+    assert len(parsed["aggregate"]["metrics"]) == 8
+    assert audit_selection_calibration_to_json(run, summary) == payload
+
+
+def test_b24_aggregation_counts_model_assisted_unavailability():
+    from race.v2.audit_selection_calibration import (
+        summarize_audit_selection_calibration,
+    )
+
+    scenario = AuditSelectionCalibrationScenario(
+        "TEST_U10",
+        AuditSelectionRegime.UNIFORM_RANDOM,
+        uniform_probability=0.10,
+    )
+    config = AuditSelectionCalibrationConfig(
+        master_seed=20261211,
+        replications_per_scenario=20,
+        group_count=30,
+        episodes_per_group=2,
+        artifact_ids=("A", "B", "C"),
+    )
+    run = run_audit_selection_calibration(config, (scenario,))
+    summary = summarize_audit_selection_calibration(run)
+
+    model_metrics = [
+        row for row in summary.metrics
+        if row.method == "cross_fitted_model_assisted"
+    ]
+    assert len(model_metrics) == 6
+    assert all(row.requested_replications == 20 for row in model_metrics)
+    assert all(
+        row.unavailable_replications
+        == row.simulation_failed_replications
+        + (row.requested_replications - row.estimable_replications
+           - row.simulation_failed_replications)
+        for row in model_metrics
+    )
+    assert all(
+        row.model_assisted_unavailable_replications >= 0
+        for row in summary.diagnostics
+    )
