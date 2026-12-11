@@ -890,7 +890,7 @@ Implemented in `src/race/v2/observed_likelihood.py`:
 - Immutable artifact-by-context recomputation reliability parameters with explicit missing-key errors.
 - Public exports and focused unit tests in `tests/v2/test_observed_likelihood.py`.
 
-This is the parameter/prior foundation. The conditional transition evaluator is recorded in M6.6-A.4.2; verifier/audit/telemetry/missingness/action-assignment factors and full F1–F10 integration remain pending. No parameter fitting or empirical validity claim is made.
+These primitives are consumed by the unified episode-likelihood evaluator. They define the compatibility model and its finite latent-state support; they do not themselves perform parameter fitting or establish empirical validity.
 
 ### M6.6-A.4.2 — Observed transition likelihood
 
@@ -900,9 +900,9 @@ Implemented a conditional transition evaluator for the fixed A -> B -> C chain:
 - PRESERVE leaves the current artifact state unchanged.
 - A recomputation blocked by an invalid prerequisite contributes no Bernoulli or missingness factor and leaves the artifact invalid.
 - An attempted child recomputation after a failed prerequisite returns exact zero with a stable event-support diagnostic.
-- The evaluator is intentionally transition-only. Ordinary verifier, gold-audit, telemetry, missingness, and action-assignment factors remain pending.
+- The evaluator remains intentionally transition-only. Its output is composed with the separately implemented verifier/audit, context, missingness, and action-assignment components by the unified episode-likelihood layer.
 
-Focused tests cover F1, F2's conditional fixed-context transition, F3, F10, and malformed exact-state inputs. Local execution is pending; no test pass or likelihood-fitting claim is made by this milestone.
+Focused transition tests cover F1, F2's conditional fixed-context transition, F3, F10, and malformed exact-state inputs. The integrated episode evaluator has separate F1–F10 regression coverage. No parameter-fitting or empirical-validity claim is made by this component.
 
 ### M6.6-A.4.3 — Initial integrity verifier and gold-audit factors
 
@@ -913,7 +913,7 @@ Implemented the initial-integrity observation component:
 - Optional evaluator-side partial known-state conditioning for controlled fixture cases; oracle values are not stored in estimator-visible traces.
 - Gold-audit observations are rejected unless the caller explicitly attests that the selection design has been validated. The evaluator conditions on selection and does not model selection probabilities.
 
-F4 and F5 tests use the frozen hand-derived targets (0.152935 and zero). This component does not yet combine verifier/audit factors with recomputation transitions into one unified episode likelihood. Local execution is pending.
+F4 and F5 tests use the frozen hand-derived targets (0.152935 and zero). This observation component is composed with the transition, context, missingness, and action-assignment factors by the unified episode-likelihood evaluator.
 
 
 
@@ -927,7 +927,7 @@ Implemented in `src/race/v2/missingness_likelihood.py`:
 - Blocked/unattempted actions receive no recomputation-outcome or missingness factor. Impossible attempted child actions have zero branch support.
 - MAR and UNKNOWN remain unsupported and are not mapped to MCAR/MNAR.
 
-F6 and F7 conditional transition targets are 0.25 (MCAR) and 0.32 (MNAR), respectively. Multiplying by the frozen known initial-state/context mass 0.459 gives the full-fixture arithmetic targets 0.11475 and 0.14688. These tests validate this staged transition/missingness component only; verifier/audit, shared-context marginalization, and initial-state priors are not yet integrated into one episode likelihood. Local validation is pending.
+F6 and F7 conditional transition targets are 0.25 (MCAR) and 0.32 (MNAR), respectively. Multiplying by the frozen known initial-state/context mass 0.459 gives the full-fixture arithmetic targets 0.11475 and 0.14688. These tests validate the staged transition/missingness component; the unified episode evaluator composes it with the initial-state prior, verifier/audit, shared-context, and other supported factors.
 
 
 ### M6.6-B.1 — Design-based audit-validity estimator
