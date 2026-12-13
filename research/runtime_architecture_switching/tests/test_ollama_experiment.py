@@ -661,3 +661,119 @@ def test_orchestrator_persists_checkpoint_event_when_executor_factory_fails(
     assert len(saved_events) == 1
     assert saved_events[0]["stage"] == "CHECKPOINT"
     assert saved_events[0]["status"] == "succeeded"
+
+
+def test_orchestrator_persists_agent_events_when_aggregator_fails(
+    tmp_path, monkeypatch
+):
+    import benchmark.ollama_experiment as orchestrator
+
+    checkpoint = object()
+    checkpoint_path = tmp_path / "checkpoint.json"
+
+    monkeypatch.setattr(
+        orchestrator,
+        "_validate_execution_gate",
+        lambda config, *, allow_live_execution: (
+            {"model_id": "qwen3.5:9b", "model_digest": "sha256:test"},
+            {"post_checkpoint_steps": 1},
+        ),
+    )
+    monkeypatch.setattr(
+        orchestrator, "_validate_adapter_configuration", lambda *args, **kwargs: None
+    )
+    monkeypatch.setattr(orchestrator, "C1Agent", lambda **kwargs: object())
+    monkeypatch.setattr(orchestrator, "load_checkpoint", lambda path: checkpoint)
+    monkeypatch.setattr(orchestrator, "calculate_checkpoint_hash", lambda value: "same")
+    monkeypatch.setattr(orchestrator, "runtime_slots", lambda config: 2)
+
+    def create_checkpoint(example, *, step_executor, **kwargs):
+        state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+        step_executor(object(), state, 1)
+        return checkpoint, checkpoint_path
+
+    monkeypatch.setattr(
+        orchestrator, "run_musique_example_to_checkpoint", create_checkpoint
+    )
+
+    class SuccessfulExecutor:
+        def __call__(self, task, previous_state, step_number):
+            return StepExecution(
+                state=previous_state,
+                input_tokens=12,
+                output_tokens=4,
+            )
+
+    class FailingAggregator:
+        request_attempts = []
+        last_response_usage = None
+
+        def __call__(self, received_checkpoint, agent_states):
+            assert received_checkpoint is checkpoint
+            assert len(agent_states) == 3
+            raise RuntimeError("aggregation failed after agent completion")
+
+    class AggregationFailureRunner:
+        def __init__(self, *, executor_factory, aggregator, **kwargs):
+            self.executor_factory = executor_factory
+            self.aggregator = aggregator
+
+        def run_and_persist(self, **kwargs):
+            states = []
+            initial_state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+            for stage in ("D1", "D2", "D3"):
+                executor = self.executor_factory()
+                executor.budget_stage = stage
+                result = executor(object(), initial_state, 1)
+                states.append(result.state)
+            self.aggregator(checkpoint, tuple(states))
+
+    monkeypatch.setattr(
+        orchestrator, "FourConditionRunner", AggregationFailureRunner
+    )
+
+    class RecordingLedger:
+        def __init__(self):
+            self.calls = []
+
+        def save_execution_events(self, run_id, events):
+            self.calls.append((run_id, list(events)))
+
+    ledger = RecordingLedger()
+
+    def initial_executor(task, previous_state, step_number):
+        return StepExecution(
+            state=previous_state,
+            input_tokens=10,
+            output_tokens=5,
+        )
+
+    with pytest.raises(
+        RuntimeError, match="aggregation failed after agent completion"
+    ):
+        run_ollama_task(
+            example=object(),
+            config={"runtime": {"endpoint": "http://127.0.0.1:11434"}},
+            initial_executor=initial_executor,
+            executor_factory=SuccessfulExecutor,
+            aggregator=FailingAggregator(),
+            ledger=ledger,
+            checkpoint_directory=tmp_path,
+            checkpoint_id="CK_AGGREGATOR_FAILURE",
+            allow_live_execution=True,
+            run_id="RUN_AGGREGATOR_FAILURE",
+        )
+
+    assert len(ledger.calls) == 1
+    saved_run_id, saved_events = ledger.calls[0]
+    assert saved_run_id == "RUN_AGGREGATOR_FAILURE"
+    assert [event["stage"] for event in saved_events] == [
+        "CHECKPOINT", "D1", "D2", "D3", "D_aggregator"
+    ]
+    assert [event["status"] for event in saved_events] == [
+        "succeeded", "succeeded", "succeeded", "succeeded", "failed"
+    ]
+    assert saved_events[-1]["error_type"] == "RuntimeError"
+    assert saved_events[-1]["error_message"] == (
+        "aggregation failed after agent completion"
+    )
