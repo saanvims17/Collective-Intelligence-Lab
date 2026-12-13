@@ -848,3 +848,59 @@ def test_real_ledger_rejects_pre_run_events_without_parent_record(tmp_path, monk
             "SELECT COUNT(*) FROM execution_events"
         ).fetchone()[0] == 0
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+
+def test_pending_events_promote_once_after_parent_run_is_created(tmp_path):
+    from persistence.database import database_connection
+    from persistence.experiment_ledger import ExperimentLedger
+
+    ledger = ExperimentLedger(tmp_path / "promotion.sqlite3")
+    run_id = "RUN_PENDING_PROMOTION"
+    event = {
+        "stage": "CHECKPOINT",
+        "step_number": 1,
+        "status": "succeeded",
+        "transport_status": "succeeded",
+        "validation_status": "passed",
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "latency_ms": 1.5,
+        "state": {"status": "incomplete"},
+        "details": {"source": "pre-run"},
+    }
+
+    ledger.save_execution_events(run_id, [event])
+    assert len(ledger.events.get(run_id)) == 1
+
+    with database_connection(ledger.database_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO experiment_runs (
+                run_id, task_id, checkpoint_id, checkpoint_sha256,
+                model_id, started_at, finished_at, status, config_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id, "TASK", "CHECKPOINT", "sha256:test", "qwen3.5:9b",
+                "2026-12-13T00:00:00Z", "2026-12-13T00:00:01Z",
+                "failed", "{}",
+            ),
+        )
+        assert ledger.events.promote_pending(connection, run_id) == 1
+        assert ledger.events.promote_pending(connection, run_id) == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM pending_execution_events WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM execution_events WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()[0] == 1
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    promoted = ledger.events.get(run_id)
+    assert len(promoted) == 1
+    assert promoted[0]["stage"] == "CHECKPOINT"
+    assert promoted[0]["input_tokens"] == 10
+    assert promoted[0]["details"] == {"source": "pre-run"}
