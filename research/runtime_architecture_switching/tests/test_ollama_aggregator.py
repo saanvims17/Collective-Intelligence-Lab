@@ -114,6 +114,7 @@ def test_ollama_aggregator_maps_structured_output_and_usage():
     assert request["model"] == "qwen3.5:9b"
     assert request["stream"] is False
     assert request["options"]["num_predict"] == 350
+    assert request["options"]["num_ctx"] == 4096
     assert len(__import__("json").loads(request["messages"][1]["content"])["agents"]) == 3
 
 
