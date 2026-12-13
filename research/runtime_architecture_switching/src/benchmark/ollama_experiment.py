@@ -61,6 +61,7 @@ class _ObservedStepExecutor:
             usage = getattr(self._target, "last_response_usage", None)
             usage = usage if isinstance(usage, dict) else {}
             self._events.append({
+                "event_id": uuid4().hex,
                 "stage": self._stage,
                 "step_number": step_number,
                 "status": "failed",
@@ -84,6 +85,7 @@ class _ObservedStepExecutor:
         new_attempts = list(getattr(self._target, "request_attempts", ()))[offset:]
         metric = result.request_metrics
         self._events.append({
+                "event_id": uuid4().hex,
             "stage": self._stage,
             "step_number": step_number,
             "status": "succeeded",
@@ -133,6 +135,7 @@ class _ObservedAggregator:
             usage = getattr(self._target, "last_response_usage", None)
             usage = usage if isinstance(usage, dict) else {}
             self._events.append({
+                "event_id": uuid4().hex,
                 "stage": "D_aggregator",
                 "step_number": 1,
                 "status": "failed",
@@ -155,6 +158,7 @@ class _ObservedAggregator:
         new_attempts = list(getattr(self._target, "request_attempts", ()))[offset:]
         metric = result.request_metrics
         self._events.append({
+                "event_id": uuid4().hex,
             "stage": "D_aggregator",
             "step_number": 1,
             "status": "succeeded",
