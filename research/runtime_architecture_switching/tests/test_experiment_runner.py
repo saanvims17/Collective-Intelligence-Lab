@@ -911,8 +911,8 @@ def test_local_mode_enforces_matched_c_and_d_token_budgets(tmp_path):
     assert created[3].condition_budget is d_budget
     assert created[4].condition_budget is d_budget
     assert aggregator.condition_budget is d_budget
-    assert c_budget.input_token_limit == d_budget.input_token_limit == 14_984
-    assert c_budget.output_token_limit == d_budget.output_token_limit == 1_400
+    assert c_budget.input_token_limit == d_budget.input_token_limit == 8_192
+    assert c_budget.output_token_limit == d_budget.output_token_limit == 512
     assert runner._condition_budgets == {"C": c_budget, "D": d_budget}
     assert result.condition_c.steps == result.condition_d.steps == 4
 
