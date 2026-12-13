@@ -137,10 +137,14 @@ class ExperimentLedger:
             self.events.promote_pending(connection, run_id)
 
     def save_execution_events(
-        self, run_id: str, events: list[dict[str, Any]]
+        self,
+        run_id: str,
+        events: list[dict[str, Any]],
+        *,
+        allow_pre_run: bool = False,
     ) -> None:
-        """Append request-level events after the parent run record is committed."""
-        self.events.append(run_id, events)
+        """Append events; pre-run staging must be explicitly enabled by the caller."""
+        self.events.append(run_id, events, allow_pre_run=allow_pre_run)
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         with database_connection(self.database_path) as connection:
