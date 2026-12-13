@@ -184,6 +184,46 @@ class ExperimentLedger:
             and len(run_data["conditions"]) == 4
             and len(run_data["agents"]) == 3
         )
+
+        # Token completeness is distinct from structural run completeness.
+        # Require the protocol's expected event-stage coverage and validated
+        # token counts on every observed request; never treat NULL as zero.
+        steps = run_data["config"].get("post_checkpoint_steps")
+        expected_calls = run_data["config"].get(
+            "generation_calls_per_task_expected"
+        )
+        expected_event_counts = None
+        if type(steps) is int and steps > 0 and type(expected_calls) is int:
+            expected_event_counts = {
+                "CHECKPOINT": 1,
+                "A": 1,
+                "B": 1,
+                "C": 3 * steps + 1,
+                "D1": steps,
+                "D2": steps,
+                "D3": steps,
+                "D_aggregator": 1,
+            }
+            if sum(expected_event_counts.values()) != expected_calls:
+                expected_event_counts = None
+
+        observed_event_counts: dict[str, int] = {}
+        for event in run_data["events"]:
+            observed_event_counts[event["stage"]] = (
+                observed_event_counts.get(event["stage"], 0) + 1
+            )
+        has_validated_usage = bool(run_data["events"]) and all(
+            type(event["input_tokens"]) is int
+            and event["input_tokens"] >= 0
+            and type(event["output_tokens"]) is int
+            and event["output_tokens"] >= 0
+            for event in run_data["events"]
+        )
+        run_data["token_usage_complete"] = (
+            expected_event_counts is not None
+            and observed_event_counts == expected_event_counts
+            and has_validated_usage
+        )
         return run_data
 
     @staticmethod
