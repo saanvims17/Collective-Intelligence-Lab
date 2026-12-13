@@ -94,7 +94,7 @@ def test_observed_executor_records_success_and_runner_stage_assignment():
 
     observed = _ObservedStepExecutor(FakeExecutor(), "CHECKPOINT", events)
     observed.budget_stage = "D2"
-    result = observed(object(), ExecutionState(), 1)
+    result = observed(object(), ExecutionState(status=CheckpointStatus.INCOMPLETE), 1)
 
     assert result.input_tokens == 25
     assert events[0]["stage"] == "D2"
