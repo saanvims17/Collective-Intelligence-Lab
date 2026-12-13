@@ -488,15 +488,13 @@ def test_pending_event_promotion_rolls_back_with_failed_run_persistence(tmp_path
     result = make_result()
     invalid_result = ExperimentResult(
         checkpoint_id=result.checkpoint_id,
-        condition_a=result.condition_a,
+        condition_a=BranchResult(
+            "A", result.condition_a.state, -1, 30, 1
+        ),
         condition_b=result.condition_b,
         condition_c=result.condition_c,
         condition_d_agents=result.condition_d_agents,
-        condition_d_aggregation=AggregationResult(
-            state=result.condition_d.state,
-            input_tokens=-1,
-            output_tokens=1,
-        ),
+        condition_d_aggregation=result.condition_d_aggregation,
     )
 
     with pytest.raises(sqlite3.IntegrityError):
