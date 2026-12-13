@@ -166,10 +166,10 @@ class ExperimentLedger:
         if run_data["events"]:
             # Event usage includes the initial checkpoint and every observed
             # branch call. Do not add final condition totals a second time.
-            run_data["total_input_tokens"] = run_data["initial_input_tokens"] + sum(
+            run_data["total_input_tokens"] = sum(
                 event["input_tokens"] or 0 for event in run_data["events"]
             )
-            run_data["total_output_tokens"] = run_data["initial_output_tokens"] + sum(
+            run_data["total_output_tokens"] = sum(
                 event["output_tokens"] or 0 for event in run_data["events"]
             )
         else:
