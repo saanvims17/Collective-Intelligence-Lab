@@ -299,3 +299,109 @@ def test_ledger_migrates_existing_run_table_without_losing_records(tmp_path):
     assert saved["initial_input_tokens"] == 0
     assert saved["initial_output_tokens"] == 0
     assert saved["model_id"] == "unknown"
+
+
+
+def test_failed_run_event_usage_survives_database_round_trip_and_totals(tmp_path):
+    ledger = ExperimentLedger(tmp_path / "failed_usage.sqlite3")
+    checkpoint = make_checkpoint()
+    ledger.save_failure(
+        run_id="RUN_FAILED_USAGE",
+        checkpoint=checkpoint,
+        config={"runtime_provider": "Ollama"},
+        started_at="2026-12-13T00:00:00Z",
+        finished_at="2026-12-13T00:00:01Z",
+        error={"exception_type": "ValueError", "message": "Invalid structured output"},
+    )
+    ledger.save_execution_events(
+        "RUN_FAILED_USAGE",
+        [
+            {
+                "stage": "CHECKPOINT",
+                "step_number": 1,
+                "status": "succeeded",
+                "transport_status": "succeeded",
+                "validation_status": "passed",
+                "input_tokens": 50,
+                "output_tokens": 20,
+            },
+            {
+                "stage": "C",
+                "step_number": 2,
+                "status": "failed",
+                "transport_status": "succeeded",
+                "validation_status": "failed",
+                "input_tokens": 120,
+                "output_tokens": 45,
+                "error_type": "ValueError",
+                "error_message": "Invalid structured output",
+                "details": {"usage_accounting": "validated_response_usage"},
+            },
+        ],
+    )
+
+    run = ledger.get_run("RUN_FAILED_USAGE")
+
+    assert run is not None
+    assert run["status"] == "failed"
+    assert run["events"][1]["input_tokens"] == 120
+    assert run["events"][1]["output_tokens"] == 45
+    assert run["events"][1]["details"]["usage_accounting"] == "validated_response_usage"
+    assert run["total_input_tokens"] == 170
+    assert run["total_output_tokens"] == 65
+    assert run["usage_complete"] is False
+
+
+def test_event_totals_replace_condition_totals_without_double_counting(tmp_path):
+    ledger = ExperimentLedger(tmp_path / "event_totals.sqlite3")
+    save_sample(ledger, run_id="RUN_EVENT_TOTALS")
+    ledger.save_execution_events(
+        "RUN_EVENT_TOTALS",
+        [
+            {
+                "stage": "CHECKPOINT",
+                "step_number": 1,
+                "status": "succeeded",
+                "input_tokens": 50,
+                "output_tokens": 20,
+            },
+            {
+                "stage": "A",
+                "step_number": 1,
+                "status": "succeeded",
+                "input_tokens": 11,
+                "output_tokens": 3,
+            },
+            {
+                "stage": "B",
+                "step_number": 1,
+                "status": "succeeded",
+                "input_tokens": 13,
+                "output_tokens": 4,
+            },
+            {
+                "stage": "C",
+                "step_number": 1,
+                "status": "succeeded",
+                "input_tokens": 17,
+                "output_tokens": 5,
+            },
+            {
+                "stage": "D_aggregator",
+                "step_number": 1,
+                "status": "failed",
+                "input_tokens": 19,
+                "output_tokens": 6,
+            },
+        ],
+    )
+
+    run = ledger.get_run("RUN_EVENT_TOTALS")
+
+    assert len(run["conditions"]) == 4
+    assert run["total_input_tokens"] == 110
+    assert run["total_output_tokens"] == 38
+    assert run["total_input_tokens"] != (
+        run["initial_input_tokens"]
+        + sum(condition["input_tokens"] for condition in run["conditions"])
+    )
