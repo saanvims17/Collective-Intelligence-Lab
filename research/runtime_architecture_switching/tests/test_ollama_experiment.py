@@ -255,3 +255,29 @@ def test_observed_executor_omits_unavailable_usage_on_transport_failure():
     assert "input_tokens" not in events[0]
     assert "output_tokens" not in events[0]
     assert events[0]["details"]["usage_accounting"] == "unavailable_or_unvalidated"
+
+
+def test_observed_aggregator_persists_known_usage_when_validation_fails():
+    from benchmark.ollama_experiment import _ObservedAggregator
+    from agent.request_metrics import RequestAttempt
+
+    events = []
+
+    class FailingAggregator:
+        request_attempts = []
+        last_response_usage = {"input_tokens": 180, "output_tokens": 55}
+
+        def __call__(self, checkpoint, agent_states):
+            self.request_attempts.append(
+                RequestAttempt(phase="generation", status="succeeded", latency_ms=3.0)
+            )
+            raise RuntimeError("invalid structured aggregation output")
+
+    observed = _ObservedAggregator(FailingAggregator(), events)
+    with pytest.raises(RuntimeError, match="invalid structured aggregation output"):
+        observed(object(), ())
+
+    assert events[0]["status"] == "failed"
+    assert events[0]["input_tokens"] == 180
+    assert events[0]["output_tokens"] == 55
+    assert events[0]["details"]["usage_accounting"] == "validated_response_usage"
