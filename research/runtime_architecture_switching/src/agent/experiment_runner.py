@@ -426,6 +426,9 @@ class FourConditionRunner:
             output_limits = {
                 getattr(item, "max_output_tokens", None) for item in participants
             }
+            context_limits = {
+                getattr(item, "num_ctx", None) for item in participants
+            }
             if (
                 len(models) != 1
                 or None in models
@@ -433,16 +436,36 @@ class FourConditionRunner:
                 or None in input_limits
                 or len(output_limits) != 1
                 or None in output_limits
+                or len(context_limits) != 1
+                or (
+                    None in context_limits
+                    and context_limits != {None}
+                )
             ):
                 raise ValueError(
-                    "C, all D agents, and the D aggregator must use the same model "
-                    "and per-call input/output limits for matched resource allocation."
+                    "C, all D agents, and the D aggregator must use the same model, "
+                    "per-call input/output limits, and context-window setting for "
+                    "matched resource allocation."
                 )
             max_input = next(iter(input_limits))
             max_output = next(iter(output_limits))
+            num_ctx = next(iter(context_limits))
+            # Match the reservation actually made by each adapter. Local
+            # adapters cap prompt reservation at context window minus the
+            # configured maximum generation. Provider-agnostic adapters
+            # without num_ctx retain their per-call input ceiling.
+            per_call_input_reservation = (
+                min(max_input, num_ctx - max_output)
+                if num_ctx is not None
+                else max_input
+            )
+            if per_call_input_reservation < 1:
+                raise ValueError(
+                    "Context window must exceed the maximum output reservation."
+                )
             d_call_ceiling = 3 * steps + 1
             matched_budget = {
-                "input_token_limit": max_input * d_call_ceiling,
+                "input_token_limit": per_call_input_reservation * d_call_ceiling,
                 "output_token_limit": max_output * d_call_ceiling,
             }
             c_budget = ConditionTokenBudget(condition="C", **matched_budget)
