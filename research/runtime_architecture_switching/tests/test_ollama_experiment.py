@@ -777,3 +777,61 @@ def test_orchestrator_persists_agent_events_when_aggregator_fails(
     assert saved_events[-1]["error_message"] == (
         "aggregation failed after agent completion"
     )
+
+
+
+def test_real_ledger_rejects_pre_run_events_without_parent_record(tmp_path, monkeypatch):
+    import benchmark.ollama_experiment as orchestrator
+    from persistence.experiment_ledger import ExperimentLedger
+
+    monkeypatch.setattr(
+        orchestrator,
+        "_validate_execution_gate",
+        lambda config, *, allow_live_execution: (
+            {"model_id": "qwen3.5:9b", "model_digest": "sha256:test"},
+            {"post_checkpoint_steps": 1},
+        ),
+    )
+    monkeypatch.setattr(
+        orchestrator, "_validate_adapter_configuration", lambda *args, **kwargs: None
+    )
+    monkeypatch.setattr(orchestrator, "C1Agent", lambda **kwargs: object())
+
+    def fail_during_checkpoint(example, *, step_executor, **kwargs):
+        state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+        step_executor(object(), state, 1)
+        raise ValueError("checkpoint construction failed")
+
+    monkeypatch.setattr(
+        orchestrator, "run_musique_example_to_checkpoint", fail_during_checkpoint
+    )
+
+    def initial_executor(task, previous_state, step_number):
+        return StepExecution(
+            state=previous_state,
+            input_tokens=10,
+            output_tokens=5,
+        )
+
+    ledger = ExperimentLedger(tmp_path / "real-ledger.sqlite3")
+
+    with pytest.raises(ValueError, match="checkpoint construction failed") as captured:
+        run_ollama_task(
+            example=object(),
+            config={"runtime": {"endpoint": "http://127.0.0.1:11434"}},
+            initial_executor=initial_executor,
+            executor_factory=lambda: object(),
+            aggregator=object(),
+            ledger=ledger,
+            checkpoint_directory=tmp_path,
+            checkpoint_id="CK_REAL_LEDGER_FAILURE",
+            allow_live_execution=True,
+            run_id="RUN_REAL_LEDGER_FAILURE",
+        )
+
+    assert ledger.count_runs() == 0
+    assert any(
+        "execution events could not be persisted" in note
+        and "Unknown experiment run" in note
+        for note in captured.value.__notes__
+    )
