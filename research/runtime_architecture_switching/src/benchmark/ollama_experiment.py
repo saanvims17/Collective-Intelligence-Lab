@@ -371,13 +371,16 @@ def run_ollama_task(
                 "local_scheduler_slots": runtime_slots(config),
             },
         )
-    except Exception:
+    except Exception as exc:
         try:
             ledger.save_execution_events(resolved_run_id, events)
-        except Exception:
-            # Preserve the original execution exception; the runner already
-            # attempted to persist its failed-run record.
-            pass
+        except Exception as persistence_error:
+            # Preserve the original execution exception while making the
+            # secondary event-persistence failure visible to the caller.
+            exc.add_note(
+                "Additionally, execution events could not be persisted: "
+                f"{persistence_error!r}"
+            )
         raise
     ledger.save_execution_events(saved_run_id, events)
     return saved_run_id, verified, result, checkpoint_path
