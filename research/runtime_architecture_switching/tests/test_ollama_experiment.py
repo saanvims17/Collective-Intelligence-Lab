@@ -281,3 +281,86 @@ def test_observed_aggregator_persists_known_usage_when_validation_fails():
     assert events[0]["input_tokens"] == 180
     assert events[0]["output_tokens"] == 55
     assert events[0]["details"]["usage_accounting"] == "validated_response_usage"
+
+
+
+def test_orchestrator_preserves_execution_error_and_notes_event_persistence_failure(
+    tmp_path, monkeypatch
+):
+    import benchmark.ollama_experiment as orchestrator
+
+    checkpoint = object()
+    checkpoint_path = tmp_path / "checkpoint.json"
+
+    monkeypatch.setattr(
+        orchestrator,
+        "_validate_execution_gate",
+        lambda config, *, allow_live_execution: (
+            {"model_id": "qwen3.5:9b", "model_digest": "sha256:test"},
+            {"post_checkpoint_steps": 1},
+        ),
+    )
+    monkeypatch.setattr(
+        orchestrator, "_validate_adapter_configuration", lambda *args, **kwargs: None
+    )
+    monkeypatch.setattr(orchestrator, "C1Agent", lambda **kwargs: object())
+    monkeypatch.setattr(orchestrator, "load_checkpoint", lambda path: checkpoint)
+    monkeypatch.setattr(orchestrator, "calculate_checkpoint_hash", lambda value: "same")
+    monkeypatch.setattr(orchestrator, "runtime_slots", lambda config: 2)
+
+    def create_checkpoint(example, *, step_executor, **kwargs):
+        state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+        step_executor(object(), state, 1)
+        return checkpoint, checkpoint_path
+
+    monkeypatch.setattr(
+        orchestrator, "run_musique_example_to_checkpoint", create_checkpoint
+    )
+
+    class FailingRunner:
+        def __init__(self, **kwargs):
+            pass
+
+        def run_and_persist(self, **kwargs):
+            raise ValueError("original branch failure")
+
+    monkeypatch.setattr(orchestrator, "FourConditionRunner", FailingRunner)
+
+    class FailingEventLedger:
+        calls = 0
+
+        def save_execution_events(self, run_id, events):
+            self.calls += 1
+            assert run_id == "RUN_EVENT_FAILURE"
+            assert len(events) == 1
+            raise OSError("event database unavailable")
+
+    ledger = FailingEventLedger()
+
+    def initial_executor(task, previous_state, step_number):
+        return StepExecution(
+            state=previous_state,
+            input_tokens=10,
+            output_tokens=5,
+        )
+
+    with pytest.raises(ValueError, match="original branch failure") as captured:
+        run_ollama_task(
+            example=object(),
+            config={"runtime": {"endpoint": "http://127.0.0.1:11434"}},
+            initial_executor=initial_executor,
+            executor_factory=lambda: object(),
+            aggregator=object(),
+            ledger=ledger,
+            checkpoint_directory=tmp_path,
+            checkpoint_id="CK_EVENT_FAILURE",
+            allow_live_execution=True,
+            run_id="RUN_EVENT_FAILURE",
+        )
+
+    assert ledger.calls == 1
+    assert any(
+        "execution events could not be persisted" in note
+        and "event database unavailable" in note
+        for note in captured.value.__notes__
+    )
