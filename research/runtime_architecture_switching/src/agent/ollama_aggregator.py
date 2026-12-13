@@ -63,6 +63,8 @@ class OllamaCentralAggregator:
             raise ValueError("max_input_tokens_per_call must be positive.")
         if num_ctx < 512:
             raise ValueError("num_ctx must be at least 512.")
+        if max_output_tokens >= num_ctx:
+            raise ValueError("max_output_tokens must be smaller than num_ctx.")
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive.")
         if not budget_stage.strip():
@@ -141,6 +143,7 @@ class OllamaCentralAggregator:
             "messages": messages,
             "format": schema,
             "stream": False,
+            "think": False,
             "options": {
                 "temperature": self.temperature,
                 "num_predict": self.max_output_tokens,
@@ -188,6 +191,13 @@ class OllamaCentralAggregator:
             if reservation_id is not None:
                 self.condition_budget.retain_reservation(reservation_id)
             raise RuntimeError("Ollama aggregation did not finish (done is not true).")
+        if response.get("done_reason") != "stop":
+            if reservation_id is not None:
+                self.condition_budget.retain_reservation(reservation_id)
+            raise RuntimeError(
+                f"Ollama aggregation ended with unexpected reason: "
+                f"{response.get('done_reason')!r}."
+            )
 
         input_tokens = response.get("prompt_eval_count")
         output_tokens = response.get("eval_count")

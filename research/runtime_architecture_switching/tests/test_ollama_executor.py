@@ -32,7 +32,7 @@ def make_task_and_state():
     return task, state
 
 
-def ollama_response(content=None, *, model="qwen3.5:9b", done=True):
+def ollama_response(content=None, *, model="qwen3.5:9b", done=True, done_reason="stop"):
     output = C1StepOutput(
         status=CheckpointStatus.COMPLETE,
         completed_step="Compared both passages and identified the shared city.",
@@ -45,6 +45,7 @@ def ollama_response(content=None, *, model="qwen3.5:9b", done=True):
     return {
         "model": model,
         "done": done,
+        "done_reason": done_reason,
         "message": {
             "role": "assistant",
             "content": content if content is not None else output.model_dump_json(),
@@ -83,6 +84,7 @@ def test_ollama_executor_maps_structured_output_and_usage():
     payload = transport.calls[0][1]
     assert payload["model"] == "qwen3.5:9b"
     assert payload["stream"] is False
+    assert payload["think"] is False
     assert payload["options"]["num_predict"] == 350
     assert payload["options"]["num_ctx"] == 4096
     assert payload["format"]["type"] == "object"
@@ -142,6 +144,24 @@ def test_ollama_executor_rejects_incomplete_response():
 
     with pytest.raises(RuntimeError, match="did not finish"):
         executor(task, previous, 1)
+
+
+
+def test_ollama_executor_rejects_length_terminated_response():
+    task, previous = make_task_and_state()
+    executor = OllamaC1StepExecutor(
+        transport=FakeTransport([
+            ollama_response(done_reason="length")
+        ])
+    )
+
+    with pytest.raises(RuntimeError, match="unexpected reason"):
+        executor(task, previous, 1)
+
+
+def test_ollama_executor_rejects_output_limit_equal_to_context():
+    with pytest.raises(ValueError, match="smaller than num_ctx"):
+        OllamaC1StepExecutor(max_output_tokens=512, num_ctx=512)
 
 
 def test_ollama_executor_rejects_unknown_evidence_ids():

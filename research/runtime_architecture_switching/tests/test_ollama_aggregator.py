@@ -59,7 +59,7 @@ def make_checkpoint_and_agents():
     return checkpoint, agents
 
 
-def aggregation_response(content=None, *, model="qwen3.5:9b", done=True):
+def aggregation_response(content=None, *, model="qwen3.5:9b", done=True, done_reason="stop"):
     output = AggregationOutput(
         status=CheckpointStatus.COMPLETE,
         completed_step="Synthesized the three outputs against the source evidence.",
@@ -72,6 +72,7 @@ def aggregation_response(content=None, *, model="qwen3.5:9b", done=True):
     return {
         "model": model,
         "done": done,
+        "done_reason": done_reason,
         "message": {
             "role": "assistant",
             "content": content if content is not None else output.model_dump_json(),
@@ -113,9 +114,28 @@ def test_ollama_aggregator_maps_structured_output_and_usage():
     request = transport.calls[0][1]
     assert request["model"] == "qwen3.5:9b"
     assert request["stream"] is False
+    assert request["think"] is False
     assert request["options"]["num_predict"] == 350
     assert request["options"]["num_ctx"] == 4096
     assert len(__import__("json").loads(request["messages"][1]["content"])["agents"]) == 3
+
+
+
+def test_ollama_aggregator_rejects_length_terminated_response():
+    checkpoint, agents = make_checkpoint_and_agents()
+    aggregator = OllamaCentralAggregator(
+        transport=FakeTransport([
+            aggregation_response(done_reason="length")
+        ])
+    )
+
+    with pytest.raises(RuntimeError, match="unexpected reason"):
+        aggregator(checkpoint, agents)
+
+
+def test_ollama_aggregator_rejects_output_limit_equal_to_context():
+    with pytest.raises(ValueError, match="smaller than num_ctx"):
+        OllamaCentralAggregator(max_output_tokens=512, num_ctx=512)
 
 
 def test_ollama_aggregator_requires_exactly_three_agents():
