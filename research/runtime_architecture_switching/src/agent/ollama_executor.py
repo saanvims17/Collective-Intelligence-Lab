@@ -88,6 +88,7 @@ class OllamaC1StepExecutor:
         max_input_tokens_per_call: int = 20_000,
         timeout_seconds: float = 120.0,
         temperature: float = 0.0,
+        num_ctx: int = 4096,
     ) -> None:
         if not isinstance(model, str) or not model.strip():
             raise ValueError("model must be a non-empty Ollama model tag.")
@@ -95,6 +96,8 @@ class OllamaC1StepExecutor:
             raise ValueError("max_output_tokens must be at least 16.")
         if max_input_tokens_per_call < 1:
             raise ValueError("max_input_tokens_per_call must be positive.")
+        if num_ctx < 512:
+            raise ValueError("num_ctx must be at least 512.")
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive.")
         if not budget_stage.strip():
@@ -107,6 +110,7 @@ class OllamaC1StepExecutor:
         self.max_input_tokens_per_call = max_input_tokens_per_call
         self.timeout_seconds = timeout_seconds
         self.temperature = temperature
+        self.num_ctx = num_ctx
         self.transport = transport or _post_json
         self.request_attempts: list[RequestAttempt] = []
         self._messages: list[dict[str, str]] = []
@@ -181,6 +185,7 @@ class OllamaC1StepExecutor:
             "options": {
                 "temperature": self.temperature,
                 "num_predict": self.max_output_tokens,
+                "num_ctx": self.num_ctx,
             },
         }
         started_ns = perf_counter_ns()
