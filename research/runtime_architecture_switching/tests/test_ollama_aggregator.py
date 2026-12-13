@@ -10,7 +10,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from agent.aggregation_schema import AggregationOutput  # noqa: E402
 from agent.ollama_aggregator import OllamaCentralAggregator  # noqa: E402
-from budget.guard import ConditionTokenBudget  # noqa: E402
+from budget.guard import BudgetOverrunError, ConditionTokenBudget  # noqa: E402
 from checkpoint.schema import (  # noqa: E402
     Checkpoint,
     CheckpointMetadata,
@@ -224,3 +224,27 @@ def test_ollama_aggregator_retains_budget_after_transport_failure():
     snapshot = budget.snapshot()
     assert snapshot["pending_calls"] == 1
     assert snapshot["halted"] is True
+
+
+def test_ollama_aggregator_halts_when_actual_input_exceeds_token_reservation():
+    checkpoint, agents = make_checkpoint_and_agents()
+    response = aggregation_response()
+    response["prompt_eval_count"] = 20_001
+    budget = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=100_000,
+        output_token_limit=10_000,
+    )
+    aggregator = OllamaCentralAggregator(
+        transport=FakeTransport([response]),
+        condition_budget=budget,
+    )
+
+    with pytest.raises(BudgetOverrunError, match="exceeded its token allowance"):
+        aggregator(checkpoint, agents)
+
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_used"] == 20_001
+    assert snapshot["completed_calls"] == 1
+    assert snapshot["halted"] is True
+    assert snapshot["pending_calls"] == 0
