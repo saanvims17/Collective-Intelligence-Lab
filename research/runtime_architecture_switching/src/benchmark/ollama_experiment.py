@@ -377,7 +377,9 @@ def run_ollama_task(
         )
     except Exception as exc:
         try:
-            ledger.save_execution_events(resolved_run_id, events)
+            ledger.save_execution_events(
+                resolved_run_id, events, allow_pre_run=True
+            )
         except Exception as persistence_error:
             # Preserve the original execution exception while making the
             # secondary event-persistence failure visible to the caller.
