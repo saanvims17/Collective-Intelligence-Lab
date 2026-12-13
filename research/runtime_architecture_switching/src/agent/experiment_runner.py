@@ -164,6 +164,7 @@ class FourConditionRunner:
         executor_factory: ExecutorFactory,
         aggregator: Aggregator,
         post_checkpoint_steps: int = 1,
+        enforce_matched_token_budget: bool = false,
     ) -> None:
         if post_checkpoint_steps < 1:
             raise ValueError("post_checkpoint_steps must be at least 1.")
@@ -411,7 +412,10 @@ class FourConditionRunner:
         # output token ceilings. D's pool is shared by its three concurrent
         # agents and its aggregator; repeated checkpoint input is charged each
         # time an agent receives it. A/B remain diagnostic baselines.
-        if self._required_budget_guard is not None:
+        if (
+            self._required_budget_guard is not None
+            or self.enforce_matched_token_budget
+        ):
             participants = [c_executor, *d_executors, self.aggregator]
             models = {getattr(item, "model", None) for item in participants}
             input_limits = {
