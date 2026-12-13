@@ -870,7 +870,7 @@ def test_pending_events_promote_once_after_parent_run_is_created(tmp_path):
         "details": {"source": "pre-run"},
     }
 
-    ledger.save_execution_events(run_id, [event])
+    ledger.save_execution_events(run_id, [event], allow_pre_run=True)
     assert len(ledger.events.get(run_id)) == 1
 
     with database_connection(ledger.database_path) as connection:
