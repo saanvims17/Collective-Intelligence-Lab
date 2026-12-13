@@ -52,10 +52,31 @@ CREATE TABLE IF NOT EXISTS agent_results (
     FOREIGN KEY (run_id) REFERENCES experiment_runs(run_id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS execution_events (
+    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    step_number INTEGER,
+    status TEXT NOT NULL CHECK (status IN ('succeeded', 'failed')),
+    transport_status TEXT,
+    validation_status TEXT,
+    input_tokens INTEGER CHECK (input_tokens IS NULL OR input_tokens >= 0),
+    output_tokens INTEGER CHECK (output_tokens IS NULL OR output_tokens >= 0),
+    latency_ms REAL CHECK (latency_ms IS NULL OR latency_ms >= 0),
+    state_json TEXT,
+    error_type TEXT,
+    error_message TEXT,
+    details_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    FOREIGN KEY (run_id) REFERENCES experiment_runs(run_id) ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_experiment_runs_task
     ON experiment_runs(task_id);
 CREATE INDEX IF NOT EXISTS idx_experiment_runs_checkpoint
     ON experiment_runs(checkpoint_id);
+CREATE INDEX IF NOT EXISTS idx_execution_events_run
+    ON execution_events(run_id, event_id);
 """
 
 
