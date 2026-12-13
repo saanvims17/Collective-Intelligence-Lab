@@ -209,3 +209,49 @@ def test_validated_factory_rejects_invalid_executor_before_returning():
     )
     with pytest.raises(ValueError, match="HTTP loopback"):
         validated()
+
+
+def test_observed_executor_persists_known_usage_when_validation_fails():
+    events = []
+    previous = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+
+    class FailingExecutor:
+        request_attempts = []
+        last_response_usage = {"input_tokens": 120, "output_tokens": 45}
+
+        def __call__(self, task, previous_state, step_number):
+            from agent.request_metrics import RequestAttempt
+
+            self.request_attempts.append(
+                RequestAttempt(phase="generation", status="succeeded", latency_ms=2.0)
+            )
+            raise RuntimeError("invalid structured output")
+
+    observed = _ObservedStepExecutor(FailingExecutor(), "C", events)
+    with pytest.raises(RuntimeError, match="invalid structured output"):
+        observed(object(), previous, 1)
+
+    assert events[0]["status"] == "failed"
+    assert events[0]["input_tokens"] == 120
+    assert events[0]["output_tokens"] == 45
+    assert events[0]["details"]["usage_accounting"] == "validated_response_usage"
+
+
+def test_observed_executor_omits_unavailable_usage_on_transport_failure():
+    events = []
+    previous = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+
+    class FailingExecutor:
+        request_attempts = []
+        last_response_usage = None
+
+        def __call__(self, task, previous_state, step_number):
+            raise TimeoutError("offline")
+
+    observed = _ObservedStepExecutor(FailingExecutor(), "C", events)
+    with pytest.raises(TimeoutError):
+        observed(object(), previous, 1)
+
+    assert "input_tokens" not in events[0]
+    assert "output_tokens" not in events[0]
+    assert events[0]["details"]["usage_accounting"] == "unavailable_or_unvalidated"
