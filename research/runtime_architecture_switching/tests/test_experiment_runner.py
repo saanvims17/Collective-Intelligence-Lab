@@ -855,3 +855,101 @@ def test_api_budgeted_branch_cannot_run_without_experiment_shared_guard(tmp_path
         )
 
     assert calls == []
+
+
+
+def test_local_mode_enforces_matched_c_and_d_token_budgets(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+    created = []
+
+    class LocalBudgetExecutor(RecordingExecutor):
+        def __init__(self, label, calls):
+            super().__init__(label, calls)
+            self.model = "qwen3.5:9b"
+            self.max_input_tokens_per_call = 2048
+            self.max_output_tokens = 128
+            self.condition_budget = None
+
+    def factory():
+        executor = LocalBudgetExecutor(f"fresh-{len(created) + 1}", calls)
+        created.append(executor)
+        return executor
+
+    calls = []
+
+    class LocalBudgetAggregator:
+        model = "qwen3.5:9b"
+        max_input_tokens_per_call = 2048
+        max_output_tokens = 128
+        condition_budget = None
+        budget_guard = None
+
+        def __call__(self, checkpoint, states):
+            return AggregationResult(
+                state=states[0],
+                input_tokens=13,
+                output_tokens=5,
+            )
+
+    aggregator = LocalBudgetAggregator()
+    runner = FourConditionRunner(
+        executor_factory=factory,
+        aggregator=aggregator,
+        post_checkpoint_steps=1,
+        enforce_matched_token_budget=True,
+    )
+    original = LocalBudgetExecutor("original-A", calls)
+    result = runner.run(checkpoint=checkpoint, original_executor=original)
+
+    assert len(created) == 5
+    c_budget = created[1].condition_budget
+    d_budget = created[2].condition_budget
+    assert c_budget is not None
+    assert d_budget is not None
+    assert created[3].condition_budget is d_budget
+    assert created[4].condition_budget is d_budget
+    assert aggregator.condition_budget is d_budget
+    assert c_budget.input_token_limit == d_budget.input_token_limit == 8192
+    assert c_budget.output_token_limit == d_budget.output_token_limit == 512
+    assert runner._condition_budgets == {"C": c_budget, "D": d_budget}
+    assert result.condition_c.steps == result.condition_d.steps == 4
+
+
+def test_local_matched_budget_rejects_inconsistent_models(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+
+    class LocalBudgetExecutor(RecordingExecutor):
+        def __init__(self, label, calls):
+            super().__init__(label, calls)
+            self.model = "qwen3.5:9b"
+            self.max_input_tokens_per_call = 2048
+            self.max_output_tokens = 128
+
+    calls = []
+    factory_count = []
+
+    def factory():
+        executor = LocalBudgetExecutor(f"fresh-{len(factory_count)}", calls)
+        factory_count.append(executor)
+        return executor
+
+    class MismatchedAggregator:
+        model = "mistral:latest"
+        max_input_tokens_per_call = 2048
+        max_output_tokens = 128
+        condition_budget = None
+        budget_guard = None
+
+        def __call__(self, checkpoint, states):
+            raise AssertionError("Aggregator must not be called.")
+
+    runner = FourConditionRunner(
+        executor_factory=factory,
+        aggregator=MismatchedAggregator(),
+        enforce_matched_token_budget=True,
+    )
+    with pytest.raises(ValueError, match="same model"):
+        runner.run(
+            checkpoint=checkpoint,
+            original_executor=LocalBudgetExecutor("original-A", calls),
+        )
