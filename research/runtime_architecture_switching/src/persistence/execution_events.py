@@ -13,9 +13,9 @@ from .database import canonical_json, database_connection, initialize_database
 
 
 _EVENT_COLUMNS = (
-    "run_id, stage, step_number, status, transport_status, validation_status, "
-    "input_tokens, output_tokens, latency_ms, state_json, error_type, "
-    "error_message, details_json"
+    "source_event_id, run_id, stage, step_number, status, transport_status, "
+    "validation_status, input_tokens, output_tokens, latency_ms, state_json, "
+    "error_type, error_message, details_json"
 )
 
 
@@ -38,7 +38,13 @@ class ExecutionEventLedger:
             value = event.get(field)
             if value is not None and (type(value) is not int or value < 0):
                 raise ValueError(f"{field} must be a non-negative integer or null.")
+        source_event_id = event.get("event_id")
+        if source_event_id is not None and (
+            not isinstance(source_event_id, str) or not source_event_id.strip()
+        ):
+            raise ValueError("event_id must be a non-empty string or null.")
         return (
+            source_event_id,
             stage,
             event.get("step_number"),
             status,
@@ -76,10 +82,10 @@ class ExecutionEventLedger:
                 values = self._validate_event(event)
                 connection.execute(
                     f"""
-                    INSERT INTO {table} ({_EVENT_COLUMNS})
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT OR IGNORE INTO {table} ({_EVENT_COLUMNS})
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (run_id, *values),
+                    (values[0], run_id, *values[1:]),
                 )
 
     def promote_pending(self, connection, run_id: str) -> int:
@@ -99,8 +105,8 @@ class ExecutionEventLedger:
         for row in pending:
             connection.execute(
                 f"""
-                INSERT INTO execution_events ({_EVENT_COLUMNS})
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT OR IGNORE INTO execution_events ({_EVENT_COLUMNS})
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 tuple(row),
             )
