@@ -253,3 +253,41 @@ def test_request_attempt_record_validates_failure_metadata() -> None:
             status="succeeded",
             latency_ms=float("inf"),
         )
+
+
+def test_checkpoint_metadata_token_counts_require_strict_integers() -> None:
+    valid = CheckpointMetadata(
+        model_id="test-model",
+        input_tokens=100,
+        output_tokens=25,
+    )
+    assert valid.input_tokens == 100
+    assert valid.output_tokens == 25
+
+    with pytest.raises(ValidationError):
+        CheckpointMetadata(
+            model_id="test-model",
+            input_tokens=True,
+            output_tokens=25,
+        )
+
+    with pytest.raises(ValidationError):
+        CheckpointMetadata(
+            model_id="test-model",
+            input_tokens=100,
+            output_tokens=False,
+        )
+
+    with pytest.raises(ValidationError):
+        CheckpointMetadata(
+            model_id="test-model",
+            input_tokens=100.0,
+            output_tokens=25,
+        )
+
+    with pytest.raises(ValidationError):
+        CheckpointMetadata(
+            model_id="test-model",
+            input_tokens=100,
+            output_tokens=25.0,
+        )

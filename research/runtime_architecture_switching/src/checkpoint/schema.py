@@ -120,8 +120,8 @@ class CheckpointMetadata(BaseModel):
     model_id: str
     model_version: Optional[str] = None
     prompt_version: Optional[str] = None
-    input_tokens: int = Field(ge=0)
-    output_tokens: int = Field(ge=0)
+    input_tokens: int = Field(ge=0, strict=True)
+    output_tokens: int = Field(ge=0, strict=True)
     request_metrics: tuple[RequestMetricsRecord, ...] = ()
     request_attempts: tuple[RequestAttemptRecord, ...] = ()
     checkpoint_version: str = "1.0"
