@@ -202,6 +202,77 @@ def _validate_execution_gate(
     return model, execution
 
 
+def _normalize_loopback_endpoint(value: Any, *, label: str) -> str:
+    """Return a canonical HTTP loopback endpoint or fail closed."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} must be a non-empty HTTP loopback URL.")
+    parsed = urlparse(value.strip())
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in {"", "/"}
+        or parsed.params
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError(f"{label} must be an HTTP loopback origin without credentials or extra URL components.")
+    return f"http://{parsed.netloc}".rstrip("/")
+
+
+def _validate_adapter_configuration(
+    adapter: Any,
+    *,
+    expected_model: str,
+    expected_endpoint: str,
+    adapter_name: str,
+) -> None:
+    """Ensure a supplied adapter matches the approved local model and endpoint."""
+    try:
+        actual_model = adapter.model
+        actual_endpoint = adapter.base_url
+    except Exception as exc:
+        raise ValueError(
+            f"{adapter_name} must expose verifiable model and base_url attributes."
+        ) from exc
+
+    if not isinstance(actual_model, str) or actual_model != expected_model:
+        raise ValueError(
+            f"{adapter_name} model does not match the approved model_id."
+        )
+    approved_endpoint = _normalize_loopback_endpoint(
+        expected_endpoint, label="Configured runtime.endpoint"
+    )
+    adapter_endpoint = _normalize_loopback_endpoint(
+        actual_endpoint, label=f"{adapter_name} base_url"
+    )
+    if adapter_endpoint != approved_endpoint:
+        raise ValueError(
+            f"{adapter_name} base_url does not match the approved runtime.endpoint."
+        )
+
+
+def _validated_executor_factory(
+    factory: Callable[[], StepExecutor],
+    *,
+    expected_model: str,
+    expected_endpoint: str,
+) -> Callable[[], StepExecutor]:
+    """Validate each fresh executor before exposing it to the experiment runner."""
+    def create_validated_executor() -> StepExecutor:
+        executor = factory()
+        _validate_adapter_configuration(
+            executor,
+            expected_model=expected_model,
+            expected_endpoint=expected_endpoint,
+            adapter_name="Factory-created executor",
+        )
+        return executor
+
+    return create_validated_executor
+
+
 def run_ollama_task(
     *,
     example: MuSiQueExample,
@@ -225,6 +296,21 @@ def run_ollama_task(
     model_config, execution_config = _validate_execution_gate(
         config, allow_live_execution=allow_live_execution
     )
+    expected_model = str(model_config["model_id"])
+    expected_endpoint = str(config["runtime"]["endpoint"])
+    _validate_adapter_configuration(
+        initial_executor,
+        expected_model=expected_model,
+        expected_endpoint=expected_endpoint,
+        adapter_name="Initial checkpoint executor",
+    )
+    _validate_adapter_configuration(
+        aggregator,
+        expected_model=expected_model,
+        expected_endpoint=expected_endpoint,
+        adapter_name="Central aggregator",
+    )
+
     checkpoint_after_steps = 1
     post_checkpoint_steps = int(execution_config["post_checkpoint_steps"])
     if checkpoint_after_steps + 8 * post_checkpoint_steps + 2 != 11:
@@ -250,8 +336,13 @@ def run_ollama_task(
     if calculate_checkpoint_hash(verified) != calculate_checkpoint_hash(checkpoint):
         raise RuntimeError("Persisted checkpoint hash does not match captured checkpoint.")
 
+    validated_factory = _validated_executor_factory(
+        executor_factory,
+        expected_model=expected_model,
+        expected_endpoint=expected_endpoint,
+    )
     observed_factory = lambda: _ObservedStepExecutor(
-        executor_factory(), "UNASSIGNED", events
+        validated_factory(), "UNASSIGNED", events
     )
     observed_aggregator = _ObservedAggregator(aggregator, events)
     runner = FourConditionRunner(
