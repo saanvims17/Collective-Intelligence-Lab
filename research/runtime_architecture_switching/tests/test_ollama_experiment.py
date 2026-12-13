@@ -830,8 +830,21 @@ def test_real_ledger_rejects_pre_run_events_without_parent_record(tmp_path, monk
         )
 
     assert ledger.count_runs() == 0
-    assert any(
-        "execution events could not be persisted" in note
-        and "Unknown experiment run" in note
-        for note in captured.value.__notes__
-    )
+    assert not getattr(captured.value, "__notes__", [])
+    events = ledger.events.get("RUN_REAL_LEDGER_FAILURE")
+    assert len(events) == 1
+    assert events[0]["stage"] == "CHECKPOINT"
+    assert events[0]["status"] == "succeeded"
+    assert events[0]["input_tokens"] == 10
+    assert events[0]["output_tokens"] == 5
+
+    from persistence.database import database_connection
+
+    with database_connection(ledger.database_path) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM pending_execution_events"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM execution_events"
+        ).fetchone()[0] == 0
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
