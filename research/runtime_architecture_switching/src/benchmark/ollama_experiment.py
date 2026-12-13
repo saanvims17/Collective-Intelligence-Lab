@@ -325,39 +325,43 @@ def run_ollama_task(
     resolved_run_id = run_id or f"ollama_{uuid4().hex}"
     events: list[dict[str, Any]] = []
     observed_initial = _ObservedStepExecutor(initial_executor, "CHECKPOINT", events)
-    c1 = C1Agent(checkpoint_directory=checkpoint_directory)
-    checkpoint, checkpoint_path = run_musique_example_to_checkpoint(
-        example,
-        c1_agent=c1,
-        step_executor=observed_initial,
-        checkpoint_id=checkpoint_id,
-        checkpoint_after_steps=checkpoint_after_steps,
-        model_id=str(model_config["model_id"]),
-        model_version=model_version or str(model_config["model_digest"]),
-        prompt_version=prompt_version,
-    )
 
-    # load_checkpoint verifies the persisted checkpoint digest before any arm.
-    verified = load_checkpoint(str(checkpoint_path))
-    if calculate_checkpoint_hash(verified) != calculate_checkpoint_hash(checkpoint):
-        raise RuntimeError("Persisted checkpoint hash does not match captured checkpoint.")
-
-    validated_factory = _validated_executor_factory(
-        executor_factory,
-        expected_model=expected_model,
-        expected_endpoint=expected_endpoint,
-    )
-    observed_factory = lambda: _ObservedStepExecutor(
-        validated_factory(), "UNASSIGNED", events
-    )
-    observed_aggregator = _ObservedAggregator(aggregator, events)
-    runner = FourConditionRunner(
-        executor_factory=observed_factory,
-        aggregator=observed_aggregator,
-        post_checkpoint_steps=post_checkpoint_steps,
-        enforce_matched_token_budget=True,
-    )
+    # Treat checkpoint construction, persistence verification, runner setup,
+    # and condition execution as one failure boundary. Any observed calls
+    # must be retained even when failure occurs before the runner starts.
     try:
+        c1 = C1Agent(checkpoint_directory=checkpoint_directory)
+        checkpoint, checkpoint_path = run_musique_example_to_checkpoint(
+            example,
+            c1_agent=c1,
+            step_executor=observed_initial,
+            checkpoint_id=checkpoint_id,
+            checkpoint_after_steps=checkpoint_after_steps,
+            model_id=str(model_config["model_id"]),
+            model_version=model_version or str(model_config["model_digest"]),
+            prompt_version=prompt_version,
+        )
+
+        # load_checkpoint verifies the persisted checkpoint digest before any arm.
+        verified = load_checkpoint(str(checkpoint_path))
+        if calculate_checkpoint_hash(verified) != calculate_checkpoint_hash(checkpoint):
+            raise RuntimeError("Persisted checkpoint hash does not match captured checkpoint.")
+
+        validated_factory = _validated_executor_factory(
+            executor_factory,
+            expected_model=expected_model,
+            expected_endpoint=expected_endpoint,
+        )
+        observed_factory = lambda: _ObservedStepExecutor(
+            validated_factory(), "UNASSIGNED", events
+        )
+        observed_aggregator = _ObservedAggregator(aggregator, events)
+        runner = FourConditionRunner(
+            executor_factory=observed_factory,
+            aggregator=observed_aggregator,
+            post_checkpoint_steps=post_checkpoint_steps,
+            enforce_matched_token_budget=True,
+        )
         saved_run_id, result = runner.run_and_persist(
             checkpoint=verified,
             original_executor=observed_initial,
@@ -382,6 +386,7 @@ def run_ollama_task(
                 f"{persistence_error!r}"
             )
         raise
+
     ledger.save_execution_events(saved_run_id, events)
     return saved_run_id, verified, result, checkpoint_path
 
