@@ -38,6 +38,10 @@ class _ObservedStepExecutor:
     def __setattr__(self, name: str, value: Any) -> None:
         if name in {"_target", "_stage", "_events"}:
             object.__setattr__(self, name, value)
+        elif name == "budget_stage":
+            object.__setattr__(self, "_stage", str(value))
+            if hasattr(self._target, "budget_stage"):
+                setattr(self._target, "budget_stage", value)
         else:
             setattr(self._target, name, value)
 
