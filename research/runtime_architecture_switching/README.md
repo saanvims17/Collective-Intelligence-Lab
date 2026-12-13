@@ -70,7 +70,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `experiment_design.md`: four-condition design and controls.
 - `decision_log.md`: decisions, unresolved issues, and change history.
 - `references.md`: papers and dataset references to verify and cite.
-- `configs/`: frozen configurations after design decisions are approved.
+- `configs/`: frozen configurations after design decisions are approved. The OpenAI technical pilot and local Ollama feasibility setup use separate files and approval gates.\n- `ollama_local_feasibility.md`: local Ollama adapter design, state-isolation rules, scheduler constraints, accounting caveats, and validation gates.
 - `src/checkpoint/`: immutable checkpoint schema and persistence utilities.
 - `src/benchmark/musique.py`: offline MuSiQue adapter separating agent-visible task/evidence from evaluator-only gold labels.
 - `src/benchmark/musique_checkpoint.py`: offline bridge from the agent-facing MuSiQue view to fixed-step C1 checkpoint creation.
@@ -101,3 +101,17 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 8. Make no live API calls until the user explicitly authorizes the technical pilot after pricing, preflight billing, and provider-side spend controls are verified.
 
 The current OpenAI adapter is a scaffold. Exact input-token preflight is implemented through the Responses input-token-count endpoint, with mocked tests only. No live count request, API smoke test, benchmark run, or empirical result has been performed by this repository change.
+
+
+## Local Ollama feasibility track
+
+A separate local-only Ollama implementation is available on branch
+`research/ollama-local-feasibility`. It adds independent C1 and condition-D
+adapters plus mocked tests and a separate feasibility configuration. It does
+not modify the OpenAI adapters or frozen OpenAI pilot config.
+
+The local implementation is engineering scaffolding only. Its tests have not
+been run in the user's local environment, and no benchmark or local model
+generation is authorized by these commits. See
+`ollama_local_feasibility.md` and
+`configs/ollama_local_feasibility_v1.json` before considering any execution.
