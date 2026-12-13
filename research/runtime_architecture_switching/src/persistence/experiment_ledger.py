@@ -70,6 +70,7 @@ class ExperimentLedger:
                     canonical_json(error) if error is not None else None,
                 ),
             )
+            self.events.promote_pending(connection, run_id)
             for condition_name, branch in conditions.items():
                 connection.execute(
                     """
@@ -133,6 +134,7 @@ class ExperimentLedger:
                     canonical_json(config), canonical_json(error),
                 ),
             )
+            self.events.promote_pending(connection, run_id)
 
     def save_execution_events(
         self, run_id: str, events: list[dict[str, Any]]
