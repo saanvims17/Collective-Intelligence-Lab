@@ -84,6 +84,7 @@ class OllamaCentralAggregator:
         checkpoint: Checkpoint,
         agent_states: tuple[ExecutionState, ...],
     ) -> AggregationResult:
+        self.last_response_usage: dict[str, int] | None = None
         if len(agent_states) != 3:
             raise ValueError("Condition-D aggregation requires exactly three agents.")
 
@@ -203,6 +204,11 @@ class OllamaCentralAggregator:
                 "the token reservation was retained."
             )
 
+        # Preserve validated usage if later structured-output validation fails.
+        self.last_response_usage = {
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+        }
         if reservation_id is not None:
             self.condition_budget.record_usage(
                 reservation_id,
