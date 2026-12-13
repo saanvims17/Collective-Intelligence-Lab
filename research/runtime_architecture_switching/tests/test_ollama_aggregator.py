@@ -248,3 +248,32 @@ def test_ollama_aggregator_halts_when_actual_input_exceeds_token_reservation():
     assert snapshot["completed_calls"] == 1
     assert snapshot["halted"] is True
     assert snapshot["pending_calls"] == 0
+
+
+def test_aggregator_exposes_validated_usage_when_structured_output_is_invalid():
+    checkpoint, agents = make_checkpoint_and_agents()
+    aggregator = OllamaCentralAggregator(
+        transport=FakeTransport([aggregation_response(content="not-json")])
+    )
+
+    with pytest.raises(RuntimeError, match="invalid structured aggregation output"):
+        aggregator(checkpoint, agents)
+
+    assert aggregator.last_response_usage == {
+        "input_tokens": 180,
+        "output_tokens": 55,
+    }
+
+
+def test_aggregator_clears_previous_usage_before_next_call():
+    checkpoint, agents = make_checkpoint_and_agents()
+    aggregator = OllamaCentralAggregator(
+        transport=FakeTransport([aggregation_response(), TimeoutError("offline")])
+    )
+    aggregator(checkpoint, agents)
+    assert aggregator.last_response_usage == {"input_tokens": 180, "output_tokens": 55}
+
+    with pytest.raises(TimeoutError):
+        aggregator(checkpoint, agents)
+
+    assert aggregator.last_response_usage is None
