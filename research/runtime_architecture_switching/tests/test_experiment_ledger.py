@@ -464,3 +464,62 @@ def test_token_usage_complete_is_false_for_incomplete_event_coverage(
 
     assert run["usage_complete"] is True
     assert run["token_usage_complete"] is False
+
+
+
+def test_pending_event_promotion_rolls_back_with_failed_run_persistence(tmp_path):
+    from persistence.database import database_connection
+
+    ledger = ExperimentLedger(tmp_path / "promotion_rollback.sqlite3")
+    event = {
+        "event_id": "rollback-event-001",
+        "stage": "CHECKPOINT",
+        "step_number": 1,
+        "status": "succeeded",
+        "input_tokens": 50,
+        "output_tokens": 20,
+        "state": {"status": "incomplete"},
+    }
+    ledger.save_execution_events(
+        "RUN_PROMOTION_ROLLBACK", [event], allow_pre_run=True
+    )
+
+    checkpoint = make_checkpoint()
+    result = make_result()
+    invalid_result = ExperimentResult(
+        checkpoint_id=result.checkpoint_id,
+        condition_a=result.condition_a,
+        condition_b=result.condition_b,
+        condition_c=result.condition_c,
+        condition_d_agents=result.condition_d_agents,
+        condition_d_aggregation=AggregationResult(
+            state=result.condition_d.state,
+            input_tokens=-1,
+            output_tokens=1,
+        ),
+    )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        ledger.save_result(
+            run_id="RUN_PROMOTION_ROLLBACK",
+            checkpoint=checkpoint,
+            result=invalid_result,
+            config={},
+            started_at="2026-12-13T00:00:00Z",
+            finished_at="2026-12-13T00:00:01Z",
+        )
+
+    assert ledger.count_runs() == 0
+    assert ledger.events.get("RUN_PROMOTION_ROLLBACK")[0]["source_event_id"] == (
+        "rollback-event-001"
+    )
+    with database_connection(ledger.database_path) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM pending_execution_events "
+            "WHERE run_id = ?",
+            ("RUN_PROMOTION_ROLLBACK",),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM execution_events WHERE run_id = ?",
+            ("RUN_PROMOTION_ROLLBACK",),
+        ).fetchone()[0] == 0
