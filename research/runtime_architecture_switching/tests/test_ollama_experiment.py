@@ -125,3 +125,87 @@ def test_observed_executor_retains_previous_state_on_failure():
     assert events[0]["validation_status"] == "not_reached"
     assert events[0]["state"]["completed_steps"] == ["Prior valid step."]
     assert events[0]["error_type"] == "ValueError"
+
+
+
+@pytest.mark.parametrize(
+    ("model", "base_url", "message"),
+    [
+        ("another-model:latest", "http://127.0.0.1:11434", "model"),
+        ("qwen3.5:9b", "http://localhost:11434", "base_url"),
+        ("qwen3.5:9b", "https://127.0.0.1:11434", "HTTP loopback"),
+        ("qwen3.5:9b", "http://192.168.1.20:11434", "HTTP loopback"),
+    ],
+)
+def test_adapter_configuration_rejects_mismatched_or_nonlocal_settings(
+    model, base_url, message
+):
+    from benchmark.ollama_experiment import _validate_adapter_configuration
+
+    class FakeAdapter:
+        pass
+
+    adapter = FakeAdapter()
+    adapter.model = model
+    adapter.base_url = base_url
+
+    with pytest.raises(ValueError, match=message):
+        _validate_adapter_configuration(
+            adapter,
+            expected_model="qwen3.5:9b",
+            expected_endpoint="http://127.0.0.1:11434",
+            adapter_name="Test adapter",
+        )
+
+
+def test_adapter_configuration_rejects_missing_attributes():
+    from benchmark.ollama_experiment import _validate_adapter_configuration
+
+    with pytest.raises(ValueError, match="expose verifiable"):
+        _validate_adapter_configuration(
+            object(),
+            expected_model="qwen3.5:9b",
+            expected_endpoint="http://127.0.0.1:11434",
+            adapter_name="Test adapter",
+        )
+
+
+def test_validated_factory_checks_every_created_executor():
+    from benchmark.ollama_experiment import _validated_executor_factory
+
+    class FakeAdapter:
+        model = "qwen3.5:9b"
+        base_url = "http://127.0.0.1:11434"
+
+    produced = [FakeAdapter(), FakeAdapter()]
+    calls = []
+
+    def factory():
+        adapter = produced[len(calls)]
+        calls.append(adapter)
+        return adapter
+
+    validated = _validated_executor_factory(
+        factory,
+        expected_model="qwen3.5:9b",
+        expected_endpoint="http://127.0.0.1:11434",
+    )
+    assert validated() is produced[0]
+    assert validated() is produced[1]
+    assert len(calls) == 2
+
+
+def test_validated_factory_rejects_invalid_executor_before_returning():
+    from benchmark.ollama_experiment import _validated_executor_factory
+
+    class FakeAdapter:
+        model = "qwen3.5:9b"
+        base_url = "http://192.168.1.20:11434"
+
+    validated = _validated_executor_factory(
+        FakeAdapter,
+        expected_model="qwen3.5:9b",
+        expected_endpoint="http://127.0.0.1:11434",
+    )
+    with pytest.raises(ValueError, match="HTTP loopback"):
+        validated()
