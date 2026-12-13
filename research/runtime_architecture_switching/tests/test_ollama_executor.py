@@ -127,8 +127,8 @@ def test_condition_budget_reconciles_runtime_usage():
     executor(task, previous, 1)
     snapshot = budget.snapshot()
 
-    assert snapshot["input_used"] == 120
-    assert snapshot["output_used"] == 45
+    assert snapshot["input_tokens_used"] == 120
+    assert snapshot["output_tokens_used"] == 45
     assert snapshot["completed_calls"] == 1
     assert snapshot["pending_calls"] == 0
 
