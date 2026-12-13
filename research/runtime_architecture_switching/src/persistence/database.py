@@ -100,12 +100,6 @@ CREATE INDEX IF NOT EXISTS idx_experiment_runs_checkpoint
     ON experiment_runs(checkpoint_id);
 CREATE INDEX IF NOT EXISTS idx_execution_events_run
     ON execution_events(run_id, event_id);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_execution_events_source
-    ON execution_events(run_id, source_event_id)
-    WHERE source_event_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_execution_events_source
-    ON pending_execution_events(run_id, source_event_id)
-    WHERE source_event_id IS NOT NULL;
 """
 
 
