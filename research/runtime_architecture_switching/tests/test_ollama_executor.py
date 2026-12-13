@@ -10,7 +10,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from agent.ollama_executor import OllamaC1StepExecutor  # noqa: E402
 from agent.output_schema import C1StepOutput  # noqa: E402
-from budget.guard import ConditionTokenBudget  # noqa: E402
+from budget.guard import BudgetOverrunError, ConditionTokenBudget  # noqa: E402
 from checkpoint.schema import (  # noqa: E402
     CheckpointStatus,
     Evidence,
@@ -191,3 +191,27 @@ def test_ollama_executor_rejects_wrong_served_model():
 
     with pytest.raises(RuntimeError, match="expected 'qwen3.5:9b'"):
         executor(task, previous, 1)
+
+
+def test_ollama_executor_halts_when_actual_input_exceeds_token_reservation():
+    task, previous = make_task_and_state()
+    response = ollama_response()
+    response["prompt_eval_count"] = 20_001
+    budget = ConditionTokenBudget(
+        condition="C",
+        input_token_limit=100_000,
+        output_token_limit=10_000,
+    )
+    executor = OllamaC1StepExecutor(
+        transport=FakeTransport([response]),
+        condition_budget=budget,
+    )
+
+    with pytest.raises(BudgetOverrunError, match="exceeded its token allowance"):
+        executor(task, previous, 1)
+
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_used"] == 20_001
+    assert snapshot["completed_calls"] == 1
+    assert snapshot["halted"] is True
+    assert snapshot["pending_calls"] == 0
