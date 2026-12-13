@@ -7,6 +7,7 @@ when the parent experiment run is committed.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 from .database import canonical_json, database_connection, initialize_database
@@ -38,6 +39,18 @@ class ExecutionEventLedger:
             value = event.get(field)
             if value is not None and (type(value) is not int or value < 0):
                 raise ValueError(f"{field} must be a non-negative integer or null.")
+        step_number = event.get("step_number")
+        if step_number is not None and (
+            type(step_number) is not int or step_number < 0
+        ):
+            raise ValueError("step_number must be a non-negative integer or null.")
+        latency_ms = event.get("latency_ms")
+        if latency_ms is not None and (
+            type(latency_ms) not in (int, float)
+            or not math.isfinite(latency_ms)
+            or latency_ms < 0
+        ):
+            raise ValueError("latency_ms must be a finite non-negative number or null.")
         source_event_id = event.get("event_id")
         if source_event_id is not None and (
             not isinstance(source_event_id, str) or not source_event_id.strip()
