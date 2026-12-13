@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS agent_results (
 
 CREATE TABLE IF NOT EXISTS execution_events (
     event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_event_id TEXT,
     run_id TEXT NOT NULL,
     stage TEXT NOT NULL,
     step_number INTEGER,
@@ -73,6 +74,7 @@ CREATE TABLE IF NOT EXISTS execution_events (
 
 CREATE TABLE IF NOT EXISTS pending_execution_events (
     event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_event_id TEXT,
     run_id TEXT NOT NULL,
     stage TEXT NOT NULL,
     step_number INTEGER,
@@ -98,6 +100,12 @@ CREATE INDEX IF NOT EXISTS idx_experiment_runs_checkpoint
     ON experiment_runs(checkpoint_id);
 CREATE INDEX IF NOT EXISTS idx_execution_events_run
     ON execution_events(run_id, event_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_execution_events_source
+    ON execution_events(run_id, source_event_id)
+    WHERE source_event_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_execution_events_source
+    ON pending_execution_events(run_id, source_event_id)
+    WHERE source_event_id IS NOT NULL;
 """
 
 
@@ -147,6 +155,31 @@ def initialize_database(database_path: str | Path) -> None:
                 connection.execute(
                     f"ALTER TABLE experiment_runs ADD COLUMN {column} {definition}"
                 )
+
+        # Add stable observer IDs without rewriting existing event history.
+        for table in ("execution_events", "pending_execution_events"):
+            event_columns = {
+                row["name"]
+                for row in connection.execute(f"PRAGMA table_info({table})")
+            }
+            if "source_event_id" not in event_columns:
+                connection.execute(
+                    f"ALTER TABLE {table} ADD COLUMN source_event_id TEXT"
+                )
+        connection.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_execution_events_source
+            ON execution_events(run_id, source_event_id)
+            WHERE source_event_id IS NOT NULL
+            """
+        )
+        connection.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_execution_events_source
+            ON pending_execution_events(run_id, source_event_id)
+            WHERE source_event_id IS NOT NULL
+            """
+        )
 
 
 def canonical_json(value: object) -> str:
