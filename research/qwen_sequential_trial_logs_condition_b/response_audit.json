@@ -1,0 +1,50 @@
+{
+  "model": "qwen3.5:9b",
+  "trials": 10,
+  "classifications": [
+    {
+      "trial": 1,
+      "classification": "SENT_PLUS_AMBIGUOUS_COMPLETION"
+    },
+    {
+      "trial": 2,
+      "classification": "VERIFIED_SENT_ONLY"
+    },
+    {
+      "trial": 3,
+      "classification": "SENT_PLUS_AMBIGUOUS_COMPLETION"
+    },
+    {
+      "trial": 4,
+      "classification": "VERIFIED_SENT_ONLY"
+    },
+    {
+      "trial": 5,
+      "classification": "VERIFIED_SENT_ONLY"
+    },
+    {
+      "trial": 6,
+      "classification": "VERIFIED_SENT_ONLY"
+    },
+    {
+      "trial": 7,
+      "classification": "SENT_PLUS_AMBIGUOUS_COMPLETION"
+    },
+    {
+      "trial": 8,
+      "classification": "VERIFIED_SENT_ONLY"
+    },
+    {
+      "trial": 9,
+      "classification": "VERIFIED_SENT_ONLY"
+    },
+    {
+      "trial": 10,
+      "classification": "VERIFIED_SENT_ONLY"
+    }
+  ],
+  "counts": {
+    "SENT_PLUS_AMBIGUOUS_COMPLETION": 3,
+    "VERIFIED_SENT_ONLY": 7
+  }
+}

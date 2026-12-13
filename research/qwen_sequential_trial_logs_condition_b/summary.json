@@ -1,0 +1,34 @@
+{
+  "model": "qwen3.5:9b",
+  "trials": 10,
+  "successful": 10,
+  "failed": 0,
+  "timeouts": 0,
+  "errors": 0,
+  "recovery_reliability_percent": 100.0,
+  "trial_results": [
+    "PASS",
+    "PASS",
+    "PASS",
+    "PASS",
+    "PASS",
+    "PASS",
+    "PASS",
+    "PASS",
+    "PASS",
+    "PASS"
+  ],
+  "latencies_seconds": [
+    31.98574058399936,
+    29.412704917000156,
+    85.47060858400073,
+    87.85461762500017,
+    65.88962304199958,
+    79.92023995800082,
+    71.6481854169997,
+    57.049371999999494,
+    53.64820316699843,
+    74.504649874998
+  ],
+  "mean_latency_seconds": 63.738394516899646
+}
