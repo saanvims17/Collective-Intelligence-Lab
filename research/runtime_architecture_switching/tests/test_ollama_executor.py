@@ -215,3 +215,32 @@ def test_ollama_executor_halts_when_actual_input_exceeds_token_reservation():
     assert snapshot["completed_calls"] == 1
     assert snapshot["halted"] is True
     assert snapshot["pending_calls"] == 0
+
+
+def test_executor_exposes_validated_usage_when_structured_output_is_invalid():
+    task, previous = make_task_and_state()
+    executor = OllamaC1StepExecutor(
+        transport=FakeTransport([ollama_response(content="not-json")])
+    )
+
+    with pytest.raises(RuntimeError, match="invalid C1 structured output"):
+        executor(task, previous, 1)
+
+    assert executor.last_response_usage == {
+        "input_tokens": 120,
+        "output_tokens": 45,
+    }
+
+
+def test_executor_clears_previous_usage_before_next_call():
+    task, previous = make_task_and_state()
+    executor = OllamaC1StepExecutor(
+        transport=FakeTransport([ollama_response(), TimeoutError("offline")])
+    )
+    executor(task, previous, 1)
+    assert executor.last_response_usage == {"input_tokens": 120, "output_tokens": 45}
+
+    with pytest.raises(TimeoutError):
+        executor(task, previous, 2)
+
+    assert executor.last_response_usage is None
