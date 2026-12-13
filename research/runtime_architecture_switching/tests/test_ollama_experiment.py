@@ -504,3 +504,76 @@ def test_orchestrator_persists_checkpoint_event_when_hash_verification_fails(
     assert len(saved_events) == 1
     assert saved_events[0]["stage"] == "CHECKPOINT"
     assert saved_events[0]["status"] == "succeeded"
+
+
+def test_orchestrator_persists_checkpoint_event_when_checkpoint_loading_fails(
+    tmp_path, monkeypatch
+):
+    import benchmark.ollama_experiment as orchestrator
+
+    checkpoint = object()
+    checkpoint_path = tmp_path / "checkpoint.json"
+
+    monkeypatch.setattr(
+        orchestrator,
+        "_validate_execution_gate",
+        lambda config, *, allow_live_execution: (
+            {"model_id": "qwen3.5:9b", "model_digest": "sha256:test"},
+            {"post_checkpoint_steps": 1},
+        ),
+    )
+    monkeypatch.setattr(
+        orchestrator, "_validate_adapter_configuration", lambda *args, **kwargs: None
+    )
+    monkeypatch.setattr(orchestrator, "C1Agent", lambda **kwargs: object())
+
+    def create_checkpoint(example, *, step_executor, **kwargs):
+        state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+        step_executor(object(), state, 1)
+        return checkpoint, checkpoint_path
+
+    monkeypatch.setattr(
+        orchestrator, "run_musique_example_to_checkpoint", create_checkpoint
+    )
+
+    def fail_loading(path):
+        raise OSError("checkpoint file is unreadable")
+
+    monkeypatch.setattr(orchestrator, "load_checkpoint", fail_loading)
+
+    class RecordingLedger:
+        def __init__(self):
+            self.calls = []
+
+        def save_execution_events(self, run_id, events):
+            self.calls.append((run_id, list(events)))
+
+    ledger = RecordingLedger()
+
+    def initial_executor(task, previous_state, step_number):
+        return StepExecution(
+            state=previous_state,
+            input_tokens=10,
+            output_tokens=5,
+        )
+
+    with pytest.raises(OSError, match="checkpoint file is unreadable"):
+        run_ollama_task(
+            example=object(),
+            config={"runtime": {"endpoint": "http://127.0.0.1:11434"}},
+            initial_executor=initial_executor,
+            executor_factory=lambda: object(),
+            aggregator=object(),
+            ledger=ledger,
+            checkpoint_directory=tmp_path,
+            checkpoint_id="CK_LOAD_FAILURE",
+            allow_live_execution=True,
+            run_id="RUN_LOAD_FAILURE",
+        )
+
+    assert len(ledger.calls) == 1
+    saved_run_id, saved_events = ledger.calls[0]
+    assert saved_run_id == "RUN_LOAD_FAILURE"
+    assert len(saved_events) == 1
+    assert saved_events[0]["stage"] == "CHECKPOINT"
+    assert saved_events[0]["status"] == "succeeded"
