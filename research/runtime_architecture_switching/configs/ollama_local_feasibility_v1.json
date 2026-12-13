@@ -1,0 +1,68 @@
+{
+  "config_id": "ollama_local_feasibility_v1",
+  "status": "engineering_feasibility_pending_approval",
+  "study": "Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents",
+  "purpose": "Separate local-runtime engineering feasibility configuration. This does not replace, amend, or inherit execution approval from technical_pilot_v1.json.",
+  "runtime": {
+    "provider": "Ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "local_only": true,
+    "cloud_features_disabled": true,
+    "api": "/api/chat",
+    "stream": false,
+    "timeout_seconds": 120,
+    "automatic_retries": 0,
+    "num_ctx": 4096,
+    "num_parallel": 2,
+    "max_loaded_models": 1,
+    "max_queue": 8,
+    "scheduler_note": "Three D agents are submitted as independent client requests, but the observed local scheduler has two parallel slots. The third request queues; this configuration does not claim three-way simultaneous generation."
+  },
+  "model": {
+    "provider": "Ollama",
+    "model_id": "qwen3.5:9b",
+    "same_model_for": ["A", "B", "C", "D1", "D2", "D3", "D_aggregator"],
+    "temperature": 0.0,
+    "model_digest": null,
+    "model_digest_note": "Populate from local Ollama model metadata before an approved run; do not infer a digest from the tag."
+  },
+  "execution": {
+    "conditions": ["A_continue", "B_restart", "C_resume", "D_switch"],
+    "post_checkpoint_steps": 1,
+    "generation_calls_per_task": 11,
+    "retry_policy": "No automatic retries; ambiguous outcomes halt the affected condition and retain its token reservation.",
+    "max_output_tokens_per_call": 350,
+    "input_reservation_method": "Conservative UTF-8 byte-count allowance including serialized JSON schema and 512 bytes fixed overhead; this is not an exact tokenizer count.",
+    "max_input_tokens_per_call_setting_semantics": "Legacy parameter name; enforced against the conservative byte-based estimate, not a tokenizer-derived token count.",
+    "execution_order": ["A", "B", "C", "D"],
+    "execution_order_randomized": false,
+    "execution_order_note": "Fixed order is inherited only as an engineering feasibility sequence. Warm-up/order effects must be addressed before confirmatory use."
+  },
+  "benchmark": {
+    "name": "MuSiQue",
+    "split": "dev",
+    "sample_size": 3,
+    "sampling_seed": 42,
+    "manifest_path": "artifacts/technical_pilot_manifest.json",
+    "manifest_sha256": "a3295c7ede2b2de4a5882f034892dae2b80c8f6d2c7748a74e2fef48207e31e7",
+    "note": "The manifest identifies the candidate three-task engineering sample. Its presence does not authorize model execution."
+  },
+  "resource_controls": {
+    "condition_matched_token_budget": true,
+    "condition_budget_semantics": "Input reservations use conservative UTF-8 byte estimates while reconciled usage uses Ollama prompt_eval_count and eval_count. These units are not directly equivalent; treat this as a protective application guard, not a calibrated token-equivalence budget.",
+    "paid_api_budget_guard": false,
+    "network_access_required": false,
+    "model_download_required": false
+  },
+  "live_execution": {
+    "approved": false,
+    "generation_calls_made": 0
+  },
+  "limitations": [
+    "Local Ollama conversation continuation uses in-memory message history and is not equivalent to OpenAI Responses API previous_response_id chaining.",
+    "The local runtime's two-slot scheduler queues the third concurrent D request.",
+    "No sustained-load stability, answer quality, causal effect, or benchmark performance is established by infrastructure smoke tests.",
+    "The UTF-8 byte reservation estimate is not an exact tokenizer count and can be conservative or imperfect.",
+    "This feasibility configuration is not a confirmatory experiment protocol."
+  ]
+}
