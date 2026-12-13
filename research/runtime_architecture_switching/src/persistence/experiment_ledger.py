@@ -163,12 +163,22 @@ class ExperimentLedger:
         run_data["conditions"] = [self._decode_result_row(row) for row in conditions]
         run_data["agents"] = [self._decode_result_row(row) for row in agents]
         run_data["events"] = self.events.get(run_id)
-        run_data["total_input_tokens"] = run_data["initial_input_tokens"] + sum(
-            item["input_tokens"] for item in run_data["conditions"]
-        )
-        run_data["total_output_tokens"] = run_data["initial_output_tokens"] + sum(
-            item["output_tokens"] for item in run_data["conditions"]
-        )
+        if run_data["events"]:
+            # Event usage includes the initial checkpoint and every observed
+            # branch call. Do not add final condition totals a second time.
+            run_data["total_input_tokens"] = run_data["initial_input_tokens"] + sum(
+                event["input_tokens"] or 0 for event in run_data["events"]
+            )
+            run_data["total_output_tokens"] = run_data["initial_output_tokens"] + sum(
+                event["output_tokens"] or 0 for event in run_data["events"]
+            )
+        else:
+            run_data["total_input_tokens"] = run_data["initial_input_tokens"] + sum(
+                item["input_tokens"] for item in run_data["conditions"]
+            )
+            run_data["total_output_tokens"] = run_data["initial_output_tokens"] + sum(
+                item["output_tokens"] for item in run_data["conditions"]
+            )
         run_data["usage_complete"] = (
             run_data["status"] == "completed"
             and len(run_data["conditions"]) == 4
