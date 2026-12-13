@@ -127,7 +127,6 @@ def test_observed_executor_retains_previous_state_on_failure():
     assert events[0]["error_type"] == "ValueError"
 
 
-
 @pytest.mark.parametrize(
     ("model", "base_url", "message"),
     [
@@ -283,7 +282,6 @@ def test_observed_aggregator_persists_known_usage_when_validation_fails():
     assert events[0]["details"]["usage_accounting"] == "validated_response_usage"
 
 
-
 def test_orchestrator_preserves_execution_error_and_notes_event_persistence_failure(
     tmp_path, monkeypatch
 ):
@@ -364,3 +362,68 @@ def test_orchestrator_preserves_execution_error_and_notes_event_persistence_fail
         and "event database unavailable" in note
         for note in captured.value.__notes__
     )
+
+
+def test_orchestrator_persists_checkpoint_event_when_checkpoint_creation_fails(
+    tmp_path, monkeypatch
+):
+    import benchmark.ollama_experiment as orchestrator
+
+    monkeypatch.setattr(
+        orchestrator,
+        "_validate_execution_gate",
+        lambda config, *, allow_live_execution: (
+            {"model_id": "qwen3.5:9b", "model_digest": "sha256:test"},
+            {"post_checkpoint_steps": 1},
+        ),
+    )
+    monkeypatch.setattr(
+        orchestrator, "_validate_adapter_configuration", lambda *args, **kwargs: None
+    )
+    monkeypatch.setattr(orchestrator, "C1Agent", lambda **kwargs: object())
+
+    def fail_during_checkpoint(example, *, step_executor, **kwargs):
+        state = ExecutionState(status=CheckpointStatus.INCOMPLETE)
+        step_executor(object(), state, 1)
+        raise ValueError("checkpoint construction failed")
+
+    monkeypatch.setattr(
+        orchestrator, "run_musique_example_to_checkpoint", fail_during_checkpoint
+    )
+
+    class RecordingLedger:
+        def __init__(self):
+            self.calls = []
+
+        def save_execution_events(self, run_id, events):
+            self.calls.append((run_id, list(events)))
+
+    ledger = RecordingLedger()
+
+    def initial_executor(task, previous_state, step_number):
+        return StepExecution(
+            state=previous_state,
+            input_tokens=10,
+            output_tokens=5,
+        )
+
+    with pytest.raises(ValueError, match="checkpoint construction failed"):
+        run_ollama_task(
+            example=object(),
+            config={"runtime": {"endpoint": "http://127.0.0.1:11434"}},
+            initial_executor=initial_executor,
+            executor_factory=lambda: object(),
+            aggregator=object(),
+            ledger=ledger,
+            checkpoint_directory=tmp_path,
+            checkpoint_id="CK_CHECKPOINT_FAILURE",
+            allow_live_execution=True,
+            run_id="RUN_CHECKPOINT_FAILURE",
+        )
+
+    assert len(ledger.calls) == 1
+    saved_run_id, saved_events = ledger.calls[0]
+    assert saved_run_id == "RUN_CHECKPOINT_FAILURE"
+    assert len(saved_events) == 1
+    assert saved_events[0]["stage"] == "CHECKPOINT"
+    assert saved_events[0]["status"] == "succeeded"
