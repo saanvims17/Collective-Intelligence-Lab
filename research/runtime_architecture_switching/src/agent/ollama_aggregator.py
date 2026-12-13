@@ -125,7 +125,9 @@ class OllamaCentralAggregator:
         reservation_id = None
         if self.condition_budget is not None:
             reservation_id = self.condition_budget.reserve(
-                input_tokens=counted_input_tokens,
+                # Reserve the configured per-call token ceiling, not the UTF-8
+                # byte estimate used by the separate preflight size guard.
+                input_tokens=self.max_input_tokens_per_call,
                 output_tokens=self.max_output_tokens,
             )
 
