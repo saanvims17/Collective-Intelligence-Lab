@@ -108,6 +108,7 @@ def save_sample(ledger, run_id="RUN_001"):
             "requested_model": "mock-model",
             "prompt_version": "experiment-v1",
             "post_checkpoint_steps": 1,
+            "generation_calls_per_task_expected": 11,
             "temperature": 0,
         },
         started_at="2026-12-05T10:00:00Z",
@@ -405,3 +406,61 @@ def test_event_totals_replace_condition_totals_without_double_counting(tmp_path)
         run["initial_input_tokens"]
         + sum(condition["input_tokens"] for condition in run["conditions"])
     )
+
+
+
+def make_complete_event_set():
+    events = [
+        {"stage": "CHECKPOINT", "step_number": 1, "status": "succeeded",
+         "input_tokens": 50, "output_tokens": 20},
+        {"stage": "A", "step_number": 2, "status": "succeeded",
+         "input_tokens": 10, "output_tokens": 3},
+        {"stage": "B", "step_number": 1, "status": "succeeded",
+         "input_tokens": 11, "output_tokens": 3},
+    ]
+    events.extend(
+        {"stage": "C", "step_number": step, "status": "succeeded",
+         "input_tokens": 12, "output_tokens": 4}
+        for step in range(1, 5)
+    )
+    for agent_id in ("D1", "D2", "D3"):
+        events.append({
+            "stage": agent_id, "step_number": 1, "status": "succeeded",
+            "input_tokens": 13, "output_tokens": 4,
+        })
+    events.append({
+        "stage": "D_aggregator", "step_number": 1, "status": "succeeded",
+        "input_tokens": 14, "output_tokens": 5,
+    })
+    return events
+
+
+def test_token_usage_complete_requires_all_expected_request_events(tmp_path):
+    ledger = ExperimentLedger(tmp_path / "complete_usage.sqlite3")
+    save_sample(ledger, run_id="RUN_COMPLETE_USAGE")
+    ledger.save_execution_events("RUN_COMPLETE_USAGE", make_complete_event_set())
+
+    run = ledger.get_run("RUN_COMPLETE_USAGE")
+
+    assert run["usage_complete"] is True
+    assert run["token_usage_complete"] is True
+
+
+@pytest.mark.parametrize("mutation", ["missing_event", "missing_token_count"])
+def test_token_usage_complete_is_false_for_incomplete_event_coverage(
+    tmp_path, mutation
+):
+    ledger = ExperimentLedger(tmp_path / f"incomplete_{mutation}.sqlite3")
+    run_id = f"RUN_INCOMPLETE_{mutation}"
+    save_sample(ledger, run_id=run_id)
+    events = make_complete_event_set()
+    if mutation == "missing_event":
+        events.pop()
+    else:
+        events[4]["input_tokens"] = None
+    ledger.save_execution_events(run_id, events)
+
+    run = ledger.get_run(run_id)
+
+    assert run["usage_complete"] is True
+    assert run["token_usage_complete"] is False
