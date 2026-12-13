@@ -29,7 +29,7 @@ def make_checkpoint():
             success_criteria=("Name the city.",),
         ),
         execution_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
-        metadata=CheckpointMetadata(model_id="mock-model"),
+        metadata=CheckpointMetadata(model_id="mock-model", input_tokens=0, output_tokens=0),
     )
 
 
