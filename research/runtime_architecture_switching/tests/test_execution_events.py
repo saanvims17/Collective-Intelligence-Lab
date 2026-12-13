@@ -112,3 +112,30 @@ def test_event_ledger_rejects_negative_usage(tmp_path):
                 "input_tokens": -1,
             }],
         )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("step_number", -1),
+        ("step_number", 1.5),
+        ("step_number", "1"),
+        ("step_number", True),
+        ("latency_ms", -0.1),
+        ("latency_ms", "12.5"),
+        ("latency_ms", float("nan")),
+        ("latency_ms", float("inf")),
+        ("latency_ms", True),
+    ],
+)
+def test_event_ledger_rejects_invalid_step_and_latency_values(
+    tmp_path, field, value
+):
+    ledger = ExperimentLedger(tmp_path / f"invalid_{field}.sqlite3")
+    make_failed_run(ledger)
+
+    with pytest.raises(ValueError, match=field):
+        ledger.save_execution_events(
+            "RUN_EVENTS_001",
+            [{"stage": "A", "status": "succeeded", field: value}],
+        )
