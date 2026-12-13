@@ -327,7 +327,7 @@ def test_orchestrator_preserves_execution_error_and_notes_event_persistence_fail
     class FailingEventLedger:
         calls = 0
 
-        def save_execution_events(self, run_id, events):
+        def save_execution_events(self, run_id, events, *, allow_pre_run=False):
             self.calls += 1
             assert run_id == "RUN_EVENT_FAILURE"
             assert len(events) == 1
@@ -395,7 +395,7 @@ def test_orchestrator_persists_checkpoint_event_when_checkpoint_creation_fails(
         def __init__(self):
             self.calls = []
 
-        def save_execution_events(self, run_id, events):
+        def save_execution_events(self, run_id, events, *, allow_pre_run=False):
             self.calls.append((run_id, list(events)))
 
     ledger = RecordingLedger()
@@ -472,7 +472,7 @@ def test_orchestrator_persists_checkpoint_event_when_hash_verification_fails(
         def __init__(self):
             self.calls = []
 
-        def save_execution_events(self, run_id, events):
+        def save_execution_events(self, run_id, events, *, allow_pre_run=False):
             self.calls.append((run_id, list(events)))
 
     ledger = RecordingLedger()
@@ -545,7 +545,7 @@ def test_orchestrator_persists_checkpoint_event_when_checkpoint_loading_fails(
         def __init__(self):
             self.calls = []
 
-        def save_execution_events(self, run_id, events):
+        def save_execution_events(self, run_id, events, *, allow_pre_run=False):
             self.calls.append((run_id, list(events)))
 
     ledger = RecordingLedger()
@@ -626,7 +626,7 @@ def test_orchestrator_persists_checkpoint_event_when_executor_factory_fails(
         def __init__(self):
             self.calls = []
 
-        def save_execution_events(self, run_id, events):
+        def save_execution_events(self, run_id, events, *, allow_pre_run=False):
             self.calls.append((run_id, list(events)))
 
     ledger = RecordingLedger()
@@ -736,7 +736,7 @@ def test_orchestrator_persists_agent_events_when_aggregator_fails(
         def __init__(self):
             self.calls = []
 
-        def save_execution_events(self, run_id, events):
+        def save_execution_events(self, run_id, events, *, allow_pre_run=False):
             self.calls.append((run_id, list(events)))
 
     ledger = RecordingLedger()
