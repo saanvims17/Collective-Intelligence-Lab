@@ -868,6 +868,7 @@ def test_local_mode_enforces_matched_c_and_d_token_budgets(tmp_path):
             self.model = "qwen3.5:9b"
             self.max_input_tokens_per_call = 2048
             self.max_output_tokens = 128
+            self.num_ctx = 4096
             self.condition_budget = None
 
     def factory():
@@ -881,6 +882,7 @@ def test_local_mode_enforces_matched_c_and_d_token_budgets(tmp_path):
         model = "qwen3.5:9b"
         max_input_tokens_per_call = 2048
         max_output_tokens = 128
+        num_ctx = 4096
         condition_budget = None
         budget_guard = None
 
@@ -909,8 +911,8 @@ def test_local_mode_enforces_matched_c_and_d_token_budgets(tmp_path):
     assert created[3].condition_budget is d_budget
     assert created[4].condition_budget is d_budget
     assert aggregator.condition_budget is d_budget
-    assert c_budget.input_token_limit == d_budget.input_token_limit == 8192
-    assert c_budget.output_token_limit == d_budget.output_token_limit == 512
+    assert c_budget.input_token_limit == d_budget.input_token_limit == 14_984
+    assert c_budget.output_token_limit == d_budget.output_token_limit == 1_400
     assert runner._condition_budgets == {"C": c_budget, "D": d_budget}
     assert result.condition_c.steps == result.condition_d.steps == 4
 
