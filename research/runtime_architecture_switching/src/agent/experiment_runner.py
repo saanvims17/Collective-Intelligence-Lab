@@ -164,13 +164,14 @@ class FourConditionRunner:
         executor_factory: ExecutorFactory,
         aggregator: Aggregator,
         post_checkpoint_steps: int = 1,
-        enforce_matched_token_budget: bool = false,
+        enforce_matched_token_budget: bool = False,
     ) -> None:
         if post_checkpoint_steps < 1:
             raise ValueError("post_checkpoint_steps must be at least 1.")
         self.executor_factory = executor_factory
         self.aggregator = aggregator
         self.post_checkpoint_steps = post_checkpoint_steps
+        self.enforce_matched_token_budget = enforce_matched_token_budget
         self._condition_budgets: dict[str, ConditionTokenBudget] = {}
         # The guard is attached by run_and_persist; direct run() calls are
         # intentionally supported for mock executors without budget controls.
