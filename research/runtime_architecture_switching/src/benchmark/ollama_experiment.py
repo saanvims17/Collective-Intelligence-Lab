@@ -13,6 +13,7 @@ from pathlib import Path
 from time import perf_counter_ns
 from typing import Any, Callable
 from uuid import uuid4
+from urllib.parse import urlparse
 
 from agent.c1 import C1Agent, StepExecution, StepExecutor
 from agent.experiment_runner import FourConditionRunner, ExperimentResult
@@ -180,8 +181,20 @@ def _validate_execution_gate(
         raise ValueError("Only an explicitly local Ollama runtime is supported.")
     if runtime.get("cloud_features_disabled") is not True:
         raise ValueError("Cloud features must be explicitly disabled.")
+    endpoint = urlparse(str(runtime.get("endpoint", "")))
+    if endpoint.scheme != "http" or endpoint.hostname not in {
+        "127.0.0.1", "localhost", "::1"
+    }:
+        raise ValueError("The Ollama endpoint must be an HTTP loopback address.")
+    resources = config.get("resource_controls", {})
+    if resources.get("network_access_required") is not False:
+        raise ValueError("The feasibility runtime must not require network access.")
+    if resources.get("paid_api_budget_guard") is not False:
+        raise ValueError("Paid API budget controls must remain disabled for local Ollama.")
     if model.get("provider") != "Ollama" or not model.get("model_id"):
         raise ValueError("A configured Ollama model_id is required.")
+    if not isinstance(model.get("model_digest"), str) or not model["model_digest"].strip():
+        raise ValueError("The exact local model digest must be recorded before execution.")
     if execution.get("post_checkpoint_steps") != 1:
         raise ValueError("This feasibility protocol requires post_checkpoint_steps=1.")
     if execution.get("generation_calls_per_task") != 11:
@@ -228,7 +241,7 @@ def run_ollama_task(
         checkpoint_id=checkpoint_id,
         checkpoint_after_steps=checkpoint_after_steps,
         model_id=str(model_config["model_id"]),
-        model_version=model_version,
+        model_version=model_version or str(model_config["model_digest"]),
         prompt_version=prompt_version,
     )
 
