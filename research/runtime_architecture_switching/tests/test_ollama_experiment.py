@@ -858,6 +858,7 @@ def test_pending_events_promote_once_after_parent_run_is_created(tmp_path):
     ledger = ExperimentLedger(tmp_path / "promotion.sqlite3")
     run_id = "RUN_PENDING_PROMOTION"
     event = {
+        "event_id": "checkpoint-event-001",
         "stage": "CHECKPOINT",
         "step_number": 1,
         "status": "succeeded",
@@ -899,8 +900,18 @@ def test_pending_events_promote_once_after_parent_run_is_created(tmp_path):
         ).fetchone()[0] == 1
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
+    # The orchestrator later submits its complete in-memory event list.
+    # Re-appending the already-promoted checkpoint event must be idempotent.
+    ledger.save_execution_events(run_id, [event])
+    with database_connection(ledger.database_path) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM execution_events WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()[0] == 1
+
     promoted = ledger.events.get(run_id)
     assert len(promoted) == 1
     assert promoted[0]["stage"] == "CHECKPOINT"
+    assert promoted[0]["source_event_id"] == "checkpoint-event-001"
     assert promoted[0]["input_tokens"] == 10
     assert promoted[0]["details"] == {"source": "pre-run"}
