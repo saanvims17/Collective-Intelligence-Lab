@@ -53,7 +53,14 @@ class ExecutionEventLedger:
             canonical_json(event.get("details", {})),
         )
 
-    def append(self, run_id: str, events: list[dict[str, Any]]) -> None:
+    def append(
+        self,
+        run_id: str,
+        events: list[dict[str, Any]],
+        *,
+        allow_pre_run: bool = False,
+    ) -> None:
+        """Append to a known run; stage only when explicitly requested."""
         if not run_id or not run_id.strip():
             raise ValueError("run_id must be a non-empty string.")
         if not events:
@@ -62,6 +69,8 @@ class ExecutionEventLedger:
             exists = connection.execute(
                 "SELECT 1 FROM experiment_runs WHERE run_id = ?", (run_id,)
             ).fetchone()
+            if exists is None and not allow_pre_run:
+                raise ValueError(f"Unknown experiment run: {run_id}")
             table = "execution_events" if exists else "pending_execution_events"
             for event in events:
                 values = self._validate_event(event)
