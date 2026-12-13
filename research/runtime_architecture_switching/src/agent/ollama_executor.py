@@ -155,6 +155,7 @@ class OllamaC1StepExecutor:
         previous_state: ExecutionState,
         step_number: int,
     ) -> StepExecution:
+        self.last_response_usage: dict[str, int] | None = None
         if step_number < 1:
             raise ValueError("step_number must be at least 1.")
 
@@ -249,6 +250,11 @@ class OllamaC1StepExecutor:
                 "the token reservation was retained."
             )
 
+        # Preserve validated usage if later structured-output validation fails.
+        self.last_response_usage = {
+            "input_tokens": prompt_tokens,
+            "output_tokens": output_tokens,
+        }
         if reservation_id is not None:
             self.condition_budget.record_usage(
                 reservation_id,
