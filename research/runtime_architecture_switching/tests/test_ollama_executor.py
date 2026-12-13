@@ -84,6 +84,7 @@ def test_ollama_executor_maps_structured_output_and_usage():
     assert payload["model"] == "qwen3.5:9b"
     assert payload["stream"] is False
     assert payload["options"]["num_predict"] == 350
+    assert payload["options"]["num_ctx"] == 4096
     assert payload["format"]["type"] == "object"
     assert result.request_metrics.counted_input_tokens > 0
     assert result.request_metrics.generation_input_tokens == 120
