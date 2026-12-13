@@ -58,10 +58,13 @@ class _ObservedStepExecutor:
             elapsed = (perf_counter_ns() - started) / 1_000_000
             new_attempts = list(getattr(self._target, "request_attempts", ()))[offset:]
             transport = new_attempts[-1].status if new_attempts else "not_attempted"
+            usage = getattr(self._target, "last_response_usage", None)
+            usage = usage if isinstance(usage, dict) else {}
             self._events.append({
                 "stage": self._stage,
                 "step_number": step_number,
                 "status": "failed",
+                **({"input_tokens": usage["input_tokens"], "output_tokens": usage["output_tokens"]} if "input_tokens" in usage and "output_tokens" in usage else {}),
                 "transport_status": transport,
                 "validation_status": (
                     "failed" if transport == "succeeded" else "not_reached"
@@ -72,7 +75,7 @@ class _ObservedStepExecutor:
                 "error_message": str(exc),
                 "details": {
                     "request_attempts": [asdict(item) for item in new_attempts],
-                    "outcome_note": "Token usage may be unknown when validation failed before StepExecution was returned.",
+                    "usage_accounting": "validated_response_usage" if usage else "unavailable_or_unvalidated",
                 },
             })
             raise
@@ -127,10 +130,13 @@ class _ObservedAggregator:
             elapsed = (perf_counter_ns() - started) / 1_000_000
             new_attempts = list(getattr(self._target, "request_attempts", ()))[offset:]
             transport = new_attempts[-1].status if new_attempts else "not_attempted"
+            usage = getattr(self._target, "last_response_usage", None)
+            usage = usage if isinstance(usage, dict) else {}
             self._events.append({
                 "stage": "D_aggregator",
                 "step_number": 1,
                 "status": "failed",
+                **({"input_tokens": usage["input_tokens"], "output_tokens": usage["output_tokens"]} if "input_tokens" in usage and "output_tokens" in usage else {}),
                 "transport_status": transport,
                 "validation_status": (
                     "failed" if transport == "succeeded" else "not_reached"
@@ -140,7 +146,7 @@ class _ObservedAggregator:
                 "error_message": str(exc),
                 "details": {
                     "request_attempts": [asdict(item) for item in new_attempts],
-                    "outcome_note": "Generation usage may have been recorded by the adapter even when aggregation validation failed.",
+                    "usage_accounting": "validated_response_usage" if usage else "unavailable_or_unvalidated",
                 },
             })
             raise
