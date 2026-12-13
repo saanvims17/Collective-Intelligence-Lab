@@ -1,0 +1,274 @@
+"""Dependency-injected Ollama feasibility orchestration.
+
+This module does not sample benchmark data or construct a network client.
+Callers must supply an agent-facing MuSiQue example and preconfigured local
+Ollama adapters. Both a code-level flag and the config approval flag are
+required before any supplied executor can be invoked.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+from pathlib import Path
+from time import perf_counter_ns
+from typing import Any, Callable
+from uuid import uuid4
+
+from agent.c1 import C1Agent, StepExecution, StepExecutor
+from agent.experiment_runner import FourConditionRunner, ExperimentResult
+from checkpoint.manager import calculate_checkpoint_hash, load_checkpoint
+from checkpoint.schema import Checkpoint, ExecutionState
+from persistence.experiment_ledger import ExperimentLedger
+
+from .musique import MuSiQueExample
+from .musique_checkpoint import run_musique_example_to_checkpoint
+
+
+class _ObservedStepExecutor:
+    """Transparent executor proxy that records observable call outcomes."""
+
+    def __init__(self, target: StepExecutor, stage: str, events: list[dict[str, Any]]):
+        object.__setattr__(self, "_target", target)
+        object.__setattr__(self, "_stage", stage)
+        object.__setattr__(self, "_events", events)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._target, name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in {"_target", "_stage", "_events"}:
+            object.__setattr__(self, name, value)
+        else:
+            setattr(self._target, name, value)
+
+    def __call__(
+        self, task: Any, previous_state: ExecutionState, step_number: int
+    ) -> StepExecution:
+        attempts = getattr(self._target, "request_attempts", ())
+        offset = len(attempts)
+        started = perf_counter_ns()
+        try:
+            result = self._target(task, previous_state, step_number)
+        except Exception as exc:
+            elapsed = (perf_counter_ns() - started) / 1_000_000
+            new_attempts = list(getattr(self._target, "request_attempts", ()))[offset:]
+            transport = new_attempts[-1].status if new_attempts else "not_attempted"
+            self._events.append({
+                "stage": self._stage,
+                "step_number": step_number,
+                "status": "failed",
+                "transport_status": transport,
+                "validation_status": (
+                    "failed" if transport == "succeeded" else "not_reached"
+                ),
+                "latency_ms": elapsed,
+                "state": previous_state.model_dump(mode="json"),
+                "error_type": type(exc).__name__,
+                "error_message": str(exc),
+                "details": {
+                    "request_attempts": [asdict(item) for item in new_attempts],
+                    "outcome_note": "Token usage may be unknown when validation failed before StepExecution was returned.",
+                },
+            })
+            raise
+
+        elapsed = (perf_counter_ns() - started) / 1_000_000
+        new_attempts = list(getattr(self._target, "request_attempts", ()))[offset:]
+        metric = result.request_metrics
+        self._events.append({
+            "stage": self._stage,
+            "step_number": step_number,
+            "status": "succeeded",
+            "transport_status": "succeeded" if new_attempts else "not_observed",
+            "validation_status": "passed",
+            "input_tokens": result.input_tokens,
+            "output_tokens": result.output_tokens,
+            "latency_ms": (
+                metric.generation_latency_ms if metric is not None else elapsed
+            ),
+            "state": result.state.model_dump(mode="json"),
+            "details": {
+                "request_attempts": [asdict(item) for item in new_attempts],
+            },
+        })
+        return result
+
+
+class _ObservedAggregator:
+    """Transparent aggregator proxy with the same event semantics."""
+
+    def __init__(self, target: Any, events: list[dict[str, Any]]):
+        self._target = target
+        self._events = events
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._target, name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in {"_target", "_events"}:
+            object.__setattr__(self, name, value)
+        else:
+            setattr(self._target, name, value)
+
+    def __call__(
+        self, checkpoint: Checkpoint, agent_states: tuple[ExecutionState, ...]
+    ) -> Any:
+        attempts = getattr(self._target, "request_attempts", ())
+        offset = len(attempts)
+        started = perf_counter_ns()
+        try:
+            result = self._target(checkpoint, agent_states)
+        except Exception as exc:
+            elapsed = (perf_counter_ns() - started) / 1_000_000
+            new_attempts = list(getattr(self._target, "request_attempts", ()))[offset:]
+            transport = new_attempts[-1].status if new_attempts else "not_attempted"
+            self._events.append({
+                "stage": "D_aggregator",
+                "step_number": 1,
+                "status": "failed",
+                "transport_status": transport,
+                "validation_status": (
+                    "failed" if transport == "succeeded" else "not_reached"
+                ),
+                "latency_ms": elapsed,
+                "error_type": type(exc).__name__,
+                "error_message": str(exc),
+                "details": {
+                    "request_attempts": [asdict(item) for item in new_attempts],
+                    "outcome_note": "Generation usage may have been recorded by the adapter even when aggregation validation failed.",
+                },
+            })
+            raise
+
+        elapsed = (perf_counter_ns() - started) / 1_000_000
+        new_attempts = list(getattr(self._target, "request_attempts", ()))[offset:]
+        metric = result.request_metrics
+        self._events.append({
+            "stage": "D_aggregator",
+            "step_number": 1,
+            "status": "succeeded",
+            "transport_status": "succeeded" if new_attempts else "not_observed",
+            "validation_status": "passed",
+            "input_tokens": result.input_tokens,
+            "output_tokens": result.output_tokens,
+            "latency_ms": metric.generation_latency_ms if metric else elapsed,
+            "state": result.state.model_dump(mode="json"),
+            "details": {
+                "request_attempts": [asdict(item) for item in new_attempts],
+            },
+        })
+        return result
+
+
+def _validate_execution_gate(
+    config: dict[str, Any], *, allow_live_execution: bool
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    runtime = config.get("runtime", {})
+    model = config.get("model", {})
+    execution = config.get("execution", {})
+    approval = config.get("live_execution", {})
+    if allow_live_execution is not True or approval.get("approved") is not True:
+        raise PermissionError(
+            "Ollama execution is blocked: both allow_live_execution=True and "
+            "config.live_execution.approved=True are required."
+        )
+    if runtime.get("provider") != "Ollama" or runtime.get("local_only") is not True:
+        raise ValueError("Only an explicitly local Ollama runtime is supported.")
+    if runtime.get("cloud_features_disabled") is not True:
+        raise ValueError("Cloud features must be explicitly disabled.")
+    if model.get("provider") != "Ollama" or not model.get("model_id"):
+        raise ValueError("A configured Ollama model_id is required.")
+    if execution.get("post_checkpoint_steps") != 1:
+        raise ValueError("This feasibility protocol requires post_checkpoint_steps=1.")
+    if execution.get("generation_calls_per_task") != 11:
+        raise ValueError("This feasibility protocol requires 11 calls per task.")
+    return model, execution
+
+
+def run_ollama_task(
+    *,
+    example: MuSiQueExample,
+    config: dict[str, Any],
+    initial_executor: StepExecutor,
+    executor_factory: Callable[[], StepExecutor],
+    aggregator: Any,
+    ledger: ExperimentLedger,
+    checkpoint_directory: str | Path,
+    checkpoint_id: str,
+    allow_live_execution: bool = False,
+    run_id: str | None = None,
+    model_version: str | None = None,
+    prompt_version: str | None = None,
+) -> tuple[str, Checkpoint, ExperimentResult, Path]:
+    """Create one one-step checkpoint, verify it, then run and persist A/B/C/D.
+
+    This function deliberately accepts one already-selected example. It does
+    not invoke the sampler, read a manifest, or select benchmark records.
+    """
+    model_config, execution_config = _validate_execution_gate(
+        config, allow_live_execution=allow_live_execution
+    )
+    checkpoint_after_steps = 1
+    post_checkpoint_steps = int(execution_config["post_checkpoint_steps"])
+    if checkpoint_after_steps + 8 * post_checkpoint_steps + 2 != 11:
+        raise ValueError("Configured step counts do not reconcile to 11 calls.")
+
+    resolved_run_id = run_id or f"ollama_{uuid4().hex}"
+    events: list[dict[str, Any]] = []
+    observed_initial = _ObservedStepExecutor(initial_executor, "CHECKPOINT", events)
+    c1 = C1Agent(checkpoint_directory=checkpoint_directory)
+    checkpoint, checkpoint_path = run_musique_example_to_checkpoint(
+        example,
+        c1_agent=c1,
+        step_executor=observed_initial,
+        checkpoint_id=checkpoint_id,
+        checkpoint_after_steps=checkpoint_after_steps,
+        model_id=str(model_config["model_id"]),
+        model_version=model_version,
+        prompt_version=prompt_version,
+    )
+
+    # load_checkpoint verifies the persisted checkpoint digest before any arm.
+    verified = load_checkpoint(str(checkpoint_path))
+    if calculate_checkpoint_hash(verified) != calculate_checkpoint_hash(checkpoint):
+        raise RuntimeError("Persisted checkpoint hash does not match captured checkpoint.")
+
+    observed_factory = lambda: _ObservedStepExecutor(
+        executor_factory(), "UNASSIGNED", events
+    )
+    observed_aggregator = _ObservedAggregator(aggregator, events)
+    runner = FourConditionRunner(
+        executor_factory=observed_factory,
+        aggregator=observed_aggregator,
+        post_checkpoint_steps=post_checkpoint_steps,
+        enforce_matched_token_budget=True,
+    )
+    try:
+        saved_run_id, result = runner.run_and_persist(
+            checkpoint=verified,
+            original_executor=observed_initial,
+            ledger=ledger,
+            run_id=resolved_run_id,
+            config={
+                "runtime_provider": "Ollama",
+                "checkpoint_after_steps": checkpoint_after_steps,
+                "generation_calls_per_task_expected": 11,
+                "checkpoint_sha256": calculate_checkpoint_hash(verified),
+                "local_scheduler_slots": runtime_slots(config),
+            },
+        )
+    except Exception:
+        try:
+            ledger.save_execution_events(resolved_run_id, events)
+        except Exception:
+            # Preserve the original execution exception; the runner already
+            # attempted to persist its failed-run record.
+            pass
+        raise
+    ledger.save_execution_events(saved_run_id, events)
+    return saved_run_id, verified, result, checkpoint_path
+
+
+def runtime_slots(config: dict[str, Any]) -> int | None:
+    value = config.get("runtime", {}).get("num_parallel")
+    return value if type(value) is int and value > 0 else None
