@@ -71,3 +71,57 @@ def test_orchestrator_requires_explicit_call_site_approval(tmp_path):
             checkpoint_directory=tmp_path,
             checkpoint_id="CK_BLOCKED",
         )
+
+from agent.c1 import StepExecution  # noqa: E402
+from checkpoint.schema import CheckpointStatus, ExecutionState  # noqa: E402
+from benchmark.ollama_experiment import _ObservedStepExecutor  # noqa: E402
+
+
+def test_observed_executor_records_success_and_runner_stage_assignment():
+    events = []
+    state = ExecutionState(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_steps=("Read evidence.",),
+    )
+
+    class FakeExecutor:
+        def __call__(self, task, previous_state, step_number):
+            return StepExecution(
+                state=state,
+                input_tokens=25,
+                output_tokens=8,
+            )
+
+    observed = _ObservedStepExecutor(FakeExecutor(), "CHECKPOINT", events)
+    observed.budget_stage = "D2"
+    result = observed(object(), ExecutionState(), 1)
+
+    assert result.input_tokens == 25
+    assert events[0]["stage"] == "D2"
+    assert events[0]["status"] == "succeeded"
+    assert events[0]["validation_status"] == "passed"
+    assert events[0]["state"]["completed_steps"] == ["Read evidence."]
+
+
+def test_observed_executor_retains_previous_state_on_failure():
+    events = []
+    previous = ExecutionState(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_steps=("Prior valid step.",),
+    )
+
+    class FailingExecutor:
+        request_attempts = []
+
+        def __call__(self, task, previous_state, step_number):
+            raise ValueError("invalid structured output")
+
+    observed = _ObservedStepExecutor(FailingExecutor(), "C", events)
+
+    with pytest.raises(ValueError, match="invalid structured output"):
+        observed(object(), previous, 2)
+
+    assert events[0]["status"] == "failed"
+    assert events[0]["validation_status"] == "not_reached"
+    assert events[0]["state"]["completed_steps"] == ["Prior valid step."]
+    assert events[0]["error_type"] == "ValueError"
