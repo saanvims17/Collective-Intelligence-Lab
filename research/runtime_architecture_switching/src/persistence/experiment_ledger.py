@@ -10,14 +10,16 @@ from checkpoint.manager import calculate_checkpoint_hash
 from checkpoint.schema import Checkpoint
 
 from .database import canonical_json, database_connection, initialize_database
+from .execution_events import ExecutionEventLedger
 
 
 class ExperimentLedger:
-    """Persist run metadata, four condition outcomes, and D-agent outcomes."""
+    """Persist run metadata, final outcomes, and partial execution events."""
 
     def __init__(self, database_path: str | Path = "data/experiments.sqlite3"):
         self.database_path = str(database_path)
         initialize_database(self.database_path)
+        self.events = ExecutionEventLedger(self.database_path)
 
     def save_result(
         self,
@@ -31,11 +33,6 @@ class ExperimentLedger:
         status: str = "completed",
         error: dict[str, Any] | None = None,
     ) -> None:
-        """Atomically save one completed or failed run and all its outcomes.
-
-        Run IDs are immutable and unique. Reusing one raises IntegrityError
-        instead of silently overwriting a previous experiment record.
-        """
         if status not in {"completed", "failed"}:
             raise ValueError("status must be 'completed' or 'failed'.")
         if result.checkpoint_id != checkpoint.checkpoint_id:
@@ -47,17 +44,12 @@ class ExperimentLedger:
         ):
             raise ValueError("A condition-D result must contain agents D1, D2, and D3.")
 
-        config_json = canonical_json(config)
-        error_json = canonical_json(error) if error is not None else None
-        checkpoint_hash = calculate_checkpoint_hash(checkpoint)
-
         conditions = {
             "A": result.condition_a,
             "B": result.condition_b,
             "C": result.condition_c,
             "D": result.condition_d,
         }
-
         with database_connection(self.database_path) as connection:
             connection.execute(
                 """
@@ -69,25 +61,16 @@ class ExperimentLedger:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    run_id,
-                    checkpoint.task_id,
-                    checkpoint.checkpoint_id,
-                    checkpoint_hash,
-                    checkpoint.metadata.input_tokens,
-                    checkpoint.metadata.output_tokens,
-                    checkpoint.metadata.model_id,
-                    checkpoint.metadata.model_version,
-                    checkpoint.metadata.prompt_version,
-                    started_at,
-                    finished_at,
-                    status,
-                    config_json,
-                    error_json,
+                    run_id, checkpoint.task_id, checkpoint.checkpoint_id,
+                    calculate_checkpoint_hash(checkpoint),
+                    checkpoint.metadata.input_tokens, checkpoint.metadata.output_tokens,
+                    checkpoint.metadata.model_id, checkpoint.metadata.model_version,
+                    checkpoint.metadata.prompt_version, started_at, finished_at,
+                    status, canonical_json(config),
+                    canonical_json(error) if error is not None else None,
                 ),
             )
-
             for condition_name, branch in conditions.items():
-                state_json = canonical_json(branch.state.model_dump(mode="json"))
                 connection.execute(
                     """
                     INSERT INTO condition_results (
@@ -96,19 +79,13 @@ class ExperimentLedger:
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        run_id,
-                        condition_name,
-                        branch.state.status.value,
+                        run_id, condition_name, branch.state.status.value,
                         branch.state.provisional_answer,
-                        state_json,
-                        branch.input_tokens,
-                        branch.output_tokens,
-                        branch.steps,
+                        canonical_json(branch.state.model_dump(mode="json")),
+                        branch.input_tokens, branch.output_tokens, branch.steps,
                     ),
                 )
-
             for agent in result.condition_d_agents:
-                state_json = canonical_json(agent.state.model_dump(mode="json"))
                 connection.execute(
                     """
                     INSERT INTO agent_results (
@@ -117,14 +94,10 @@ class ExperimentLedger:
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        run_id,
-                        agent.agent_id,
-                        agent.state.status.value,
+                        run_id, agent.agent_id, agent.state.status.value,
                         agent.state.provisional_answer,
-                        state_json,
-                        agent.input_tokens,
-                        agent.output_tokens,
-                        agent.steps,
+                        canonical_json(agent.state.model_dump(mode="json")),
+                        agent.input_tokens, agent.output_tokens, agent.steps,
                     ),
                 )
 
@@ -138,11 +111,7 @@ class ExperimentLedger:
         finished_at: str,
         error: dict[str, Any],
     ) -> None:
-        """Persist a failed run when execution aborts before full results exist.
-
-        Failed records intentionally have no condition rows unless a later
-        extension adds explicit partial-branch persistence.
-        """
+        """Persist failed-run metadata; event rows retain completed partial work."""
         if not run_id or not run_id.strip():
             raise ValueError("run_id must be a non-empty string.")
         with database_connection(self.database_path) as connection:
@@ -156,43 +125,34 @@ class ExperimentLedger:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'failed', ?, ?)
                 """,
                 (
-                    run_id,
-                    checkpoint.task_id,
-                    checkpoint.checkpoint_id,
+                    run_id, checkpoint.task_id, checkpoint.checkpoint_id,
                     calculate_checkpoint_hash(checkpoint),
-                    checkpoint.metadata.input_tokens,
-                    checkpoint.metadata.output_tokens,
-                    checkpoint.metadata.model_id,
-                    checkpoint.metadata.model_version,
-                    checkpoint.metadata.prompt_version,
-                    started_at,
-                    finished_at,
-                    canonical_json(config),
-                    canonical_json(error),
+                    checkpoint.metadata.input_tokens, checkpoint.metadata.output_tokens,
+                    checkpoint.metadata.model_id, checkpoint.metadata.model_version,
+                    checkpoint.metadata.prompt_version, started_at, finished_at,
+                    canonical_json(config), canonical_json(error),
                 ),
             )
 
+    def save_execution_events(
+        self, run_id: str, events: list[dict[str, Any]]
+    ) -> None:
+        """Append request-level events after the parent run record is committed."""
+        self.events.append(run_id, events)
+
     def get_run(self, run_id: str) -> dict[str, Any] | None:
-        """Return one run with decoded configuration, conditions, and agents."""
         with database_connection(self.database_path) as connection:
             run = connection.execute(
                 "SELECT * FROM experiment_runs WHERE run_id = ?", (run_id,)
             ).fetchone()
             if run is None:
                 return None
-
             conditions = connection.execute(
-                """
-                SELECT * FROM condition_results
-                WHERE run_id = ? ORDER BY condition_name
-                """,
+                "SELECT * FROM condition_results WHERE run_id = ? ORDER BY condition_name",
                 (run_id,),
             ).fetchall()
             agents = connection.execute(
-                """
-                SELECT * FROM agent_results
-                WHERE run_id = ? ORDER BY agent_id
-                """,
+                "SELECT * FROM agent_results WHERE run_id = ? ORDER BY agent_id",
                 (run_id,),
             ).fetchall()
 
@@ -200,10 +160,9 @@ class ExperimentLedger:
         run_data["config"] = json.loads(run_data.pop("config_json"))
         error_json = run_data.pop("error_json")
         run_data["error"] = json.loads(error_json) if error_json else None
-        run_data["conditions"] = [
-            self._decode_result_row(row) for row in conditions
-        ]
+        run_data["conditions"] = [self._decode_result_row(row) for row in conditions]
         run_data["agents"] = [self._decode_result_row(row) for row in agents]
+        run_data["events"] = self.events.get(run_id)
         run_data["total_input_tokens"] = run_data["initial_input_tokens"] + sum(
             item["input_tokens"] for item in run_data["conditions"]
         )
@@ -224,7 +183,6 @@ class ExperimentLedger:
         return data
 
     def count_runs(self) -> int:
-        """Return the number of persisted experiment runs."""
         with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT COUNT(*) AS count FROM experiment_runs"
