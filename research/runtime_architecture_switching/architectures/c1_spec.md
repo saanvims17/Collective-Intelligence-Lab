@@ -16,7 +16,7 @@ One agent does not mean one LLM call. The unit is the active reasoning executor.
 4. Check completion and resource limits.
 5. If incomplete, continue with the same executor.
 6. At the predefined checkpoint, freeze the observable state.
-7. Continue to final completion in condition A, or use the checkpoint for conditions B/C.
+7. Continue to final completion in condition A. Condition B starts a fresh C1 from the original task and fixed evidence. Conditions C and D receive the captured checkpoint.
 
 ## Components to specify
 
@@ -58,7 +58,7 @@ A full observable execution record should also be retained for audit and replay.
 
 - Do not assume hidden chain-of-thought is accessible or transferable.
 - Do not assume a fresh executor can reproduce the original executor's hidden state.
-- Do not give B or C additional information not available to A.
+- Do not give any condition information outside its defined information protocol; C and D must receive matched copies of the same immutable checkpoint.
 - Do not use a different model for C2 agents without explicitly treating model heterogeneity as an experimental factor.
 - Do not finalize the checkpoint until its timing and eligibility are justified by the benchmark.
 
@@ -73,18 +73,14 @@ A full observable execution record should also be retained for audit and replay.
 7. Define what state A retains and what state B/C receive.
 8. Validate that the checkpoint can be replayed and audited.
 
-## Implementation status — API-independent scaffold
+## Implementation status — checkpoint and API-independent scaffolds
 
-The first C1 implementation is available in `src/agent/c1.py`.
+The checkpoint and persistence scaffold is available in src/agent/c1.py and the shared checkpoint modules.
 
-- `C1Agent.capture_checkpoint(...)` builds a validated checkpoint from explicitly supplied observable task and execution state.
-- `C1Agent.persist_checkpoint(...)` uses the shared checkpoint manager.
-- `C1Agent.capture_and_save(...)` performs both operations.
-- This scaffold makes no model/API calls and requires no API credentials.
-- It does not yet implement the sequential LLM execution loop, prompt, stopping policy, checkpoint trigger, or resource accounting. Those remain to be specified and implemented before experimental runs.
-
-The caller must supply a prespecified checkpoint identifier and state. Do not choose checkpoint timing based on whether the provisional answer appears correct.
-
+- C1Agent.capture_checkpoint(...) builds a validated checkpoint from explicitly supplied observable task and execution state.
+- C1Agent.persist_checkpoint(...) uses the shared checkpoint manager.
+- C1Agent.capture_and_save(...) performs both operations.
+- The checkpoint scaffold itself makes no model/API calls and requires no API credentials.
 
 ## Fixed-step execution scaffold
 
@@ -115,7 +111,7 @@ The provider adapter is implemented in `src/agent/openai_executor.py`, using the
 This is an integration scaffold, not a frozen experimental configuration. The model ID/version, reasoning settings if any, prompts, per-step output cap, number of steps, and total input/output budget must be selected and recorded before pilot or confirmatory runs. Structured Outputs enforces schema adherence for supported models, but refusals, incomplete responses, and semantic errors still require handling and evaluation.
 
 
-## OpenAI adapter and stateful continuation
+## Stateful continuation and checkpoint handoff
 
 The provider adapter is implemented in `src/agent/openai_executor.py`, using the OpenAI Responses API and Pydantic Structured Outputs.
 

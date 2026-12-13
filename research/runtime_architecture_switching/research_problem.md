@@ -2,25 +2,27 @@
 
 ## Working title
 
-*Causal and Mechanism-Aware Evaluation of Runtime Architecture Switching in Multi-Agent LLM Systems*
+*Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents*
 
 ## Problem context
 
 A running single-agent LLM execution may reach a point where continuing with the same executor is no longer ideal. A system could instead replace the executor or switch to a parallel multi-agent architecture. Parallel agents may introduce independent perspectives or complementary reasoning, but may also introduce correlated errors, information propagation, aggregation failures, state-transfer loss, coordination overhead, and higher resource consumption.
 
-An observed improvement after a switch does not by itself establish that the architecture change caused the improvement. The improvement could instead result from replacing the executor, presenting the task state again, changing the prompt/context, increasing the compute budget, or stochastic variation.
+An observed improvement after a switch does not by itself establish that the architecture change caused the improvement. The improvement could instead result from replacing the executor, presenting the task state again, changing the prompt or context, increasing the compute budget, or stochastic variation.
 
 ## Central research question
 
-When an ongoing single-agent LLM execution is switched to a parallel multi-agent architecture, does the change produce an independent improvement in task reliability beyond the effects of continuing the original executor or restarting a fresh single-agent executor from the same captured state?
+Does switching an ongoing single-agent execution to a parallel multi-agent architecture improve task reliability beyond the effects of fresh single-agent checkpoint resumption?
+
+The primary comparison is between a fresh single-agent executor resuming from a captured checkpoint and a parallel multi-agent architecture receiving an equivalent copy of that checkpoint.
 
 ## Supporting research questions
 
-- **RQ1 — Causal effect:** What is the effect of switching from C1 to C2 compared with continuing the original C1 execution?
-- **RQ2 — Executor replacement:** How does switching to C2 compare with restarting C1 from the same captured state?
-- **RQ3 — Error dependence and propagation:** How do dependence among agent errors and information propagation affect the reliability of C2?
-- **RQ4 — Aggregation:** When does centralized aggregation improve or harm the final result?
-- **RQ5 — State and resources:** How do state-transfer quality and computational overhead affect the net value of switching?
+- **RQ1 — Primary causal effect:** What is the effect of switching to a parallel multi-agent architecture compared with fresh single-agent checkpoint resumption?
+- **RQ2 — Continuation and restart baselines:** How do continuing the original executor and restarting a fresh single-agent executor from the original task and fixed evidence package compare with checkpoint resumption and architecture switching?
+- **RQ3 — Error dependence and propagation:** How do dependence among agent errors and information propagation affect the reliability of the multi-agent architecture?
+- **RQ4 — Aggregation:** Under what conditions does centralized aggregation improve or harm the final result?
+- **RQ5 — State and resources:** How do checkpoint information, state-transfer quality, and computational overhead affect the net value of switching?
 - **RQ6 — State-dependent effects:** Which observable checkpoint characteristics are associated with switching being beneficial or harmful?
 
 ## Scope of the first study
@@ -28,47 +30,92 @@ When an ongoing single-agent LLM execution is switched to a parallel multi-agent
 The initial study focuses on one transition:
 
 - **C1:** one generalist LLM executor operating sequentially.
-- **C2:** three independent parallel LLM agents followed by a centralized aggregator.
+- **D treatment architecture:** three independent parallel LLM agents followed by a centralized aggregator.
 
-The first benchmark candidate is multi-hop evidence synthesis / question answering using MuSiQue. The benchmark choice is provisional until the actual data schema and checkpoint feasibility are inspected.
+The initial study evaluates the complete switching package. It does not independently identify the effects of agent count, parallel execution, or centralized aggregation. Those require separate controlled ablations.
+
+The current primary pilot/benchmark candidate is MuSiQue-Ans development split. It is not yet a frozen confirmatory sample. MuSiQue-Ans contains answerable records; the study must not describe it as a full answerability evaluation. HotpotQA may be considered for later external validation. The earlier proposed MuSiQue/FEVER 70:30 mixture is not the current benchmark plan.
 
 The initial design excludes external tools unless a benchmark or later protocol revision requires them. Tool use would add another source of variation and should be treated as a separate setting.
 
-## Three experimental conditions
+## Four experimental conditions
 
-At an eligible checkpoint state S:
+At an eligible checkpoint state K generated using the prespecified C1 procedure:
 
-- **A — Continue C1:** the original executor continues.
-- **B — Restart C1:** a fresh executor receives the standardized captured state.
-- **C — Switch to C2:** three parallel agents and an aggregator receive the same permitted task information and captured state.
+- **A — Continue:** the original C1 executor continues its existing execution and API response chain.
+- **B — Restart:** a fresh C1 executor starts again from the original task and fixed evidence package.
+- **C — Checkpoint resume:** a fresh C1 executor receives the captured observable checkpoint and continues from it.
+- **D — Architecture switch:** three independent agents receive identical copies of the captured observable checkpoint; a centralized aggregator produces the final answer.
 
-A is the continuation reference. B helps separate executor replacement/state re-presentation from the architecture change. C is the architecture-switch treatment.
+The primary causal comparison is **D versus C**. It compares the complete architecture-switching package with fresh single-agent checkpoint resumption.
+
+A and B are secondary operational baselines. A versus C helps characterize the effect of replacing the original executor and restoring only observable state. B provides a fresh-task restart baseline. These comparisons do not replace the primary D-versus-C estimand.
+
+The checkpoint must be generated independently of whether the provisional C1 answer is correct. Eligible checkpoints must not be selected using gold answers or eventual treatment outcomes. Conditions C and D must receive matched copies of the same immutable observable checkpoint.
+
+## Primary estimand and outcome
+
+The primary outcome is final task correctness under the prespecified evaluation procedure.
+
+The primary estimand is the marginal risk difference:
+
+\[
+\tau = \mathbb{E}[Y_D(K)-Y_C(K)]
+\]
+
+where K is a checkpoint generated by the prespecified C1 procedure and Y is final binary correctness.
+
+This estimand measures the effect of the complete D architecture package relative to fresh C1 checkpoint resumption. It does not separately identify parallelism, agent count, or aggregation.
+
+Rescue and harm should also be reported:
+
+\[
+R=P(Y_C=0,Y_D=1)
+\]
+
+\[
+H=P(Y_C=1,Y_D=0)
+\]
+
+\[
+\tau=R-H
+\]
+
+Repeated stochastic executions of the same task are repeated measurements, not independent tasks. The analysis must account for task-level clustering.
 
 ## Candidate hypotheses
 
-- **H1:** Switching from C1 to C2 changes final task correctness relative to continuing C1.
-- **H2:** The effect of switching to C2 is distinguishable from restarting a fresh C1 executor with the same captured state.
-- **H3:** The effect varies across observable checkpoint-state characteristics.
+- **H1 — Primary:** The D architecture package changes final task correctness relative to C checkpoint resumption. The direction and magnitude are empirical questions.
+- **H2 — Operational baselines:** Outcomes under A and B differ from those under C and D in ways that help characterize continuation, executor replacement, and checkpoint restoration.
+- **H3 — State dependence:** The D-versus-C treatment effect varies across prespecified observable checkpoint characteristics.
 
 Mechanism-specific hypotheses should be written only after each mechanism has a precise operational definition and a corresponding measurement or intervention.
 
 ## Candidate contribution
 
-1. A controlled estimate of the effect of switching an ongoing single-agent execution to a parallel multi-agent architecture.
-2. A decomposition that distinguishes continuation, executor replacement/state restoration, and architecture switching.
-3. A mechanism-aware analysis of dependence, propagation, aggregation, state transfer, and resource cost.
+1. A controlled estimate of switching an ongoing single-agent execution to a parallel multi-agent architecture relative to fresh single-agent checkpoint resumption.
+2. A four-condition design distinguishing original-executor continuation, fresh-task restart, checkpoint resumption, and architecture switching.
+3. A mechanism-aware analysis of error dependence, propagation, aggregation, state transfer, and resource cost.
 4. An evaluation of state-dependent treatment effects.
-5. An optional adaptive switching policy, only if the causal and mechanism evidence supports it.
+5. An optional adaptive switching policy, only if the causal and mechanism evidence supports it. A general learned adaptive orchestrator is not part of the initial core study.
 
 ## Explicit non-claims
 
 The project does not currently claim:
+
 - that runtime single-agent-to-multi-agent adaptation is new;
 - that causal evaluation of agent interventions is new;
 - that error propagation or multi-agent aggregation failures are new topics;
-- that the proposed three-arm design has been proven absent from all prior work;
-- that any architecture is more reliable before experiments are run.
+- that the proposed four-condition design has been proven absent from all prior work;
+- that any architecture is more reliable before experiments are run;
+- that the primary D-versus-C comparison independently identifies the contributions of parallelism, agent count, or aggregation.
 
 ## Scope boundary
 
-The primary outcome is task reliability/correctness under a defined resource protocol. Efficiency, evidence coverage, unsupported claims, latency, token use, and cost are secondary or complementary outcomes. A broader adaptive orchestrator is not part of the initial core contribution.
+The primary outcome is task reliability/correctness under a defined resource protocol. Efficiency, evidence coverage, unsupported claims, latency, token use, and cost are secondary or complementary outcomes.
+
+Actual token use, cost, and latency should be reported. Matching aggregate token ceilings or call opportunities does not imply equal actual compute, latency, or hidden reasoning.
+
+Mechanism measurements such as evidence diversity, disagreement, correlated errors, and aggregation changes are post-treatment outcomes. They should not be used as adjustment variables in the primary treatment-effect estimate.
+
+The initial core contribution is a causal evaluation of a prespecified runtime architecture switch, not a general adaptive orchestrator.

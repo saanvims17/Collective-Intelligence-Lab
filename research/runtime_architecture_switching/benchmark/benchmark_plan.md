@@ -98,7 +98,13 @@ Before committing to MuSiQue, verify:
 - all conditions can receive equivalent task evidence and state;
 - the baseline has neither ceiling nor floor performance;
 - answer and support annotations are sufficient for reliable scoring;
-- the checkpoint is not selected using knowledge of the eventual gold answer.
+- the checkpoint is not selected using knowledge of the eventual gold answer;
+- checkpoint information sufficiency can be assessed independently of answer correctness.
+
+A one-step checkpoint is currently an engineering-pilot proposal, not a frozen
+research setting. If the first step already contains a near-complete answer, or
+if the checkpoint contains too little useful task information, the checkpoint
+procedure must be reconsidered before confirmatory collection.
 
 ## Sampling and split discipline
 
@@ -203,4 +209,4 @@ pilot and confirmatory sample-size plan remain separate and must follow the SAP.
 
 ## Current status
 
-MuSiQue-Ans dev is the current pilot candidate. Structural integrity and the official evaluator round-trip have been verified locally. The exact confirmatory sample size and sampling manifest remain unfrozen pending hop-count inspection and pilot-based power/precision planning.
+MuSiQue-Ans dev is the current pilot candidate. The earlier proposed MuSiQue/FEVER 70:30 mixture is not the current benchmark plan. Structural integrity and the official evaluator round-trip have been verified locally. The exact confirmatory sample size and sampling manifest remain unfrozen pending hop-count inspection and pilot-based power/precision planning.
