@@ -866,7 +866,24 @@ If implementation proceeds in the separately authorized Phase 79G stream, keep c
 
 The central RAS research remains adaptive runtime selection and switching among execution architectures. Replay persistence and manifest validation are supporting evaluation infrastructure.
 
-## 18. Phase conclusion and next step
+## 18. Phase 79V finding closure matrix
+
+| Phase 79V finding | Closure in Phase 79W | Remaining evidence |
+|---|---|---|
+| F-79V-01 — Canonical diagnostic identifier prefix omitted | Section 12.1 requires full `RPS-MAN-Vxxx` identifiers in serialized records | Diagnostic regression vectors |
+| F-79V-02 — JSON number grammar remains underspecified | Section 4.4 defines integer-only signed 64-bit JSON numeric values and canonical decimal strings | Independent parser/serializer byte vectors |
+| F-79V-03 — Terminal correction successor semantics conflict with single-successor rule | Sections 8.3–8.4 define one linear append-only correction chain and forbid branching/reopening | Chain acceptance/rejection vectors |
+| F-79V-04 — Required-test aggregation across attempts is incomplete | Sections 7 and 9 define minimum/maximum attempts, retry allowlists, non-execution allowlists and COMPLETE aggregation | Table-driven aggregation vectors |
+| F-79V-05 — Plan and results lifecycle transitions need explicit transition tables | Sections 6.1 and 9.1 define allowed transitions and external governance records | Independent lifecycle review |
+| F-79V-06 — Registry crosswalk lacks an explicit completeness assertion | Section 5.3 defines complete typed registry crosswalk and referential closure | Mechanical registry export/reconciliation |
+| F-79V-07 — Evidence-instance cardinality and storage locator rules incomplete | Section 10 defines one-class identity, default one-result binding, opaque relative keys and path restrictions | Evidence binding and locator vectors |
+| F-79V-08 — Registry revision and digest semantics need to be exact | Sections 2.2 and 5.2 pin repository commit, path and exact Git blob SHA, with optional export SHA-256 | Independent provenance retrieval check |
+| F-79V-09 — Timestamp representation and ordering remain underspecified | Section 4.5 defines fixed-precision UTC timestamps; explicit sequence fields govern order | Timestamp parser vectors |
+| F-79V-10 — Phase 79U canonical package digest vector set not concrete enough | Section 13 defines stable vector IDs, record schema and required vector families | Expected bytes/digests after schema review |
+
+All ten findings are resolved at the specification-text level in this amendment. This does not constitute empirical validation, independent approval or schema freeze.
+
+## 19. Phase conclusion and next step
 
 Phase 79W supplies the final amendment candidate addressing all ten Phase 79V findings. It closes the textual design gaps around canonical diagnostics, deterministic package serialization, lifecycle authority, append-only corrections, retry aggregation, registry identity, evidence safety and validation vectors.
 
