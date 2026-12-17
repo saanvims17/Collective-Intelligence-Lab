@@ -54,7 +54,7 @@ Authority rules:
 The canonical decimal-string grammar remains the Phase 80A grammar:
 
 ```regex
-^(?:0|[1-9][0-9]*|(?:0|[1-9][0-9]*)\.[0-9]*[1-9]|-(?:[1-9][0-9]*|(?:0|[1-9]*)\.[0-9]*[1-9]))$
+^(?:0|[1-9][0-9]*|(?:0|[1-9][0-9]*)\.[0-9]*[1-9]|-(?:[1-9][0-9]*|(?:0|[1-9][0-9]*)\.[0-9]*[1-9]))$
 ```
 
 Implementation requirements:
