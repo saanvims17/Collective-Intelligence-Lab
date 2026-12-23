@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from budget.guard import BudgetExceededError
 from agent.ollama_exploratory_budget import (
     ExploratoryBudgetExceeded,
     ExploratoryBudgetOverrun,
@@ -27,8 +28,11 @@ class FakeEstimator:
 
 
 class FakeClient:
-    def __init__(self, response=None, error=None, output_cap=512):
-        self.config = SimpleNamespace(max_output_tokens=output_cap)
+    def __init__(self, response=None, error=None, output_cap=512, request_byte_cap=16384):
+        self.config = SimpleNamespace(
+            max_output_tokens=output_cap,
+            max_request_bytes_per_call=request_byte_cap,
+        )
         self.response = response or {
             "prompt_eval_count": 100,
             "eval_count": 25,
@@ -117,6 +121,29 @@ def test_missing_usage_retains_reservation_and_halts():
     snapshot = budget.snapshot()
     assert snapshot["halted"] is True
     assert snapshot["pending_calls"] == 1
+
+
+def test_serialized_request_byte_ceiling_blocks_before_dispatch():
+    budget = ExploratoryConditionBudget(condition="C")
+    client = FakeClient(request_byte_cap=700)
+    attempts = []
+
+    with pytest.raises(BudgetExceededError, match="byte ceiling"):
+        chat_with_exploratory_budget(
+            client,
+            messages=[{"role": "user", "content": "x" * 1000}],
+            output_schema={"type": "object", "properties": {"answer": {"type": "string"}}},
+            condition_budget=budget,
+            prompt_estimator=FakeEstimator(),
+            request_attempts=attempts,
+        )
+
+    assert client.verified == 0
+    assert client.calls == 0
+    assert budget.snapshot()["pending_calls"] == 0
+    assert attempts[0].phase == "preflight"
+    assert attempts[0].status == "failed"
+    assert attempts[0].error_type == "BudgetExceededError"
 
 
 def test_output_cap_mismatch_blocks_before_dispatch():
