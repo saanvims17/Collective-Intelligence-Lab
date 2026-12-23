@@ -102,13 +102,6 @@ class RequestAttempt:
         ):
             if value is not None and (type(value) is not int or value < 0):
                 raise ValueError(f"{field_name} must be a non-negative integer.")
-        if self.phase == "preflight" and (
-            self.counted_input_tokens is not None
-            or self.counted_output_tokens is not None
-        ):
-            raise ValueError("Preflight attempts cannot record generation token usage.")
-        if self.phase == "generation" and self.request_bytes is not None:
-            raise ValueError("Generation attempts cannot record preflight request bytes.")
 
 def ollama_request_metrics(
     response: dict[str, Any],
