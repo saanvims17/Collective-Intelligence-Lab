@@ -141,6 +141,15 @@ def ollama_request_metrics(
         raise RuntimeError(
             "A successful Ollama request requires successful preflight and generation attempts."
         )
+    if type(preflight_attempt.request_bytes) is not int or preflight_attempt.request_bytes < 1:
+        raise RuntimeError("Successful Ollama preflight must record accounted request bytes.")
+    if (
+        generation_attempt.counted_input_tokens != prompt_tokens
+        or generation_attempt.counted_output_tokens != output_tokens
+    ):
+        raise RuntimeError(
+            "Generation attempt token counts do not match the Ollama response usage."
+        )
 
     http_latency_ms = generation_attempt.latency_ms
     eval_duration_ns = response.get("eval_duration")
