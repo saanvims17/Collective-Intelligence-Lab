@@ -33,6 +33,7 @@ EXPECTED_SEED = 20261223
 EXPECTED_SAMPLE_SIZE = 3
 EXPECTED_MANIFEST_DESTINATION = "data/manifests/qwen_technical_pilot_seed_20261223.json"
 EXPECTED_RETRY_POLICY_PREFIX = "No retries"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def validate_pilot_approval_config(approval_config: object) -> dict:
@@ -341,6 +342,9 @@ def write_manifest(
     ):
         raise ValueError("Manifest task IDs and source lines must be unique.")
     destination = Path(output_path)
+    expected_destination = (PROJECT_ROOT / pilot["manifest_destination"]).resolve()
+    if destination.resolve() != expected_destination:
+        raise PermissionError("Manifest output path differs from the approved protocol destination.")
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
     try:
@@ -392,7 +396,7 @@ def main() -> None:
         pilot = validate_pilot_approval_config(approval_config)
         if args.n != pilot["tasks"] or args.seed != pilot["sampling_seed"]:
             raise PermissionError("Requested sample size/seed differ from the explicitly approved config.")
-        expected_output = (Path(__file__).resolve().parents[1] / pilot["manifest_destination"]).resolve()
+        expected_output = (PROJECT_ROOT / pilot["manifest_destination"]).resolve()
         if args.output.resolve() != expected_output:
             raise PermissionError("Manifest output path differs from the approved local destination.")
         if args.jsonl_path.name != "musique_ans_v1.0_dev.jsonl":
