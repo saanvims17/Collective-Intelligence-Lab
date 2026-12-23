@@ -936,3 +936,45 @@ def test_runner_persists_completed_and_partial_d_agents_when_one_fails(tmp_path)
     assert agents["D2"]["status"] == "partial" and agents["D2"]["steps"] == 1
     assert agents["D1"]["steps"] == agents["D3"]["steps"] == 2
     assert saved["usage_complete"] is False
+
+
+
+def test_failed_run_reports_known_usage_and_unresolved_reservations(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    ledger = ExperimentLedger(tmp_path / "unresolved-usage.sqlite3")
+    ledger.save_failure(
+        run_id="RUN_UNRESOLVED_USAGE",
+        checkpoint=checkpoint,
+        config={
+            "condition_token_budgets_on_failure": {
+                "C": {
+                    "input_tokens_reserved": 3_072,
+                    "output_tokens_reserved": 512,
+                    "pending_calls": 1,
+                },
+                "D": {
+                    "input_tokens_reserved": 6_144,
+                    "output_tokens_reserved": 1_024,
+                    "pending_calls": 2,
+                },
+            },
+            "budget_snapshot_on_failure": {
+                "pending_reservations": 1,
+            },
+        },
+        started_at="2026-12-23T10:00:00+00:00",
+        finished_at="2026-12-23T10:01:00+00:00",
+        error={"exception_type": "RuntimeError", "message": "unknown request outcome"},
+    )
+
+    saved = ledger.get_run("RUN_UNRESOLVED_USAGE")
+    assert saved["known_input_tokens"] == 10
+    assert saved["known_output_tokens"] == 5
+    assert saved["unresolved_reserved_input_tokens"] == 9_216
+    assert saved["unresolved_reserved_output_tokens"] == 1_536
+    assert saved["unresolved_condition_reservations"] == 3
+    assert saved["unresolved_guard_reservations"] == 1
+    assert saved["usage_reconciliation_status"] == "unresolved"
+    assert saved["usage_complete"] is False
