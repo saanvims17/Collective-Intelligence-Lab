@@ -25,6 +25,20 @@ python scripts/validate_offline.py
 
 These commands run tests and synthetic checks only; they do not contact Ollama.
 
+## Optional real τ-bench airline environment smoke test
+
+This check installs τ-bench from a pinned upstream source revision in a separate environment. It constructs two real airline environments and compares their initial database hashes. It does not create an agent, user simulator, tool call, or model request.
+
+~~~bash
+python3.12 -m venv .venv-tau2-smoke
+source .venv-tau2-smoke/bin/activate
+python -m pip install -e ".[dev]"
+python -m pip install -r requirements-tau2-smoke.txt
+python scripts/validate_tau2_airline.py --task-id 0
+~~~
+
+Expected success marker: `TAU2_AIRLINE_ENVIRONMENT_SMOKE_OK`. This is an optional integration check, separate from the normal offline test suite.
+
 ## Read-only local Qwen check
 Start Ollama separately, then run:
 
