@@ -89,20 +89,25 @@ def chat_with_condition_budget(
             )
         raise
 
+    prompt_tokens = response.get("prompt_eval_count")
+    output_tokens = response.get("eval_count")
     if request_attempts is not None:
         request_attempts.append(
             RequestAttempt(
                 phase="generation",
                 status="succeeded",
                 latency_ms=(perf_counter_ns() - generation_started) / 1_000_000,
+                counted_input_tokens=(
+                    prompt_tokens
+                    if type(prompt_tokens) is int and prompt_tokens >= 0
+                    else None
+                ),
             )
         )
 
     if reservation_id is None:
         return response
 
-    prompt_tokens = response.get("prompt_eval_count")
-    output_tokens = response.get("eval_count")
     if (
         type(prompt_tokens) is not int or prompt_tokens < 0
         or type(output_tokens) is not int or output_tokens < 0
