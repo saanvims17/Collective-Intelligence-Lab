@@ -2,7 +2,7 @@
 
 **Working title:** Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents
 
-**Status:** Phase 4 methodology / early implementation scaffold. No benchmark runs or empirical results are claimed.
+**Status:** Implementation and offline validation in progress. The local-Qwen technical-pilot runner, checkpoint integrity controls, request/token/latency accounting, and offline CI are implemented. Live pilot execution remains blocked pending explicit approval. No benchmark results are claimed.
 
 ## Purpose
 
@@ -39,6 +39,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - The precise combination and experimental design remain a candidate contribution, not a verified field-wide novelty claim.
 - No empirical result is claimed.
 - The checkpoint schema, runner, and resource controls are implementation scaffolds; they do not mean the full experiment is ready to run.
+- The `research/qwen-reconciliation` branch is the active implementation branch. Its offline Python 3.12 CI currently passes the full suite; this validates code and mocked/offline behavior only, not local Ollama runtime readiness or benchmark performance.
 - Do not run confirmatory experiments until benchmark, checkpoint timing, treatment protocol, resource controls, and evaluation plan are frozen.
 - Distinguish observations, hypotheses, design choices, and verified findings.
 - Treat repeated stochastic runs on one task as repeated measurements, not independent tasks.
