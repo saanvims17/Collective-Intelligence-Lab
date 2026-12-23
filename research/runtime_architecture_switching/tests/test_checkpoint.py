@@ -313,3 +313,66 @@ def test_request_attempt_record_validates_failure_metadata() -> None:
             status="succeeded",
             latency_ms=float("inf"),
         )
+
+@pytest.mark.parametrize(
+    "field",
+    ["preflight_latency_ms", "generation_latency_ms", "generation_http_latency_ms"],
+)
+def test_request_metrics_record_rejects_boolean_latency(field: str) -> None:
+    payload = {
+        "preflight_latency_ms": 1.0,
+        "generation_latency_ms": 2.0,
+        "generation_http_latency_ms": 3.0,
+        "counted_input_tokens": 10,
+        "generation_input_tokens": 10,
+        "output_tokens": 2,
+    }
+    payload[field] = True
+
+    with pytest.raises(ValidationError):
+        RequestMetricsRecord.model_validate(payload)
+
+
+@pytest.mark.parametrize("field", ["input_tokens", "output_tokens"])
+def test_checkpoint_metadata_rejects_boolean_token_counts(field: str) -> None:
+    payload = {
+        "model_id": "test-model",
+        "input_tokens": 10,
+        "output_tokens": 2,
+    }
+    payload[field] = True
+
+    with pytest.raises(ValidationError):
+        CheckpointMetadata.model_validate(payload)
+
+
+def test_request_attempt_record_rejects_boolean_latency() -> None:
+    with pytest.raises(ValidationError):
+        RequestAttemptRecord(
+            phase="generation",
+            status="succeeded",
+            latency_ms=True,
+        )
+
+
+def test_checkpoint_save_leaves_no_temporary_file_after_publication(
+    tmp_path: Path, sample_checkpoint: Checkpoint
+) -> None:
+    path = save_checkpoint(sample_checkpoint, tmp_path)
+
+    assert path.is_file()
+    assert verify_checkpoint(path) is True
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_checkpoint_save_does_not_replace_existing_file(
+    tmp_path: Path, sample_checkpoint: Checkpoint
+) -> None:
+    path = save_checkpoint(sample_checkpoint, tmp_path)
+    original_bytes = path.read_bytes()
+
+    with pytest.raises(FileExistsError):
+        save_checkpoint(sample_checkpoint, tmp_path)
+
+    assert path.read_bytes() == original_bytes
+    assert verify_checkpoint(path) is True
