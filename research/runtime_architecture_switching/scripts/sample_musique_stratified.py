@@ -17,15 +17,15 @@ from collections import defaultdict
 from pathlib import Path
 
 
-REQUIRED_APPROVALS = (
+MANIFEST_APPROVALS = (
     "protocol_approved",
     "sampling_seed_approved",
     "manifest_creation_approved",
     "runtime_model_approved",
     "resource_limits_approved",
     "cost_accounting_approved",
-    "live_inference_approved",
 )
+LIVE_INFERENCE_APPROVAL = "live_inference_approved"
 EXPECTED_MODEL = "qwen3.5:9b"
 EXPECTED_MODEL_DIGEST = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
 EXPECTED_PROTOCOL_VERSION = "1.1"
@@ -44,10 +44,13 @@ def validate_pilot_approval_config(approval_config: object) -> dict:
     if (
         approval_config.get("status") != "approved"
         or not isinstance(approvals, dict)
-        or any(approvals.get(key) is not True for key in REQUIRED_APPROVALS)
+        or any(approvals.get(key) is not True for key in MANIFEST_APPROVALS)
+        or type(approvals.get(LIVE_INFERENCE_APPROVAL)) is not bool
     ):
         raise PermissionError(
-            "Manifest creation is blocked until the pilot config is approved in full."
+            "Manifest creation requires approval of the protocol, sample, runtime, "
+            "resource limits, and cost accounting; the live-inference flag must "
+            "also be explicitly set to true or false."
         )
     pilot = approval_config.get("pilot")
     if not isinstance(pilot, dict):
@@ -292,7 +295,7 @@ def write_manifest(
     *,
     approval_config: object,
 ) -> None:
-    """Write a manifest only after validating the complete pilot approval block."""
+    """Write a manifest after design approval, independently of live-run approval."""
     pilot = validate_pilot_approval_config(approval_config)
     required_manifest_keys = {
         "manifest_version", "dataset", "split", "dataset_filename",
@@ -391,7 +394,7 @@ def main() -> None:
         "--approval-config",
         type=Path,
         required=True,
-        help="Approved pilot configuration JSON; all approval flags must be true.",
+        help="Pilot configuration with manifest-stage approvals; live-inference approval is separate.",
     )
     args = parser.parse_args()
     if args.n < 1:
