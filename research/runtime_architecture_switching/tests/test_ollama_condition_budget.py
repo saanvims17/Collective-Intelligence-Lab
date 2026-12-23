@@ -1,5 +1,5 @@
+
 """Offline tests for matched local-Ollama condition token budgets."""
-import json
 
 import pytest
 
@@ -30,7 +30,10 @@ def test_ollama_config_pins_approved_per_call_limits():
     config = OllamaConfig()
     assert config.max_input_tokens_per_call == 3072
     assert config.max_output_tokens == 512
-    assert config.max_input_tokens_per_call + config.max_output_tokens <= config.num_ctx
+    assert (
+        config.max_input_tokens_per_call + config.max_output_tokens
+        <= config.num_ctx
+    )
 
 
 def test_budgeted_chat_reconciles_actual_ollama_usage():
@@ -40,6 +43,7 @@ def test_budgeted_chat_reconciles_actual_ollama_usage():
         output_token_limit=512 * 4,
     )
     client = FakeClient()
+
     response = chat_with_condition_budget(
         client,
         messages=[{"role": "user", "content": "Where was the event held?"}],
@@ -48,6 +52,7 @@ def test_budgeted_chat_reconciles_actual_ollama_usage():
         max_input_tokens=3072,
         max_output_tokens=512,
     )
+
     assert response["done"] is True
     snapshot = budget.snapshot()
     assert snapshot["input_tokens_used"] == 120
@@ -63,6 +68,7 @@ def test_oversized_input_is_blocked_before_ollama_call():
         output_token_limit=512 * 4,
     )
     client = FakeClient()
+
     with pytest.raises(BudgetExceededError, match="per-call input allowance"):
         chat_with_condition_budget(
             client,
@@ -72,6 +78,7 @@ def test_oversized_input_is_blocked_before_ollama_call():
             max_input_tokens=3072,
             max_output_tokens=512,
         )
+
     assert client.calls == 0
     assert budget.snapshot()["pending_calls"] == 0
 
@@ -83,6 +90,7 @@ def test_ambiguous_request_retains_reservation_and_halts_condition():
         output_token_limit=512 * 4,
     )
     client = FakeClient(error=TimeoutError("synthetic timeout"))
+
     with pytest.raises(TimeoutError, match="synthetic timeout"):
         chat_with_condition_budget(
             client,
@@ -92,6 +100,7 @@ def test_ambiguous_request_retains_reservation_and_halts_condition():
             max_input_tokens=3072,
             max_output_tokens=512,
         )
+
     snapshot = budget.snapshot()
     assert snapshot["halted"] is True
     assert snapshot["pending_calls"] == 1
@@ -104,19 +113,28 @@ def test_parallel_condition_budget_is_shared_and_capped():
         input_token_limit=3072 * 4,
         output_token_limit=512 * 4,
     )
+
     reservations = [
         budget.reserve(input_tokens=3072, output_tokens=512)
         for _ in range(4)
     ]
+
     assert len(reservations) == 4
+
     with pytest.raises(BudgetExceededError):
         budget.reserve(input_tokens=1, output_tokens=1)
-    assert budget.snapshot()["input_tokens_reserved"] == 3072 * 4
-    assert budget.snapshot()["output_tokens_reserved"] == 512 * 4
+
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_reserved"] == 3072 * 4
+    assert snapshot["output_tokens_reserved"] == 512 * 4
+
 
 def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
     from agent.c1 import StepExecution
-    from agent.experiment_runner import AggregationResult, FourConditionRunner
+    from agent.experiment_runner import (
+        AggregationResult,
+        FourConditionRunner,
+    )
     from checkpoint.schema import (
         Checkpoint,
         CheckpointMetadata,
@@ -128,14 +146,22 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
 
     task = TaskData(
         question="Where was the event held?",
-        evidence=(Evidence(source_id="S1", content="The event was held in Mysuru."),),
+        evidence=(
+            Evidence(
+                source_id="S1",
+                content="The event was held in Mysuru.",
+            ),
+        ),
         success_criteria=("Identify the event location.",),
     )
+
     checkpoint = Checkpoint(
         checkpoint_id="cp_budget_test",
         task_id="task_budget_test",
         task=task,
-        execution_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
+        execution_state=ExecutionState(
+            status=CheckpointStatus.INCOMPLETE
+        ),
         metadata=CheckpointMetadata(
             model_id="qwen3.5:9b",
             input_tokens=0,
@@ -154,6 +180,17 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
             self.budget_stage = "unassigned"
 
         def __call__(self, task, previous_state, step_number):
+            if self.condition_budget is not None:
+                reservation_id = self.condition_budget.reserve(
+                    input_tokens=100,
+                    output_tokens=20,
+                )
+                self.condition_budget.record_usage(
+                    reservation_id,
+                    input_tokens=100,
+                    output_tokens=20,
+                )
+
             return StepExecution(
                 state=previous_state,
                 input_tokens=100,
@@ -170,6 +207,17 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
             self.condition_budget = None
 
         def __call__(self, checkpoint, states):
+            if self.condition_budget is not None:
+                reservation_id = self.condition_budget.reserve(
+                    input_tokens=100,
+                    output_tokens=20,
+                )
+                self.condition_budget.record_usage(
+                    reservation_id,
+                    input_tokens=100,
+                    output_tokens=20,
+                )
+
             return AggregationResult(
                 state=states[0],
                 input_tokens=100,
@@ -177,11 +225,13 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
             )
 
     aggregator = BudgetAwareFakeAggregator()
+
     runner = FourConditionRunner(
         executor_factory=BudgetAwareFakeExecutor,
         aggregator=aggregator,
         post_checkpoint_steps=1,
     )
+
     result = runner.run(
         checkpoint=checkpoint,
         original_executor=BudgetAwareFakeExecutor(),
@@ -191,13 +241,20 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
         name: budget.snapshot()
         for name, budget in runner._condition_budgets.items()
     }
+
     assert set(snapshots) == {"C", "D"}
+
     assert snapshots["C"]["input_token_limit"] == 3072 * 4
     assert snapshots["D"]["input_token_limit"] == 3072 * 4
+
     assert snapshots["C"]["output_token_limit"] == 512 * 4
     assert snapshots["D"]["output_token_limit"] == 512 * 4
+
     assert snapshots["C"]["completed_calls"] == 4
     assert snapshots["D"]["completed_calls"] == 4
+
     assert snapshots["C"]["input_tokens_used"] == 400
     assert snapshots["D"]["input_tokens_used"] == 400
+
+    assert result.condition_c.input_tokens == 400
     assert result.condition_d.input_tokens == 400
