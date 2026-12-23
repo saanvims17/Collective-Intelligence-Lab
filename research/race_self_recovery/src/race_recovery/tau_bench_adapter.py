@@ -172,6 +172,14 @@ def build_tau2_agent_class(
             assistant = _build_assistant_message(
                 response.get("message", {}), AssistantMessage, ToolCall
             )
+            if journal is not None:
+                journal.append("tau_bench_agent_turn_completed", {
+                    "call_label": "tau_bench_agent_turn",
+                    "prompt_eval_count": response.get("prompt_eval_count"),
+                    "eval_count": response.get("eval_count"),
+                    "tool_call_count": len(assistant.tool_calls or []),
+                    "assistant_content_present": bool(assistant.content),
+                })
             state.messages.append(assistant)
             return assistant, state
 
