@@ -84,6 +84,8 @@ def analyze_journal(path: str | Path) -> dict:
             records.append(record)
 
     calls: dict[str, dict] = {}
+    terminal_task_events = {"task_execution_completed", "execution_failed", "failed_execution_recorded"}
+    task_terminal = any(record["event_type"] in terminal_task_events for record in records)
     for record in records:
         event_type = record["event_type"]
         payload = record.get("payload", {})
@@ -115,6 +117,8 @@ def analyze_journal(path: str | Path) -> dict:
             if item["terminal"] and item["terminal"]["event_type"] == "request_outcome_unknown"
         ),
         "unresolved_dispatches": unresolved,
-        "crash_interrupted": bool(unresolved),
+        "task_terminal": task_terminal,
+        "task_interrupted": bool(records) and not task_terminal,
+        "crash_interrupted": bool(unresolved) or (bool(records) and not task_terminal),
         "last_sequence": records[-1].get("sequence") if records else 0,
     }
