@@ -16,7 +16,7 @@
   "keep_alive": "5m",
   "pilot": {
     "tasks": 3,
-    "sampling_seed": null,
+    "sampling_seed": 20261223,
     "manifest_destination": null,
     "planned_generation_calls": 33,
     "retry_policy": "SAP policy only; any retry must be logged and must not silently replace a task or execution",
@@ -38,7 +38,7 @@
   },
   "approval": {
     "protocol_approved": false,
-    "sampling_seed_approved": false,
+    "sampling_seed_approved": true,
     "manifest_creation_approved": false,
     "runtime_model_approved": false,
     "resource_limits_approved": false,
