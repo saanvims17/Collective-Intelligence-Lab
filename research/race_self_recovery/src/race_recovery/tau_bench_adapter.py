@@ -14,6 +14,7 @@ from typing import Any
 from .budget import ResourceBudget
 from .journal import ExecutionJournal
 from .ollama import LocalQwenClient
+from .tau_bench_safety import assess_tool_outcome
 
 
 @dataclass
@@ -247,11 +248,17 @@ def build_journaled_tau2_orchestrator_class():
                 try:
                     tool_result = self.environment.get_response(tool_call)
                 except BaseException as exc:
+                    assessment = assess_tool_outcome(
+                        mutates_state=mutates_state,
+                        response_received=False,
+                    )
                     self.race_journal.append("benchmark_tool_outcome_unknown", {
                         "dispatch_id": dispatch_id,
                         "tool_call_id": tool_call.id,
                         "tool_name": tool_call.name,
                         "mutates_state": mutates_state,
+                        "outcome_class": assessment.outcome_class.value,
+                        "retry_disposition": assessment.retry_disposition.value,
                         "error_type": type(exc).__name__,
                         "error": str(exc),
                     })
@@ -259,12 +266,19 @@ def build_journaled_tau2_orchestrator_class():
 
                 if tool_result.error:
                     self.num_errors += 1
+                assessment = assess_tool_outcome(
+                    mutates_state=mutates_state,
+                    response_received=True,
+                    tool_error=bool(tool_result.error),
+                )
                 self.race_journal.append("benchmark_tool_response_received", {
                     "dispatch_id": dispatch_id,
                     "tool_call_id": tool_call.id,
                     "tool_name": tool_call.name,
                     "mutates_state": mutates_state,
                     "tool_error": bool(tool_result.error),
+                    "outcome_class": assessment.outcome_class.value,
+                    "retry_disposition": assessment.retry_disposition.value,
                     "execution_status": tool_result.execution_status,
                     "response_sha256": hashlib.sha256(
                         (tool_result.content or "").encode("utf-8")
