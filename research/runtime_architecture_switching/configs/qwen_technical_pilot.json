@@ -93,5 +93,22 @@
       "server_api_version": "0.40.25",
       "result": "CLI and server versions match using the recommended executable."
     }
+  },
+  "compatibility_smoke_test": {
+    "status": "passed",
+    "observed_on": "2026-12-23",
+    "test_type": "single local synthetic-evidence C1 executor request; not benchmark data",
+    "model": "qwen3.5:9b",
+    "structured_output_valid": true,
+    "returned_status": "complete",
+    "returned_answer": "Mysuru",
+    "supporting_evidence": [
+      "S1"
+    ],
+    "actual_prompt_eval_count": 269,
+    "actual_eval_count": 52,
+    "generation_latency_ms": 2709.788583,
+    "condition_budget_attached": false,
+    "interpretation": "Validated one real local inference request, structured-output parsing, evidence-ID validation, and Ollama-reported token counts. This did not exercise ConditionTokenBudget reservation/reconciliation or constitute a benchmark result."
   }
 }
