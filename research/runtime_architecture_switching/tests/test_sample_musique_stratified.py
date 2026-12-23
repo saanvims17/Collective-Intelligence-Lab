@@ -139,8 +139,28 @@ def test_manifest_approval_requires_literal_true_for_every_flag():
     config = approved_config()
     config["approval"]["live_inference_approved"] = 1
 
-    with pytest.raises(PermissionError, match="approved in full"):
+    with pytest.raises(PermissionError, match="live-inference flag"):
         validate_pilot_approval_config(config)
+
+def test_manifest_creation_does_not_require_live_inference_approval(tmp_path, monkeypatch):
+    monkeypatch.setattr(sampler, "PROJECT_ROOT", tmp_path)
+    destination = tmp_path / "data/manifests/qwen_technical_pilot_seed_20261223.json"
+    config = approved_config()
+    config["approval"]["live_inference_approved"] = False
+
+    validate_pilot_approval_config(config)
+    write_manifest(_sample_manifest(), destination, approval_config=config)
+
+    assert destination.is_file()
+
+
+def test_manifest_creation_requires_explicit_boolean_live_inference_decision():
+    config = approved_config()
+    config["approval"].pop("live_inference_approved")
+
+    with pytest.raises(PermissionError, match="live-inference flag"):
+        validate_pilot_approval_config(config)
+
 
 def test_manifest_approval_rejects_boolean_zero_cost():
     config = approved_config()
