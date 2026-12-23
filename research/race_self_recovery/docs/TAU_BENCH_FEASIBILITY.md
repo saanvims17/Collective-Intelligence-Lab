@@ -50,7 +50,9 @@ For a first local-only smoke test, a deterministic communication scorer may avoi
 
 ### Reset and recovery
 
-τ-bench models a stateful environment and supports replaying initialization and tool-call history to reconstruct environment state. This is promising for reproducible task setup, but RACE still needs explicit tests for:
+The upstream English-airline `get_environment()` constructor creates a fresh `FlightDB` from the packaged database when no DB is supplied; if a DB is supplied, it deep-copies it before building `AirlineTools`. The RACE adapter now exposes this constructor lazily through `build_tau2_airline_environment_factory()`. Each call builds a new native environment, then invokes `set_state()` once with the task's initial data/actions/history and strict replay. Agent and user DB hashes are captured for subsequent state-change checks. Airline's constructor does not supply a user toolkit, so the adapter rejects task initial state containing `user_data` rather than silently dropping it or failing midway through replay.
+
+This is fresh initial-state reconstruction, not arbitrary mid-task rollback. The factory's offline tests currently use mocked τ-bench objects; an isolated install and actual frozen airline task test are still required. RACE still needs explicit tests for:
 - a fresh environment per task replicate;
 - deterministic reset to the same initial state;
 - checkpoint/restore or reconstruction at a selected event boundary;
