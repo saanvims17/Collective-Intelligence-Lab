@@ -47,7 +47,7 @@
     "note": "Local inference has no OpenAI API token charge. This does not imply zero electricity, hardware, or operational cost.",
     "do_not_use_openai_budget_json": true
   },
-  "approval_note": "Protocol 1.2 is a new amendment. The prior Stage 1 and Stage 2 approvals and the failed Protocol 1.1 execution are historical only; they do not authorize Protocol 1.2 manifest use or live inference. Obtain fresh explicit approval after review. Offline implementation and tests do not authorize execution.",
+  "approval_note": "Protocol 1.2 is a new amendment. The prior Stage 1 and Stage 2 approvals and the failed Protocol 1.1 execution are historical only; they do not authorize Protocol 1.2 manifest use or live inference. Obtain fresh explicit approval after review; only then set approval_protocol_version to the literal string 1.2 and enable the required approval flags. Offline implementation and tests do not authorize execution.",
   "approval": {
     "protocol_approved": false,
     "sampling_seed_approved": false,
