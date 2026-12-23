@@ -12,6 +12,7 @@ from .dataset import iter_task_records
 from .diagnosis import diagnose
 from .detector import detect_failures
 from .failure_injection import inject_failure
+from .journal import ExecutionJournal
 from .ollama import LocalQwenClient
 from .orchestrator import TaskExecutionFailure, run_multi_agent_task
 from .policy import select_recovery_plan
@@ -93,9 +94,20 @@ def main(argv: list[str] | None = None) -> int:
                         max_total_input_tokens=protocol["max_total_input_tokens_per_task"],
                         max_total_output_tokens=protocol["max_total_output_tokens_per_task"],
                     )
-                    try:
-                        result = run_multi_agent_task(client, task, agent_count=args.agents, budget=budget)
-                    except TaskExecutionFailure as exc:
+                    run_id = uuid.uuid4().hex
+                    journal_path = output_dir / f"journal_{uuid.uuid4().hex}.jsonl"
+                    with ExecutionJournal(journal_path, run_id=run_id, task_id=task.task_id, replicate=replicate_index) as journal:
+                        try:
+                            result = run_multi_agent_task(
+                                client, task, agent_count=args.agents, budget=budget,
+                                journal=journal, run_id=run_id,
+                            )
+                        except TaskExecutionFailure as exc:
+                            journal.append("failed_execution_recorded", {
+                                "failed_stage": exc.failed_stage,
+                                "failed_agent_id": exc.failed_agent_id,
+                                "budget": budget.snapshot(),
+                            })
                         # Append-only failed-run record: preserve completed outputs,
                         # observable events and the ambiguous failed call. Never retry.
                         failed_record = {
@@ -117,11 +129,11 @@ def main(argv: list[str] | None = None) -> int:
                             "injected_scenario": args.inject_scenario,
                             "retry_attempted": False,
                         }
-                        handle.write(json.dumps(failed_record, ensure_ascii=False) + "\n")
-                        handle.flush()
-                        import os
-                        os.fsync(handle.fileno())
-                        raise
+                            handle.write(json.dumps(failed_record, ensure_ascii=False) + "\n")
+                            handle.flush()
+                            import os
+                            os.fsync(handle.fileno())
+                            raise
                     state = inject_failure(result.state, args.inject_scenario) if args.inject_scenario else result.state
                     signals = detect_failures(state)
                     decisions = []
@@ -146,6 +158,7 @@ def main(argv: list[str] | None = None) -> int:
                         "state": state.model_dump(mode="json"), "failure_decisions": decisions,
                         "usage": usage, "resource_overrun": overrun,
                         "injected_scenario": args.inject_scenario,
+                        "journal_path": str(journal_path),
                         "note": "Recovery plans are recommendations only until a benchmark-specific RecoveryAdapter is implemented and validated."
                     }
                     handle.write(json.dumps(record, ensure_ascii=False) + "\n")
