@@ -15,6 +15,10 @@ from .budget import ResourceBudget
 from .journal import ExecutionJournal
 from .ollama import LocalQwenClient
 from .tau_bench_safety import assess_tool_outcome
+from .tau_bench_reconciliation import (
+    capture_environment_fingerprint,
+    compare_environment_fingerprints,
+)
 
 
 @dataclass
@@ -252,6 +256,7 @@ def build_journaled_tau2_orchestrator_class():
                         # Unknown tool semantics are treated as potentially mutating.
                         mutates_state = True
 
+                pre_fingerprint = capture_environment_fingerprint(self.environment)
                 dispatch_id = uuid.uuid4().hex
                 self.race_journal.append("benchmark_tool_dispatching", {
                     "dispatch_id": dispatch_id,
@@ -261,10 +266,17 @@ def build_journaled_tau2_orchestrator_class():
                     "arguments_sha256": _tool_call_fingerprint(tool_call),
                     "mutates_state": mutates_state,
                     "tool_type": tool_type,
+                    "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+                    "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+                    "fingerprint_error_type": pre_fingerprint.error_type,
                 })
                 try:
                     tool_result = self.environment.get_response(tool_call)
                 except BaseException as exc:
+                    post_fingerprint = capture_environment_fingerprint(self.environment)
+                    reconciliation = compare_environment_fingerprints(
+                        pre_fingerprint, post_fingerprint, tool_type=tool_type
+                    )
                     assessment = assess_tool_outcome(
                         mutates_state=mutates_state,
                         response_received=False,
@@ -278,11 +290,20 @@ def build_journaled_tau2_orchestrator_class():
                         "tool_type": tool_type,
                         "outcome_class": assessment.outcome_class.value,
                         "retry_disposition": assessment.retry_disposition.value,
+                        "state_change": reconciliation.state_change.value,
+                        "postcondition_verification_required": reconciliation.postcondition_verification_required,
+                        "post_agent_db_sha256": post_fingerprint.agent_db_hash,
+                        "post_user_db_sha256": post_fingerprint.user_db_hash,
+                        "fingerprint_error_type": post_fingerprint.error_type,
                         "error_type": type(exc).__name__,
                         "error": str(exc),
                     })
                     raise
 
+                post_fingerprint = capture_environment_fingerprint(self.environment)
+                reconciliation = compare_environment_fingerprints(
+                    pre_fingerprint, post_fingerprint, tool_type=tool_type
+                )
                 if tool_result.error:
                     self.num_errors += 1
                 assessment = assess_tool_outcome(
@@ -300,6 +321,13 @@ def build_journaled_tau2_orchestrator_class():
                     "tool_error": bool(tool_result.error),
                     "outcome_class": assessment.outcome_class.value,
                     "retry_disposition": assessment.retry_disposition.value,
+                    "state_change": reconciliation.state_change.value,
+                    "postcondition_verification_required": reconciliation.postcondition_verification_required,
+                    "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+                    "post_agent_db_sha256": post_fingerprint.agent_db_hash,
+                    "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+                    "post_user_db_sha256": post_fingerprint.user_db_hash,
+                    "fingerprint_error_type": post_fingerprint.error_type,
                     "execution_status": tool_result.execution_status,
                     "response_sha256": hashlib.sha256(
                         (tool_result.content or "").encode("utf-8")
