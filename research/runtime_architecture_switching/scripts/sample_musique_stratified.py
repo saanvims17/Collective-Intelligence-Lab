@@ -25,10 +25,17 @@ REQUIRED_APPROVALS = (
     "cost_accounting_approved",
     "live_inference_approved",
 )
+EXPECTED_MODEL = "qwen3.5:9b"
+EXPECTED_MODEL_DIGEST = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
+EXPECTED_PROTOCOL_VERSION = "1.1"
+EXPECTED_SEED = 20261223
+EXPECTED_SAMPLE_SIZE = 3
+EXPECTED_MANIFEST_DESTINATION = "data/manifests/qwen_technical_pilot_seed_20261223.json"
+EXPECTED_RETRY_POLICY_PREFIX = "No retries"
 
 
-def validate_pilot_approval_config(approval_config: object) -> None:
-    """Reject manifest creation unless every explicit pilot approval is granted."""
+def validate_pilot_approval_config(approval_config: object) -> dict:
+    """Reject stale or mismatched configs before sampling or manifest writes."""
     if not isinstance(approval_config, dict):
         raise ValueError("Pilot approval config must be a JSON object.")
     approvals = approval_config.get("approval")
@@ -40,6 +47,51 @@ def validate_pilot_approval_config(approval_config: object) -> None:
         raise PermissionError(
             "Manifest creation is blocked until the pilot config is approved in full."
         )
+    pilot = approval_config.get("pilot")
+    if not isinstance(pilot, dict):
+        raise PermissionError("Manifest creation requires the reconciliation pilot configuration.")
+    if (
+        pilot.get("protocol_version") != EXPECTED_PROTOCOL_VERSION
+        or approval_config.get("provider") != "local_ollama"
+        or approval_config.get("model_tag") != EXPECTED_MODEL
+        or approval_config.get("model_digest") != EXPECTED_MODEL_DIGEST
+        or pilot.get("retry_policy", "").startswith(EXPECTED_RETRY_POLICY_PREFIX) is False
+    ):
+        raise PermissionError(
+            "Legacy or mismatched configuration cannot authorize this manifest protocol."
+        )
+    if (
+        type(pilot.get("tasks")) is not int
+        or pilot.get("tasks") != EXPECTED_SAMPLE_SIZE
+        or type(pilot.get("sampling_seed")) is not int
+        or pilot.get("sampling_seed") != EXPECTED_SEED
+        or type(pilot.get("planned_generation_calls")) is not int
+        or pilot.get("planned_generation_calls") != 33
+        or pilot.get("manifest_destination") != EXPECTED_MANIFEST_DESTINATION
+    ):
+        raise PermissionError("Manifest seed, size, call plan, or destination differs from protocol 1.1.")
+    if not isinstance(pilot.get("dataset_sha256"), str) or re.fullmatch(
+        r"[0-9a-f]{64}", pilot["dataset_sha256"]
+    ) is None:
+        raise PermissionError("A pinned dataset SHA-256 is required before manifest creation.")
+    if pilot.get("manifest_sha256") is not None:
+        raise PermissionError("A manifest digest is already pinned; refusing to create a replacement.")
+    for key in ("condition_c_budget", "condition_d_budget"):
+        budget = pilot.get(key)
+        if budget != {
+            "input_token_limit": 12288,
+            "output_token_limit": 2048,
+            "generation_call_opportunities": 4,
+        }:
+            raise PermissionError(f"{key} differs from the frozen resource protocol.")
+    cost = approval_config.get("cost_accounting")
+    if (
+        not isinstance(cost, dict)
+        or cost.get("provider_token_charge_inr") != 0
+        or cost.get("do_not_use_openai_budget_json") is not True
+    ):
+        raise PermissionError("Local-Qwen cost accounting differs from the frozen protocol.")
+    return pilot
 
 
 def _sha256(path: Path) -> str:
@@ -188,7 +240,28 @@ def write_manifest(
     approval_config: object,
 ) -> None:
     """Write a manifest only after validating the complete pilot approval block."""
-    validate_pilot_approval_config(approval_config)
+    pilot = validate_pilot_approval_config(approval_config)
+    if (
+        manifest.get("seed") != pilot["sampling_seed"]
+        or manifest.get("sample_size") != pilot["tasks"]
+        or manifest.get("dataset_sha256") != pilot["dataset_sha256"]
+        or manifest.get("manifest_version") != 1
+        or manifest.get("dataset") != "MuSiQue-Ans"
+        or manifest.get("split") != "dev"
+    ):
+        raise ValueError("Manifest content does not match the approved dataset, seed, and sample design.")
+    tasks = manifest.get("tasks")
+    if (
+        not isinstance(tasks, list)
+        or len(tasks) != pilot["tasks"]
+        or any(
+            not isinstance(item, dict)
+            or set(item) != {"task_id", "source_line", "hop_count"}
+            for item in tasks
+        )
+        or sorted(item["hop_count"] for item in tasks) != [2, 3, 4]
+    ):
+        raise ValueError("Manifest must contain only ID/line/hop metadata and one task per hop stratum.")
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
@@ -238,10 +311,19 @@ def main() -> None:
     except (OSError, json.JSONDecodeError) as exc:
         parser.error(f"Could not read approval config: {exc}")
     try:
-        validate_pilot_approval_config(approval_config)
+        pilot = validate_pilot_approval_config(approval_config)
+        if args.n != pilot["tasks"] or args.seed != pilot["sampling_seed"]:
+            raise PermissionError("Requested sample size/seed differ from the explicitly approved config.")
+        expected_output = (Path(__file__).resolve().parents[1] / pilot["manifest_destination"]).resolve()
+        if args.output.resolve() != expected_output:
+            raise PermissionError("Manifest output path differs from the approved local destination.")
+        if args.jsonl_path.name != "musique_ans_v1.0_dev.jsonl":
+            raise PermissionError("Only the frozen MuSiQue-Ans dev dataset may be sampled.")
     except (ValueError, PermissionError) as exc:
         parser.error(str(exc))
     manifest = build_manifest(args.jsonl_path, args.n, args.seed)
+    if manifest["dataset_sha256"] != pilot["dataset_sha256"]:
+        parser.error("Dataset SHA-256 differs from the approved config.")
     write_manifest(manifest, args.output, approval_config=approval_config)
     print("MuSiQue stratified manifest created.")
     print(f"Eligible records: {manifest['eligible_records']}")
@@ -251,6 +333,7 @@ def main() -> None:
     print("Hop-stratum allocation:")
     for hop, count in manifest["stratum_allocation"].items():
         print(f"  {hop} hops: {count}")
+    print(f"Manifest SHA-256: {_sha256(args.output)}")
     print(f"Manifest written locally to: {args.output}")
     print("Manifest contains task IDs and hop counts only; no question or gold content.")
 
