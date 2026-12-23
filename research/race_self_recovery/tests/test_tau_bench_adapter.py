@@ -191,12 +191,20 @@ def test_journaled_tau_orchestrator_records_tool_dispatch_and_result(monkeypatch
     class FakeEnvironment:
         def __init__(self):
             self.calls = []
+            self.db_revision = 0
+
+        def get_db_hash(self):
+            return f"agent-db-{self.db_revision}"
+
+        def get_user_db_hash(self):
+            return None
 
         def _is_mutating_tool(self, name):
             return name == "cancel_booking"
 
         def get_response(self, call):
             self.calls.append(call)
+            self.db_revision += 1
             return SimpleNamespace(
                 id=call.id, error=False, execution_status="executed",
                 content='{"cancelled":true}',
@@ -224,6 +232,10 @@ def test_journaled_tau_orchestrator_records_tool_dispatch_and_result(monkeypatch
     response = journal.records[1][1]
     assert response["outcome_class"] == "completed"
     assert response["retry_disposition"] == "do_not_repeat"
+    assert response["state_change"] == "changed"
+    assert response["postcondition_verification_required"] is True
+    assert response["pre_agent_db_sha256"] == "agent-db-0"
+    assert response["post_agent_db_sha256"] == "agent-db-1"
     assert dispatch["arguments_sha256"]
     assert "SECRET-123" not in repr(journal.records)
 
