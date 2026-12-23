@@ -513,6 +513,15 @@ class FourConditionRunner:
                 "cost_accounting_approved",
                 "live_inference_approved",
             )
+            pilot_details = (pilot_config or {}).get("pilot")
+            expected_protocol_version = (
+                pilot_details.get("protocol_version")
+                if isinstance(pilot_details, dict)
+                else None
+            )
+            approval_protocol_version = (pilot_config or {}).get(
+                "approval_protocol_version"
+            )
             if (
                 (pilot_config or {}).get("status") != "approved"
                 or not isinstance(authorization, dict)
@@ -521,6 +530,14 @@ class FourConditionRunner:
                 raise PermissionError(
                     "Local-Qwen pilot execution is blocked until all seven "
                     "explicit approval flags are true."
+                )
+            if (
+                expected_protocol_version is not None
+                and approval_protocol_version != expected_protocol_version
+            ):
+                raise PermissionError(
+                    "Local-Qwen pilot approvals must be explicitly bound to the "
+                    f"configured protocol version {expected_protocol_version!r}."
                 )
 
         if local_budget_runtime or local_qwen_provenance:
