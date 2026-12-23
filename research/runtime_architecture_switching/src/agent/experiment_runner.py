@@ -411,8 +411,12 @@ class FourConditionRunner:
         # output token ceilings. D's pool is shared by its three concurrent
         # agents and its aggregator; repeated checkpoint input is charged each
         # time an agent receives it. A/B remain diagnostic baselines.
-        if self._required_budget_guard is not None:
-            participants = [c_executor, *d_executors, self.aggregator]
+        participants = [c_executor, *d_executors, self.aggregator]
+        local_token_budget = all(
+            getattr(item, "supports_condition_token_budget", False)
+            for item in participants
+        )
+        if self._required_budget_guard is not None or local_token_budget:
             models = {getattr(item, "model", None) for item in participants}
             input_limits = {
                 getattr(item, "max_input_tokens_per_call", None)
