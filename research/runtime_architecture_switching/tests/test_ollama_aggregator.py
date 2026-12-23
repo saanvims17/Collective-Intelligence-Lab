@@ -85,3 +85,109 @@ def test_aggregator_rejects_unknown_source_id():
     state = ExecutionState(status=CheckpointStatus.COMPLETE, provisional_answer="Mysuru")
     with pytest.raises(ValueError, match="unknown evidence IDs"):
         aggregator(_checkpoint(), (state, state, state))
+
+
+
+def test_aggregation_payload_compacts_shared_prefix_and_preserves_divergent_history():
+    from agent.ollama_aggregator import _build_aggregation_payload
+
+    checkpoint = _checkpoint().model_copy(update={
+        "execution_state": ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=("checkpoint event 1", "checkpoint event 2"),
+        )
+    })
+    states = (
+        ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=(
+                "checkpoint event 1", "checkpoint event 2", "D1 event"
+            ),
+        ),
+        ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=("divergent D2 event", "second D2 event"),
+        ),
+        ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=(
+                "checkpoint event 1", "checkpoint event 2", "D3 event"
+            ),
+        ),
+    )
+
+    payload = _build_aggregation_payload(checkpoint, states)
+
+    assert payload["checkpoint"]["state"]["h"] == [
+        "checkpoint event 1", "checkpoint event 2"
+    ]
+    assert payload["agents"][0]["history"] == {"hd": ["D1 event"]}
+    assert payload["agents"][1]["history"] == {
+        "h": ["divergent D2 event", "second D2 event"]
+    }
+    assert payload["agents"][2]["history"] == {"hd": ["D3 event"]}
+
+
+def test_aggregation_payload_preserves_full_history_when_checkpoint_history_empty():
+    from agent.ollama_aggregator import _build_aggregation_payload
+
+    checkpoint = _checkpoint()
+    states = (
+        ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=("D1 first", "D1 second"),
+        ),
+        ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=("D2 first",),
+        ),
+        ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=(),
+        ),
+    )
+
+    payload = _build_aggregation_payload(checkpoint, states)
+
+    assert payload["checkpoint"]["state"]["h"] == []
+    assert payload["agents"][0]["history"] == {
+        "hd": ["D1 first", "D1 second"]
+    }
+    assert payload["agents"][1]["history"] == {"hd": ["D2 first"]}
+    assert payload["agents"][2]["history"] == {"hd": []}
+
+
+def test_aggregator_final_state_retains_each_agents_observable_history():
+    checkpoint = _checkpoint().model_copy(update={
+        "execution_state": ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=("checkpoint event",),
+        )
+    })
+    states = (
+        ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=("checkpoint event", "agent one event"),
+        ),
+        ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=("checkpoint event", "agent two event"),
+        ),
+        ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            observable_history=("checkpoint event", "agent three event"),
+        ),
+    )
+
+    result = OllamaCentralAggregator(client=FakeClient())(
+        checkpoint, states
+    )
+
+    history = result.state.observable_history
+    assert history[0] == "checkpoint event"
+    assert "D1 | agent one event" in history
+    assert "D2 | agent two event" in history
+    assert "D3 | agent three event" in history
+    assert history[-1] == (
+        "D_AGGREGATOR | Condition-D centralized synthesis completed."
+    )
