@@ -1,0 +1,803 @@
+#!/usr/bin/env python3
+"""Fail-closed launcher for the proposed three-task local-Qwen feasibility pilot.
+
+This launcher never creates a sampling manifest. It only accepts a previously
+created, SHA-256-pinned manifest after all seven approvals are explicitly set
+in the reconciliation-branch configuration. The original CIL workspace and
+its untracked runner/configuration are not read or modified.
+
+Run from this project root:
+  python scripts/run_technical_pilot.py --validate-only
+  python scripts/run_technical_pilot.py --validate-only --official-repo /path/to/musique-official
+  python scripts/run_technical_pilot.py --confirm-live-run --official-repo /path/to/musique-official
+
+The second and third commands perform no generation unless the third command
+is used and every approval, identity, data, manifest, budget, and output gate
+passes. No retries or task substitutions are permitted.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from agent.c1 import C1Agent
+from agent.experiment_runner import FourConditionRunner
+from agent.ollama_aggregator import OllamaCentralAggregator
+from agent.ollama_config import OllamaConfig
+from agent.ollama_executor import OllamaC1StepExecutor
+from benchmark.musique import parse_musique_record
+from benchmark.musique_checkpoint import run_musique_example_to_checkpoint
+from benchmark.musique_predictions import MuSiQuePrediction, write_musique_predictions
+from benchmark.musique_scoring import score_musique_answer
+from persistence.experiment_ledger import ExperimentLedger
+
+CONFIG = ROOT / "configs" / "qwen_technical_pilot.json"
+APPROVALS = (
+    "protocol_approved",
+    "sampling_seed_approved",
+    "manifest_creation_approved",
+    "runtime_model_approved",
+    "resource_limits_approved",
+    "cost_accounting_approved",
+    "live_inference_approved",
+)
+EXPECTED_MODEL = "qwen3.5:9b"
+EXPECTED_DIGEST = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
+EXPECTED_DATASET_DIGEST = "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b"
+EXPECTED_CONDITION_BUDGET = {
+    "input_token_limit": 12288,
+    "output_token_limit": 2048,
+    "generation_call_opportunities": 4,
+}
+EXPECTED_STAGE_CALLS = {
+    "A": 1,
+    "B": 1,
+    "C": 4,
+    "D1": 1,
+    "D2": 1,
+    "D3": 1,
+    "D_aggregator": 1,
+}
+CONDITIONS = ("A", "B", "C", "D")
+OUTPUT_DIRECTORY = ROOT / "data" / "technical_pilot_qwen_20261223"
+
+
+@dataclass(frozen=True)
+class AgentTaskSample:
+    """Agent-only task view; evaluator labels are deliberately not retained."""
+
+    task_id: str
+    agent_task: Any
+    hop_count: int
+
+
+def sha256_file(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def read_json_object(path: Path) -> dict[str, Any]:
+    with path.open(encoding="utf-8") as handle:
+        value = json.load(handle)
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected a JSON object: {path}")
+    return value
+
+
+def exclusive_json(path: Path, value: Any) -> None:
+    """Create an evidence file once; never replace an existing artifact."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as handle:
+        json.dump(value, handle, ensure_ascii=False, indent=2, sort_keys=True)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _is_sha256(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
+def _require_int(value: object, expected: int, field: str) -> None:
+    if type(value) is not int or value != expected:
+        raise ValueError(f"{field} must be exactly {expected} (integer, not boolean).")
+
+
+def _require_loopback_url(value: object) -> str:
+    if not isinstance(value, str):
+        raise ValueError("ollama_base_url must be a string.")
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("The technical pilot permits only a plain-HTTP loopback Ollama endpoint.")
+    return value.rstrip("/")
+
+
+def validate_config(config: dict[str, Any], *, require_approval: bool = False) -> None:
+    """Validate the frozen local-only protocol and optionally require approval."""
+    if config.get("provider") != "local_ollama":
+        raise ValueError("Only the local_ollama provider is permitted.")
+    if config.get("model_tag") != EXPECTED_MODEL or config.get("model_digest") != EXPECTED_DIGEST:
+        raise ValueError("The configured Qwen model tag/digest differs from the pinned runtime.")
+    _require_loopback_url(config.get("ollama_base_url"))
+
+    _require_int(config.get("num_ctx"), 4096, "num_ctx")
+    _require_int(config.get("max_input_tokens_per_call"), 3072, "max_input_tokens_per_call")
+    _require_int(config.get("max_request_bytes_per_call"), 16384, "max_request_bytes_per_call")
+    _require_int(config.get("max_output_tokens_per_call"), 512, "max_output_tokens_per_call")
+    if config.get("temperature") != 0 or type(config.get("temperature")) is bool:
+        raise ValueError("temperature must remain 0.")
+    if config.get("think") is not False:
+        raise ValueError("Qwen thinking must remain disabled.")
+    if config.get("timeout_seconds") != 120:
+        raise ValueError("timeout_seconds must remain 120.")
+    if config.get("keep_alive") != "5m":
+        raise ValueError("keep_alive must remain 5m.")
+
+    pilot = config.get("pilot")
+    if not isinstance(pilot, dict):
+        raise ValueError("Pilot configuration is missing.")
+    if pilot.get("protocol_version") != "1.1":
+        raise ValueError("Pilot config is not pinned to protocol version 1.1.")
+    _require_int(pilot.get("tasks"), 3, "pilot.tasks")
+    _require_int(pilot.get("sampling_seed"), 20261223, "pilot.sampling_seed")
+    _require_int(pilot.get("planned_generation_calls"), 33, "pilot.planned_generation_calls")
+    if pilot.get("manifest_destination") != "data/manifests/qwen_technical_pilot_seed_20261223.json":
+        raise ValueError("Unexpected manifest destination.")
+    if pilot.get("dataset_sha256") != EXPECTED_DATASET_DIGEST:
+        raise ValueError("Dataset SHA-256 is missing or differs from the frozen protocol.")
+    manifest_digest = pilot.get("manifest_sha256")
+    if manifest_digest is not None and not _is_sha256(manifest_digest):
+        raise ValueError("pilot.manifest_sha256 must be null or a lowercase SHA-256 digest.")
+    if not isinstance(pilot.get("retry_policy"), str) or not pilot["retry_policy"].startswith("No retries"):
+        raise ValueError("This protocol requires the explicit no-retry failure policy.")
+    for key in ("condition_c_budget", "condition_d_budget"):
+        if pilot.get(key) != EXPECTED_CONDITION_BUDGET:
+            raise ValueError(f"{key} differs from the matched C/D resource protocol.")
+
+    cost = config.get("cost_accounting")
+    if (
+        not isinstance(cost, dict)
+        or cost.get("provider_token_charge_inr") != 0
+        or cost.get("do_not_use_openai_budget_json") is not True
+    ):
+        raise ValueError("Local cost accounting is inconsistent with the protocol.")
+
+    approval = config.get("approval")
+    if not isinstance(approval, dict) or any(type(approval.get(key)) is not bool for key in APPROVALS):
+        raise ValueError("All seven explicit approval flags must be present as booleans.")
+    if config.get("status") not in {"proposed", "approved"}:
+        raise ValueError("Config status must be proposed or approved.")
+    if require_approval and (
+        config.get("status") != "approved"
+        or any(approval.get(key) is not True for key in APPROVALS)
+    ):
+        pending = [key for key in APPROVALS if approval.get(key) is not True]
+        raise PermissionError(
+            "Live inference is blocked. Config must be approved and all seven flags true; "
+            f"pending: {', '.join(pending)}."
+        )
+
+    runtime = config.get("runtime_observation")
+    discrepancy = config.get("client_server_version_discrepancy")
+    if not isinstance(runtime, dict) or not isinstance(discrepancy, dict):
+        raise ValueError("Pinned Ollama runtime observation is missing.")
+    if runtime.get("cli_path") != "/usr/local/bin/ollama":
+        raise ValueError("Ollama CLI path differs from the verified local executable.")
+    if runtime.get("cli_reported_version") != config.get("ollama_client_version"):
+        raise ValueError("Configured Ollama CLI/client version fields disagree.")
+    if runtime.get("server_api_version") != config.get("ollama_server_version"):
+        raise ValueError("Configured Ollama server version fields disagree.")
+    if discrepancy.get("recommended_cli_target") != "/Applications/Ollama.app/Contents/Resources/ollama":
+        raise ValueError("Unexpected Ollama CLI target.")
+
+
+def resolve_project_path(relative_path: str) -> Path:
+    candidate = (ROOT / relative_path).resolve()
+    if not candidate.is_relative_to(ROOT.resolve()):
+        raise ValueError(f"Configured path escapes the project root: {relative_path}")
+    return candidate
+
+
+def validate_manifest(path: Path, config: dict[str, Any]) -> dict[str, Any]:
+    expected_digest = config["pilot"].get("manifest_sha256")
+    if not _is_sha256(expected_digest):
+        raise PermissionError("Manifest SHA-256 is not pinned in the approved config.")
+    if not path.is_file():
+        raise FileNotFoundError(f"Approved sampling manifest is missing: {path}")
+    actual_digest = sha256_file(path)
+    if actual_digest != expected_digest:
+        raise ValueError("Sampling manifest SHA-256 mismatch; refusing to run.")
+    manifest = read_json_object(path)
+    if manifest.get("dataset_sha256") != config["pilot"]["dataset_sha256"]:
+        raise ValueError("Manifest dataset digest differs from the approved config.")
+    _require_int(manifest.get("seed"), config["pilot"]["sampling_seed"], "manifest.seed")
+    _require_int(manifest.get("sample_size"), 3, "manifest.sample_size")
+    tasks = manifest.get("tasks")
+    if not isinstance(tasks, list) or len(tasks) != 3:
+        raise ValueError("Manifest must contain exactly three task entries.")
+    hop_counts = []
+    source_lines = []
+    task_ids = []
+    for item in tasks:
+        if not isinstance(item, dict):
+            raise ValueError("Manifest task entries must be JSON objects.")
+        source_line = item.get("source_line")
+        hop_count = item.get("hop_count")
+        task_id = item.get("task_id")
+        if type(source_line) is not int or source_line < 1:
+            raise ValueError("Manifest source_line values must be positive integers.")
+        if type(hop_count) is not int or hop_count not in {2, 3, 4}:
+            raise ValueError("Manifest hop_count must be 2, 3, or 4.")
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("Manifest task_id must be a non-empty string.")
+        source_lines.append(source_line)
+        hop_counts.append(hop_count)
+        task_ids.append(task_id)
+    if sorted(hop_counts) != [2, 3, 4]:
+        raise ValueError("Manifest must select exactly one task from each 2/3/4-hop stratum.")
+    if len(set(source_lines)) != 3 or len(set(task_ids)) != 3:
+        raise ValueError("Manifest source lines and task IDs must be unique.")
+    return manifest
+
+
+def validate_dataset_and_evaluator(official_repo: Path, config: dict[str, Any]) -> tuple[Path, Path]:
+    official_repo = official_repo.resolve()
+    dataset = official_repo / "data" / "musique_ans_v1.0_dev.jsonl"
+    evaluator = official_repo / "evaluate_v1.0.py"
+    if not evaluator.is_file() or not (official_repo / "metrics").is_dir():
+        raise FileNotFoundError("Official MuSiQue evaluator or metrics directory is missing.")
+    if not dataset.is_file():
+        raise FileNotFoundError(f"MuSiQue dev dataset is missing: {dataset}")
+    actual_digest = sha256_file(dataset)
+    if actual_digest != config["pilot"]["dataset_sha256"]:
+        raise ValueError("MuSiQue dataset SHA-256 mismatch; refusing to run.")
+    return dataset, evaluator
+
+
+def _read_local_json(url: str, timeout: float) -> dict[str, Any]:
+    request = Request(url, headers={"Accept": "application/json"}, method="GET")
+    with urlopen(request, timeout=timeout) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError(f"Local Ollama endpoint did not return a JSON object: {url}")
+    return payload
+
+
+def verify_local_runtime(config: dict[str, Any]) -> dict[str, Any]:
+    """Verify loopback endpoint, CLI/server versions, and immutable model digest."""
+    base_url = _require_loopback_url(config["ollama_base_url"])
+    timeout = float(config["timeout_seconds"])
+    runtime = config["runtime_observation"]
+    cli_path = Path(runtime["cli_path"])
+    resolved_cli = cli_path.resolve(strict=True)
+    expected_target = Path(config["client_server_version_discrepancy"]["recommended_cli_target"]).resolve(strict=True)
+    if resolved_cli != expected_target:
+        raise ValueError("Resolved Ollama CLI does not match the pinned Desktop-bundled executable.")
+    completed = subprocess.run(
+        [str(cli_path), "--version"],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    version_output = (completed.stdout + "\n" + completed.stderr).strip()
+    expected_cli_version = runtime["cli_reported_version"]
+    if completed.returncode != 0 or expected_cli_version not in version_output:
+        raise RuntimeError(
+            f"Ollama CLI version check failed; expected {expected_cli_version!r}, "
+            f"exit={completed.returncode}, output={version_output!r}."
+        )
+
+    server_payload = _read_local_json(base_url + "/api/version", timeout)
+    server_version = server_payload.get("version")
+    if server_version != config["ollama_server_version"]:
+        raise RuntimeError(
+            f"Ollama server version mismatch: {server_version!r} != "
+            f"{config['ollama_server_version']!r}."
+        )
+    tags_payload = _read_local_json(base_url + "/api/tags", timeout)
+    models = tags_payload.get("models")
+    if not isinstance(models, list):
+        raise RuntimeError("Ollama /api/tags response is missing its models list.")
+    matches = [
+        item for item in models
+        if isinstance(item, dict)
+        and config["model_tag"] in {item.get("name"), item.get("model")}
+    ]
+    if len(matches) != 1 or matches[0].get("digest") != config["model_digest"]:
+        raise RuntimeError("Installed Ollama model tag does not resolve to the pinned SHA-256 digest.")
+
+    return {
+        "base_url": base_url,
+        "cli_path": str(resolved_cli),
+        "cli_version": expected_cli_version,
+        "server_api_version": server_version,
+        "model_tag": config["model_tag"],
+        "model_digest": matches[0]["digest"],
+        "verified_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def make_ollama_config(raw: dict[str, Any]) -> OllamaConfig:
+    return OllamaConfig(
+        base_url=raw["ollama_base_url"],
+        model=raw["model_tag"],
+        expected_model_digest=raw["model_digest"],
+        keep_alive=raw["keep_alive"],
+        num_ctx=raw["num_ctx"],
+        max_input_tokens_per_call=raw["max_input_tokens_per_call"],
+        max_request_bytes_per_call=raw["max_request_bytes_per_call"],
+        max_output_tokens=raw["max_output_tokens_per_call"],
+        temperature=raw["temperature"],
+        think=raw["think"],
+        timeout_seconds=raw["timeout_seconds"],
+    )
+
+
+def load_agent_samples(manifest: dict[str, Any], dataset: Path) -> list[AgentTaskSample]:
+    """Resolve selected records while retaining only the agent-facing task view."""
+    by_line = {item["source_line"]: item for item in manifest["tasks"]}
+    found: dict[str, AgentTaskSample] = {}
+    with dataset.open(encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            item = by_line.get(line_number)
+            if item is None:
+                continue
+            record = json.loads(line)
+            decomposition = record.get("question_decomposition")
+            if not isinstance(decomposition, list) or len(decomposition) != item["hop_count"]:
+                raise ValueError(f"Hop-count mismatch at MuSiQue source line {line_number}.")
+            parsed = parse_musique_record(record, line_number=line_number)
+            if parsed.task_id != item["task_id"]:
+                raise ValueError(f"Task ID mismatch at MuSiQue source line {line_number}.")
+            if parsed.task_id in found:
+                raise ValueError(f"Duplicate task ID in dataset: {parsed.task_id}")
+            found[parsed.task_id] = AgentTaskSample(
+                task_id=parsed.task_id,
+                agent_task=parsed.agent_task,
+                hop_count=item["hop_count"],
+            )
+    expected_ids = [item["task_id"] for item in manifest["tasks"]]
+    if len(found) != 3 or set(found) != set(expected_ids):
+        raise ValueError("Could not resolve the three manifest tasks from the dataset.")
+    return [found[task_id] for task_id in expected_ids]
+
+
+def load_evaluator_records(manifest: dict[str, Any], dataset: Path) -> dict[str, dict[str, Any]]:
+    """Read gold/evaluator rows separately; this function is called after inference."""
+    by_line = {item["source_line"]: item for item in manifest["tasks"]}
+    found: dict[str, dict[str, Any]] = {}
+    with dataset.open(encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            item = by_line.get(line_number)
+            if item is None:
+                continue
+            record = json.loads(line)
+            if record.get("id") != item["task_id"]:
+                raise ValueError(f"Evaluator task ID mismatch at source line {line_number}.")
+            found[item["task_id"]] = record
+    if len(found) != 3:
+        raise ValueError("Could not resolve exactly three evaluator records.")
+    return found
+
+
+def prediction(task_id: str, state: Any, valid_evidence: set[str]) -> MuSiQuePrediction:
+    answer = getattr(state, "provisional_answer", "")
+    if not isinstance(answer, str):
+        raise ValueError(f"{task_id}: provisional_answer is not a string.")
+    cited = getattr(state, "supporting_evidence", ())
+    if not isinstance(cited, (tuple, list)):
+        raise ValueError(f"{task_id}: supporting_evidence is not a sequence.")
+    indices = []
+    seen = set()
+    for source_id in cited:
+        if (
+            not isinstance(source_id, str)
+            or source_id not in valid_evidence
+            or not source_id.startswith("P")
+            or not source_id[1:].isdigit()
+        ):
+            raise ValueError(f"{task_id}: invalid MuSiQue evidence ID {source_id!r}.")
+        index = int(source_id[1:])
+        if index in seen:
+            raise ValueError(f"{task_id}: duplicate support evidence ID {source_id!r}.")
+        seen.add(index)
+        indices.append(index)
+    return MuSiQuePrediction(task_id, answer, tuple(indices), True)
+
+
+def _validate_attempt_group(attempts: object, expected_calls: int, label: str) -> int:
+    if not isinstance(attempts, list):
+        raise ValueError(f"Missing request-attempt records for {label}.")
+    expected_phases = ["preflight", "generation"] * expected_calls
+    phases = [item.get("phase") for item in attempts if isinstance(item, dict)]
+    if len(phases) != len(attempts) or phases != expected_phases:
+        raise ValueError(f"{label} must contain exactly {expected_calls} preflight/generation pairs.")
+    for item in attempts:
+        if item.get("status") != "succeeded":
+            raise RuntimeError(f"{label} contains a failed attempt; no retry is permitted.")
+        latency = item.get("latency_ms")
+        if isinstance(latency, bool) or not isinstance(latency, (int, float)) or not math.isfinite(latency) or latency < 0:
+            raise ValueError(f"{label} contains an invalid attempt latency.")
+    return expected_calls
+
+
+def _validate_metric_group(metrics: object, expected_calls: int, label: str) -> None:
+    if not isinstance(metrics, list) or len(metrics) != expected_calls:
+        raise ValueError(f"{label} must contain exactly {expected_calls} request metrics.")
+    for item in metrics:
+        if not isinstance(item, dict):
+            raise ValueError(f"{label} contains a malformed metric.")
+        for field in ("preflight_latency_ms", "generation_latency_ms", "generation_http_latency_ms"):
+            value = item.get(field)
+            if value is None or isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+                raise ValueError(f"{label} is missing a valid {field} measurement.")
+        for field in ("counted_input_tokens", "generation_input_tokens", "output_tokens"):
+            value = item.get(field)
+            if type(value) is not int or value < 0:
+                raise ValueError(f"{label} is missing a valid {field} count.")
+
+
+def validate_successful_run(checkpoint: Any, run_record: dict[str, Any]) -> dict[str, int]:
+    """Verify persisted generation attempts, latency, C/D pools, and total calls."""
+    if run_record.get("status") != "completed" or run_record.get("usage_complete") is not True:
+        raise RuntimeError("Experiment ledger does not contain a complete successful run.")
+    run_config = run_record.get("config")
+    if not isinstance(run_config, dict):
+        raise ValueError("Experiment ledger run configuration is missing.")
+
+    initial_attempts = run_config.get("initial_request_attempts")
+    _validate_attempt_group(initial_attempts, 1, "checkpoint")
+    initial_metrics = run_config.get("initial_request_metrics")
+    _validate_metric_group(initial_metrics, 1, "checkpoint")
+
+    attempts = run_config.get("request_attempts")
+    metrics = run_config.get("request_metrics")
+    if not isinstance(attempts, dict) or not isinstance(metrics, dict):
+        raise ValueError("Persisted branch request attempts/metrics are missing.")
+    actual = {"checkpoint": 1}
+    for stage, count in EXPECTED_STAGE_CALLS.items():
+        actual[stage] = _validate_attempt_group(attempts.get(stage), count, stage)
+        metric_value = metrics.get(stage)
+        metric_group = [metric_value] if isinstance(metric_value, dict) else metric_value
+        _validate_metric_group(metric_group, count, stage)
+
+    total = sum(actual.values())
+    if total != 11:
+        raise RuntimeError(f"Expected 11 generation calls per task; recorded {total}.")
+
+    budgets = run_config.get("condition_token_budgets")
+    if not isinstance(budgets, dict) or set(budgets) != {"C", "D"}:
+        raise ValueError("Persisted matched C/D token-budget snapshots are missing.")
+    for condition in ("C", "D"):
+        snapshot = budgets[condition]
+        if (
+            snapshot.get("input_token_limit") != 12288
+            or snapshot.get("output_token_limit") != 2048
+            or snapshot.get("completed_calls") != 4
+            or snapshot.get("pending_calls") != 0
+            or snapshot.get("input_tokens_reserved") != 0
+            or snapshot.get("output_tokens_reserved") != 0
+            or snapshot.get("halted") is not False
+            or not 0 <= snapshot.get("input_tokens_used", -1) <= 12288
+            or not 0 <= snapshot.get("output_tokens_used", -1) <= 2048
+        ):
+            raise RuntimeError(f"Condition {condition} token-budget reconciliation failed.")
+    if checkpoint.metadata.model_id != EXPECTED_MODEL or checkpoint.metadata.model_digest != EXPECTED_DIGEST:
+        raise RuntimeError("Checkpoint model provenance differs from the pinned Qwen model.")
+    return actual
+
+
+def run_official_evaluator(evaluator: Path, official_repo: Path, prediction_path: Path, gold_path: Path) -> dict[str, Any]:
+    completed = subprocess.run(
+        [sys.executable, str(evaluator), str(prediction_path), str(gold_path)],
+        cwd=official_repo,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=180,
+    )
+    try:
+        metrics = json.loads(completed.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            "Official evaluator did not return JSON on stdout. "
+            f"stdout={completed.stdout[-4000:]!r}; stderr={completed.stderr[-4000:]!r}"
+        ) from exc
+    required = ("answer_f1", "answer_em", "support_f1")
+    missing = [key for key in required if key not in metrics]
+    if missing:
+        raise RuntimeError(f"Official evaluator output missing {missing}: {metrics!r}")
+    return metrics
+
+
+def validate_only(raw: dict[str, Any], official_repo: Path | None, check_runtime: bool) -> int:
+    validate_config(raw, require_approval=False)
+    print("Configuration validation: PASSED")
+    print("Provider/model: local Ollama / pinned Qwen 3.5 9B")
+    print("Protocol: 1.1; retry policy: none")
+    if official_repo is not None:
+        dataset, evaluator = validate_dataset_and_evaluator(official_repo, raw)
+        print(f"Dataset checksum: PASSED ({dataset})")
+        print(f"Official evaluator: PRESENT ({evaluator})")
+    manifest_path = resolve_project_path(raw["pilot"]["manifest_destination"])
+    manifest_digest = raw["pilot"].get("manifest_sha256")
+    if manifest_path.is_file():
+        if _is_sha256(manifest_digest):
+            validate_manifest(manifest_path, raw)
+            print("Sampling manifest checksum/schema: PASSED")
+        else:
+            print("Sampling manifest present but NOT PINNED; live execution remains blocked.")
+    else:
+        print("Sampling manifest: not present in this worktree; none was created.")
+    if check_runtime:
+        provenance = verify_local_runtime(raw)
+        print("Local Ollama runtime identity: PASSED")
+        print(f"Server: {provenance['server_api_version']}; model digest: {provenance['model_digest']}")
+    try:
+        validate_config(raw, require_approval=True)
+    except PermissionError as exc:
+        print(f"Execution gate: BLOCKED AS EXPECTED ({exc})")
+    else:
+        print("Execution gate: approvals complete; live execution still requires --confirm-live-run.")
+    print("No model generation calls made. No manifest created.")
+    return 0
+
+
+def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
+    validate_config(raw, require_approval=True)
+    dataset, evaluator = validate_dataset_and_evaluator(official_repo, raw)
+    manifest_path = resolve_project_path(raw["pilot"]["manifest_destination"])
+    manifest = validate_manifest(manifest_path, raw)
+    samples = load_agent_samples(manifest, dataset)
+    if len(samples) != 3:
+        raise RuntimeError("Exactly three agent-facing tasks must be resolved.")
+
+    # All static and local-runtime checks complete before the first generation.
+    runtime_before = verify_local_runtime(raw)
+    ollama = make_ollama_config(raw)
+    OUTPUT_DIRECTORY.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT_DIRECTORY.mkdir(parents=False, exist_ok=False)
+    exclusive_json(
+        OUTPUT_DIRECTORY / "runtime_provenance.json",
+        {"before": runtime_before, "config_model": ollama.model, "config_digest": ollama.expected_model_digest},
+    )
+
+    ledger = ExperimentLedger(str(OUTPUT_DIRECTORY / "experiments.sqlite3"))
+    all_predictions: dict[str, list[MuSiQuePrediction]] = {condition: [] for condition in CONDITIONS}
+    summary: dict[str, Any] = {
+        "pilot": "qwen_technical_pilot_20261223",
+        "protocol_version": "1.1",
+        "started_at": datetime.now(timezone.utc).isoformat(),
+        "model": ollama.model,
+        "model_digest": ollama.expected_model_digest,
+        "dataset_sha256": raw["pilot"]["dataset_sha256"],
+        "manifest_sha256": raw["pilot"]["manifest_sha256"],
+        "seed": manifest["seed"],
+        "planned_generation_calls": 33,
+        "observed_generation_calls": 0,
+        "task_results": [],
+        "retry_policy": "none",
+    }
+    active_executor: OllamaC1StepExecutor | None = None
+    active_task_id: str | None = None
+    try:
+        for index, sample in enumerate(samples, start=1):
+            slug = f"task{index}_{sample.task_id}"
+            active_task_id = sample.task_id
+            checkpoint_id = f"qwenpilot_{slug}_{uuid.uuid4().hex}"
+            run_id = f"qwenpilot_{slug}_{uuid.uuid4().hex}"
+            original = OllamaC1StepExecutor(config=ollama)
+            active_executor = original
+            checkpoint, checkpoint_path = run_musique_example_to_checkpoint(
+                sample,
+                c1_agent=C1Agent(checkpoint_directory=OUTPUT_DIRECTORY / "checkpoints"),
+                step_executor=original,
+                checkpoint_id=checkpoint_id,
+                checkpoint_after_steps=1,
+                model_id=ollama.model,
+                model_version=raw["ollama_server_version"],
+                model_digest=ollama.expected_model_digest,
+                prompt_version="ollama-qwen-c1-v1",
+            )
+            runner = FourConditionRunner(
+                executor_factory=lambda: OllamaC1StepExecutor(config=ollama),
+                aggregator=OllamaCentralAggregator(config=ollama),
+                post_checkpoint_steps=1,
+            )
+            saved_id, result = runner.run_and_persist(
+                checkpoint=checkpoint,
+                original_executor=original,
+                ledger=ledger,
+                run_id=run_id,
+                config=raw,
+            )
+            if saved_id != run_id:
+                raise RuntimeError("Unexpected run ID returned by the experiment ledger.")
+
+            observed_steps = {
+                "checkpoint": len(checkpoint.metadata.request_metrics),
+                "A": result.condition_a.steps,
+                "B": result.condition_b.steps,
+                "C": result.condition_c.steps,
+                "D_agents": sum(agent.steps for agent in result.condition_d_agents),
+                "D_aggregator": 1,
+            }
+            if observed_steps != {
+                "checkpoint": 1, "A": 1, "B": 1, "C": 4, "D_agents": 3, "D_aggregator": 1,
+            }:
+                raise RuntimeError(f"Observed branch step counts violate the protocol: {observed_steps}")
+
+            run_record = ledger.get_run(run_id)
+            if run_record is None:
+                raise RuntimeError("Experiment ledger did not return the persisted run.")
+            call_counts = validate_successful_run(checkpoint, run_record)
+            summary["observed_generation_calls"] += sum(call_counts.values())
+            states = {
+                "A": result.condition_a.state,
+                "B": result.condition_b.state,
+                "C": result.condition_c.state,
+                "D": result.condition_d_aggregation.state,
+            }
+            valid_ids = {item.source_id for item in sample.agent_task.evidence}
+            task_dir = OUTPUT_DIRECTORY / slug
+            task_dir.mkdir(parents=False, exist_ok=False)
+            score_summary = {}
+            for condition in CONDITIONS:
+                pred = prediction(sample.task_id, states[condition], valid_ids)
+                all_predictions[condition].append(pred)
+                write_musique_predictions(
+                    [pred],
+                    task_dir / f"condition_{condition}.jsonl",
+                    expected_task_ids=[sample.task_id],
+                )
+                # Gold records are deliberately not loaded until all agents
+                # have completed this task.
+            exclusive_json(
+                task_dir / "observable_outputs.json",
+                {key: value.model_dump(mode="json") for key, value in states.items()},
+            )
+            summary["task_results"].append({
+                "task_id": sample.task_id,
+                "hop_count": sample.hop_count,
+                "checkpoint_id": checkpoint.checkpoint_id,
+                "checkpoint_sha256": checkpoint_path.with_suffix(".json").is_file(),
+                "checkpoint_path": str(checkpoint_path.relative_to(ROOT)),
+                "run_id": saved_id,
+                "generation_calls": sum(call_counts.values()),
+                "generation_calls_by_stage": call_counts,
+                "condition_token_budgets": run_record["config"]["condition_token_budgets"],
+                "output_directory": str(task_dir.relative_to(ROOT)),
+            })
+            exclusive_json(
+                OUTPUT_DIRECTORY / f"{slug}_completion.json",
+                {"task_id": sample.task_id, "run_id": saved_id, "generation_calls": call_counts},
+            )
+            print(f"[{index}/3] {sample.task_id}: persisted and audited ({sum(call_counts.values())} generation calls).")
+
+        if summary["observed_generation_calls"] != 33:
+            raise RuntimeError(
+                f"Expected exactly 33 generation calls; observed {summary['observed_generation_calls']}."
+            )
+
+        # Gold-side rows are loaded only after all model work has completed.
+        gold_records = load_evaluator_records(manifest, dataset)
+        for item in summary["task_results"]:
+            task_id = item["task_id"]
+            raw_gold = gold_records[task_id]
+            evaluation = parse_musique_record(raw_gold)["evaluation_only"] if False else parse_musique_record(raw_gold).evaluation_only
+            task_predictions = {
+                condition: next(pred for pred in all_predictions[condition] if pred.task_id == task_id)
+                for condition in CONDITIONS
+            }
+            item["answer_scores"] = {
+                condition: {
+                    "exact_match": score_musique_answer(pred.predicted_answer, evaluation).exact_match,
+                    "answer_f1": score_musique_answer(pred.predicted_answer, evaluation).answer_f1,
+                    "matched_gold_alias": score_musique_answer(pred.predicted_answer, evaluation).matched_gold_alias,
+                }
+                for condition, pred in task_predictions.items()
+            }
+            exclusive_json(
+                OUTPUT_DIRECTORY / f"{task_id}_answer_scores.json",
+                item["answer_scores"],
+            )
+
+        combined_dir = OUTPUT_DIRECTORY / "combined_predictions"
+        combined_dir.mkdir(parents=False, exist_ok=False)
+        expected_ids = [item["task_id"] for item in manifest["tasks"]]
+        combined_paths: dict[str, Path] = {}
+        for condition in CONDITIONS:
+            path = combined_dir / f"condition_{condition}.jsonl"
+            write_musique_predictions(all_predictions[condition], path, expected_task_ids=expected_ids)
+            combined_paths[condition] = path
+
+        with tempfile.TemporaryDirectory(prefix="qwen_pilot_gold_") as temp_dir:
+            gold_path = Path(temp_dir) / "sampled_gold.jsonl"
+            with gold_path.open("x", encoding="utf-8") as handle:
+                for task in manifest["tasks"]:
+                    handle.write(json.dumps(gold_records[task["task_id"]], ensure_ascii=False) + "\n")
+            official_metrics = {
+                condition: run_official_evaluator(evaluator, official_repo, path, gold_path)
+                for condition, path in combined_paths.items()
+            }
+
+        runtime_after = verify_local_runtime(raw)
+        exclusive_json(
+            OUTPUT_DIRECTORY / "runtime_provenance_after.json",
+            runtime_after,
+        )
+        exclusive_json(OUTPUT_DIRECTORY / "official_evaluator_metrics.json", official_metrics)
+        summary["official_evaluator_metrics"] = official_metrics
+        summary["combined_prediction_files"] = {
+            condition: str(path.relative_to(ROOT)) for condition, path in combined_paths.items()
+        }
+        summary["finished_at"] = datetime.now(timezone.utc).isoformat()
+        exclusive_json(OUTPUT_DIRECTORY / "pilot_summary.json", summary)
+        print(f"Pilot complete: {OUTPUT_DIRECTORY.relative_to(ROOT)}")
+        return 0
+    except Exception as exc:
+        failure = {
+            "failed_at": datetime.now(timezone.utc).isoformat(),
+            "task_id": active_task_id,
+            "exception_type": type(exc).__name__,
+            "message": str(exc),
+            "retry_performed": False,
+            "active_executor_attempts": [
+                item.__dict__ for item in getattr(active_executor, "request_attempts", [])
+            ],
+            "partial_summary": summary,
+        }
+        exclusive_json(OUTPUT_DIRECTORY / "pilot_failure.json", failure)
+        raise
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--validate-only", action="store_true", help="Validate offline configuration and optional local inputs; no inference.")
+    mode.add_argument("--confirm-live-run", action="store_true", help="Acknowledge exactly 33 local generation calls after every approval gate passes.")
+    parser.add_argument("--official-repo", type=Path, default=os.environ.get("MUSIQUE_OFFICIAL_REPO"), help="Path to the official MuSiQue repository.")
+    parser.add_argument("--check-runtime", action="store_true", help="With --validate-only, check local Ollama CLI/server/model identity without generation.")
+    args = parser.parse_args()
+    if args.check_runtime and not args.validate_only:
+        parser.error("--check-runtime is available only with --validate-only.")
+
+    raw = read_json_object(CONFIG)
+    if args.validate_only:
+        return validate_only(raw, args.official_repo, args.check_runtime)
+    if args.official_repo is None:
+        parser.error("--confirm-live-run requires --official-repo or MUSIQUE_OFFICIAL_REPO.")
+    validate_config(raw, require_approval=True)
+    return execute_live_run(raw, args.official_repo)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
