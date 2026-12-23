@@ -8,7 +8,9 @@ def select_recovery_plan(diagnosis: FailureDiagnosis, state: ExecutionState, *, 
     allowed = set(diagnosis.safe_actions)
     external_check = diagnosis.category.value == "tool_execution"
 
-    if diagnosis.category.value == "tool_execution":
+    if state.resource_tokens_remaining == 0 or state.resource_calls_remaining == 0:
+        actions = (RecoveryAction.STOP,)
+    elif diagnosis.category.value == "tool_execution":
         if retry_is_idempotent and RecoveryAction.RETRY in allowed:
             actions = (RecoveryAction.RETRY, RecoveryAction.CONTINUE)
         elif RecoveryAction.REASSIGN in allowed:
@@ -22,6 +24,10 @@ def select_recovery_plan(diagnosis: FailureDiagnosis, state: ExecutionState, *, 
                    if state.checkpoints else (RecoveryAction.REPLAN, RecoveryAction.CONTINUE))
     elif diagnosis.category.value in {"coordination", "aggregation"}:
         actions = (RecoveryAction.REAGGREGATE, RecoveryAction.CONTINUE)
+    elif diagnosis.category.value == "reasoning":
+        actions = ((RecoveryAction.ARCHITECTURE_SWITCH, RecoveryAction.CONTINUE)
+                   if len(state.agent_status) >= 2 and RecoveryAction.ARCHITECTURE_SWITCH in allowed
+                   else (RecoveryAction.REASSIGN, RecoveryAction.REPLAN, RecoveryAction.CONTINUE))
     else:
         actions = (RecoveryAction.REPLAN, RecoveryAction.CONTINUE)
 

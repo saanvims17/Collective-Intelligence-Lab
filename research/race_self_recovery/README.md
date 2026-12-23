@@ -35,25 +35,26 @@ python -m race_recovery.cli check-model --config configs/qwen_local.json
 This checks version, installed model tag and digest. It does not generate text.
 
 ## Live inference boundary
-A Qwen generation command requires an explicit flag:
+The run command requires an explicit flag and an experiment config whose status is APPROVED:
 
 ~~~bash
-python -m race_recovery.cli run --config configs/qwen_local.json --tasks data/tasks.example.jsonl --confirm-live-inference
+python -m race_recovery.cli run --config configs/qwen_local.json --experiment-config configs/experiment_draft.json --tasks data/tasks.example.jsonl --confirm-live-inference
 ~~~
 
-The example task is illustrative, not a benchmark. Do not run a benchmark until dataset, split, failure injection, resource ceilings, prompts and evaluation protocol are frozen and live inference is explicitly approved.
+The committed experiment config is deliberately DRAFT_NOT_APPROVED, has no sample size and will refuse generation. The example task is illustrative, not a benchmark. Do not run benchmark inference until the dataset, split, failure injection, resource ceilings, prompts, validated preflight and evaluation protocol are frozen and live inference is explicitly approved.
 
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client.
+- orchestrator.py: parallel Qwen agents and Qwen aggregator.
 - detector.py: deterministic initial failure detectors.
 - diagnosis.py: failure classification.
 - policy.py: auditable state-aware recovery selection.
 - checkpoint.py: immutable hash-verified checkpoints.
 - recovery.py: workflow execution behind an environment adapter.
+- failure_injection.py: deterministic synthetic fault injection.
 - metrics.py: detection and recovery metrics.
 - dataset.py: JSONL loader with agent/evaluator separation.
-- runner.py: Qwen-backed agent call and trace capture.
 - cli.py: read-only model check and explicitly gated inference.
 - tests/: offline unit tests.
 

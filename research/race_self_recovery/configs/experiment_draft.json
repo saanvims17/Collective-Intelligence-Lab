@@ -7,8 +7,10 @@
   "conditions": ["normal_multi_agent", "fixed_retry", "fixed_rollback", "state_aware_recovery"],
   "max_tasks": null,
   "replicates_per_task": null,
-  "max_model_calls_per_task": null,
-  "max_input_tokens_per_call": null,
+  "max_model_calls_per_task": 4,
+  "max_input_tokens_per_call": 3072,
   "max_output_tokens_per_call": 512,
-  "notes": "Sample sizes, budgets, task splits, prompts and injection schedules must be frozen before approved live inference."
+  "max_total_input_tokens_per_task": 12288,
+  "max_total_output_tokens_per_task": 2048,
+  "notes": "Not approved. Per-task token ceilings are checked against Ollama usage after each task; a validated preflight and reservation mechanism is still required before live experiments. The 16,384-byte HTTP request ceiling is a byte limit, not a token estimate."
 }

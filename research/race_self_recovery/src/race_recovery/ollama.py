@@ -71,7 +71,11 @@ class LocalQwenClient:
         }
         if schema is not None:
             payload["format"] = schema
-        request = Request(self.base_url + "/api/chat", data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        byte_limit = self.config.get("max_request_bytes_per_call", 16384)
+        if len(body) > byte_limit:
+            raise OllamaError(f"Request blocked before dispatch: {len(body)} UTF-8 bytes exceeds {byte_limit}. This is a byte ceiling, not a token estimate.")
+        request = Request(self.base_url + "/api/chat", data=body, headers={"Content-Type": "application/json"}, method="POST")
         try:
             with self.opener.open(request, timeout=self.config.get("timeout_seconds", 120)) as response:
                 result = json.loads(response.read().decode("utf-8"))
@@ -83,6 +87,13 @@ class LocalQwenClient:
         for key in ("prompt_eval_count", "eval_count"):
             if type(result.get(key)) is not int or result[key] < 0:
                 raise OllamaError(f"Ollama response missing valid {key}.")
+        input_cap = self.config.get("max_input_tokens_per_call", 3072)
+        output_cap = self.config.get("max_output_tokens", 512)
+        if result["prompt_eval_count"] > input_cap or result["eval_count"] > output_cap:
+            raise OllamaError(
+                "Ollama-reported per-call token ceiling exceeded after dispatch; "
+                "stop the run and do not retry."
+            )
         return result
 
 

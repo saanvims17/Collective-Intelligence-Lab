@@ -1,10 +1,11 @@
-"""CLI with read-only model check and explicit live-inference gate."""
+"""CLI with read-only model check and protocol-gated live inference."""
 from __future__ import annotations
 
 import argparse
 import json
 from pathlib import Path
 import sys
+import uuid
 
 from .dataset import iter_task_records
 from .diagnosis import diagnose
@@ -22,6 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--config", default="configs/qwen_local.json")
     run = sub.add_parser("run", help="Run Qwen multi-agent execution and produce recovery recommendations.")
     run.add_argument("--config", default="configs/qwen_local.json")
+    run.add_argument("--experiment-config", default="configs/experiment_draft.json")
     run.add_argument("--tasks", required=True)
     run.add_argument("--output", default="data/runs")
     run.add_argument("--agents", type=int, default=3)
@@ -39,32 +41,59 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if not args.confirm_live_inference:
             raise SystemExit("Refusing live inference without --confirm-live-inference.")
+        protocol = json.loads(Path(args.experiment_config).read_text(encoding="utf-8"))
+        if protocol.get("protocol_status") != "APPROVED":
+            raise SystemExit("Experiment config is not APPROVED. Freeze the protocol and obtain explicit approval first.")
+        if protocol.get("model_provider") != "ollama_local" or protocol.get("model") != "qwen3.5:9b":
+            raise SystemExit("Only the pinned local Qwen model is permitted in this branch.")
+        if protocol.get("agent_count") != args.agents:
+            raise SystemExit("CLI agent count must match the frozen protocol.")
+        max_calls = protocol.get("max_model_calls_per_task")
+        max_tasks = protocol.get("max_tasks")
+        replicates = protocol.get("replicates_per_task")
+        if type(max_calls) is not int or max_calls < args.agents + 1:
+            raise SystemExit("Approved max_model_calls_per_task must cover all agents plus the aggregator.")
+        if type(max_tasks) is not int or max_tasks < 1 or type(replicates) is not int or replicates < 1:
+            raise SystemExit("Approved protocol must specify positive task and replicate limits.")
+        if not isinstance(protocol.get("max_total_input_tokens_per_task"), int) or not isinstance(protocol.get("max_total_output_tokens_per_task"), int):
+            raise SystemExit("Approved protocol must specify per-task input and output token ceilings.")
+        tasks = list(iter_task_records(args.tasks))
+        if len(tasks) < max_tasks:
+            raise SystemExit(f"Task file contains {len(tasks)} tasks; approved protocol requires at least {max_tasks}.")
+        tasks = tasks[:max_tasks]
+
         output_dir = Path(args.output)
         output_dir.mkdir(parents=True, exist_ok=True)
-        output_path = output_dir / "race_run.jsonl"
-        if output_path.exists():
-            raise FileExistsError(f"Refusing to overwrite existing run artifact: {output_path}")
+        output_path = output_dir / f"race_run_{uuid.uuid4().hex}.jsonl"
         with output_path.open("x", encoding="utf-8") as handle:
-            for task in iter_task_records(args.tasks):
-                result = run_multi_agent_task(client, task, agent_count=args.agents)
-                state = inject_failure(result.state, args.inject_scenario) if args.inject_scenario else result.state
-                signals = detect_failures(state)
-                decisions = []
-                for signal in signals:
-                    diagnosis = diagnose(signal)
-                    plan = select_recovery_plan(diagnosis, state)
-                    decisions.append({"signal": signal.model_dump(mode="json"), "diagnosis": diagnosis.model_dump(mode="json"), "plan": plan.model_dump(mode="json")})
-                record = {
-                    "task_id": task.task_id, "run_id": result.run_id,
-                    "agent_outputs": list(result.agent_outputs), "final_output": result.final_output,
-                    "state": state.model_dump(mode="json"), "failure_decisions": decisions,
-                    "usage": {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens},
-                    "injected_scenario": args.inject_scenario,
-                    "note": "Recovery plans are recommendations only until a benchmark-specific RecoveryAdapter is implemented and validated."
-                }
-                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-                handle.flush()
-        print(json.dumps({"output": str(output_path), "status": "completed"}))
+            for task in tasks:
+                for replicate_index in range(1, replicates + 1):
+                    result = run_multi_agent_task(client, task, agent_count=args.agents)
+                    state = inject_failure(result.state, args.inject_scenario) if args.inject_scenario else result.state
+                    signals = detect_failures(state)
+                    decisions = []
+                    for signal in signals:
+                        diagnosis = diagnose(signal)
+                        plan = select_recovery_plan(diagnosis, state)
+                        decisions.append({"signal": signal.model_dump(mode="json"), "diagnosis": diagnosis.model_dump(mode="json"), "plan": plan.model_dump(mode="json")})
+                    usage = {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens}
+                    overrun = (
+                        usage["input_tokens"] > protocol["max_total_input_tokens_per_task"]
+                        or usage["output_tokens"] > protocol["max_total_output_tokens_per_task"]
+                    )
+                    record = {
+                        "task_id": task.task_id, "replicate": replicate_index, "run_id": result.run_id,
+                        "agent_outputs": list(result.agent_outputs), "final_output": result.final_output,
+                        "state": state.model_dump(mode="json"), "failure_decisions": decisions,
+                        "usage": usage, "resource_overrun": overrun,
+                        "injected_scenario": args.inject_scenario,
+                        "note": "Recovery plans are recommendations only until a benchmark-specific RecoveryAdapter is implemented and validated."
+                    }
+                    handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+                    handle.flush()
+                    if overrun:
+                        raise RuntimeError("Per-task token ceiling exceeded after generation; run halted and must not be retried.")
+        print(json.dumps({"output": str(output_path), "tasks": len(tasks), "replicates_per_task": replicates, "status": "completed"}))
         return 0
     except SystemExit:
         raise

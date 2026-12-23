@@ -5,6 +5,8 @@
   "temperature": 0.0,
   "think": false,
   "num_ctx": 4096,
+  "max_input_tokens_per_call": 3072,
   "max_output_tokens": 512,
+  "max_request_bytes_per_call": 16384,
   "timeout_seconds": 120
 }

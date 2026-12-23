@@ -23,8 +23,8 @@ def diagnose(signal: FailureSignal) -> FailureDiagnosis:
         actions = (RecoveryAction.REAGGREGATE, RecoveryAction.REPLAN, RecoveryAction.STOP)
         rationale = "Validate evidence references and rebuild synthesis from verified outputs."
     else:
-        actions = (RecoveryAction.REPLAN, RecoveryAction.REASSIGN, RecoveryAction.STOP)
-        rationale = "Reassess the failed reasoning step and downstream dependencies."
+        actions = (RecoveryAction.REPLAN, RecoveryAction.REASSIGN, RecoveryAction.ARCHITECTURE_SWITCH, RecoveryAction.STOP)
+        rationale = "Reassess the failed reasoning step, delegate independently or escalate the execution architecture."
     if not signal.confirmed:
         actions = tuple(a for a in actions if a != RecoveryAction.RETRY)
     return FailureDiagnosis(
