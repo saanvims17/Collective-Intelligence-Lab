@@ -325,7 +325,7 @@ def test_manifest_rejects_extra_gold_or_agent_content_fields(tmp_path):
         "seed": config["pilot"]["sampling_seed"],
         "eligible_records": 2417,
         "sample_size": 3,
-        "stratum_population": {"2": 800, "3": 800, "4": 817},
+        "stratum_population": {"2": 1252, "3": 760, "4": 405},
         "stratum_allocation": {"2": 1, "3": 1, "4": 1},
         "tasks": [
             {"task_id": "task_two", "source_line": 2, "hop_count": 2},
