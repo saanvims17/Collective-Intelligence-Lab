@@ -1,0 +1,64 @@
+# RACE Self-Recovery Research
+
+**Working title:** Detect, Diagnose and Recover: State-Aware Failure Detection and Recovery for Multi-Agent LLM Systems
+
+**Status:** Initial scaffold; offline validation only; no benchmark results claimed.
+
+This is an isolated research track. It does not modify the historical architecture-switching study in research/runtime_architecture_switching/ or the separate collective error-dependence study in research/agent_reliability_v1/.
+
+## Model policy
+All model-backed calls use local Ollama **qwen3.5:9b only**. The client permits loopback endpoints only, verifies the configured model tag and pinned digest, records Ollama token counts, and never automatically retries an ambiguous post-dispatch failure. No hosted model or provider fallback is implemented.
+
+Failure detection, diagnosis, recovery selection and metrics are deterministic Python components in the initial baseline. Qwen performs agent task execution; it is not the sole judge of its own correctness.
+
+## Offline quick start
+Python 3.12 is recommended.
+
+~~~bash
+cd research/race_self_recovery
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+pytest -q
+python scripts/validate_offline.py
+~~~
+
+These commands run tests and synthetic checks only; they do not contact Ollama.
+
+## Read-only local Qwen check
+Start Ollama separately, then run:
+
+~~~bash
+python -m race_recovery.cli check-model --config configs/qwen_local.json
+~~~
+
+This checks version, installed model tag and digest. It does not generate text.
+
+## Live inference boundary
+A Qwen generation command requires an explicit flag:
+
+~~~bash
+python -m race_recovery.cli run --config configs/qwen_local.json --tasks data/tasks.example.jsonl --confirm-live-inference
+~~~
+
+The example task is illustrative, not a benchmark. Do not run a benchmark until dataset, split, failure injection, resource ceilings, prompts and evaluation protocol are frozen and live inference is explicitly approved.
+
+## Structure
+- src/race_recovery/models.py: typed observable state, failure and recovery records.
+- ollama.py: local-only Qwen client.
+- detector.py: deterministic initial failure detectors.
+- diagnosis.py: failure classification.
+- policy.py: auditable state-aware recovery selection.
+- checkpoint.py: immutable hash-verified checkpoints.
+- recovery.py: workflow execution behind an environment adapter.
+- metrics.py: detection and recovery metrics.
+- dataset.py: JSONL loader with agent/evaluator separation.
+- runner.py: Qwen-backed agent call and trace capture.
+- cli.py: read-only model check and explicitly gated inference.
+- tests/: offline unit tests.
+
+## Limitations
+Detectors are an initial rule-based baseline, not validated. Recovery adapters require benchmark-specific environment integration. No τ-bench or MuSiQue tasks are bundled. Example tasks are synthetic fixtures. No experiment has been run and no improvement is claimed.
+
+## Guardrails
+Never expose evaluator labels to agents. Store observable state only, not hidden chain-of-thought. Preserve raw traces and failures. Distinguish injected from natural failures. Do not blindly retry non-idempotent or uncertain external operations. Verify recovery against task/environment criteria. Report false positives, false negatives, recovery-induced harm and resource overhead. Repeated trials on one task are not independent tasks.

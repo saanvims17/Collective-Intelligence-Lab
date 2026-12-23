@@ -1,0 +1,14 @@
+{
+  "protocol_status": "DRAFT_NOT_APPROVED",
+  "model_provider": "ollama_local",
+  "model": "qwen3.5:9b",
+  "agent_count": 3,
+  "failure_categories": ["reasoning", "communication", "coordination", "tool_execution", "progress", "aggregation"],
+  "conditions": ["normal_multi_agent", "fixed_retry", "fixed_rollback", "state_aware_recovery"],
+  "max_tasks": null,
+  "replicates_per_task": null,
+  "max_model_calls_per_task": null,
+  "max_input_tokens_per_call": null,
+  "max_output_tokens_per_call": 512,
+  "notes": "Sample sizes, budgets, task splits, prompts and injection schedules must be frozen before approved live inference."
+}

@@ -1,0 +1,1 @@
+{"task_id":"SYNTH-001","question":"Using the supplied evidence, identify the supported service status.","evidence":[{"source_id":"S1","content":"The service status is active."}],"success_criteria":["Answer must be supported by S1.","Cite the evidence identifier."]}

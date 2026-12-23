@@ -1,0 +1,10 @@
+{
+  "base_url": "http://127.0.0.1:11434",
+  "model": "qwen3.5:9b",
+  "expected_model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
+  "temperature": 0.0,
+  "think": false,
+  "num_ctx": 4096,
+  "max_output_tokens": 512,
+  "timeout_seconds": 120
+}
