@@ -1,9 +1,10 @@
 """Opt-in Ollama chat path guarded by the exploratory token policy.
 
 This path is separate from the approved technical-pilot helper. Preflight
-counts rendered chat messages with the pinned local tokenizer. The output
-schema is not counted because its treatment by Ollama/MLX prompt accounting
-has not been established. Provider-reported prompt_eval_count/eval_count are
+counts rendered chat messages with the pinned local tokenizer and separately
+applies the established serialized-request byte ceiling to messages, schema,
+and fixed overhead. The output schema is not counted as model tokens because
+its treatment by Ollama/MLX prompt accounting has not been established. Provider-reported prompt_eval_count/eval_count are
 recorded and reconciled after each completed request.
 """
 from __future__ import annotations
@@ -15,6 +16,8 @@ from .ollama_exploratory_budget import (
     ExploratoryConditionBudget,
     ExploratoryBudgetOverrun,
 )
+from budget.guard import BudgetExceededError, conservative_input_token_estimate
+
 from .ollama_prompt_estimator import OllamaPromptEstimator
 from .request_metrics import RequestAttempt
 
@@ -49,6 +52,21 @@ def chat_with_exploratory_budget(
     try:
         estimate = prompt_estimator.estimate(messages)
         config = getattr(client, "config", None)
+        max_request_bytes = getattr(config, "max_request_bytes_per_call", None)
+        if type(max_request_bytes) is not int or max_request_bytes <= 0:
+            raise ValueError(
+                "Client must expose a positive max_request_bytes_per_call."
+            )
+        request_size_bytes = conservative_input_token_estimate(
+            messages,
+            schema=output_schema,
+            overhead_bytes=512,
+        )
+        if request_size_bytes > max_request_bytes:
+            raise BudgetExceededError(
+                "Ollama serialized request exceeds the per-call byte ceiling: "
+                f"{request_size_bytes}/{max_request_bytes} bytes."
+            )
         configured_output = getattr(config, "max_output_tokens", None)
         if (
             configured_output is not None
