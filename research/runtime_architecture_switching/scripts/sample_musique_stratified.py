@@ -55,7 +55,8 @@ def validate_pilot_approval_config(approval_config: object) -> dict:
         or approval_config.get("provider") != "local_ollama"
         or approval_config.get("model_tag") != EXPECTED_MODEL
         or approval_config.get("model_digest") != EXPECTED_MODEL_DIGEST
-        or pilot.get("retry_policy", "").startswith(EXPECTED_RETRY_POLICY_PREFIX) is False
+        or not isinstance(pilot.get("retry_policy"), str)
+        or not pilot["retry_policy"].startswith(EXPECTED_RETRY_POLICY_PREFIX)
     ):
         raise PermissionError(
             "Legacy or mismatched configuration cannot authorize this manifest protocol."
@@ -241,27 +242,60 @@ def write_manifest(
 ) -> None:
     """Write a manifest only after validating the complete pilot approval block."""
     pilot = validate_pilot_approval_config(approval_config)
+    required_manifest_keys = {
+        "manifest_version", "dataset", "split", "dataset_filename",
+        "dataset_sha256", "sampling_method", "seed", "eligible_records",
+        "sample_size", "stratum_population", "stratum_allocation", "tasks",
+    }
+    if set(manifest) != required_manifest_keys:
+        raise ValueError("Manifest must contain exactly the approved ID-only metadata fields.")
     if (
-        manifest.get("seed") != pilot["sampling_seed"]
-        or manifest.get("sample_size") != pilot["tasks"]
-        or manifest.get("dataset_sha256") != pilot["dataset_sha256"]
+        type(manifest.get("manifest_version")) is not int
         or manifest.get("manifest_version") != 1
         or manifest.get("dataset") != "MuSiQue-Ans"
         or manifest.get("split") != "dev"
+        or manifest.get("dataset_filename") != "musique_ans_v1.0_dev.jsonl"
+        or manifest.get("sampling_method") != "proportional_stratified_random_sampling_by_decomposition_length"
+        or manifest.get("seed") != pilot["sampling_seed"]
+        or manifest.get("sample_size") != pilot["tasks"]
+        or manifest.get("dataset_sha256") != pilot["dataset_sha256"]
     ):
         raise ValueError("Manifest content does not match the approved dataset, seed, and sample design.")
-    tasks = manifest.get("tasks")
+    eligible = manifest.get("eligible_records")
+    population = manifest.get("stratum_population")
+    allocation = manifest.get("stratum_allocation")
+    strata = {"2", "3", "4"}
+    if type(eligible) is not int or eligible < 3:
+        raise ValueError("Manifest eligible_records must be at least three.")
     if (
-        not isinstance(tasks, list)
-        or len(tasks) != pilot["tasks"]
-        or any(
-            not isinstance(item, dict)
-            or set(item) != {"task_id", "source_line", "hop_count"}
-            for item in tasks
-        )
-        or sorted(item["hop_count"] for item in tasks) != [2, 3, 4]
+        not isinstance(population, dict)
+        or set(population) != strata
+        or any(type(value) is not int or value < 1 for value in population.values())
+        or sum(population.values()) != eligible
+        or not isinstance(allocation, dict)
+        or allocation != {"2": 1, "3": 1, "4": 1}
     ):
+        raise ValueError("Manifest stratum population/allocation is inconsistent with the three-task design.")
+    tasks = manifest.get("tasks")
+    if not isinstance(tasks, list) or len(tasks) != pilot["tasks"]:
+        raise ValueError("Manifest must contain exactly three task entries.")
+    if any(
+        not isinstance(item, dict)
+        or set(item) != {"task_id", "source_line", "hop_count"}
+        or not isinstance(item.get("task_id"), str)
+        or not item["task_id"].strip()
+        or type(item.get("source_line")) is not int
+        or item["source_line"] < 1
+        or type(item.get("hop_count")) is not int
+        or item["hop_count"] not in {2, 3, 4}
+    for item in tasks
+    ) or sorted(item["hop_count"] for item in tasks) != [2, 3, 4]:
         raise ValueError("Manifest must contain only ID/line/hop metadata and one task per hop stratum.")
+    if (
+        len({item["task_id"] for item in tasks}) != 3
+        or len({item["source_line"] for item in tasks}) != 3
+    ):
+        raise ValueError("Manifest task IDs and source lines must be unique.")
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
