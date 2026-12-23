@@ -66,6 +66,8 @@ class RequestAttempt:
     latency_ms: float
     counted_input_tokens: int | None = None
     error_type: str | None = None
+    counted_output_tokens: int | None = None
+    request_bytes: int | None = None
 
     def __post_init__(self) -> None:
         if self.phase not in {"preflight", "generation"}:
@@ -93,6 +95,13 @@ class RequestAttempt:
 
         if self.status == "succeeded" and self.error_type is not None:
             raise ValueError("Successful attempts cannot have an error type.")
+
+        for field_name, value in (
+            ("counted_output_tokens", self.counted_output_tokens),
+            ("request_bytes", self.request_bytes),
+        ):
+            if value is not None and (type(value) is not int or value < 0):
+                raise ValueError(f"{field_name} must be a non-negative integer.")
 
 def ollama_request_metrics(
     response: dict[str, Any],
