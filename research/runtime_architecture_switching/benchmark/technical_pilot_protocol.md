@@ -26,7 +26,7 @@ Use the existing deterministic stratified sampler with the proposed seed **20261
 
 Hop count is used only for outcome-independent sampling. The question decomposition, gold answer, aliases, support labels, and any gold rationale must never be passed to agents or included in checkpoints.
 
-Do not create the manifest until the user approves this protocol and the seed is explicitly selected.
+Do not create the manifest until the user explicitly approves the protocol, seed, destination, pinned runtime/model identity, resource limits, and cost treatment. Manifest creation approval is a separate stage and does not authorize any inference.
 
 ## 3. Checkpoint and execution design
 
@@ -144,16 +144,21 @@ After technical validation, design a separate methodological pilot with repeated
 
 ## 9. Approval gate
 
-Before generating the manifest or making any API call, obtain explicit approval for:
+Use two independent approval stages:
+
+**Stage 1 — manifest creation.** Obtain explicit approval for:
 - this three-task technical pilot design;
 - the random seed and local manifest destination;
 - exact Qwen model digest and recorded Ollama server/client versions;
-- local token/call ceilings and any separately approved operational-cost accounting;
-- explicit live local-inference execution.
+- local token/call ceilings and cost treatment.
+
+The sampler requires these six design/runtime approvals and also requires `live_inference_approved` to be explicitly present as a boolean. It may be `false` during Stage 1. The manifest writer must not interpret Stage 1 approval as permission to run models.
+
+**Stage 2 — live inference.** After the manifest has been created, independently verified, and its SHA-256 pinned in the config, obtain explicit approval for live local-inference execution. The execution launcher continues to require all seven approval flags to be literal `true`, including `live_inference_approved`, as well as `status: approved` and `--confirm-live-run`.
 
 ### Implementation-level execution gates
 
-The reconciliation-branch launcher reads only its colocated `configs/qwen_technical_pilot.json`; it does not accept an alternate config path. The legacy launcher and approved configuration in any other checkout cannot authorize this runner. The current config remains `proposed`, all seven approval flags remain false, and `manifest_sha256` remains null until the manifest is separately approved, created, and pinned. The launcher never creates or modifies a sampling manifest.
+The reconciliation-branch launcher reads only its colocated `configs/qwen_technical_pilot.json`; it does not accept an alternate config path. The legacy launcher and approved configuration in any other checkout cannot authorize this runner. The current config remains `proposed`, all seven approval flags remain false, and `manifest_sha256` remains null. Stage 1 requires the six manifest-stage approvals while keeping `live_inference_approved` explicitly false; Stage 2 separately requires all seven flags true after the manifest is pinned. The launcher never creates or modifies a sampling manifest.
 
 Before dispatch, the launcher validates the config/protocol version, exact local-only provider and model digest, 3-task/33-call design, no-retry policy, resource limits, dataset checksum, manifest checksum and ID-only sampling schema, official evaluator availability, and the local Ollama CLI/server/model identity. The Ollama endpoint must be loopback-only. The installed model digest and server/client versions are checked again after the run.
 
