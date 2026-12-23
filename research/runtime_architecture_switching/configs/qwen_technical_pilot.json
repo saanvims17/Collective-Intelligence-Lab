@@ -39,7 +39,7 @@
   "approval": {
     "protocol_approved": true,
     "sampling_seed_approved": true,
-    "manifest_creation_approved": false,
+    "manifest_creation_approved": true,
     "runtime_model_approved": true,
     "resource_limits_approved": true,
     "cost_accounting_approved": true,
