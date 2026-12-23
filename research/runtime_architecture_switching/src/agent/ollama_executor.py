@@ -73,6 +73,10 @@ class OllamaC1StepExecutor:
         return self.config.max_input_tokens_per_call
 
     @property
+    def max_request_bytes_per_call(self) -> int:
+        return self.config.max_request_bytes_per_call
+
+    @property
     def max_output_tokens(self) -> int:
         return self.config.max_output_tokens
 
@@ -131,6 +135,7 @@ class OllamaC1StepExecutor:
             condition_budget=self.condition_budget,
             max_input_tokens=self.max_input_tokens_per_call,
             max_output_tokens=self.max_output_tokens,
+            max_request_bytes=self.max_request_bytes_per_call,
         )
         latency_ms = (perf_counter_ns() - started) / 1_000_000
 
