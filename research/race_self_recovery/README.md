@@ -76,7 +76,7 @@ After an abrupt process or machine interruption, inspect a journal without modif
 \`\`\`bash
 race-recovery inspect-journal data/runs/journal_<id>.jsonl
 \`\`\`
-A dispatch record without a matching response/unknown terminal record is reported as an unresolved dispatch and must be treated as an unknown outcome. Malformed or truncated JSONL is reported as corruption; the original journal is never repaired or overwritten automatically. This is a local filesystem durability mechanism, not a guarantee against storage hardware failure or filesystem corruption.
+A dispatch record without a matching response/unknown terminal record is reported as an unresolved dispatch and must be treated as an unknown outcome. A journal with no task-level terminal event is also marked interrupted, even if all HTTP responses were received (for example, a crash during local validation or aggregation). Malformed, truncated, or sequence-gapped JSONL is reported as corruption; the original journal is never repaired or overwritten automatically. This is a local filesystem durability mechanism, not a guarantee against storage hardware failure or filesystem corruption.
 
 ## Limitations
 Detectors are an initial rule-based baseline, not validated. Recovery adapters require benchmark-specific environment integration. No τ-bench or MuSiQue tasks are bundled. Example tasks are synthetic fixtures. No experiment has been run and no improvement is claimed.
