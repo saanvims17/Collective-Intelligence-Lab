@@ -169,7 +169,7 @@ def test_manifest_writer_publishes_valid_json_with_a_trailing_newline(tmp_path, 
     raw = destination.read_bytes()
     assert raw.endswith(b"\n")
     assert json.loads(raw.decode("utf-8"))["seed"] == 20261223
-    assert list(tmp_path.iterdir()) == [destination]
+    assert list(destination.parent.iterdir()) == [destination]
 
 def test_legacy_approved_config_cannot_authorize_manifest_creation():
     legacy = approved_config()
@@ -184,7 +184,8 @@ def test_legacy_approved_config_cannot_authorize_manifest_creation():
         validate_pilot_approval_config(legacy)
 
 
-def test_manifest_writer_rejects_gold_fields_even_with_approved_config(tmp_path):
+def test_manifest_writer_rejects_gold_fields_even_with_approved_config(tmp_path, monkeypatch):
+    monkeypatch.setattr(sampler, "PROJECT_ROOT", tmp_path)
     manifest = _sample_manifest()
     manifest["tasks"][0]["answer"] = "not allowed in the manifest"
 
