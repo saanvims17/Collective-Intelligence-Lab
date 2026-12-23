@@ -1,3 +1,4 @@
+
 import pytest
 
 from agent.request_metrics import RequestMetrics
@@ -52,6 +53,7 @@ def test_request_metrics_preserves_evaluation_and_http_latencies_separately():
 
 def test_request_metrics_is_immutable():
     metrics = make_metrics()
+
     with pytest.raises(AttributeError):
         metrics.preflight_latency_ms = 200
 
@@ -83,4 +85,5 @@ def test_request_metrics_rejects_invalid_token_counts(value):
 
 def test_request_metrics_allows_zero_latency_and_tokens():
     metrics = RequestMetrics(0, 0, 0, 0, 0, generation_http_latency_ms=0)
+
     assert metrics.total_request_latency_ms == 0

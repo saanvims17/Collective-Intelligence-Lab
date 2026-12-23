@@ -1,3 +1,4 @@
+
 """Opt-in exploratory Ollama adapters for the matched C/D comparison.
 
 A and B remain diagnostic paths. C receives its own exploratory condition
@@ -29,7 +30,10 @@ from .ollama_executor import (
     OLLAMA_C1_INSTRUCTIONS,
     OLLAMA_C1_JSON_SCHEMA,
 )
-from .ollama_exploratory_budget import ExploratoryConditionBudget, ExploratoryBudgetPolicy
+from .ollama_exploratory_budget import (
+    ExploratoryConditionBudget,
+    ExploratoryBudgetPolicy,
+)
 from .ollama_exploratory_chat import chat_with_exploratory_budget
 from .ollama_prompt_estimator import OllamaPromptEstimator
 from .output_schema import C1StepOutput
@@ -49,8 +53,12 @@ class ExploratoryOllamaC1StepExecutor:
     ) -> None:
         if not exploratory_budgets or not {"C", "D"}.issubset(exploratory_budgets):
             raise ValueError("Exploratory budgets for C and D are required.")
-        if exploratory_budgets["C"].condition != "C" or exploratory_budgets["D"].condition != "D":
+        if (
+            exploratory_budgets["C"].condition != "C"
+            or exploratory_budgets["D"].condition != "D"
+        ):
             raise ValueError("Exploratory budget condition labels must be C and D.")
+
         self.config = config or OllamaConfig()
         self.client = client or OllamaChatClient(self.config)
         self.exploratory_budgets = exploratory_budgets
@@ -115,6 +123,7 @@ class ExploratoryOllamaC1StepExecutor:
                 prompt_estimator=self.prompt_estimator,
                 request_attempts=self.request_attempts,
             )
+
         return chat_with_condition_budget(
             self.client,
             messages=messages,
@@ -127,7 +136,10 @@ class ExploratoryOllamaC1StepExecutor:
         )
 
     def __call__(
-        self, task: TaskData, previous_state: ExecutionState, step_number: int
+        self,
+        task: TaskData,
+        previous_state: ExecutionState,
+        step_number: int,
     ) -> StepExecution:
         if step_number < 1:
             raise ValueError("step_number must be at least 1.")
@@ -141,7 +153,9 @@ class ExploratoryOllamaC1StepExecutor:
                         {
                             "step_number": step_number,
                             "task": task.model_dump(mode="json"),
-                            "previous_observable_state": previous_state.model_dump(mode="json"),
+                            "previous_observable_state": previous_state.model_dump(
+                                mode="json"
+                            ),
                             "instruction": "Perform the next useful task step.",
                         },
                         ensure_ascii=False,
@@ -156,8 +170,12 @@ class ExploratoryOllamaC1StepExecutor:
                     "content": json.dumps(
                         {
                             "step_number": step_number,
-                            "previous_observable_state": previous_state.model_dump(mode="json"),
-                            "instruction": "Continue the same task and perform the next useful step.",
+                            "previous_observable_state": previous_state.model_dump(
+                                mode="json"
+                            ),
+                            "instruction": (
+                                "Continue the same task and perform the next useful step."
+                            ),
                         },
                         ensure_ascii=False,
                         separators=(",", ":"),
@@ -170,7 +188,10 @@ class ExploratoryOllamaC1StepExecutor:
         response = self._request(messages)
         latency_ms = (perf_counter_ns() - started) / 1_000_000
 
+        # Capture the phase-specific attempt timings separately from the
+        # outer call duration. The generation attempt is the HTTP wall time.
         attempts = self.request_attempts[attempt_offset:]
+
         preflight_ms = next(
             (
                 item.latency_ms
@@ -179,6 +200,7 @@ class ExploratoryOllamaC1StepExecutor:
             ),
             0.0,
         )
+
         generation_http_ms = next(
             (
                 item.latency_ms
@@ -190,9 +212,11 @@ class ExploratoryOllamaC1StepExecutor:
 
         if response.get("done") is not True or response.get("done_reason") != "stop":
             raise RuntimeError("Ollama response did not complete successfully.")
+
         message = response.get("message")
         if not isinstance(message, dict) or message.get("role") != "assistant":
             raise RuntimeError("Ollama response is missing assistant message content.")
+
         content = message.get("content")
         if not isinstance(content, str) or not content.strip():
             raise RuntimeError("Ollama response contains empty structured output.")
@@ -200,22 +224,34 @@ class ExploratoryOllamaC1StepExecutor:
         try:
             parsed = C1StepOutput.model_validate(json.loads(content))
         except Exception as exc:
-            raise ValueError(f"Ollama output violates the C1 output contract: {exc}") from exc
+            raise ValueError(
+                f"Ollama output violates the C1 output contract: {exc}"
+            ) from exc
 
         if not parsed.completed_step.strip():
             raise ValueError("A C1 step must include a non-empty completed-step description.")
+
         evidence_ids = {item.source_id for item in task.evidence}
         invalid_ids = set(parsed.supporting_evidence) - evidence_ids
         if invalid_ids:
-            raise ValueError("C1 cited unknown evidence IDs: " + ", ".join(sorted(invalid_ids)))
-        if parsed.status == CheckpointStatus.COMPLETE and not parsed.provisional_answer.strip():
+            raise ValueError(
+                "C1 cited unknown evidence IDs: " + ", ".join(sorted(invalid_ids))
+            )
+
+        if (
+            parsed.status == CheckpointStatus.COMPLETE
+            and not parsed.provisional_answer.strip()
+        ):
             raise ValueError("A complete C1 step must include a provisional answer.")
 
         prompt_tokens = response.get("prompt_eval_count")
         output_tokens = response.get("eval_count")
+
         if (
-            type(prompt_tokens) is not int or prompt_tokens < 0
-            or type(output_tokens) is not int or output_tokens < 0
+            type(prompt_tokens) is not int
+            or prompt_tokens < 0
+            or type(output_tokens) is not int
+            or output_tokens < 0
         ):
             raise RuntimeError("Ollama response is missing valid token counts.")
 
@@ -225,7 +261,10 @@ class ExploratoryOllamaC1StepExecutor:
             if type(eval_ns) is int and eval_ns >= 0
             else generation_http_ms
         )
-        self._messages = messages + [{"role": "assistant", "content": content}]
+
+        self._messages = messages + [
+            {"role": "assistant", "content": content}
+        ]
 
         metrics = RequestMetrics(
             preflight_latency_ms=preflight_ms,
@@ -250,6 +289,7 @@ class ExploratoryOllamaC1StepExecutor:
             generation_input_tokens=prompt_tokens,
             output_tokens=output_tokens,
         )
+
         return StepExecution(
             state=parsed.to_execution_state(previous_state),
             input_tokens=prompt_tokens,
@@ -270,10 +310,13 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
         client: Any | None = None,
     ) -> None:
         super().__init__(config=config, client=client)
+
         if "D" not in exploratory_budgets:
             raise ValueError("Shared exploratory D budget is required.")
+
         self.exploratory_budgets = exploratory_budgets
         self.prompt_estimator = prompt_estimator
+
         policy = exploratory_budgets["D"].policy
         if policy.context_tokens != self.config.num_ctx:
             raise ValueError("Exploratory context policy must match Ollama num_ctx.")
@@ -292,23 +335,34 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
         if len(agent_states) != 3:
             raise ValueError("Condition-D aggregation requires exactly three agents.")
 
-        evidence_ids = sorted({item.source_id for item in checkpoint.task.evidence})
+        evidence_ids = sorted(
+            {item.source_id for item in checkpoint.task.evidence}
+        )
         payload = _build_aggregation_payload(checkpoint, agent_states)
-        aggregation_schema = json.loads(json.dumps(OLLAMA_AGGREGATION_SCHEMA))
+
+        aggregation_schema = json.loads(
+            json.dumps(OLLAMA_AGGREGATION_SCHEMA)
+        )
         aggregation_schema["properties"]["supporting_evidence"]["items"] = {
             "type": "string",
             "enum": evidence_ids,
         }
+
         messages = [
             {"role": "system", "content": OLLAMA_AGGREGATOR_INSTRUCTIONS},
             {
                 "role": "user",
-                "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                "content": json.dumps(
+                    payload,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ),
             },
         ]
 
         attempt_offset = len(self.request_attempts)
         started = perf_counter_ns()
+
         response = chat_with_exploratory_budget(
             self.client,
             messages=messages,
@@ -317,9 +371,11 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
             prompt_estimator=self.prompt_estimator,
             request_attempts=self.request_attempts,
         )
+
         latency_ms = (perf_counter_ns() - started) / 1_000_000
 
         attempts = self.request_attempts[attempt_offset:]
+
         preflight_ms = next(
             (
                 item.latency_ms
@@ -328,6 +384,7 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
             ),
             0.0,
         )
+
         generation_http_ms = next(
             (
                 item.latency_ms
@@ -339,9 +396,11 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
 
         if response.get("done") is not True or response.get("done_reason") != "stop":
             raise RuntimeError("Ollama aggregator response did not complete successfully.")
+
         message = response.get("message")
         if not isinstance(message, dict) or message.get("role") != "assistant":
             raise RuntimeError("Ollama aggregator is missing assistant message content.")
+
         content = message.get("content")
         if not isinstance(content, str) or not content.strip():
             raise RuntimeError("Ollama aggregator returned empty structured output.")
@@ -349,29 +408,46 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
         try:
             parsed = AggregationOutput.model_validate_json(content)
         except Exception as exc:
-            raise ValueError(f"Ollama aggregator output violates schema: {exc}") from exc
+            raise ValueError(
+                f"Ollama aggregator output violates schema: {exc}"
+            ) from exc
+
         if not parsed.completed_step.strip():
             raise ValueError("Aggregator completed-step description must be non-empty.")
+
         invalid_ids = set(parsed.supporting_evidence) - set(evidence_ids)
         if invalid_ids:
-            raise ValueError("Aggregator cited unknown evidence IDs: " + ", ".join(sorted(invalid_ids)))
+            raise ValueError(
+                "Aggregator cited unknown evidence IDs: "
+                + ", ".join(sorted(invalid_ids))
+            )
+
         if len(parsed.supporting_evidence) != len(set(parsed.supporting_evidence)):
             raise ValueError("Aggregator returned duplicate evidence IDs.")
+
         answer = parsed.provisional_answer.strip()
         if parsed.status == CheckpointStatus.COMPLETE and not answer:
             raise ValueError("A complete aggregation must include a provisional answer.")
 
         prompt_tokens = response.get("prompt_eval_count")
         output_tokens = response.get("eval_count")
+
         if (
-            type(prompt_tokens) is not int or prompt_tokens < 0
-            or type(output_tokens) is not int or output_tokens < 0
+            type(prompt_tokens) is not int
+            or prompt_tokens < 0
+            or type(output_tokens) is not int
+            or output_tokens < 0
         ):
-            raise RuntimeError("Ollama aggregator response is missing valid token counts.")
+            raise RuntimeError(
+                "Ollama aggregator response is missing valid token counts."
+            )
 
         state = ExecutionState(
             status=parsed.status,
-            completed_steps=checkpoint.execution_state.completed_steps + (parsed.completed_step,),
+            completed_steps=(
+                checkpoint.execution_state.completed_steps
+                + (parsed.completed_step,)
+            ),
             provisional_answer=answer or None,
             supporting_evidence=tuple(parsed.supporting_evidence),
             uncertainties=tuple(parsed.uncertainties),
@@ -390,6 +466,7 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
                 + ("D_AGGREGATOR | Condition-D centralized synthesis completed.",)
             ),
         )
+
         eval_ns = response.get("eval_duration")
         generation_ms = (
             eval_ns / 1_000_000
@@ -405,13 +482,18 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
                 (
                     item.counted_input_tokens
                     for item in attempts
-                    if item.phase == "preflight" and item.status == "succeeded"
+                    if (
+                        item.phase == "preflight"
+                        and item.status == "succeeded"
+                        and item.counted_input_tokens is not None
+                    )
                 ),
                 prompt_tokens,
             ),
             generation_input_tokens=prompt_tokens,
             output_tokens=output_tokens,
         )
+
         return AggregationResult(
             state=state,
             input_tokens=prompt_tokens,
@@ -434,13 +516,16 @@ class ExploratoryFourConditionRunner(FourConditionRunner):
     ) -> None:
         if not {"C", "D"}.issubset(exploratory_budgets):
             raise ValueError("Exploratory budgets for C and D are required.")
+
         expected_calls = 3 * post_checkpoint_steps + 1
         policies = {
             exploratory_budgets["C"].policy,
             exploratory_budgets["D"].policy,
         }
+
         if len(policies) != 1:
             raise ValueError("C and D must use identical exploratory budget policies.")
+
         policy = exploratory_budgets["C"].policy
         if policy.call_opportunities != expected_calls:
             raise ValueError(
@@ -448,9 +533,14 @@ class ExploratoryFourConditionRunner(FourConditionRunner):
                 "post_checkpoint_steps + 1; expected "
                 f"{expected_calls}, received {policy.call_opportunities}."
             )
+
         if aggregator.exploratory_budgets is not exploratory_budgets:
-            raise ValueError("Aggregator must share the runner's exact exploratory budget mapping.")
+            raise ValueError(
+                "Aggregator must share the runner's exact exploratory budget mapping."
+            )
+
         self.exploratory_budgets = exploratory_budgets
+
         super().__init__(
             executor_factory=executor_factory,
             aggregator=aggregator,
@@ -459,10 +549,15 @@ class ExploratoryFourConditionRunner(FourConditionRunner):
 
     def _create_executor(self, stage: str):
         executor = super()._create_executor(stage)
-        if getattr(executor, "exploratory_budgets", None) is not self.exploratory_budgets:
+
+        if (
+            getattr(executor, "exploratory_budgets", None)
+            is not self.exploratory_budgets
+        ):
             raise ValueError(
                 f"Executor for {stage} must share the runner's exact exploratory budget mapping."
             )
+
         return executor
 
 
@@ -470,7 +565,9 @@ def build_exploratory_budgets(
     policy: ExploratoryBudgetPolicy | None = None,
 ) -> dict[str, ExploratoryConditionBudget]:
     """Create the two independent, matched C and D exploratory pools."""
+
     resolved = policy or ExploratoryBudgetPolicy()
+
     return {
         "C": ExploratoryConditionBudget(condition="C", policy=resolved),
         "D": ExploratoryConditionBudget(condition="D", policy=resolved),

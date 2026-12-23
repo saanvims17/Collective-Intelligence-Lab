@@ -202,7 +202,6 @@ def test_run_and_persist_writes_exploratory_budget_snapshots():
     assert set(snapshots) == {"C", "D"}
     assert snapshots["C"]["completed_calls"] == 4
     assert snapshots["D"]["completed_calls"] == 4
-
     request_metrics = ledger.config["request_metrics"]
     assert request_metrics["C"][0]["generation_latency_ms"] == 1.0
     assert request_metrics["C"][0]["generation_http_latency_ms"] >= 0
@@ -278,7 +277,6 @@ def test_runner_rejects_executor_factory_with_unshared_budget_mapping_before_a()
     assert original_client.calls == []
 
 
-
 def test_c1_executor_records_http_and_model_evaluation_latency_separately():
     config = OllamaConfig()
     budgets = build_exploratory_budgets()
@@ -290,10 +288,9 @@ def test_c1_executor_records_http_and_model_evaluation_latency_separately():
     )
     executor.budget_stage = "C"
 
-    checkpoint = _checkpoint()
     result = executor(
-        checkpoint.task,
-        checkpoint.execution_state,
+        _checkpoint().task,
+        _checkpoint().execution_state,
         step_number=1,
     )
 

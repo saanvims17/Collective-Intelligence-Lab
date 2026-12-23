@@ -1,3 +1,4 @@
+
 """Offline bridge from MuSiQue agent views to fixed-step C1 checkpoints.
 
 This module deliberately extracts only task_id and agent_task from a
@@ -26,6 +27,7 @@ def run_musique_example_to_checkpoint(
     checkpoint_after_steps: int,
     model_id: str,
     model_version: str | None = None,
+    model_digest: str | None = None,
     prompt_version: str | None = None,
 ) -> tuple[Checkpoint, Path]:
     """Run mock or real C1 steps using only the example's agent-facing view.
@@ -43,5 +45,6 @@ def run_musique_example_to_checkpoint(
         checkpoint_after_steps=checkpoint_after_steps,
         model_id=model_id,
         model_version=model_version,
+        model_digest=model_digest,
         prompt_version=prompt_version,
     )

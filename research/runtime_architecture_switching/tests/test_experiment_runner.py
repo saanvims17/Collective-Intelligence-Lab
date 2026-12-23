@@ -614,6 +614,7 @@ def test_one_shared_budget_guard_covers_initial_all_conditions_and_aggregator(tm
         {
             "preflight_latency_ms": 3.0,
             "generation_latency_ms": 45.0,
+            "generation_http_latency_ms": None,
             "counted_input_tokens": 1_000,
             "generation_input_tokens": 120,
             "output_tokens": 45,

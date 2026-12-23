@@ -1,3 +1,4 @@
+
 """Offline tests for the MuSiQue-to-C1 checkpoint boundary."""
 
 import json
@@ -55,16 +56,21 @@ def make_record():
     }
 
 
-def test_musique_example_runs_fixed_step_c1_and_persists_agent_view_only(tmp_path):
+def test_musique_example_runs_fixed_step_c1_and_persists_agent_view_only(
+    tmp_path,
+):
     example = parse_musique_record(make_record())
     c1_agent = C1Agent(checkpoint_directory=tmp_path)
     observed_tasks = []
     observed_steps = []
 
+    model_digest = "a" * 64
+
     def mock_step_executor(task, previous_state, step_number):
         assert isinstance(task, TaskData)
         observed_tasks.append(task)
         observed_steps.append(step_number)
+
         return StepExecution(
             state=ExecutionState(
                 status=CheckpointStatus.INCOMPLETE,
@@ -87,26 +93,41 @@ def test_musique_example_runs_fixed_step_c1_and_persists_agent_view_only(tmp_pat
         checkpoint_after_steps=2,
         model_id="offline-mock",
         model_version="test",
+        model_digest=model_digest,
         prompt_version="musique-offline-v1",
     )
 
+    # Verify the fixed-step execution.
     assert observed_steps == [1, 2]
     assert len(observed_tasks) == 2
     assert all(task == example.agent_task for task in observed_tasks)
+
+    # Verify the checkpoint contains only the agent-facing task.
     assert checkpoint.task_id == example.task_id
     assert checkpoint.task == example.agent_task
     assert len(checkpoint.task.evidence) == 2
-    assert [item.source_id for item in checkpoint.task.evidence] == ["P0", "P1"]
+    assert [item.source_id for item in checkpoint.task.evidence] == [
+        "P0",
+        "P1",
+    ]
     assert len(checkpoint.execution_state.completed_steps) == 2
 
+    # Verify model provenance in the in-memory checkpoint.
+    assert checkpoint.metadata.model_digest == model_digest
+
+    # Verify persistence and model provenance after loading.
     persisted = load_checkpoint(saved_path)
+
     assert persisted == checkpoint
+    assert persisted.metadata.model_digest == model_digest
     assert saved_path == tmp_path / "CK_MUSIQUE_OFFLINE_001.json"
 
+    # Verify evaluator-only information never enters the checkpoint.
     serialized_checkpoint = json.dumps(
         checkpoint.model_dump(mode="json"),
         ensure_ascii=False,
     )
+
     for forbidden in (
         "EVALUATOR_GOLD_SENTINEL",
         "EVALUATOR_ALIAS_SENTINEL",
