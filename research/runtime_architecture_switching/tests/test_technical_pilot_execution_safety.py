@@ -20,11 +20,22 @@ def _config():
 
 
 def _attempts(count):
-    return [
-        {"phase": phase, "status": "succeeded", "latency_ms": 1.25}
-        for _ in range(count)
-        for phase in ("preflight", "generation")
-    ]
+    records = []
+    for _ in range(count):
+        records.append({
+            "phase": "preflight",
+            "status": "succeeded",
+            "latency_ms": 1.25,
+            "request_bytes": 400,
+        })
+        records.append({
+            "phase": "generation",
+            "status": "succeeded",
+            "latency_ms": 12.5,
+            "counted_input_tokens": 100,
+            "counted_output_tokens": 20,
+        })
+    return records
 
 
 def _metrics(count):
