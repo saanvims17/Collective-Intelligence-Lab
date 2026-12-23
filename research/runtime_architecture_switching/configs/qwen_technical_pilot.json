@@ -76,10 +76,14 @@
     "mlx_dynamic_library_warning": "observed; inference impact not established"
   },
   "client_server_version_discrepancy": {
-    "status": "unresolved",
-    "cli_version": "0.40.25",
+    "status": "partially_resolved",
+    "active_cli_path": "/opt/homebrew/bin/ollama",
+    "active_cli_symlink": "/opt/homebrew/bin/ollama -> ../Cellar/ollama/0.16.3/bin/ollama",
+    "homebrew_cli_version": "0.16.3",
+    "additional_cli_path": "/usr/local/bin/ollama",
+    "app_server_process": "/Applications/Ollama.app/Contents/Resources/ollama serve",
     "server_api_version": "0.40.25",
-    "warning_mentions_client_version": "0.16.3",
-    "pilot_gate": "Resolve or explicitly document the client/server binary provenance before freezing the runtime manifest."
+    "interpretation": "The shell invokes the Homebrew 0.16.3 CLI while the running Ollama.app server reports 0.40.25. The additional /usr/local/bin/ollama has not yet been inspected.",
+    "pilot_gate": "Inspect /usr/local/bin/ollama and Ollama.app version metadata; choose and document a consistent client/server pairing before freezing runtime provenance."
   }
 }
