@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import json
 import uuid
 
+from .budget import ResourceBudget
 from .models import AgentEvent, EventStatus, ExecutionState, TaskRecord
 from .ollama import LocalQwenClient, OllamaError
 from .runner import run_qwen_agent
@@ -33,7 +34,7 @@ class MultiAgentResult:
     output_tokens: int
 
 
-def _aggregate(client: LocalQwenClient, task: TaskRecord, outputs: list[dict], run_id: str) -> tuple[dict, AgentEvent, int, int]:
+def _aggregate(client: LocalQwenClient, task: TaskRecord, outputs: list[dict], run_id: str, budget: ResourceBudget | None = None) -> tuple[dict, AgentEvent, int, int]:
     schema = {
         "type": "object",
         "properties": {
@@ -52,7 +53,7 @@ def _aggregate(client: LocalQwenClient, task: TaskRecord, outputs: list[dict], r
     response = client.chat(
         [{"role": "system", "content": AGGREGATOR_SYSTEM},
          {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
-        schema=schema,
+        schema=schema, budget=budget,
     )
     parsed = json.loads(response["message"]["content"])
     known_ids = tuple(str(item.get("source_id")) for item in task.evidence)
@@ -66,7 +67,7 @@ def _aggregate(client: LocalQwenClient, task: TaskRecord, outputs: list[dict], r
     return parsed, event, response["prompt_eval_count"], response["eval_count"]
 
 
-def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_count: int = 3) -> MultiAgentResult:
+def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_count: int = 3, budget: ResourceBudget | None = None) -> MultiAgentResult:
     if agent_count < 1 or agent_count > 8:
         raise ValueError("agent_count must be between 1 and 8")
     run_id = uuid.uuid4().hex
@@ -79,7 +80,7 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
     for index in range(1, agent_count + 1):
         agent_id = f"agent_{index}"
         try:
-            parsed, event = run_qwen_agent(client, task, run_id=run_id, agent_id=agent_id)
+            parsed, event = run_qwen_agent(client, task, run_id=run_id, agent_id=agent_id, budget=budget)
             outputs.append({"agent_id": agent_id, **parsed})
             events.append(event)
             input_tokens += int(event.metadata["prompt_eval_count"])
@@ -99,7 +100,7 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
     final_output = None
     if outputs:
         try:
-            final_output, aggregate_event, in_tokens, out_tokens = _aggregate(client, task, outputs, run_id)
+            final_output, aggregate_event, in_tokens, out_tokens = _aggregate(client, task, outputs, run_id, budget=budget)
             events.append(aggregate_event)
             input_tokens += in_tokens
             output_tokens += out_tokens
