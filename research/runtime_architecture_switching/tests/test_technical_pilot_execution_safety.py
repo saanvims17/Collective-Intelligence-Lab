@@ -90,6 +90,17 @@ def test_non_pinned_or_non_loopback_ollama_urls_are_rejected(url):
 def test_pinned_local_ollama_url_is_accepted():
     assert pilot._require_loopback_url("http://localhost:11434") == "http://localhost:11434"
 
+def test_config_rejects_boolean_cost_and_unpinned_hardware_values():
+    config = _config()
+    config["cost_accounting"]["provider_token_charge_inr"] = False
+    with pytest.raises(ValueError, match="cost accounting"):
+        pilot.validate_config(config)
+
+    config = _config()
+    config["hardware_runtime"]["memory_bytes"] = 16 * 1024**3 + 1
+    with pytest.raises(ValueError, match="hardware provenance"):
+        pilot.validate_config(config)
+
 
 def test_manifest_requires_exact_seed_digest_and_one_task_per_hop_stratum(tmp_path):
     config = _config()
