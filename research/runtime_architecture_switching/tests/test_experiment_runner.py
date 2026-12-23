@@ -1077,6 +1077,30 @@ def test_local_qwen_approval_gate_covers_fresh_branches_and_aggregator(tmp_path)
     assert saved["status"] == "failed"
     assert saved["error"]["exception_type"] == "PermissionError"
 
+    stale_v11_approval = {
+        "status": "approved",
+        "approval": {name: True for name in (
+            "protocol_approved",
+            "sampling_seed_approved",
+            "manifest_creation_approved",
+            "runtime_model_approved",
+            "resource_limits_approved",
+            "cost_accounting_approved",
+            "live_inference_approved",
+        )},
+        "pilot": {"protocol_version": "1.2"},
+        "approval_protocol_version": "1.1",
+    }
+    with pytest.raises(PermissionError, match="configured protocol version"):
+        runner.run_and_persist(
+            checkpoint=checkpoint,
+            original_executor=RecordingExecutor("original-mock", calls),
+            ledger=ledger,
+            run_id="RUN_STALE_V11_APPROVAL",
+            config=stale_v11_approval,
+        )
+    assert calls == []
+
 
 def test_direct_run_cannot_bypass_local_qwen_approval_gate(tmp_path):
     checkpoint, _ = make_checkpoint(tmp_path)
