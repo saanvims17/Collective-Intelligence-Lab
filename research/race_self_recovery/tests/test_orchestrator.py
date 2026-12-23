@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from race_recovery.journal import ExecutionJournal
 from race_recovery.models import TaskRecord
 from race_recovery.ollama import OllamaError
 from race_recovery.orchestrator import TaskExecutionFailure, run_multi_agent_task
@@ -67,7 +68,6 @@ def test_ambiguous_agent_failure_stops_all_later_dispatches():
     assert failure.events[-1].status.value == "unknown"
     assert failure.events[-1].metadata["outcome"] == "unknown_after_dispatch"
     assert failure.state.evidence_ids == ("S1",)
-    assert failure.state.evidence_ids == ("S1",)
 
 
 def test_ambiguous_aggregator_failure_preserves_all_agent_outputs():
@@ -100,3 +100,21 @@ def test_ambiguous_aggregator_failure_preserves_all_agent_outputs():
     assert failure.failed_stage == "aggregation"
     assert failure.failed_agent_id == "aggregator"
     assert failure.events[-1].metadata["outcome"] == "unknown_after_dispatch"
+
+
+
+def test_orchestrator_journals_agent_and_aggregator_events(tmp_path):
+    journal_path = tmp_path / "successful.journal.jsonl"
+    task = TaskRecord(
+        task_id="t3", question="What is the service status?",
+        evidence=({"source_id":"S1","content":"The service is active."},),
+    )
+    with ExecutionJournal(journal_path, run_id="run-3", task_id="t3", replicate=1) as journal:
+        result = run_multi_agent_task(
+            FakeQwen(), task, agent_count=3, journal=journal, run_id="run-3"
+        )
+    records = [json.loads(line) for line in journal_path.read_text().splitlines()]
+    types = [record["event_type"] for record in records]
+    assert types.count("agent_event_recorded") == 4
+    assert "task_execution_completed" in types
+    assert result.run_id == "run-3"
