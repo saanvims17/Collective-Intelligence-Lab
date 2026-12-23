@@ -40,14 +40,17 @@ The task sampling seed, task order, replicate count, branch-order randomization 
 
 ## 4. Primary outcome and scoring
 
-The primary outcome is final answer correctness, coded 1 for correct and 0 for incorrect.
+The primary outcome is **MuSiQue Answer Exact Match (EM)**, coded 1 for correct and 0 for incorrect at the individual task/execution level. The scoring implementation in `src/benchmark/musique_scoring.py` mirrors the official Stony Brook normalization and maximum-over-gold-answers/aliases rule.
 
-- Use the benchmark's official evaluator where it is applicable and deterministic.
-- If normalization or task-specific adjudication is required, freeze the exact scoring rules before confirmatory runs.
+- Normalize by lowercasing, removing ASCII punctuation, removing the articles "a", "an", and "the" as whole words, and collapsing whitespace.
+- Score EM as 1 when the normalized prediction exactly matches the normalized gold answer or any accepted answer alias; otherwise score 0.
+- Answer F1 is a secondary continuous outcome, calculated using the official evaluator's token-overlap F1 and maximum over gold answers/aliases.
+- Supporting-evidence F1 remains a secondary outcome and is evaluated using the official MuSiQue evaluator.
+- Validate aggregate Answer EM against the official evaluator on identical ordered prediction/gold files. The official evaluator rounds its aggregate metrics to three decimal places; retain unrounded per-task binary EM for the primary analysis.
 - Evaluators must not see the assigned architecture or condition labels where practical.
 - Ambiguous cases go to a prespecified blinded adjudication procedure; retain the original score and adjudication record.
-- An abstention on a task designated answerable is incorrect for primary accuracy. Report abstention separately.
-- Tasks designated unanswerable by the benchmark's prespecified eligibility rules are excluded before treatment assignment, not based on model outputs.
+- An empty answer/abstention on an answerable MuSiQue-Ans task is incorrect for primary EM. Report abstention separately.
+- MuSiQue-Ans is answerable-only. Do not silently apply this answerable-task scorer to unanswerable records; a future mixed-answerability benchmark requires a separately prespecified sufficiency outcome and eligibility/scoring protocol.
 
 ## 5. Primary analysis
 
@@ -163,7 +166,8 @@ Confirmatory API execution remains blocked until all are true:
 - [ ] Preflight input-token-count request overhead and its latency-accounting treatment are specified; no assumption is made that the count endpoint is free.
 - [ ] Model identifier/version, prompts, decoding settings, and per-call caps are frozen.
 - [ ] Retry, timeout, malformed-output, and infrastructure-outage rules are tested.
-- [ ] Scoring and blinded adjudication rules are frozen.
+- [x] MuSiQue-Ans task-level primary Answer EM normalization and alias matching are implemented with offline tests; Answer F1 is secondary. Official aggregate evaluator round-trip must still be run on the local dataset before confirmatory use.
+- [ ] Blinded adjudication rules are frozen.
 - [ ] Pilot-based delta, N, and r are selected and frozen.
 - [ ] Analysis script and randomization seeds/procedure are versioned.
 - [ ] Budget ledger and protected contingency are verified.
