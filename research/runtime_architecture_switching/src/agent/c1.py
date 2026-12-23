@@ -110,6 +110,7 @@ class C1Agent:
         checkpoint_after_steps: int,
         model_id: str,
         model_version: str | None = None,
+        model_digest: str | None = None,
         prompt_version: str | None = None,
     ) -> tuple[Checkpoint, Path]:
         """Execute a fixed number of sequential steps and save the checkpoint.
@@ -153,6 +154,7 @@ class C1Agent:
         metadata = CheckpointMetadata(
             model_id=model_id,
             model_version=model_version,
+            model_digest=model_digest,
             prompt_version=prompt_version,
             input_tokens=total_input_tokens,
             output_tokens=total_output_tokens,
