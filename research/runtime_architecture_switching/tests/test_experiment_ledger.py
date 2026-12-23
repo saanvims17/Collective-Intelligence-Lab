@@ -299,3 +299,95 @@ def test_ledger_migrates_existing_run_table_without_losing_records(tmp_path):
     assert saved["initial_input_tokens"] == 0
     assert saved["initial_output_tokens"] == 0
     assert saved["model_id"] == "unknown"
+
+ 
+ 
+def test_failed_run_reconciles_all_observed_generation_usage_including_overrun(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+
+    checkpoint = make_checkpoint()
+    checkpoint = checkpoint.model_copy(update={
+        "metadata": checkpoint.metadata.model_copy(update={
+            "input_tokens": 2935,
+            "output_tokens": 135,
+        })
+    })
+    ledger = ExperimentLedger(tmp_path / "failed-overrun-usage.sqlite3")
+    config = {
+        "max_input_tokens_per_call": 3072,
+        "max_output_tokens_per_call": 512,
+        "initial_request_attempts": [
+            {"phase": "preflight", "status": "succeeded", "latency_ms": 1.0, "request_bytes": 14581},
+            {"phase": "generation", "status": "succeeded", "latency_ms": 10.0,
+             "counted_input_tokens": 2935, "counted_output_tokens": 135},
+        ],
+        "request_attempts_on_failure": {
+            "A": [
+                {"phase": "preflight", "status": "succeeded", "latency_ms": 1.0, "request_bytes": 15852},
+                {"phase": "generation", "status": "succeeded", "latency_ms": 10.0,
+                 "counted_input_tokens": 3229, "counted_output_tokens": 190},
+            ],
+            "B": [], "C": [], "D1": [], "D2": [], "D3": [], "D_aggregator": [],
+        },
+    }
+
+    ledger.save_failure(
+        run_id="RUN_FAILED_OVERRUN_USAGE",
+        checkpoint=checkpoint,
+        config=config,
+        started_at="2026-12-23T10:00:00+00:00",
+        finished_at="2026-12-23T10:01:00+00:00",
+        error={"exception_type": "BudgetOverrunError", "message": "A exceeded input tokens"},
+    )
+    saved = ledger.get_run("RUN_FAILED_OVERRUN_USAGE")
+
+    observed = saved["observed_usage_on_failure"]
+    assert observed["generation_attempts"] == 2
+    assert observed["generation_attempts_with_usage"] == 2
+    assert observed["generation_attempts_without_usage"] == 0
+    assert observed["input_tokens"] == 6164
+    assert observed["output_tokens"] == 325
+    assert observed["total_tokens"] == 6489
+    assert observed["per_call_compliant_generation_attempts"] == 1
+    assert observed["over_limit_generation_attempts"] == 1
+    assert observed["over_limit_input_tokens"] == 157
+    assert observed["over_limit_output_tokens"] == 0
+    assert observed["generation_attempts_by_stage"] == {"checkpoint": 1, "A": 1}
+    # Actual usage is reconciled while the incomplete experiment stays failed.
+    assert saved["known_input_tokens"] == saved["total_input_tokens"] == 6164
+    assert saved["known_output_tokens"] == saved["total_output_tokens"] == 325
+    assert saved["status"] == "failed"
+    assert saved["usage_complete"] is False
+    assert saved["usage_reconciliation_status"] == "incomplete"
+
+
+def test_failed_run_marks_generation_attempt_without_usage_as_unreconciled(tmp_path):
+    ledger = ExperimentLedger(tmp_path / "failed-ambiguous-usage.sqlite3")
+    checkpoint = make_checkpoint()
+    config = {
+        "initial_request_attempts": [
+            {"phase": "generation", "status": "succeeded", "latency_ms": 10.0,
+             "counted_input_tokens": 50, "counted_output_tokens": 20},
+        ],
+        "request_attempts_on_failure": {
+            "A": [
+                {"phase": "generation", "status": "failed", "latency_ms": 12.0,
+                 "error_type": "TimeoutError"},
+            ],
+        },
+    }
+    ledger.save_failure(
+        run_id="RUN_FAILED_PARTIAL_USAGE",
+        checkpoint=checkpoint,
+        config=config,
+        started_at="2026-12-23T10:00:00+00:00",
+        finished_at="2026-12-23T10:01:00+00:00",
+        error={"exception_type": "TimeoutError", "message": "unknown response"},
+    )
+    observed = ledger.get_run("RUN_FAILED_PARTIAL_USAGE")["observed_usage_on_failure"]
+    assert observed["generation_attempts"] == 2
+    assert observed["generation_attempts_with_usage"] == 1
+    assert observed["generation_attempts_without_usage"] == 1
+    assert observed["input_tokens"] == 50
+    assert observed["output_tokens"] == 20
+    assert observed["attempt_usage_status"] == "partial_for_recorded_attempts"
