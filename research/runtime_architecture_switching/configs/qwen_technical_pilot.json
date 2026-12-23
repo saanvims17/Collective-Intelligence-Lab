@@ -8,6 +8,7 @@
   "ollama_client_version": "0.40.25",
   "num_ctx": 4096,
   "max_input_tokens_per_call": 3072,
+  "max_preflight_request_bytes_per_call": 15000,
   "max_request_bytes_per_call": 16384,
   "max_output_tokens_per_call": 512,
   "temperature": 0,
@@ -15,7 +16,7 @@
   "timeout_seconds": 120,
   "keep_alive": "5m",
   "pilot": {
-    "protocol_version": "1.1",
+    "protocol_version": "1.2",
     "dataset_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
     "manifest_sha256": null,
     "tasks": 3,
@@ -45,7 +46,7 @@
     "note": "Local inference has no OpenAI API token charge. This does not imply zero electricity, hardware, or operational cost.",
     "do_not_use_openai_budget_json": true
   },
-  "approval_note": "Pending explicit user approval of the technical-pilot protocol, sampling seed and manifest destination, runtime/model identity, resource limits, cost treatment, and live local inference. Offline implementation and test work do not authorize execution.",
+  "approval_note": "Protocol 1.2 is a new amendment. The prior Stage 1 and Stage 2 approvals and the failed Protocol 1.1 execution are historical only; they do not authorize Protocol 1.2 manifest use or live inference. Obtain fresh explicit approval after review. Offline implementation and tests do not authorize execution.",
   "approval": {
     "protocol_approved": false,
     "sampling_seed_approved": false,
