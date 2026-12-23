@@ -13,7 +13,7 @@ from .diagnosis import diagnose
 from .detector import detect_failures
 from .failure_injection import inject_failure
 from .ollama import LocalQwenClient
-from .orchestrator import run_multi_agent_task
+from .orchestrator import TaskExecutionFailure, run_multi_agent_task
 from .policy import select_recovery_plan
 
 
@@ -93,7 +93,35 @@ def main(argv: list[str] | None = None) -> int:
                         max_total_input_tokens=protocol["max_total_input_tokens_per_task"],
                         max_total_output_tokens=protocol["max_total_output_tokens_per_task"],
                     )
-                    result = run_multi_agent_task(client, task, agent_count=args.agents, budget=budget)
+                    try:
+                        result = run_multi_agent_task(client, task, agent_count=args.agents, budget=budget)
+                    except TaskExecutionFailure as exc:
+                        # Append-only failed-run record: preserve completed outputs,
+                        # observable events and the ambiguous failed call. Never retry.
+                        failed_record = {
+                            "record_type": "failed_execution",
+                            "status": "FAILED_OR_UNKNOWN",
+                            "task_id": task.task_id,
+                            "replicate": replicate_index,
+                            "run_id": exc.run_id,
+                            "failed_stage": exc.failed_stage,
+                            "failed_agent_id": exc.failed_agent_id,
+                            "error": str(exc),
+                            "agent_outputs": list(exc.agent_outputs),
+                            "state": exc.state.model_dump(mode="json"),
+                            "usage": {
+                                "budget": budget.snapshot(),
+                                "actual_input_tokens": budget.actual_input_tokens,
+                                "actual_output_tokens": budget.actual_output_tokens,
+                            },
+                            "injected_scenario": args.inject_scenario,
+                            "retry_attempted": False,
+                        }
+                        handle.write(json.dumps(failed_record, ensure_ascii=False) + "\n")
+                        handle.flush()
+                        import os
+                        os.fsync(handle.fileno())
+                        raise
                     state = inject_failure(result.state, args.inject_scenario) if args.inject_scenario else result.state
                     signals = detect_failures(state)
                     decisions = []
@@ -122,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
                     }
                     handle.write(json.dumps(record, ensure_ascii=False) + "\n")
                     handle.flush()
+                    import os
+                    os.fsync(handle.fileno())
                     if overrun:
                         raise RuntimeError("Per-task token ceiling exceeded after generation; run halted and must not be retried.")
         print(json.dumps({"output": str(output_path), "tasks": len(tasks), "replicates_per_task": replicates, "status": "completed"}))
