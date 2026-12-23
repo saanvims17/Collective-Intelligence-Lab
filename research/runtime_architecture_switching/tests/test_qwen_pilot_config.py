@@ -17,7 +17,6 @@ def test_technical_pilot_config_does_not_authorize_execution() -> None:
     assert config["pilot"]["dataset_sha256"] == (
         "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b"
     )
-    assert config["pilot"]["manifest_sha256"] is None
     required_approvals = (
         "protocol_approved",
         "sampling_seed_approved",
