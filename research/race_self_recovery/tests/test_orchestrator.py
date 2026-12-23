@@ -8,7 +8,7 @@ from race_recovery.orchestrator import run_multi_agent_task
 
 
 class FakeQwen:
-    def chat(self, messages, schema=None):
+    def chat(self, messages, schema=None, **kwargs):
         system = messages[0]["content"]
         if "aggregator" in system.lower():
             content = {"final_answer":"active","evidence_ids":["S1"],"uncertainties":[]}
@@ -39,7 +39,7 @@ def test_ambiguous_agent_failure_stops_all_later_dispatches():
         def __init__(self):
             self.calls = 0
 
-        def chat(self, messages, schema=None):
+        def chat(self, messages, schema=None, **kwargs):
             self.calls += 1
             if self.calls == 2:
                 raise OllamaError("ambiguous post-dispatch failure")
