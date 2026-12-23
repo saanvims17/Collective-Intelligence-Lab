@@ -1,4 +1,4 @@
-"""Shared local-Ollama token reservation helpers."""
+"""Shared local-Ollama request-size and actual-token budget helpers."""
 from __future__ import annotations
 
 from typing import Any
@@ -18,29 +18,33 @@ def chat_with_condition_budget(
     condition_budget: ConditionTokenBudget | None,
     max_input_tokens: int,
     max_output_tokens: int,
+    max_request_bytes: int,
 ) -> dict:
-    """Reserve a conservative input allowance and a hard output cap per call.
+    """Guard serialized request size and reconcile actual model token usage.
 
-    Ollama-reported prompt/evaluation counts reconcile the reservation after a
-    completed response. Any exception after dispatch is treated as ambiguous:
-    the reservation is retained and that condition is halted.
+    The preflight estimator is a UTF-8 byte count, not a tokenizer. It is used
+    only as a request-size safety ceiling. The full per-call input-token
+    allowance is reserved before dispatch, then reconciled against Ollama's
+    actual prompt_eval_count. Output capacity is reserved at its hard cap.
+    Any ambiguous post-dispatch failure retains the reservation and halts the
+    condition rather than releasing potentially consumed capacity.
     """
-    if condition_budget is None:
-        return client.chat(messages=messages, output_schema=output_schema)
-
-    estimated_input = conservative_input_token_estimate(
+    request_size_bytes = conservative_input_token_estimate(
         messages,
         schema=output_schema,
         overhead_bytes=512,
     )
-    if estimated_input > max_input_tokens:
+    if request_size_bytes > max_request_bytes:
         raise BudgetExceededError(
-            "Ollama request input estimate exceeds the per-call input allowance: "
-            f"{estimated_input}/{max_input_tokens} tokens."
+            "Ollama serialized request exceeds the per-call byte ceiling: "
+            f"{request_size_bytes}/{max_request_bytes} bytes."
         )
-    input_reservation = estimated_input
+
+    if condition_budget is None:
+        return client.chat(messages=messages, output_schema=output_schema)
+
     reservation_id = condition_budget.reserve(
-        input_tokens=input_reservation,
+        input_tokens=max_input_tokens,
         output_tokens=max_output_tokens,
     )
     try:
