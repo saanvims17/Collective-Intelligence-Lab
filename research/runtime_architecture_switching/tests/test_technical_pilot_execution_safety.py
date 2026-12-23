@@ -134,6 +134,34 @@ def test_manifest_requires_exact_seed_digest_and_one_task_per_hop_stratum(tmp_pa
         pilot.validate_manifest(manifest_path, config)
 
 
+def test_manifest_rejects_population_metadata_that_does_not_match_verified_split(tmp_path):
+    config = _config()
+    manifest = {
+        "manifest_version": 1,
+        "dataset": "MuSiQue-Ans",
+        "split": "dev",
+        "dataset_filename": "musique_ans_v1.0_dev.jsonl",
+        "dataset_sha256": config["pilot"]["dataset_sha256"],
+        "sampling_method": "proportional_stratified_random_sampling_by_decomposition_length",
+        "seed": config["pilot"]["sampling_seed"],
+        "eligible_records": 2417,
+        "sample_size": 3,
+        "stratum_population": {"2": 1251, "3": 761, "4": 405},
+        "stratum_allocation": {"2": 1, "3": 1, "4": 1},
+        "tasks": [
+            {"task_id": "task_two", "source_line": 2, "hop_count": 2},
+            {"task_id": "task_three", "source_line": 3, "hop_count": 3},
+            {"task_id": "task_four", "source_line": 4, "hop_count": 4},
+        ],
+    }
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    config["pilot"]["manifest_sha256"] = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+
+    with pytest.raises(ValueError, match="differ from the verified dev split"):
+        pilot.validate_manifest(manifest_path, config)
+
+
 def test_manifest_cannot_be_used_without_a_pinned_digest(tmp_path):
     config = _config()
     manifest_path = tmp_path / "manifest.json"
