@@ -13,7 +13,7 @@ from .dataset import iter_task_records
 from .diagnosis import diagnose
 from .detector import detect_failures
 from .failure_injection import inject_failure
-from .journal import ExecutionJournal
+from .journal import ExecutionJournal, analyze_journal
 from .ollama import LocalQwenClient
 from .orchestrator import TaskExecutionFailure, run_multi_agent_task
 from .policy import select_recovery_plan
@@ -24,6 +24,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check-model", help="Read-only local Ollama/Qwen identity check.")
     check.add_argument("--config", default="configs/qwen_local.json")
+    inspect = sub.add_parser("inspect-journal", help="Read-only analysis of an execution journal.")
+    inspect.add_argument("path")
     run = sub.add_parser("run", help="Run Qwen multi-agent execution and produce recovery recommendations.")
     run.add_argument("--config", default="configs/qwen_local.json")
     run.add_argument("--experiment-config", default="configs/experiment_draft.json")
@@ -48,6 +50,9 @@ def _make_budget(protocol: dict, max_calls: int) -> ResourceBudget:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "inspect-journal":
+            print(json.dumps(analyze_journal(args.path), indent=2))
+            return 0
         client = LocalQwenClient.from_file(args.config)
         if args.command == "check-model":
             print(json.dumps(client.verify_model(), indent=2))
