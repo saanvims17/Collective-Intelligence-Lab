@@ -100,6 +100,8 @@ def _aggregate(client: LocalQwenClient, task: TaskRecord, outputs: list[dict], r
         cited_evidence_ids=tuple(parsed["evidence_ids"]), known_evidence_ids=known_ids,
         metadata={"role": "aggregator", "prompt_eval_count": response["prompt_eval_count"], "eval_count": response["eval_count"]},
     )
+    if journal is not None:
+        journal.append("agent_event_recorded", event.model_dump(mode="json"))
     return parsed, event, response["prompt_eval_count"], response["eval_count"]
 
 
