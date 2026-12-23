@@ -54,9 +54,9 @@ Primary regime:
 - The initial C1 call that creates the checkpoint is pre-treatment: it is excluded from both post-checkpoint pools but remains in the global API spend ledger. A/B diagnostic calls are also outside the matched C/D pools but remain in the global spend ledger.
 - The D input/output pool is shared atomically by D1, D2, D3, and the aggregator. C has a separate pool with the same ceilings.
 - Count the checkpoint separately each time it is supplied to a D agent. Count aggregator input, including all agent responses.
-- Before each generation request, call the Responses input-token-count endpoint with the full input, structured-output schema, and prior response context where applicable. Reserve the returned input-token count and maximum output; reconcile against provider-reported generation usage. Any overrun halts the affected condition.
-- The preflight count is a separate network request, not a model generation call. Include its latency overhead in end-to-end runtime reporting. The runner records elapsed milliseconds for A, B, C, D1, D2, D3, the D aggregator, and the complete D stage in run metadata. These end-to-end timings include preflight-count latency; per-call preflight latency is not separately decomposed.
-- Include actual input/output/reasoning tokens when available, calls, retries, API cost, and wall-clock latency in the ledger.
+- For the local Ollama pilot, enforce the serialized-request byte ceiling before dispatch, reserve the configured maximum input/output tokens in the condition pool, and reconcile against Ollama-reported `prompt_eval_count` and `eval_count`. Do not use the OpenAI Responses input-token-count endpoint for local inference.
+- The local Ollama path does not use a separate Responses input-token-count preflight request. Record local request-byte checks, generation latency, and end-to-end condition timings separately.
+- Include actual input/output tokens, calls, retries, local-compute cost treatment, and wall-clock latency in the ledger. Reasoning-token usage should be recorded only if the local runtime exposes a trustworthy measure.
 
 This call-allocation rule gives C the same total number of model-call opportunities as D, but serially rather than in parallel. Equal token ceilings and call opportunities do not imply identical internal computation. Report actual usage and latency; do not claim equal FLOPs or equal computational effort. A cost-matched sensitivity analysis is secondary if budget permits.
 
