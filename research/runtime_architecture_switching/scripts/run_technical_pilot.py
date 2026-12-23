@@ -206,13 +206,13 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     if config.get("status") not in {"proposed", "approved"}:
         raise ValueError("Config status must be proposed or approved.")
     approval_protocol_version = config.get("approval_protocol_version")
-    if approval_protocol_version not in {None, "1.2"}:
-        raise ValueError("approval_protocol_version must be null or the current protocol version 1.2.")
     if require_approval and approval_protocol_version != "1.2":
         raise PermissionError(
             "Live inference is blocked. Fresh approval must be explicitly bound to "
             "Protocol 1.2 by setting approval_protocol_version to '1.2'."
         )
+    if approval_protocol_version not in {None, "1.2"}:
+        raise ValueError("approval_protocol_version must be null or the current protocol version 1.2.")
     if require_approval and (
         config.get("status") != "approved"
         or any(approval.get(key) is not True for key in APPROVALS)
