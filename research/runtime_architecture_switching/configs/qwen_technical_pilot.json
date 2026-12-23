@@ -37,7 +37,7 @@
     "do_not_use_openai_budget_json": true
   },
   "approval": {
-    "protocol_approved": false,
+    "protocol_approved": true,
     "sampling_seed_approved": true,
     "manifest_creation_approved": false,
     "runtime_model_approved": false,
