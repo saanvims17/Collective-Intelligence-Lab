@@ -2,6 +2,7 @@
   "protocol_status": "DRAFT_NOT_APPROVED",
   "model_provider": "ollama_local",
   "model": "qwen3.5:9b",
+  "expected_model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
   "agent_count": 3,
   "failure_categories": ["reasoning", "communication", "coordination", "tool_execution", "progress", "aggregation"],
   "conditions": ["normal_multi_agent", "fixed_retry", "fixed_rollback", "state_aware_recovery"],

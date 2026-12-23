@@ -46,8 +46,12 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("Experiment config is not APPROVED. Freeze the protocol and obtain explicit approval first.")
         if protocol.get("model_provider") != "ollama_local" or protocol.get("model") != "qwen3.5:9b":
             raise SystemExit("Only the pinned local Qwen model is permitted in this branch.")
+        if protocol.get("expected_model_digest") != client.config.get("expected_model_digest"):
+            raise SystemExit("Experiment protocol and local Qwen config model digests do not match.")
         if protocol.get("agent_count") != args.agents:
             raise SystemExit("CLI agent count must match the frozen protocol.")
+        if protocol.get("max_input_tokens_per_call") != client.config.get("max_input_tokens_per_call") or protocol.get("max_output_tokens_per_call") != client.config.get("max_output_tokens"):
+            raise SystemExit("Experiment protocol and Qwen per-call token limits do not match.")
         max_calls = protocol.get("max_model_calls_per_task")
         max_tasks = protocol.get("max_tasks")
         replicates = protocol.get("replicates_per_task")

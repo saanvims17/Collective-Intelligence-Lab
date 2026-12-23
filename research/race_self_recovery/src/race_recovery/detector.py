@@ -42,7 +42,7 @@ def detect_failures(state: ExecutionState, *, no_progress_threshold: int = 3) ->
                 detector=detector, description=description, affected_agents=(event.agent_id,),
                 evidence=(event.error_type or "unspecified_error",),
             ))
-        if event.event_type == "agent_output" and event.known_evidence_ids:
+        if event.event_type == "agent_output" and (event.known_evidence_ids or event.cited_evidence_ids):
             unknown = sorted(set(event.cited_evidence_ids) - set(event.known_evidence_ids))
             if unknown:
                 signals.append(FailureSignal(

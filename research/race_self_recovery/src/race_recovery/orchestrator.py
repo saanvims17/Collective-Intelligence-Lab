@@ -7,7 +7,7 @@ import json
 import uuid
 
 from .models import AgentEvent, EventStatus, ExecutionState, TaskRecord
-from .ollama import LocalQwenClient
+from .ollama import LocalQwenClient, OllamaError
 from .runner import run_qwen_agent
 
 
@@ -82,6 +82,10 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
                 events.append(event)
                 input_tokens += int(event.metadata["prompt_eval_count"])
                 output_tokens += int(event.metadata["eval_count"])
+            except OllamaError:
+                # An ambiguous post-dispatch failure halts the task; do not
+                # continue issuing sibling calls or retry the failed request.
+                raise
             except Exception as exc:
                 events.append(AgentEvent(
                     event_id=uuid.uuid4().hex, task_id=task.task_id, run_id=run_id,
@@ -99,6 +103,8 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
             events.append(aggregate_event)
             input_tokens += in_tokens
             output_tokens += out_tokens
+        except OllamaError:
+            raise
         except Exception as exc:
             events.append(AgentEvent(
                 event_id=uuid.uuid4().hex, task_id=task.task_id, run_id=run_id,
