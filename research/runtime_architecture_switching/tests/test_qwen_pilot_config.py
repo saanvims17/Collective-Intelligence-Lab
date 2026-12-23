@@ -12,7 +12,8 @@ def test_technical_pilot_config_does_not_authorize_execution() -> None:
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
 
     assert config["status"] == "proposed"
-    assert config["pilot"]["protocol_version"] == "1.1"
+    assert config["pilot"]["protocol_version"] == "1.2"
+    assert config["max_preflight_request_bytes_per_call"] == 15000
     assert config["pilot"]["dataset_sha256"] == (
         "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b"
     )
