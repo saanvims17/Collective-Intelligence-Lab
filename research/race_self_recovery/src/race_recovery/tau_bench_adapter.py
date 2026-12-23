@@ -1,0 +1,178 @@
+"""Optional τ-bench half-duplex bridge backed only by the local Qwen client.
+
+This module does not import τ-bench at module import time. The integration stays
+optional, so the offline RACE baseline works without τ-bench installed.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import json
+import uuid
+from typing import Any
+
+from .budget import ResourceBudget
+from .journal import ExecutionJournal
+from .ollama import LocalQwenClient
+
+
+@dataclass
+class TauBenchAgentState:
+    """Conversation state owned by one τ-bench agent instance."""
+
+    system_messages: list[Any] = field(default_factory=list)
+    messages: list[Any] = field(default_factory=list)
+
+
+def _get(value: Any, name: str, default: Any = None) -> Any:
+    if isinstance(value, dict):
+        return value.get(name, default)
+    return getattr(value, name, default)
+
+
+def _tool_call_to_ollama(call: Any) -> dict:
+    arguments = _get(call, "arguments", {})
+    if not isinstance(arguments, dict):
+        raise ValueError("τ-bench tool-call arguments must be an object.")
+    return {
+        "id": _get(call, "id", ""),
+        "type": "function",
+        "function": {"name": _get(call, "name"), "arguments": arguments},
+    }
+
+
+def _message_to_ollama(message: Any) -> dict:
+    role = _get(message, "role")
+    content = _get(message, "content")
+    if role not in {"system", "user", "assistant", "tool"}:
+        raise ValueError(f"Unsupported τ-bench message role: {role!r}")
+
+    # ToolMessage is a separate τ-bench model and carries requestor/id fields.
+    if role == "tool":
+        requestor = _get(message, "requestor", "assistant")
+        if requestor == "assistant":
+            return {
+                "role": "tool",
+                "tool_call_id": _get(message, "id", ""),
+                "content": "" if content is None else str(content),
+            }
+        # User-side tool results are context from the simulated caller, not
+        # tool responses to a Qwen-issued assistant tool call.
+        return {
+            "role": "user",
+            "content": f"[Caller-side tool result]\n{'' if content is None else content}",
+        }
+
+    result = {"role": role, "content": "" if content is None else str(content)}
+    tool_calls = _get(message, "tool_calls")
+    if tool_calls:
+        if role != "assistant":
+            raise ValueError("Only assistant-originated τ-bench tool calls can be forwarded.")
+        result["tool_calls"] = [_tool_call_to_ollama(call) for call in tool_calls]
+    return result
+
+
+def to_ollama_messages(messages: list[Any]) -> list[dict]:
+    """Convert τ-bench messages into Ollama chat messages, preserving order."""
+    converted: list[dict] = []
+    for message in messages:
+        if _get(message, "role") == "tool" and _get(message, "tool_messages") is not None:
+            converted.extend(_message_to_ollama(item) for item in _get(message, "tool_messages"))
+        else:
+            converted.append(_message_to_ollama(message))
+    return converted
+
+
+def to_ollama_tools(tools: list[Any]) -> list[dict]:
+    """Convert τ-bench Tool objects to Ollama's OpenAI-compatible tool schema."""
+    schemas = []
+    for tool in tools:
+        schema = _get(tool, "openai_schema")
+        if callable(schema):
+            schema = schema()
+        if not isinstance(schema, dict) or schema.get("type") != "function":
+            raise ValueError("Each τ-bench tool must expose an OpenAI-compatible function schema.")
+        schemas.append(schema)
+    return schemas
+
+
+def _build_assistant_message(response_message: dict, assistant_message_type: Any,
+                             tool_call_type: Any) -> Any:
+    content = response_message.get("content")
+    raw_calls = response_message.get("tool_calls") or []
+    calls = []
+    for raw in raw_calls:
+        function = raw.get("function") if isinstance(raw, dict) else None
+        if not isinstance(function, dict) or not isinstance(function.get("name"), str):
+            raise ValueError("Ollama returned a malformed tool call.")
+        arguments = function.get("arguments", {})
+        if isinstance(arguments, str):
+            arguments = json.loads(arguments)
+        if not isinstance(arguments, dict):
+            raise ValueError("Ollama tool-call arguments must decode to an object.")
+        calls.append(tool_call_type(
+            id=raw.get("id") or uuid.uuid4().hex,
+            name=function["name"],
+            arguments=arguments,
+            requestor="assistant",
+        ))
+    if content is not None and not isinstance(content, str):
+        raise ValueError("Ollama assistant content must be a string or null.")
+    return assistant_message_type(
+        role="assistant",
+        content=content,
+        tool_calls=calls or None,
+    )
+
+
+def build_tau2_agent_class(
+    client: LocalQwenClient,
+    *,
+    budget: ResourceBudget | None = None,
+    journal: ExecutionJournal | None = None,
+):
+    """Create a τ-bench HalfDuplexAgent class without importing τ-bench eagerly.
+
+    The caller supplies a preconfigured local Qwen client. No provider name,
+    hosted fallback, or implicit retry is introduced here.
+    """
+    try:
+        from tau2.agent.base_agent import HalfDuplexAgent
+        from tau2.data_model.message import AssistantMessage, SystemMessage, ToolCall
+    except ImportError as exc:
+        raise RuntimeError(
+            "τ-bench is optional. Install the pinned τ-bench 2.0 package to use this adapter."
+        ) from exc
+
+    class LocalQwenTauBenchAgent(HalfDuplexAgent[TauBenchAgentState]):
+        def __init__(self, tools: list[Any], domain_policy: str):
+            super().__init__(tools=tools, domain_policy=domain_policy)
+            self._tool_schemas = to_ollama_tools(tools)
+
+        def get_init_state(self, message_history: list[Any] | None = None) -> TauBenchAgentState:
+            system_prompt = (
+                "You are a customer-service agent operating in the supplied benchmark "
+                "environment. Follow the domain policy and use tools when required.\n\n"
+                f"## Domain policy\n{self.domain_policy}"
+            )
+            return TauBenchAgentState(
+                system_messages=[SystemMessage(role="system", content=system_prompt)],
+                messages=list(message_history or []),
+            )
+
+        def generate_next_message(self, message: Any, state: TauBenchAgentState):
+            state.messages.append(message)
+            history = to_ollama_messages(state.system_messages + state.messages)
+            response = client.chat(
+                history,
+                tools=self._tool_schemas,
+                budget=budget,
+                journal=journal,
+                call_label="tau_bench_agent_turn",
+            )
+            assistant = _build_assistant_message(
+                response.get("message", {}), AssistantMessage, ToolCall
+            )
+            state.messages.append(assistant)
+            return assistant, state
+
+    return LocalQwenTauBenchAgent
