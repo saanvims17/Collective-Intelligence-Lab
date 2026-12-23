@@ -9,6 +9,7 @@ from dataclasses import dataclass
 class OllamaConfig:
     base_url: str = "http://localhost:11434"
     model: str = "qwen3.5:9b"
+    expected_model_digest: str = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
     keep_alive: str = "5m"
     num_ctx: int = 4096
     # Actual model-token ceiling, reconciled with Ollama prompt_eval_count.
@@ -25,6 +26,10 @@ class OllamaConfig:
             raise ValueError("Ollama base_url must be an HTTP(S) URL.")
         if not self.model.strip():
             raise ValueError("Ollama model must be non-empty.")
+        if len(self.expected_model_digest) != 64 or any(
+            character not in "0123456789abcdef" for character in self.expected_model_digest
+        ):
+            raise ValueError("expected_model_digest must be a 64-character lowercase SHA-256 digest.")
         if self.num_ctx < 1:
             raise ValueError("num_ctx must be positive.")
         if self.max_input_tokens_per_call < 1:
