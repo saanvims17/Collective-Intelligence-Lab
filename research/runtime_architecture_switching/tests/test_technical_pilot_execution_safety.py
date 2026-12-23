@@ -374,3 +374,19 @@ def test_each_run_uses_a_unique_output_directory_and_preserves_prior_failure(tmp
     assert first != second
     assert first.is_dir() and second.is_dir()
     assert json.loads(failure_artifact.read_text(encoding="utf-8")) == {"preserve": True}
+
+
+def test_protocol_11_approval_cannot_authorize_protocol_12():
+    config = _config()
+    config["status"] = "approved"
+    config["approval"] = {name: True for name in pilot.APPROVALS}
+    config["approval_protocol_version"] = "1.1"
+
+    with pytest.raises(PermissionError, match="Fresh approval"):
+        pilot.validate_config(config, require_approval=True)
+
+    config["approval_protocol_version"] = "1.2"
+    # The version marker alone is not enough; Stage 2 still needs all seven flags.
+    config["approval"]["live_inference_approved"] = False
+    with pytest.raises(PermissionError, match="all seven flags"):
+        pilot.validate_config(config, require_approval=True)
