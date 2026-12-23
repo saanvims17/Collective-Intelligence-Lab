@@ -3,6 +3,7 @@
 
 from dataclasses import dataclass
 import math
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -92,3 +93,58 @@ class RequestAttempt:
 
         if self.status == "succeeded" and self.error_type is not None:
             raise ValueError("Successful attempts cannot have an error type.")
+
+def ollama_request_metrics(
+    response: dict[str, Any],
+    attempts: list[RequestAttempt],
+) -> RequestMetrics:
+    """Build complete request metrics from Ollama usage and HTTP attempts.
+
+    generation_latency_ms is Ollama's model-evaluation duration when
+    supplied; generation_http_latency_ms is the measured HTTP wall-clock
+    duration. Preflight latency covers request-size and model-identity checks.
+    """
+    if not isinstance(response, dict):
+        raise TypeError("Ollama response must be a JSON object.")
+
+    prompt_tokens = response.get("prompt_eval_count")
+    output_tokens = response.get("eval_count")
+    if (
+        type(prompt_tokens) is not int or prompt_tokens < 0
+        or type(output_tokens) is not int or output_tokens < 0
+    ):
+        raise RuntimeError("Ollama response is missing valid token counts.")
+
+    generation_attempt = next(
+        (item for item in reversed(attempts) if item.phase == "generation"),
+        None,
+    )
+    preflight_attempt = next(
+        (item for item in reversed(attempts) if item.phase == "preflight"),
+        None,
+    )
+    if (
+        generation_attempt is None
+        or generation_attempt.status != "succeeded"
+        or preflight_attempt is None
+        or preflight_attempt.status != "succeeded"
+    ):
+        raise RuntimeError(
+            "A successful Ollama request requires successful preflight and generation attempts."
+        )
+
+    http_latency_ms = generation_attempt.latency_ms
+    eval_duration_ns = response.get("eval_duration")
+    model_eval_latency_ms = (
+        eval_duration_ns / 1_000_000
+        if type(eval_duration_ns) is int and eval_duration_ns >= 0
+        else http_latency_ms
+    )
+    return RequestMetrics(
+        preflight_latency_ms=preflight_attempt.latency_ms,
+        generation_latency_ms=model_eval_latency_ms,
+        generation_http_latency_ms=http_latency_ms,
+        counted_input_tokens=prompt_tokens,
+        generation_input_tokens=prompt_tokens,
+        output_tokens=output_tokens,
+    )
