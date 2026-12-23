@@ -142,6 +142,7 @@ def test_manifest_approval_requires_literal_true_for_every_flag():
 def test_manifest_writer_never_overwrites_an_existing_manifest(tmp_path, monkeypatch):
     monkeypatch.setattr(sampler, "PROJECT_ROOT", tmp_path)
     destination = tmp_path / "data/manifests/qwen_technical_pilot_seed_20261223.json"
+    destination.parent.mkdir(parents=True)
     original = b'{"seed": 1, "tasks": []}\\n'
     destination.write_bytes(original)
 
@@ -153,7 +154,7 @@ def test_manifest_writer_never_overwrites_an_existing_manifest(tmp_path, monkeyp
         )
 
     assert destination.read_bytes() == original
-    assert list(tmp_path.iterdir()) == [destination]
+    assert list(destination.parent.iterdir()) == [destination]
 
 
 def test_manifest_writer_publishes_valid_json_with_a_trailing_newline(tmp_path, monkeypatch):
