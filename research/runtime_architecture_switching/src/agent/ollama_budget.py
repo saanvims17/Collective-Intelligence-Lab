@@ -46,6 +46,9 @@ def chat_with_condition_budget(
                 "Ollama serialized request exceeds the per-call byte ceiling: "
                 f"{request_size_bytes}/{max_request_bytes} bytes."
             )
+        verify_model_digest = getattr(client, "verify_model_digest", None)
+        if callable(verify_model_digest):
+            verify_model_digest()
         if condition_budget is not None:
             reservation_id = condition_budget.reserve(
                 input_tokens=max_input_tokens,
