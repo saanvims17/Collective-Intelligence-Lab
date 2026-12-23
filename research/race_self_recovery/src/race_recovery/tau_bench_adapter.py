@@ -5,6 +5,7 @@ optional, so the offline RACE baseline works without τ-bench installed.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from dataclasses import dataclass, field
@@ -184,3 +185,87 @@ def build_tau2_agent_class(
             return assistant, state
 
     return LocalQwenTauBenchAgent
+
+
+
+def _tool_call_fingerprint(tool_call: Any) -> str:
+    """Hash tool arguments without copying potentially sensitive values to the journal."""
+    canonical = json.dumps(
+        _get(tool_call, "arguments", {}),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        default=str,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def build_journaled_tau2_orchestrator_class():
+    """Return τ-bench's native Orchestrator with durable tool-call journaling.
+
+    The native environment still executes every tool and creates every
+    ToolMessage. This subclass only adds write-ahead and outcome records around
+    that exact call boundary. It does not retry or replay a tool operation.
+    """
+    try:
+        from tau2.orchestrator.orchestrator import Orchestrator
+    except ImportError as exc:
+        raise RuntimeError(
+            "τ-bench is optional. Install the pinned τ-bench 2.0 package to use this adapter."
+        ) from exc
+
+    class JournaledTauBenchOrchestrator(Orchestrator):
+        def __init__(self, *args: Any, journal: ExecutionJournal, **kwargs: Any):
+            super().__init__(*args, **kwargs)
+            self.race_journal = journal
+
+        def _execute_tool_calls(self, tool_calls: list[Any]) -> list[Any]:
+            tool_results = []
+            for tool_call in tool_calls:
+                try:
+                    mutates_state = bool(
+                        self.environment._is_mutating_tool(tool_call.name)
+                    )
+                except Exception:
+                    # Unknown tool semantics are treated as potentially mutating.
+                    mutates_state = True
+
+                dispatch_id = uuid.uuid4().hex
+                self.race_journal.append("benchmark_tool_dispatching", {
+                    "dispatch_id": dispatch_id,
+                    "tool_call_id": tool_call.id,
+                    "tool_name": tool_call.name,
+                    "requestor": tool_call.requestor,
+                    "arguments_sha256": _tool_call_fingerprint(tool_call),
+                    "mutates_state": mutates_state,
+                })
+                try:
+                    tool_result = self.environment.get_response(tool_call)
+                except BaseException as exc:
+                    self.race_journal.append("benchmark_tool_outcome_unknown", {
+                        "dispatch_id": dispatch_id,
+                        "tool_call_id": tool_call.id,
+                        "tool_name": tool_call.name,
+                        "mutates_state": mutates_state,
+                        "error_type": type(exc).__name__,
+                        "error": str(exc),
+                    })
+                    raise
+
+                if tool_result.error:
+                    self.num_errors += 1
+                self.race_journal.append("benchmark_tool_response_received", {
+                    "dispatch_id": dispatch_id,
+                    "tool_call_id": tool_call.id,
+                    "tool_name": tool_call.name,
+                    "mutates_state": mutates_state,
+                    "tool_error": bool(tool_result.error),
+                    "execution_status": tool_result.execution_status,
+                    "response_sha256": hashlib.sha256(
+                        (tool_result.content or "").encode("utf-8")
+                    ).hexdigest(),
+                })
+                tool_results.append(tool_result)
+            return tool_results
+
+    return JournaledTauBenchOrchestrator
