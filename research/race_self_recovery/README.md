@@ -49,7 +49,7 @@ The committed experiment config is deliberately DRAFT_NOT_APPROVED, has no sampl
 - tau_bench_adapter.py: optional, lazy-imported τ-bench half-duplex agent bridge and native orchestrator instrumentation.
 - tau_bench_user.py: optional τ-bench UserSimulator subclass that preserves native scenario prompt/state handling while routing user turns through local Qwen, with user-tool support, a hard turn ceiling, and shared budget/journal injection.
 - tau_bench_evaluator.py: evaluator-only bridge to native deterministic τ-bench scoring. It uses substring communication scoring, rejects NL-assertion LLM judging, supports half-duplex only, and journals evaluation boundaries.
-- tau_bench_environment.py: fresh-instance environment factory. Every replicate is initialized once from task initial state, with strict replay and agent/user database fingerprints; restore constructs a new instance and leaves the old one intact.
+- tau_bench_environment.py: fresh-instance environment factory, including a lazy native τ-bench English-airline constructor. Every replicate is initialized once from task initial state, with strict replay and agent/user database fingerprints; restore constructs a new instance and leaves the old one intact. It rejects initial user DB payloads when the selected environment has no user toolkit.
 - orchestrator.py: sequential fail-stop Qwen agent dispatch and Qwen aggregation. Sequential dispatch is intentional: after an ambiguous post-dispatch failure, no later agent or aggregator request is sent.
 - detector.py: deterministic initial failure detectors.
 - diagnosis.py: failure classification.
