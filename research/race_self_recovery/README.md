@@ -46,7 +46,7 @@ The committed experiment config is deliberately DRAFT_NOT_APPROVED, has no sampl
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client.
-- orchestrator.py: parallel Qwen agents and Qwen aggregator.
+- orchestrator.py: sequential fail-stop Qwen agent dispatch and Qwen aggregation. Sequential dispatch is intentional: after an ambiguous post-dispatch failure, no later agent or aggregator request is sent.
 - detector.py: deterministic initial failure detectors.
 - diagnosis.py: failure classification.
 - policy.py: auditable state-aware recovery selection.
@@ -57,6 +57,9 @@ The committed experiment config is deliberately DRAFT_NOT_APPROVED, has no sampl
 - dataset.py: JSONL loader with agent/evaluator separation.
 - cli.py: read-only model check and explicitly gated inference.
 - tests/: offline unit tests.
+
+## Execution safety note
+Agent calls are currently dispatched sequentially, not concurrently. This sacrifices throughput to make the fail-stop guarantee enforceable: if a request fails ambiguously, the orchestrator does not dispatch later agents or the aggregator. Calls already dispatched cannot be cancelled reliably. A future concurrent mode would require a separately specified and tested in-flight cancellation/resource protocol before it can be used in experiments.
 
 ## Limitations
 Detectors are an initial rule-based baseline, not validated. Recovery adapters require benchmark-specific environment integration. No τ-bench or MuSiQue tasks are bundled. Example tasks are synthetic fixtures. No experiment has been run and no improvement is claimed.
