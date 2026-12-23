@@ -350,3 +350,27 @@ def test_manifest_rejects_extra_gold_or_agent_content_fields(tmp_path):
 
     with pytest.raises(ValueError, match="frozen sampler metadata fields|only task_id, source_line, and hop_count"):
         pilot.validate_manifest(manifest_path, config)
+
+
+
+def test_config_pins_protocol_12_calibrated_preflight_threshold():
+    config = _config()
+    assert config["pilot"]["protocol_version"] == "1.2"
+    assert config["max_preflight_request_bytes_per_call"] == 15000
+    config["max_preflight_request_bytes_per_call"] = 15001
+    with pytest.raises(ValueError, match="max_preflight_request_bytes_per_call"):
+        pilot.validate_config(config)
+
+
+def test_each_run_uses_a_unique_output_directory_and_preserves_prior_failure(tmp_path):
+    previous = tmp_path / "technical_pilot_qwen_20261223"
+    previous.mkdir()
+    failure_artifact = previous / "pilot_failure.json"
+    failure_artifact.write_text('{"preserve": true}', encoding="utf-8")
+
+    first = pilot.create_run_output_directory(tmp_path)
+    second = pilot.create_run_output_directory(tmp_path)
+
+    assert first != second
+    assert first.is_dir() and second.is_dir()
+    assert json.loads(failure_artifact.read_text(encoding="utf-8")) == {"preserve": True}
