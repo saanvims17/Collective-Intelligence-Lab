@@ -40,6 +40,9 @@
     "protocol_approved": false,
     "sampling_seed_approved": false,
     "manifest_creation_approved": false,
+    "runtime_model_approved": false,
+    "resource_limits_approved": false,
+    "cost_accounting_approved": false,
     "live_inference_approved": false
   },
   "runtime_observation": {
