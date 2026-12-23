@@ -89,6 +89,25 @@ class TauBenchFreshEnvironmentFactory:
         initialization_actions = getattr(initial_state, "initialization_actions", None)
         message_history = getattr(initial_state, "message_history", None) or []
 
+        if initialization_data is not None:
+            if (
+                getattr(initialization_data, "agent_data", None) is not None
+                and getattr(environment, "tools", None) is None
+            ):
+                raise TauBenchStateError(
+                    "Task supplies agent initialization data but the environment "
+                    "has no agent toolkit."
+                )
+            if (
+                getattr(initialization_data, "user_data", None) is not None
+                and hasattr(environment, "user_tools")
+                and environment.user_tools is None
+            ):
+                raise TauBenchStateError(
+                    "Task supplies user initialization data but the environment "
+                    "has no user toolkit."
+                )
+
         if self.journal is not None:
             self.journal.append("benchmark_environment_initialization_started", {
                 "domain": self.domain,
