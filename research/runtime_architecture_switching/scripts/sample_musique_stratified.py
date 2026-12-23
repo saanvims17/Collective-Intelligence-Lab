@@ -200,7 +200,7 @@ def write_manifest(
         )
         temporary_path = Path(temporary_name)
         with os.fdopen(file_descriptor, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n")
+            handle.write(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         # Hard-link publication is atomic and fails if destination already
