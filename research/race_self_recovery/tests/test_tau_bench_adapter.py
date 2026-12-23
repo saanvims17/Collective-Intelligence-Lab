@@ -129,7 +129,16 @@ def test_agent_factory_uses_local_client_and_maps_tool_calls(monkeypatch):
     }
     tool = SimpleNamespace(openai_schema=schema)
     client = FakeClient()
-    agent_type = build_tau2_agent_class(client)
+    class FakeJournal:
+        def __init__(self):
+            self.records = []
+
+        def append(self, event_type, payload):
+            self.records.append((event_type, payload))
+
+    budget = object()
+    journal = FakeJournal()
+    agent_type = build_tau2_agent_class(client, budget=budget, journal=journal)
     agent = agent_type([tool], "Never disclose another customer's data.")
     state = agent.get_init_state()
     response, returned_state = agent.generate_next_message(
@@ -141,5 +150,8 @@ def test_agent_factory_uses_local_client_and_maps_tool_calls(monkeypatch):
     assert response.tool_calls[0].name == "lookup_booking"
     assert response.tool_calls[0].arguments == {"booking_id": "A123"}
     assert client.kwargs["tools"] == [schema]
+    assert client.kwargs["budget"] is budget
+    assert client.kwargs["journal"] is journal
     assert client.kwargs["call_label"] == "tau_bench_agent_turn"
+    assert journal.records[0][0] == "tau_bench_agent_turn_completed"
     assert client.kwargs["messages"][0]["role"] == "system"
