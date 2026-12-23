@@ -176,6 +176,7 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
     class BudgetAwareFakeExecutor:
         model = "qwen3.5:9b"
         max_input_tokens_per_call = 3072
+        max_request_bytes_per_call = 16384
         max_output_tokens = 512
         supports_condition_token_budget = True
 
@@ -253,6 +254,7 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
 
     assert snapshots["C"]["output_token_limit"] == 512 * 4
     assert snapshots["D"]["output_token_limit"] == 512 * 4
+    assert snapshots["C"]["input_token_limit"] == snapshots["D"]["input_token_limit"]
 
     assert snapshots["C"]["completed_calls"] == 4
     assert snapshots["D"]["completed_calls"] == 4
