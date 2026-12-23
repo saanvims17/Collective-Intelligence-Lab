@@ -49,7 +49,7 @@ The pilot has one checkpoint per task and one execution per architecture. There 
 
 ## 4. Local Qwen call and resource accounting
 
-The pilot uses the local Ollama runtime, not the OpenAI API. The proposed configuration is stored separately in `configs/qwen_technical_pilot.json`; it does not replace or modify the existing OpenAI budget configuration.
+The pilot uses the local Ollama runtime, not the OpenAI API. The configuration is stored separately in `configs/qwen_technical_pilot.json`; it does not replace or modify the existing OpenAI budget configuration. That configuration is currently marked proposed/pending approval. Repository implementation work and offline tests do not grant approval to create the manifest or execute live inference.
 
 Pinned application settings:
 
@@ -79,7 +79,9 @@ The base design remains 11 generation calls per task and 33 across three tasks, 
 
 For each task, C and D each have a four-call opportunity and a shared condition pool of 12,288 input tokens and 2,048 output tokens. Each individual request remains subject to the 3,072 input-token, 512 output-token, and 16,384 serialized-byte ceilings. The D pool is shared by its three agents and aggregator; all actual prompt and output token counts must be reconciled from Ollama response usage fields. A and B are diagnostic arms and are not part of the matched C/D resource comparison.
 
-The per-call input and output maxima are reservation ceilings, not a forecast of actual consumption. Record actual prompt/evaluation token counts, request bytes, latency, call count, budget reservations, reconciliation, and any halted/failed request for every condition. Preserve the full budget snapshots.
+The technical-pilot request path does not call an external token-count endpoint and does not use the exploratory tokenizer estimator. Before each generation it checks the serialized request byte ceiling (including messages, schema, and fixed overhead) and reserves the full 3,072-input/512-output per-call allowance from the matched C or D pool. Ollama's `prompt_eval_count` and `eval_count` are authoritative after generation and reconcile the reservation. A post-generation overrun is recorded and halts the condition; it cannot prevent the already-incurred overrun. The exploratory one-request smoke path has a separate policy (3,072 warning, 3,328 hard input, 512 output, 256 headroom) and its limits must not be substituted into this pilot.
+
+Record actual prompt/evaluation token counts, serialized request bytes, preflight latency, generation HTTP wall-clock latency, Ollama model-evaluation duration, call count, budget reservations, reconciliation, and every halted/failed request for each condition. Preserve complete budget snapshots, including context size and reserved headroom.
 
 ### Cost treatment
 
