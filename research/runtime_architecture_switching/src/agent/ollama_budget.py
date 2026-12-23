@@ -10,7 +10,7 @@ from budget.guard import (
     BudgetExceededError,
     BudgetOverrunError,
     ConditionTokenBudget,
-    conservative_input_token_estimate,
+    serialized_request_size_bytes,
 )
 
 
@@ -53,7 +53,7 @@ def chat_with_condition_budget(
             "than max_request_bytes."
         )
     try:
-        request_size_bytes = conservative_input_token_estimate(
+        request_size_bytes = serialized_request_size_bytes(
             messages,
             schema=output_schema,
             overhead_bytes=512,
