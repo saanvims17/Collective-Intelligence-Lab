@@ -59,14 +59,19 @@ class RequestMetricsRecord(BaseModel):
 
     preflight_latency_ms: float = Field(ge=0)
     generation_latency_ms: float = Field(ge=0)
+    generation_http_latency_ms: float | None = Field(default=None, ge=0)
     counted_input_tokens: int = Field(ge=0, strict=True)
     generation_input_tokens: int = Field(ge=0, strict=True)
     output_tokens: int = Field(ge=0, strict=True)
 
-    @field_validator("preflight_latency_ms", "generation_latency_ms")
+    @field_validator(
+        "preflight_latency_ms",
+        "generation_latency_ms",
+        "generation_http_latency_ms",
+    )
     @classmethod
-    def validate_finite_latency(cls, value: float) -> float:
-        if not math.isfinite(value):
+    def validate_finite_latency(cls, value: float | None) -> float | None:
+        if value is not None and not math.isfinite(value):
             raise ValueError("Request latencies must be finite.")
         return value
 
