@@ -7,19 +7,25 @@ executor, or the checkpoint schema.
 """
 
 from pathlib import Path
-from typing import Union
+from typing import Protocol, Union
+
+from checkpoint.schema import TaskData
 
 from agent.c1 import C1Agent, StepExecutor
 from checkpoint.schema import Checkpoint
 
-from .musique import MuSiQueExample
+class MuSiQueAgentView(Protocol):
+    """Minimal agent-facing view accepted by the checkpoint bridge."""
+
+    task_id: str
+    agent_task: TaskData
 
 
 PathLike = Union[str, Path]
 
 
 def run_musique_example_to_checkpoint(
-    example: MuSiQueExample,
+    example: MuSiQueAgentView,
     *,
     c1_agent: C1Agent,
     step_executor: StepExecutor,
@@ -32,7 +38,8 @@ def run_musique_example_to_checkpoint(
 ) -> tuple[Checkpoint, Path]:
     """Run mock or real C1 steps using only the example's agent-facing view.
 
-    The function accepts the adapter's separated example for convenience,
+    The function accepts the adapter's separated example or an equivalent
+    agent-only record for convenience,
     but only example.task_id and example.agent_task cross the C1 boundary.
     In particular, example.evaluation_only is not inspected, serialized, or
     forwarded.
