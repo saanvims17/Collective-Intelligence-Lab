@@ -9,8 +9,6 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from .budget import ResourceBudget, ResourceBudgetError
 
-from .budget import ResourceBudget, ResourceBudgetError
-
 
 class OllamaError(RuntimeError):
     pass
@@ -38,15 +36,6 @@ class LocalQwenClient:
 
     def _get_json(self, endpoint: str) -> dict:
         request = Request(self.base_url + endpoint, headers={"Accept": "application/json"}, method="GET")
-        # Reserve the call only after all local pre-dispatch checks pass.
-        if budget is not None:
-            budget.reserve_call()
-        # Reserve the call only after all local pre-dispatch checks pass.
-        if budget is not None:
-            try:
-                budget.reserve_call()
-            except ResourceBudgetError as exc:
-                raise OllamaError(f"Model-call dispatch blocked by resource budget: {exc}") from exc
         try:
             with self.opener.open(request, timeout=self.config.get("timeout_seconds", 120)) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -71,7 +60,13 @@ class LocalQwenClient:
             raise OllamaError(f"Qwen model digest mismatch: expected {expected}, got {digest}.")
         return {"ollama_version": version.get("version"), "model": self.config["model"], "digest": digest}
 
-    def chat(self, messages: list[dict[str, str]], schema: dict | None = None, *, budget: ResourceBudget | None = None) -> dict:
+    def chat(
+        self,
+        messages: list[dict[str, str]],
+        schema: dict | None = None,
+        *,
+        budget: ResourceBudget | None = None,
+    ) -> dict:
         self.verify_model()
         payload = {
             "model": self.config["model"], "messages": messages, "stream": False,
@@ -87,13 +82,26 @@ class LocalQwenClient:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         byte_limit = self.config.get("max_request_bytes_per_call", 16384)
         if len(body) > byte_limit:
-            raise OllamaError(f"Request blocked before dispatch: {len(body)} UTF-8 bytes exceeds {byte_limit}. This is a byte ceiling, not a token estimate.")
-        request = Request(self.base_url + "/api/chat", data=body, headers={"Content-Type": "application/json"}, method="POST")
+            raise OllamaError(
+                f"Request blocked before dispatch: {len(body)} UTF-8 bytes exceeds {byte_limit}. "
+                "This is a byte ceiling, not a token estimate."
+            )
+        request = Request(
+            self.base_url + "/api/chat", data=body,
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+        # Consume a call reservation immediately before attempting HTTP dispatch.
+        # A transport failure after this point is ambiguous and the reservation
+        # remains consumed; the caller must stop rather than retry.
+        if budget is not None:
+            try:
+                budget.reserve_call()
+            except ResourceBudgetError as exc:
+                raise OllamaError(f"Model-call dispatch blocked by resource budget: {exc}") from exc
         try:
             with self.opener.open(request, timeout=self.config.get("timeout_seconds", 120)) as response:
                 result = json.loads(response.read().decode("utf-8"))
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
-            # A post-dispatch failure is ambiguous. Never retry automatically.
             raise OllamaError(f"Local Qwen generation failed; outcome may be ambiguous: {exc}") from exc
         if not isinstance(result, dict) or not isinstance(result.get("message"), dict):
             raise OllamaError("Ollama returned an invalid chat response.")
