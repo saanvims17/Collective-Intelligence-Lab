@@ -1,0 +1,203 @@
+"""Offline integration tests for exploratory C/D Ollama budgets."""
+import json
+from pathlib import Path
+
+from checkpoint.schema import (
+    Checkpoint,
+    CheckpointMetadata,
+    CheckpointStatus,
+    Evidence,
+    ExecutionState,
+    TaskData,
+)
+from agent.experiment_runner import FourConditionRunner
+from agent.ollama_config import OllamaConfig
+from agent.ollama_executor import OllamaC1StepExecutor
+from agent.ollama_exploratory_adapters import (
+    ExploratoryOllamaC1StepExecutor,
+    ExploratoryOllamaCentralAggregator,
+    build_exploratory_budgets,
+)
+
+
+MODEL_DIGEST = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
+
+
+class FakeEstimate:
+    def estimate(self, messages):
+        return type("Estimate", (), {"token_count": 100, "rendered_characters": 400})()
+
+
+def _output():
+    return json.dumps({
+        "status": "incomplete",
+        "completed_step": "Reviewed the supplied evidence.",
+        "provisional_answer": "Mysuru",
+        "supporting_evidence": ["S1"],
+        "uncertainties": [],
+        "remaining_tasks": ["Verify the answer."],
+        "assumptions": [],
+    })
+
+
+class FakeOllamaClient:
+    def __init__(self, config=None):
+        self.config = config or OllamaConfig()
+        self.calls = []
+
+    def verify_model_digest(self):
+        return self.config.expected_model_digest
+
+    def chat(self, *, messages, output_schema):
+        self.calls.append(messages)
+        return {
+            "done": True,
+            "done_reason": "stop",
+            "message": {"role": "assistant", "content": _output()},
+            "prompt_eval_count": 100,
+            "eval_count": 20,
+            "eval_duration": 1_000_000,
+        }
+
+
+def _checkpoint():
+    return Checkpoint(
+        checkpoint_id="explore_cp",
+        task_id="explore_task",
+        task=TaskData(
+            question="Where was the event held?",
+            evidence=(Evidence(source_id="S1", content="The event was held in Mysuru."),),
+            success_criteria=("Identify the event location.",),
+        ),
+        execution_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
+        metadata=CheckpointMetadata(
+            model_id="qwen3.5:9b",
+            model_digest=MODEL_DIGEST,
+            input_tokens=0,
+            output_tokens=0,
+        ),
+    )
+
+
+def _approved_config():
+    return {
+        "status": "approved",
+        "approval": {
+            "protocol_approved": True,
+            "sampling_seed_approved": True,
+            "manifest_creation_approved": True,
+            "runtime_model_approved": True,
+            "resource_limits_approved": True,
+            "cost_accounting_approved": True,
+            "live_inference_approved": True,
+        },
+    }
+
+
+def _build_runner():
+    config = OllamaConfig()
+    budgets = build_exploratory_budgets()
+    estimator = FakeEstimate()
+
+    def factory():
+        return ExploratoryOllamaC1StepExecutor(
+            exploratory_budgets=budgets,
+            prompt_estimator=estimator,
+            config=config,
+            client=FakeOllamaClient(config),
+        )
+
+    aggregator = ExploratoryOllamaCentralAggregator(
+        exploratory_budgets=budgets,
+        prompt_estimator=estimator,
+        config=config,
+        client=FakeOllamaClient(config),
+    )
+    original = OllamaC1StepExecutor(
+        config=config,
+        client=FakeOllamaClient(config),
+    )
+    runner = FourConditionRunner(
+        executor_factory=factory,
+        aggregator=aggregator,
+        post_checkpoint_steps=1,
+    )
+    return runner, original, budgets
+
+
+def test_runner_uses_separate_four_call_exploratory_pools_for_c_and_d():
+    runner, original, budgets = _build_runner()
+
+    result = runner.run(
+        checkpoint=_checkpoint(),
+        original_executor=original,
+        pilot_config=_approved_config(),
+    )
+
+    assert result.condition_c.steps == 4
+    assert len(result.condition_d_agents) == 3
+    assert runner._condition_budgets == {}
+    assert budgets["C"].snapshot()["completed_calls"] == 4
+    assert budgets["D"].snapshot()["completed_calls"] == 4
+    assert budgets["C"].snapshot()["input_tokens_used"] == 400
+    assert budgets["D"].snapshot()["input_tokens_used"] == 400
+    assert budgets["D"].snapshot()["output_tokens_used"] == 80
+    assert budgets["D"].snapshot()["halted"] is False
+
+
+def test_all_d_agents_and_aggregator_share_the_exact_same_budget():
+    runner, original, budgets = _build_runner()
+    runner.run(
+        checkpoint=_checkpoint(),
+        original_executor=original,
+        pilot_config=_approved_config(),
+    )
+
+    d_executors = [
+        executor for stage, executor in runner._created_executors
+        if stage in {"D1", "D2", "D3"}
+    ]
+    assert len(d_executors) == 3
+    assert all(executor.exploratory_budgets["D"] is budgets["D"] for executor in d_executors)
+    assert runner.aggregator.exploratory_budgets["D"] is budgets["D"]
+
+
+def test_runner_collects_deduplicated_exploratory_budget_snapshots():
+    runner, original, budgets = _build_runner()
+    runner.run(
+        checkpoint=_checkpoint(),
+        original_executor=original,
+        pilot_config=_approved_config(),
+    )
+
+    snapshots = runner._collect_exploratory_budget_snapshots()
+    assert set(snapshots) == {"C", "D"}
+    assert snapshots["C"]["completed_calls"] == 4
+    assert snapshots["D"]["completed_calls"] == 4
+
+
+def test_run_and_persist_writes_exploratory_budget_snapshots():
+    runner, original, budgets = _build_runner()
+
+    class Ledger:
+        config = None
+
+        def save_result(self, **kwargs):
+            self.config = kwargs["config"]
+
+        def save_failure(self, **kwargs):
+            raise AssertionError("Unexpected failed run.")
+
+    ledger = Ledger()
+    runner.run_and_persist(
+        checkpoint=_checkpoint(),
+        original_executor=original,
+        ledger=ledger,
+        run_id="explore_run_test",
+        config=_approved_config(),
+    )
+
+    snapshots = ledger.config["exploratory_condition_budgets"]
+    assert set(snapshots) == {"C", "D"}
+    assert snapshots["C"]["completed_calls"] == 4
+    assert snapshots["D"]["completed_calls"] == 4
