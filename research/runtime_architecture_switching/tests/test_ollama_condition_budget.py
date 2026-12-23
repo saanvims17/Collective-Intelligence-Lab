@@ -30,6 +30,7 @@ def test_ollama_config_pins_approved_per_call_limits():
     config = OllamaConfig()
     assert config.max_input_tokens_per_call == 3072
     assert config.max_output_tokens == 512
+    assert config.max_request_bytes_per_call == 16384
     assert (
         config.max_input_tokens_per_call + config.max_output_tokens
         <= config.num_ctx
@@ -51,6 +52,7 @@ def test_budgeted_chat_reconciles_actual_ollama_usage():
         condition_budget=budget,
         max_input_tokens=3072,
         max_output_tokens=512,
+        max_request_bytes=16384,
     )
 
     assert response["done"] is True
@@ -69,14 +71,15 @@ def test_oversized_input_is_blocked_before_ollama_call():
     )
     client = FakeClient()
 
-    with pytest.raises(BudgetExceededError, match="per-call input allowance"):
+    with pytest.raises(BudgetExceededError, match="byte ceiling"):
         chat_with_condition_budget(
             client,
-            messages=[{"role": "user", "content": "x" * 4000}],
+            messages=[{"role": "user", "content": "x" * 20000}],
             output_schema={"type": "object"},
             condition_budget=budget,
             max_input_tokens=3072,
             max_output_tokens=512,
+            max_request_bytes=16384,
         )
 
     assert client.calls == 0
@@ -99,6 +102,7 @@ def test_ambiguous_request_retains_reservation_and_halts_condition():
             condition_budget=budget,
             max_input_tokens=3072,
             max_output_tokens=512,
+            max_request_bytes=16384,
         )
 
     snapshot = budget.snapshot()
@@ -258,3 +262,36 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
 
     assert result.condition_c.input_tokens == 400
     assert result.condition_d.input_tokens == 400
+
+
+
+def test_actual_input_token_overrun_is_reconciled_and_halts_condition():
+    from budget.guard import BudgetOverrunError
+
+    budget = ConditionTokenBudget(
+        condition="C",
+        input_token_limit=3072 * 4,
+        output_token_limit=512 * 4,
+    )
+    client = FakeClient(response={
+        "prompt_eval_count": 3073,
+        "eval_count": 10,
+        "done": True,
+        "done_reason": "stop",
+    })
+
+    with pytest.raises(BudgetOverrunError, match="exceeded"):
+        chat_with_condition_budget(
+            client,
+            messages=[{"role": "user", "content": "small payload"}],
+            output_schema={"type": "object"},
+            condition_budget=budget,
+            max_input_tokens=3072,
+            max_output_tokens=512,
+            max_request_bytes=16384,
+        )
+
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_used"] == 3073
+    assert snapshot["halted"] is True
+    assert snapshot["pending_calls"] == 0
