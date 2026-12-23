@@ -33,13 +33,14 @@ This file records design decisions and unresolved questions. A proposal is not a
 | D-017 | Protocol 1.2 adds a 15,000-byte calibrated early-rejection threshold while retaining the 16,384-byte hard request ceiling and 3,072/512 actual-token ceilings | Proposed; pending fresh approval | Empirical guard based on the first v1.1 task's 14,581-byte/2,935-token checkpoint and 15,852-byte/3,229-token A continuation; it is not a tokenizer or byte-to-token mapping |
 | D-018 | Failed-run usage is reconciled from generation-attempt records, including over-limit returned responses, separately from per-call compliance and experiment completion | Proposed; pending offline tests | Prevents actual dispatched usage from disappearing from failed-run totals or being confused with compliant usage |
 | D-019 | Condition A must retain the original executor and its full conversation history; no reset, truncation, or compaction is permitted to evade a request ceiling | Locked for Protocol 1.2 review | Preserves the continue-condition treatment semantics; an over-threshold request must stop before dispatch |
+| D-021 | Freeze the C1/D-agent prompt, aggregator prompt, and both static base schemas using recorded SHA-256 hashes | Locked for the three-task Protocol 1.2 technical feasibility pilot; prompt/schema approval only | Makes prompt and output-contract versions auditable; task-specific aggregator evidence-ID schema specialization remains separately recorded per task |
 | D-020 | Live approval flags must be bound to `approval_protocol_version: "1.2"` in addition to all seven true approval flags | Proposed; implemented as a fail-closed gate | Prevents any v1.1 approval state from being carried forward by changing only the protocol version |
 
 ## Open questions — checkpoint and execution
 
 1. Which exact model ID and pinned version are available through the OpenAI API?
 2. What decoding and reasoning settings will be frozen?
-3. What are the final C1, D-agent, and aggregator prompts?
+3. **Resolved for the technical feasibility pilot:** the C1/D-agent and aggregator prompts and their static base schemas are frozen in Protocol 1.2 section 8A; task-specific aggregator evidence-ID constraints are derived at runtime.
 4. What exactly is included in observable execution history?
 5. What is the checkpoint trigger and initial execution budget?
 6. How will A's original executor continuity be made auditable?
@@ -67,6 +68,11 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Prior v1.1 approvals do not authorize v1.2. Fresh approval of the amended protocol and the existing sample/runtime/resource configuration is required, followed by separate fresh live-inference approval. The launcher and runner require approvals to be bound to the explicit protocol version.
 - No further live inference is authorized at this stage. The technical engineering pilot, later methodological pilot, and confirmatory study remain separate stages.
 - The confirmatory sample size, number of repetitions, and stopping rules remain unfrozen pending the SAP process.
+
+### 2026-12-24 — Prompt/schema definitions frozen
+- User explicitly approved the exact C1/D-agent prompt, D aggregator prompt, and their static base schemas for the three-task Protocol 1.2 technical feasibility pilot.
+- Recorded SHA-256 hashes and canonicalization rules in Protocol 1.2 section 8A. The C1/D-agent and aggregator base schemas have the same hash; the aggregator's task-specific evidence-ID constraint is a runtime specialization and is not represented by that base-schema hash.
+- This approval covers prompt/schema definitions only. Protocol 1.2 Stage 1 and Stage 2 approvals remain outstanding; no live inference or manifest regeneration is authorized.
 
 ## Change history
 
