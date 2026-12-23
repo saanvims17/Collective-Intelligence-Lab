@@ -170,6 +170,24 @@ class ExploratoryOllamaC1StepExecutor:
         response = self._request(messages)
         latency_ms = (perf_counter_ns() - started) / 1_000_000
 
+        attempts = self.request_attempts[attempt_offset:]
+        preflight_ms = next(
+            (
+                item.latency_ms
+                for item in attempts
+                if item.phase == "preflight" and item.status == "succeeded"
+            ),
+            0.0,
+        )
+        generation_http_ms = next(
+            (
+                item.latency_ms
+                for item in attempts
+                if item.phase == "generation" and item.status == "succeeded"
+            ),
+            latency_ms,
+        )
+
         if response.get("done") is not True or response.get("done_reason") != "stop":
             raise RuntimeError("Ollama response did not complete successfully.")
         message = response.get("message")
@@ -204,19 +222,15 @@ class ExploratoryOllamaC1StepExecutor:
         eval_ns = response.get("eval_duration")
         generation_ms = (
             eval_ns / 1_000_000
-            if isinstance(eval_ns, int) and eval_ns >= 0
-            else latency_ms
+            if type(eval_ns) is int and eval_ns >= 0
+            else generation_http_ms
         )
         self._messages = messages + [{"role": "assistant", "content": content}]
 
-        attempts = self.request_attempts[attempt_offset:]
-        preflight_ms = next(
-            (item.latency_ms for item in attempts if item.phase == "preflight"),
-            0.0,
-        )
         metrics = RequestMetrics(
             preflight_latency_ms=preflight_ms,
             generation_latency_ms=generation_ms,
+            generation_http_latency_ms=generation_http_ms,
             # The diagnostic B path uses the legacy byte-size preflight,
             # which intentionally does not claim a token estimate. In that
             # case, retain the provider-observed prompt count as the only
@@ -305,6 +319,24 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
         )
         latency_ms = (perf_counter_ns() - started) / 1_000_000
 
+        attempts = self.request_attempts[attempt_offset:]
+        preflight_ms = next(
+            (
+                item.latency_ms
+                for item in attempts
+                if item.phase == "preflight" and item.status == "succeeded"
+            ),
+            0.0,
+        )
+        generation_http_ms = next(
+            (
+                item.latency_ms
+                for item in attempts
+                if item.phase == "generation" and item.status == "succeeded"
+            ),
+            latency_ms,
+        )
+
         if response.get("done") is not True or response.get("done_reason") != "stop":
             raise RuntimeError("Ollama aggregator response did not complete successfully.")
         message = response.get("message")
@@ -358,14 +390,17 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
                 + ("D_AGGREGATOR | Condition-D centralized synthesis completed.",)
             ),
         )
-        attempts = self.request_attempts[attempt_offset:]
-        preflight_ms = next(
-            (item.latency_ms for item in attempts if item.phase == "preflight"),
-            0.0,
+        eval_ns = response.get("eval_duration")
+        generation_ms = (
+            eval_ns / 1_000_000
+            if type(eval_ns) is int and eval_ns >= 0
+            else generation_http_ms
         )
+
         metrics = RequestMetrics(
             preflight_latency_ms=preflight_ms,
-            generation_latency_ms=latency_ms,
+            generation_latency_ms=generation_ms,
+            generation_http_latency_ms=generation_http_ms,
             counted_input_tokens=next(
                 (
                     item.counted_input_tokens
