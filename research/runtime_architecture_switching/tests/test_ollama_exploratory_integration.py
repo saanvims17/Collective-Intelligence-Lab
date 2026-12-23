@@ -227,3 +227,43 @@ def test_runner_rejects_call_plan_that_does_not_match_four_call_policy():
             exploratory_budgets=budgets,
             post_checkpoint_steps=2,
         )
+
+
+
+def test_runner_rejects_executor_factory_with_unshared_budget_mapping_before_a():
+    import pytest
+
+    config = OllamaConfig()
+    budgets = build_exploratory_budgets()
+    estimator = FakeEstimate()
+    aggregator = ExploratoryOllamaCentralAggregator(
+        exploratory_budgets=budgets,
+        prompt_estimator=estimator,
+        config=config,
+        client=FakeOllamaClient(config),
+    )
+
+    def incorrect_factory():
+        return ExploratoryOllamaC1StepExecutor(
+            exploratory_budgets=build_exploratory_budgets(),
+            prompt_estimator=estimator,
+            config=config,
+            client=FakeOllamaClient(config),
+        )
+
+    original_client = FakeOllamaClient(config)
+    original = OllamaC1StepExecutor(config=config, client=original_client)
+    runner = ExploratoryFourConditionRunner(
+        executor_factory=incorrect_factory,
+        aggregator=aggregator,
+        exploratory_budgets=budgets,
+        post_checkpoint_steps=1,
+    )
+
+    with pytest.raises(ValueError, match="exact exploratory budget mapping"):
+        runner.run(
+            checkpoint=_checkpoint(),
+            original_executor=original,
+            pilot_config=_approved_config(),
+        )
+    assert original_client.calls == []
