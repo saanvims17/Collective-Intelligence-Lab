@@ -11,7 +11,10 @@ class OllamaConfig:
     model: str = "qwen3.5:9b"
     keep_alive: str = "5m"
     num_ctx: int = 4096
+    # Actual model-token ceiling, reconciled with Ollama prompt_eval_count.
     max_input_tokens_per_call: int = 3072
+    # Separate serialized-request safety ceiling; this is measured in bytes.
+    max_request_bytes_per_call: int = 16384
     max_output_tokens: int = 512
     temperature: float = 0.0
     think: bool = False
@@ -26,6 +29,8 @@ class OllamaConfig:
             raise ValueError("num_ctx must be positive.")
         if self.max_input_tokens_per_call < 1:
             raise ValueError("max_input_tokens_per_call must be positive.")
+        if self.max_request_bytes_per_call < 1:
+            raise ValueError("max_request_bytes_per_call must be positive.")
         if self.max_output_tokens < 1:
             raise ValueError("max_output_tokens must be positive.")
         if self.max_input_tokens_per_call + self.max_output_tokens > self.num_ctx:
