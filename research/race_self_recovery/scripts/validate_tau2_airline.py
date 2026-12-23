@@ -30,6 +30,7 @@ def inspect_tool_catalog(environment):
         assessment = assess_tool_outcome(
             mutates_state=mutates_state,
             response_received=False,
+            tool_type=tool_type.value,
         )
         if mutates_state and assessment.retry_disposition is not RetryDisposition.RECONCILE_BEFORE_RETRY:
             raise SystemExit(f"FAIL: mutating tool {name} was not gated for reconciliation.")
