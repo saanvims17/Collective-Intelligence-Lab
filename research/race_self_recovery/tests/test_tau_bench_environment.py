@@ -13,6 +13,8 @@ class FakeEnvironment:
     def __init__(self, solo_mode=False, **kwargs):
         self.solo_mode = solo_mode
         self.kwargs = kwargs
+        self.tools = object()
+        self.user_tools = object()
         self.agent_state = {}
         self.user_state = {}
         self.set_state_calls = []
@@ -128,3 +130,48 @@ def test_factory_journals_initialization_failure_without_swallowing():
         "benchmark_environment_initialization_started",
         "benchmark_environment_initialization_failed",
     ]
+
+
+
+def test_native_airline_factory_uses_lazy_tau2_constructor(monkeypatch):
+    import sys
+    from types import ModuleType
+
+    from race_recovery.tau_bench_environment import build_tau2_airline_environment_factory
+
+    tau2 = ModuleType("tau2")
+    tau2.__path__ = []
+    domains = ModuleType("tau2.domains")
+    domains.__path__ = []
+    airline = ModuleType("tau2.domains.airline")
+    airline.__path__ = []
+    environment_module = ModuleType("tau2.domains.airline.environment")
+    constructed = []
+
+    def get_environment(solo_mode=False):
+        env = FakeEnvironment(solo_mode=solo_mode)
+        constructed.append(env)
+        return env
+
+    environment_module.get_environment = get_environment
+    monkeypatch.setitem(sys.modules, "tau2", tau2)
+    monkeypatch.setitem(sys.modules, "tau2.domains", domains)
+    monkeypatch.setitem(sys.modules, "tau2.domains.airline", airline)
+    monkeypatch.setitem(sys.modules, "tau2.domains.airline.environment", environment_module)
+
+    factory = build_tau2_airline_environment_factory()
+    instance = factory.create(_task(), replicate=0)
+
+    assert factory.domain == "airline"
+    assert constructed == [instance.environment]
+    assert instance.environment.solo_mode is False
+    assert instance.verify_initial_state()
+
+
+def test_factory_rejects_user_data_when_native_environment_has_no_user_toolkit():
+    env = FakeEnvironment()
+    env.user_tools = None
+    factory = TauBenchFreshEnvironmentFactory(lambda **kwargs: env, domain="airline")
+
+    with pytest.raises(TauBenchStateError, match="no user toolkit"):
+        factory.create(_task(), replicate=0)
