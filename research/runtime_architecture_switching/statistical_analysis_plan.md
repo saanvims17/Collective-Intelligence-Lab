@@ -113,7 +113,7 @@ After the methodological pilot:
 4. Select N to achieve at least 80% power (90% preferred if the budget permits) for the two-sided alpha 0.05 primary test, and report expected confidence-interval width.
 5. Freeze delta, N, r, analysis code, and stopping rules before confirmatory data collection.
 
-Do not tune delta or sample size to make an observed confirmatory result significant. If the ₹1,200 experiment-spending ceiling cannot support the planned N and r, reduce scope before confirmatory collection or classify the study as an estimation/feasibility study. An underpowered result must not be presented as evidence of no effect.
+Do not tune delta or sample size to make an observed confirmatory result significant. Before confirmatory collection, define and approve the applicable funding and compute-cost ceiling for the selected runtime. If that ceiling cannot support the planned N and r, reduce scope before confirmatory collection or classify the study as an estimation/feasibility study. An underpowered result must not be presented as evidence of no effect.
 
 Pilot data used to tune prompts, caps, retry rules, or other protocol elements are not pooled into the confirmatory analysis unless a separate, explicit design justifies this and was frozen before confirmatory data were observed.
 
