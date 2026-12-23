@@ -61,6 +61,31 @@ def validate_pilot_approval_config(approval_config: object) -> dict:
         raise PermissionError(
             "Legacy or mismatched configuration cannot authorize this manifest protocol."
         )
+    fixed_runtime = {
+        "ollama_base_url": "http://localhost:11434",
+        "ollama_server_version": "0.40.25",
+        "ollama_client_version": "0.40.25",
+        "num_ctx": 4096,
+        "max_input_tokens_per_call": 3072,
+        "max_request_bytes_per_call": 16384,
+        "max_output_tokens_per_call": 512,
+        "temperature": 0,
+        "think": False,
+        "timeout_seconds": 120,
+        "keep_alive": "5m",
+    }
+    if any(approval_config.get(key) != expected for key, expected in fixed_runtime.items()):
+        raise PermissionError("Runtime identity or resource limits differ from the approved local-Qwen protocol.")
+    if type(approval_config.get("num_ctx")) is not int:
+        raise PermissionError("num_ctx must be an integer.")
+    if (
+        type(approval_config.get("max_input_tokens_per_call")) is not int
+        or type(approval_config.get("max_request_bytes_per_call")) is not int
+        or type(approval_config.get("max_output_tokens_per_call")) is not int
+        or type(approval_config.get("timeout_seconds")) is not int
+        or type(approval_config.get("temperature")) is not int
+    ):
+        raise PermissionError("Runtime limits must use strict integer values.")
     if (
         type(pilot.get("tasks")) is not int
         or pilot.get("tasks") != EXPECTED_SAMPLE_SIZE
