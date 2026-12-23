@@ -13,6 +13,7 @@ from typing import Any
 from checkpoint.schema import CheckpointStatus, ExecutionState, TaskData
 from .c1 import StepExecution
 from .ollama_client import OllamaChatClient
+from .ollama_budget import chat_with_condition_budget
 from .ollama_config import OllamaConfig
 from .output_schema import C1StepOutput
 
@@ -60,6 +61,24 @@ class OllamaC1StepExecutor:
         self.client = client or OllamaChatClient(self.config)
         self._messages: list[dict[str, str]] = []
         self.request_attempts: list[Any] = []
+        self.condition_budget = None
+        self.budget_stage = "unassigned"
+
+    @property
+    def model(self) -> str:
+        return self.config.model
+
+    @property
+    def max_input_tokens_per_call(self) -> int:
+        return self.config.max_input_tokens_per_call
+
+    @property
+    def max_output_tokens(self) -> int:
+        return self.config.max_output_tokens
+
+    @property
+    def supports_condition_token_budget(self) -> bool:
+        return True
 
     @property
     def conversation_length(self) -> int:
@@ -105,7 +124,14 @@ class OllamaC1StepExecutor:
             ]
 
         started = perf_counter_ns()
-        response = self.client.chat(messages=messages, output_schema=OLLAMA_C1_JSON_SCHEMA)
+        response = chat_with_condition_budget(
+            self.client,
+            messages=messages,
+            output_schema=OLLAMA_C1_JSON_SCHEMA,
+            condition_budget=self.condition_budget,
+            max_input_tokens=self.max_input_tokens_per_call,
+            max_output_tokens=self.max_output_tokens,
+        )
         latency_ms = (perf_counter_ns() - started) / 1_000_000
 
         if response.get("done") is not True or response.get("done_reason") != "stop":
