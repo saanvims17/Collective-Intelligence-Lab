@@ -45,7 +45,7 @@ The committed experiment config is deliberately DRAFT_NOT_APPROVED, has no sampl
 
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
-- ollama.py: local-only Qwen client.
+- ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.\n- tau_bench_adapter.py: optional, lazy-imported τ-bench half-duplex bridge; maps messages/tool schemas and routes each turn through the pinned local Qwen client. It is not yet a complete benchmark runner.
 - orchestrator.py: sequential fail-stop Qwen agent dispatch and Qwen aggregation. Sequential dispatch is intentional: after an ambiguous post-dispatch failure, no later agent or aggregator request is sent.
 - detector.py: deterministic initial failure detectors.
 - diagnosis.py: failure classification.
