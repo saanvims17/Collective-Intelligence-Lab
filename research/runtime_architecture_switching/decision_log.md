@@ -30,6 +30,9 @@ This file records design decisions and unresolved questions. A proposal is not a
 | D-014 | Checkpoint schema/persistence and fixed-step C1 execution scaffolds are implemented; the OpenAI Responses adapter scaffold supports stateful continuation; experimental configuration remains unfrozen | Implemented scaffold; research protocol provisional | Engineering feasibility is distinct from a frozen experimental specification |
 | D-015 | Legacy OpenAI API budget is ₹1,500, comprising a ₹1,200 experiment-spend ceiling and ₹300 contingency | Historical / OpenAI-only; not applicable to local Ollama pilot | Retained for the separate OpenAI adapter; must not be used as a local inference cost estimate |
 | D-016 | The proposed three-task technical pilot uses local Ollama/Qwen with no OpenAI token charge; electricity, hardware depreciation, and operational costs are not monetized | Proposed; not approved | Separates local-runtime resource accounting from the legacy OpenAI budget |
+| D-017 | Protocol 1.2 adds a 15,000-byte calibrated early-rejection threshold while retaining the 16,384-byte hard request ceiling and 3,072/512 actual-token ceilings | Proposed; pending fresh approval | Empirical guard based on the first v1.1 task's 14,581-byte/2,935-token checkpoint and 15,852-byte/3,229-token A continuation; it is not a tokenizer or byte-to-token mapping |
+| D-018 | Failed-run usage is reconciled from generation-attempt records, including over-limit returned responses, separately from per-call compliance and experiment completion | Proposed; pending offline tests | Prevents actual dispatched usage from disappearing from failed-run totals or being confused with compliant usage |
+| D-019 | Condition A must retain the original executor and its full conversation history; no reset, truncation, or compaction is permitted to evade a request ceiling | Locked for Protocol 1.2 review | Preserves the continue-condition treatment semantics; an over-threshold request must stop before dispatch |
 
 ## Open questions — checkpoint and execution
 
@@ -56,11 +59,13 @@ This file records design decisions and unresolved questions. A proposal is not a
 
 ## Pilot and authorization status
 
-- The three-task technical engineering pilot is proposed, not approved.
-- No pilot manifest has been generated.
-- No live API calls or experiment execution are authorized by this decision log.
-- The technical engineering pilot, later methodological pilot, and confirmatory study are separate stages.
-- The confirmatory sample size, number of repetitions, sampling seed, manifest, and stopping rules remain unfrozen pending the SAP process.
+- Protocol 1.1 received explicit Stage 1 and Stage 2 approval on 2026-12-23. The ID-only three-task manifest was generated and its digest was pinned in the local working configuration.
+- The first v1.1 task dispatched two generations: checkpoint usage was 2,935 input / 135 output tokens; Condition A returned 3,229 input / 190 output tokens and exceeded the 3,072 input-token per-call ceiling. No B, C, or D requests were made and no retry occurred.
+- This attempt is a failed technical execution, not a benchmark result. Its failure JSON, SQLite database, checkpoint, and attempt evidence are immutable and must not be rewritten.
+- Protocol 1.2 is a proposed offline amendment only. The tracked config template keeps `status: proposed`, `manifest_sha256: null`, and all seven approval flags false. The locally pinned existing manifest must be revalidated and preserved; it must not be regenerated.
+- Prior v1.1 approvals do not authorize v1.2. Fresh approval of the amended protocol and the existing sample/runtime/resource configuration is required, followed by separate fresh live-inference approval.
+- No further live inference is authorized at this stage. The technical engineering pilot, later methodological pilot, and confirmatory study remain separate stages.
+- The confirmatory sample size, number of repetitions, and stopping rules remain unfrozen pending the SAP process.
 
 ## Change history
 
@@ -78,3 +83,13 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Clarified the ₹1,200 experiment-spend ceiling plus ₹300 contingency within the ₹1,500 overall research API budget.
 - Recorded the distinction between implemented engineering scaffolds and the still-provisional experimental protocol.
 - Reaffirmed that the technical pilot is proposed only and that no live local inference is authorized.
+
+
+### 2026-12-23 — Protocol 1.2 amendment proposed
+- Audited the failed v1.1 request sequence and identified a byte-preflight miss: 15,852 serialized bytes passed the 16,384-byte ceiling, but Ollama reported 3,229 input tokens against the 3,072 cap.
+- Added a proposed 15,000-byte early-rejection threshold, explicitly documented as empirical and not a tokenizer estimate. The hard 16,384-byte ceiling and actual 3,072/512 token caps remain unchanged.
+- Added reconciliation requirements for every generation-phase attempt in failed runs, including responses that returned valid usage but violated the cap.
+- Reaffirmed Condition A's original executor and message history as treatment invariants; no truncation or compaction is permitted.
+- Added unique per-run output directories to avoid collision with preserved failure evidence.
+- Archived the v1.1 protocol and retained all original failed-run artifacts. No new inference or manifest generation was performed.
+- Protocol 1.2 remains proposed pending offline tests, CI, and fresh explicit approval.
