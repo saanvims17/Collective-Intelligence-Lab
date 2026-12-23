@@ -55,7 +55,12 @@ def test_over_threshold_request_is_rejected_before_generation(
     )
     client = FakeClient()
     attempts = []
-    with pytest.raises(BudgetExceededError, match="calibrated preflight byte threshold"):
+    expected_error = (
+        "per-call byte ceiling"
+        if request_bytes > 16384
+        else "calibrated preflight byte threshold"
+    )
+    with pytest.raises(BudgetExceededError, match=expected_error):
         chat_with_condition_budget(
             client,
             messages=[{"role": "user", "content": "fixture"}],
