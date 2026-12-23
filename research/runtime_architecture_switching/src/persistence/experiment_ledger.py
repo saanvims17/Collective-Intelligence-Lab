@@ -235,6 +235,46 @@ class ExperimentLedger:
             and len(run_data["conditions"]) == 4
             and len(run_data["agents"]) == 3
         )
+
+        # Separate reconciled usage from outstanding reservations. Condition
+        # pools expose token quantities; the API spend guard exposes only a
+        # reservation count, not token quantities.
+        budget_snapshots = run_data["config"].get(
+            "condition_token_budgets_on_failure",
+            run_data["config"].get("condition_token_budgets", {}),
+        )
+        unresolved_input = sum(
+            int(snapshot.get("input_tokens_reserved", 0))
+            for snapshot in budget_snapshots.values()
+        )
+        unresolved_output = sum(
+            int(snapshot.get("output_tokens_reserved", 0))
+            for snapshot in budget_snapshots.values()
+        )
+        unresolved_condition_calls = sum(
+            int(snapshot.get("pending_calls", 0))
+            for snapshot in budget_snapshots.values()
+        )
+        guard_snapshot = run_data["config"].get(
+            "budget_snapshot_on_failure",
+            run_data["config"].get("budget_snapshot_after", {}),
+        )
+        unresolved_guard_calls = int(
+            guard_snapshot.get("pending_reservations", 0)
+        )
+        run_data["known_input_tokens"] = run_data["total_input_tokens"]
+        run_data["known_output_tokens"] = run_data["total_output_tokens"]
+        run_data["unresolved_reserved_input_tokens"] = unresolved_input
+        run_data["unresolved_reserved_output_tokens"] = unresolved_output
+        run_data["unresolved_condition_reservations"] = unresolved_condition_calls
+        run_data["unresolved_guard_reservations"] = unresolved_guard_calls
+        if run_data["usage_complete"]:
+            reconciliation_status = "complete"
+        elif unresolved_condition_calls or unresolved_guard_calls:
+            reconciliation_status = "unresolved"
+        else:
+            reconciliation_status = "incomplete"
+        run_data["usage_reconciliation_status"] = reconciliation_status
         return run_data
 
     @staticmethod
