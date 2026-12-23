@@ -161,7 +161,7 @@ def test_rejects_record_that_fails_full_adapter_schema_validation(tmp_path):
     dataset = tmp_path / "schema_invalid.jsonl"
     record = _record("invalid_paragraph", 2)
     del record["paragraphs"][0]["paragraph_text"]
-    dataset.write_text(json.dumps(record) + "\\n", encoding="utf-8")
+    dataset.write_text(json.dumps(record) + "\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="Schema-invalid MuSiQue record at source line 1"):
         build_manifest(dataset, sample_size=1, seed=1)
