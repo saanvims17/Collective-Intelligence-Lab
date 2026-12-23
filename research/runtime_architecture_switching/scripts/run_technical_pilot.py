@@ -708,7 +708,6 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
             valid_ids = {item.source_id for item in sample.agent_task.evidence}
             task_dir = OUTPUT_DIRECTORY / slug
             task_dir.mkdir(parents=False, exist_ok=False)
-            score_summary = {}
             for condition in CONDITIONS:
                 pred = prediction(sample.task_id, states[condition], valid_ids)
                 all_predictions[condition].append(pred)
@@ -828,12 +827,13 @@ def main() -> int:
         parser.error("--check-runtime is available only with --validate-only.")
 
     raw = read_json_object(CONFIG)
+    official_repo = Path(args.official_repo) if args.official_repo is not None else None
     if args.validate_only:
-        return validate_only(raw, args.official_repo, args.check_runtime)
-    if args.official_repo is None:
+        return validate_only(raw, official_repo, args.check_runtime)
+    if official_repo is None:
         parser.error("--confirm-live-run requires --official-repo or MUSIQUE_OFFICIAL_REPO.")
     validate_config(raw, require_approval=True)
-    return execute_live_run(raw, args.official_repo)
+    return execute_live_run(raw, official_repo)
 
 
 if __name__ == "__main__":
