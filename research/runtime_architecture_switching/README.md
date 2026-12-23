@@ -96,8 +96,8 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 3. Run the synthetic oracle round-trip against the official MuSiQue evaluator; this validates format plumbing only, not model quality.
 4. Review and explicitly approve `benchmark/technical_pilot_protocol.md` before generating its three-task ID-only manifest; the methodological pilot and confirmatory N/r remain separate.
 5. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
-6. Verify the OpenAI project spend controls and refresh the pricing/FX configuration before any live call.
+6. For the local Ollama pilot, verify the pinned model digest, CLI/server versions, hardware/runtime details, local token-pool accounting, and the approved local-compute cost treatment before any live inference.
 7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
-8. Make no live API calls until the user explicitly authorizes the technical pilot after pricing, preflight billing, and provider-side spend controls are verified.
+8. Make no live local inference calls until the user explicitly authorizes the technical pilot after the protocol, seed, manifest destination, model identity, resource limits, and cost accounting are approved.
 
-The current OpenAI adapter is a scaffold. Exact input-token preflight is implemented through the Responses input-token-count endpoint, with mocked tests only. No live count request, API smoke test, benchmark run, or empirical result has been performed by this repository change.
+The OpenAI adapter and its spend guard remain a separate provider-specific implementation. The proposed technical pilot uses the isolated local Ollama/Qwen adapter and must not load the OpenAI budget configuration. No benchmark inference or empirical result is claimed.
