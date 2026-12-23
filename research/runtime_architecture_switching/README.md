@@ -2,7 +2,7 @@
 
 **Working title:** Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents
 
-**Status:** Protocol 1.2 implementation and offline validation in progress. The v1.1 technical execution stopped on the first task after Condition A exceeded its per-call input-token cap. The failure artifacts are preserved; no benchmark result is claimed. Protocol 1.2 adds failure-usage reconciliation, a calibrated preflight guard, and explicit Condition A history-preservation tests. Fresh v1.2 approval is required before any further live inference.
+**Status:** Protocol 1.2 implementation and offline validation in progress. The v1.1 technical execution stopped on the first task after Condition A exceeded its per-call input-token cap. The failure artifacts are preserved; no benchmark result is claimed. Protocol 1.2 adds failure-usage reconciliation, a calibrated preflight guard, and explicit Condition A history-preservation tests. Fresh v1.2 approval is required before any further live inference; the launcher also requires `approval_protocol_version: "1.2"` so v1.1 approval flags cannot carry forward.
 
 ## Purpose
 
