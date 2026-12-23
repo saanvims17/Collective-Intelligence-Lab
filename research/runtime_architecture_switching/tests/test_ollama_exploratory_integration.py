@@ -10,12 +10,12 @@ from checkpoint.schema import (
     ExecutionState,
     TaskData,
 )
-from agent.experiment_runner import FourConditionRunner
 from agent.ollama_config import OllamaConfig
 from agent.ollama_executor import OllamaC1StepExecutor
 from agent.ollama_exploratory_adapters import (
     ExploratoryOllamaC1StepExecutor,
     ExploratoryOllamaCentralAggregator,
+    ExploratoryFourConditionRunner,
     build_exploratory_budgets,
 )
 
@@ -117,9 +117,10 @@ def _build_runner():
         config=config,
         client=FakeOllamaClient(config),
     )
-    runner = FourConditionRunner(
+    runner = ExploratoryFourConditionRunner(
         executor_factory=factory,
         aggregator=aggregator,
+        exploratory_budgets=budgets,
         post_checkpoint_steps=1,
     )
     return runner, original, budgets
@@ -201,3 +202,28 @@ def test_run_and_persist_writes_exploratory_budget_snapshots():
     assert set(snapshots) == {"C", "D"}
     assert snapshots["C"]["completed_calls"] == 4
     assert snapshots["D"]["completed_calls"] == 4
+
+
+
+def test_runner_rejects_call_plan_that_does_not_match_four_call_policy():
+    import pytest
+    from agent.ollama_exploratory_budget import ExploratoryBudgetPolicy
+
+    config = OllamaConfig()
+    budgets = build_exploratory_budgets(
+        ExploratoryBudgetPolicy(call_opportunities=4)
+    )
+    estimator = FakeEstimate()
+    aggregator = ExploratoryOllamaCentralAggregator(
+        exploratory_budgets=budgets,
+        prompt_estimator=estimator,
+        config=config,
+        client=FakeOllamaClient(config),
+    )
+    with pytest.raises(ValueError, match="call_opportunities"):
+        ExploratoryFourConditionRunner(
+            executor_factory=lambda: None,
+            aggregator=aggregator,
+            exploratory_budgets=budgets,
+            post_checkpoint_steps=2,
+        )
