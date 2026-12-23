@@ -66,6 +66,9 @@ Before any task call is dispatched, the CLI reserves the worst-case allowance fo
 
 **Important input-token limitation:** the current client does not use a verified Qwen tokenizer before dispatch. Therefore the input-token ceiling is a reserved worst-case allowance and a post-response validation, not an exact pre-dispatch token-count guarantee. Do not describe it as exact input-token enforcement until a tokenizer matching the pinned model is integrated and validated. Ambiguous transport failures consume their call reservation and halt the task; there is no automatic retry.
 
+## Failed-run artifact preservation
+If an Ollama call raises an ambiguous \`OllamaError\`, the orchestrator raises a \`TaskExecutionFailure\` carrying all successfully completed agent outputs, their observable events, the failed stage/agent, evidence references and the resource-budget snapshot. The CLI appends a \`FAILED_OR_UNKNOWN\` JSONL record to the run file, flushes it and calls \`fsync\` before halting. The failed call is not retried and the artifact is not overwritten. This protects failures that return control to the Python process; abrupt process termination or machine failure before the failure handler runs is not yet covered by a per-event write-ahead journal.
+
 ## Limitations
 Detectors are an initial rule-based baseline, not validated. Recovery adapters require benchmark-specific environment integration. No τ-bench or MuSiQue tasks are bundled. Example tasks are synthetic fixtures. No experiment has been run and no improvement is claimed.
 
