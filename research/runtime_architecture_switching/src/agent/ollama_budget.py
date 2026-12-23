@@ -99,6 +99,15 @@ def chat_with_condition_budget(
     if not isinstance(response, dict):
         if reservation_id is not None:
             condition_budget.retain_reservation(reservation_id)
+        if request_attempts is not None:
+            request_attempts.append(
+                RequestAttempt(
+                    phase="generation",
+                    status="failed",
+                    latency_ms=(perf_counter_ns() - generation_started) / 1_000_000,
+                    error_type="InvalidResponseType",
+                )
+            )
         raise RuntimeError("Ollama response must be a JSON object.")
 
     prompt_tokens = response.get("prompt_eval_count")
