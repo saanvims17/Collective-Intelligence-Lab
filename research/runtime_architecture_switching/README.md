@@ -2,7 +2,7 @@
 
 **Working title:** Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents
 
-**Status:** Protocol 1.2 implementation and offline validation in progress. The v1.1 technical execution stopped on the first task after Condition A exceeded its per-call input-token cap. The failure artifacts are preserved; no benchmark result is claimed. Protocol 1.2 adds failure-usage reconciliation, a calibrated preflight guard, and explicit Condition A history-preservation tests. Fresh v1.2 approval is required before any further live inference; the launcher also requires `approval_protocol_version: "1.2"` so v1.1 approval flags cannot carry forward.
+**Status:** Protocol 1.2 implementation and full offline validation passed CI (353 tests). The v1.1 technical execution stopped on the first task after Condition A exceeded its per-call input-token cap. The failure artifacts are preserved; no benchmark result is claimed. Protocol 1.2 adds failure-usage reconciliation, a calibrated preflight guard, and explicit Condition A history-preservation tests. The amendment remains proposed pending final review and fresh v1.2 approval; the launcher requires `approval_protocol_version: "1.2"` so v1.1 approval flags cannot carry forward.
 
 ## Purpose
 
@@ -92,7 +92,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 
 ## Immediate next steps
 
-1. Run the complete mock-only test suite, including the MuSiQue adapter-to-checkpoint integration tests.
+1. <badge color="green">Completed</badge> Full mock-only/offline test suite and compile check passed in GitHub Actions CI: 353 tests.
 2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
 3. Run the synthetic oracle round-trip against the official MuSiQue evaluator; this validates format plumbing only, not model quality.
 4. Review the amended Protocol 1.2 and revalidate the existing three-task ID-only manifest; do not resample or replace it. Obtain fresh version-specific approval before any new live inference; the methodological pilot and confirmatory N/r remain separate.
