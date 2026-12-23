@@ -154,15 +154,15 @@ After technical validation, design a separate methodological pilot with repeated
 
 Use two independent approval stages:
 
-**Stage 1 — manifest creation.** Obtain explicit approval for:
-- this three-task technical pilot design;
-- the random seed and local manifest destination;
-- exact Qwen model digest and recorded Ollama server/client versions;
-- local token/call ceilings and cost treatment.
+**Stage 1 — amended protocol and existing sample freeze.** Obtain fresh explicit approval for:
+- the Protocol 1.2 amendment and unchanged three-task design;
+- the existing seed, manifest destination, and exact already-created ID-only manifest SHA-256 (reuse only; no regeneration or task substitution);
+- the exact Qwen model digest and recorded Ollama server/client versions;
+- unchanged local token/call ceilings, the new calibrated preflight threshold, and cost treatment.
 
-The sampler requires these six design/runtime approvals and also requires `live_inference_approved` to be explicitly present as a boolean. It may be `false` during Stage 1. The manifest writer must not interpret Stage 1 approval as permission to run models.
+The existing manifest was created under the prior v1.1 Stage 1 approval. For v1.2, `manifest_creation_approved` means explicit approval to continue using that exact verified artifact; the sampler must not run again. Stage 1 requires the six design/runtime approval flags and requires `live_inference_approved` to be explicitly present as a boolean set to `false`. Stage 1 approval never authorizes model inference.
 
-**Stage 2 — live inference.** After the manifest has been created, independently verified, and its SHA-256 pinned in the config, obtain explicit approval for live local-inference execution. The execution launcher continues to require all seven approval flags to be literal `true`, including `live_inference_approved`, as well as `status: approved` and `--confirm-live-run`.
+**Stage 2 — fresh v1.2 live inference approval.** After the existing manifest is revalidated and its SHA-256 is pinned in the local v1.2 configuration, obtain a separate, fresh explicit approval for live local-inference execution under Protocol 1.2. The execution launcher requires all seven approval flags to be literal `true`, including `live_inference_approved`, as well as `status: approved` and `--confirm-live-run`. The earlier v1.1 Stage 2 approval cannot be reused.
 
 ### Implementation-level execution gates
 
