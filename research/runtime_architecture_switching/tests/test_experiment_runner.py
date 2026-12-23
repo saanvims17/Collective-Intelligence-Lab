@@ -408,9 +408,9 @@ def test_runner_records_failed_execution_and_reraises_original_error(tmp_path):
     assert saved["error"]["exception_type"] == "RuntimeError"
     assert saved["error"]["message"] == "synthetic aggregator failure"
     assert [item["condition_name"] for item in saved["conditions"]] == ["A", "B", "C"]
-    assert all(item["status"] == "completed" for item in saved["conditions"])
+    assert all(item["status"] == "complete" for item in saved["conditions"])
     assert [item["agent_id"] for item in saved["agents"]] == ["D1", "D2", "D3"]
-    assert all(item["status"] == "completed" for item in saved["agents"])
+    assert all(item["status"] == "complete" for item in saved["agents"])
     assert saved["usage_complete"] is False
     assert saved["total_input_tokens"] == 109
     assert saved["total_output_tokens"] == 68
