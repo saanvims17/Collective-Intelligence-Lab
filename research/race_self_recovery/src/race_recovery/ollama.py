@@ -9,6 +9,8 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from .budget import ResourceBudget, ResourceBudgetError
 
+from .budget import ResourceBudget, ResourceBudgetError
+
 
 class OllamaError(RuntimeError):
     pass
@@ -36,6 +38,9 @@ class LocalQwenClient:
 
     def _get_json(self, endpoint: str) -> dict:
         request = Request(self.base_url + endpoint, headers={"Accept": "application/json"}, method="GET")
+        # Reserve the call only after all local pre-dispatch checks pass.
+        if budget is not None:
+            budget.reserve_call()
         # Reserve the call only after all local pre-dispatch checks pass.
         if budget is not None:
             budget.reserve_call()
