@@ -82,7 +82,7 @@ For each task, C and D each have a four-call opportunity and a shared condition 
 
 The technical-pilot request path does not call an external token-count endpoint and does not use the exploratory tokenizer estimator. Before each generation it checks the serialized request byte ceiling (including messages, schema, and fixed overhead) and reserves the full 3,072-input/512-output per-call allowance from the matched C or D pool. Ollama's `prompt_eval_count` and `eval_count` are authoritative after generation and reconcile the reservation. A post-generation overrun is recorded and halts the condition; it cannot prevent the already-incurred overrun. The exploratory one-request smoke path has a separate policy (3,072 warning, 3,328 hard input, 512 output, 256 headroom) and its limits must not be substituted into this pilot.
 
-Record actual prompt/evaluation token counts, serialized request bytes, preflight latency, generation HTTP wall-clock latency, Ollama model-evaluation duration, call count, budget reservations, reconciliation, and every halted/failed request for each condition. Preserve complete budget snapshots, including context size and reserved headroom.
+Record actual prompt/evaluation token counts, accounted request bytes (UTF-8 messages + structured-output schema + fixed 512-byte envelope allowance), preflight latency, generation HTTP wall-clock latency, Ollama model-evaluation duration, call count, budget reservations, reconciliation, and every halted/failed request for each condition. Persist accounted request bytes on each preflight attempt and actual input/output token counts on each generation attempt. Persisted request metrics must cross-match those attempt records. Apply the actual 3,072-input/512-output token caps and 16,384-byte request ceiling to checkpoint, A, B, C, D-agent, and D-aggregator calls; the matched C/D pools additionally enforce the 12,288-input/2,048-output aggregate condition ceilings. Preserve complete budget snapshots, including context size and reserved headroom.
 
 ### Cost treatment
 
@@ -140,6 +140,15 @@ Do not put raw gold answers, aliases, support labels, or decomposition contents 
 Report this phase as a technical feasibility pilot only. Three tasks and one execution per arm cannot estimate task-level heterogeneity, rescue/harm rates, or the D-versus-C treatment effect with useful precision.
 
 After technical validation, design a separate methodological pilot with repeated independent C and D executions over a larger task sample. Use that pilot to estimate nuisance quantities and plan confirmatory N and r under the Statistical Analysis Plan. Do not pool this technical pilot into a later confirmatory analysis after protocol tuning.
+
+
+## 9.1 Implementation-level execution gates
+
+The reconciliation-branch launcher reads only its colocated `configs/qwen_technical_pilot.json`; it does not accept an alternate config path. The legacy launcher and approved configuration in any other checkout cannot authorize this runner. The current config remains `proposed`, all seven approval flags remain false, and `manifest_sha256` remains null until the manifest is separately approved, created, and pinned. The launcher never creates or modifies a sampling manifest.
+
+Before dispatch, the launcher validates the config/protocol version, exact local-only provider and model digest, 3-task/33-call design, no-retry policy, resource limits, dataset checksum, manifest checksum and ID-only sampling schema, official evaluator availability, and the local Ollama CLI/server/model identity. The Ollama endpoint must be loopback-only. The installed model digest and server/client versions are checked again after the run.
+
+Every completed task must persist exactly one checkpoint call, one A call, one B call, four C calls, three isolated D-agent calls, and one D-aggregator call. The launcher independently audits request-attempt pairs, rejects any failed attempt or extra/retry attempt, checks per-call accounted bytes and actual token caps, cross-checks request metrics against attempt records, and reconciles C/D pool totals exactly to summed per-call usage. Each checkpoint is reloaded and hash-verified before branching. Any post-dispatch exception is ambiguous: no retry, no task substitution, retain unresolved reservation, and halt the affected condition.
 
 ## 9. Approval gate
 
