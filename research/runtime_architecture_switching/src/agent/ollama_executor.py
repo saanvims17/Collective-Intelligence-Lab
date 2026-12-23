@@ -15,6 +15,7 @@ from .c1 import StepExecution
 from .ollama_client import OllamaChatClient
 from .ollama_budget import chat_with_condition_budget
 from .ollama_config import OllamaConfig
+from .request_metrics import RequestAttempt
 from .output_schema import C1StepOutput
 
 
@@ -60,7 +61,7 @@ class OllamaC1StepExecutor:
         self.config = config or OllamaConfig()
         self.client = client or OllamaChatClient(self.config)
         self._messages: list[dict[str, str]] = []
-        self.request_attempts: list[Any] = []
+        self.request_attempts: list[RequestAttempt] = []
         self.condition_budget = None
         self.budget_stage = "unassigned"
 
@@ -136,6 +137,7 @@ class OllamaC1StepExecutor:
             max_input_tokens=self.max_input_tokens_per_call,
             max_output_tokens=self.max_output_tokens,
             max_request_bytes=self.max_request_bytes_per_call,
+            request_attempts=self.request_attempts,
         )
         latency_ms = (perf_counter_ns() - started) / 1_000_000
 
