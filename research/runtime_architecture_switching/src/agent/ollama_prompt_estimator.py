@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 
 TOKENIZER_BLOB = (
@@ -90,7 +90,9 @@ class OllamaPromptEstimator:
         if not isinstance(chat_template, str) or not chat_template:
             raise ValueError("chat_template must be a non-empty string.")
         self._tokenizer = tokenizer
-        self._template = Environment().from_string(chat_template)
+        environment = Environment()
+        environment.filters["tojson"] = _json_filter
+        self._template = environment.from_string(chat_template)
         self._enable_thinking = enable_thinking
 
     @classmethod
