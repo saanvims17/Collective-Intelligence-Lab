@@ -188,7 +188,7 @@ def test_manifest_writer_rejects_gold_fields_even_with_approved_config(tmp_path)
     manifest = _sample_manifest()
     manifest["tasks"][0]["answer"] = "not allowed in the manifest"
 
-    with pytest.raises(ValueError, match="exactly the approved ID-only metadata"):
+    with pytest.raises(ValueError, match="only ID/line/hop metadata"):
         write_manifest(
             manifest,
             tmp_path / "manifest.json",
