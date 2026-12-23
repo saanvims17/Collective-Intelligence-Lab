@@ -505,6 +505,9 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
 
 class ExploratoryFourConditionRunner(FourConditionRunner):
     """Four-condition runner that validates the exploratory C/D call plan."""
+    # Exploratory budgets are governed by their own policy, not the frozen
+    # technical-pilot approval record enforced by the base runner.
+    requires_local_qwen_protocol_approval = False
 
     def __init__(
         self,
