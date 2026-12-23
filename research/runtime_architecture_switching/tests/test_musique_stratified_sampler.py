@@ -19,7 +19,12 @@ def _record(task_id: str, hops: int) -> dict:
         "answer": f"PRIVATE_ANSWER_{task_id}",
         "answer_aliases": ["PRIVATE_ALIAS"],
         "answerable": True,
-        "paragraphs": [{"idx": 0, "is_supporting": True}],
+        "paragraphs": [{
+            "idx": 0,
+            "title": f"PRIVATE_TITLE_{task_id}",
+            "paragraph_text": f"PRIVATE_PASSAGE_{task_id}",
+            "is_supporting": True,
+        }],
         "question_decomposition": [
             {"question": f"PRIVATE_DECOMPOSITION_{task_id}_{index}"}
             for index in range(hops)
@@ -131,3 +136,32 @@ def test_rejects_sample_larger_than_dataset(tmp_path):
 
     with pytest.raises(ValueError, match="cannot exceed"):
         build_manifest(dataset, sample_size=25, seed=1)
+
+
+
+@pytest.mark.parametrize("sample_size", [1.5, True, "3", 0, -1])
+def test_rejects_non_positive_or_non_integer_sample_size(tmp_path, sample_size):
+    dataset = tmp_path / "dev.jsonl"
+    _write_dataset(dataset)
+
+    with pytest.raises(ValueError, match="sample_size must be a positive integer"):
+        build_manifest(dataset, sample_size=sample_size, seed=1)
+
+
+@pytest.mark.parametrize("seed", [True, 1.5, "2026", None])
+def test_rejects_non_integer_seed(tmp_path, seed):
+    dataset = tmp_path / "dev.jsonl"
+    _write_dataset(dataset)
+
+    with pytest.raises(ValueError, match="seed must be an integer"):
+        build_manifest(dataset, sample_size=3, seed=seed)
+
+
+def test_rejects_record_that_fails_full_adapter_schema_validation(tmp_path):
+    dataset = tmp_path / "schema_invalid.jsonl"
+    record = _record("invalid_paragraph", 2)
+    del record["paragraphs"][0]["paragraph_text"]
+    dataset.write_text(json.dumps(record) + "\\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Schema-invalid MuSiQue record at source line 1"):
+        build_manifest(dataset, sample_size=1, seed=1)
