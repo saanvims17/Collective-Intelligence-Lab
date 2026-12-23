@@ -8,7 +8,9 @@ The manifest is intended for pilot/task assignment, not a model result.
 import argparse
 import hashlib
 import json
+import os
 import random
+import tempfile
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -189,12 +191,29 @@ def write_manifest(
     validate_pilot_approval_config(approval_config)
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + ".tmp")
-    temporary.write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    temporary.replace(destination)
+    temporary_path: Path | None = None
+    try:
+        file_descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{destination.name}.",
+            suffix=".tmp",
+            dir=destination.parent,
+        )
+        temporary_path = Path(temporary_name)
+        with os.fdopen(file_descriptor, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        # Hard-link publication is atomic and fails if destination already
+        # exists; unlike replace(), it cannot overwrite an earlier manifest.
+        os.link(temporary_path, destination)
+        directory_fd = os.open(destination.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def main() -> None:
