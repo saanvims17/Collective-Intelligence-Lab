@@ -143,7 +143,7 @@ def test_manifest_writer_never_overwrites_an_existing_manifest(tmp_path, monkeyp
     monkeypatch.setattr(sampler, "PROJECT_ROOT", tmp_path)
     destination = tmp_path / "data/manifests/qwen_technical_pilot_seed_20261223.json"
     destination.parent.mkdir(parents=True)
-    original = b'{"seed": 1, "tasks": []}\\n'
+    original = b'{"seed": 1, "tasks": []}\n'
     destination.write_bytes(original)
 
     with pytest.raises(FileExistsError):
