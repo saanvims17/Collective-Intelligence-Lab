@@ -28,7 +28,8 @@ This file records design decisions and unresolved questions. A proposal is not a
 | D-012 | Keep raw benchmark data out of Git | Proposed | Data management and licensing discipline |
 | D-013 | Primary causal contrast is D versus C; A and B are secondary operational baselines | Provisional | Isolates the architecture package from fresh single-agent checkpoint resumption |
 | D-014 | Checkpoint schema/persistence and fixed-step C1 execution scaffolds are implemented; the OpenAI Responses adapter scaffold supports stateful continuation; experimental configuration remains unfrozen | Implemented scaffold; research protocol provisional | Engineering feasibility is distinct from a frozen experimental specification |
-| D-015 | Overall research API budget is ₹1,500, comprising a ₹1,200 experiment-spend ceiling and ₹300 contingency; spending remains staged and subject to approval | Provisional | Clarifies the experiment ceiling and contingency without increasing the overall budget |
+| D-015 | Legacy OpenAI API budget is ₹1,500, comprising a ₹1,200 experiment-spend ceiling and ₹300 contingency | Historical / OpenAI-only; not applicable to local Ollama pilot | Retained for the separate OpenAI adapter; must not be used as a local inference cost estimate |
+| D-016 | The proposed three-task technical pilot uses local Ollama/Qwen with no OpenAI token charge; electricity, hardware depreciation, and operational costs are not monetized | Proposed; not approved | Separates local-runtime resource accounting from the legacy OpenAI budget |
 
 ## Open questions — checkpoint and execution
 
@@ -76,4 +77,4 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Clarified MuSiQue-Ans dev as the current pilot candidate and removed the outdated FEVER mixture from the current plan.
 - Clarified the ₹1,200 experiment-spend ceiling plus ₹300 contingency within the ₹1,500 overall research API budget.
 - Recorded the distinction between implemented engineering scaffolds and the still-provisional experimental protocol.
-- Reaffirmed that the technical pilot is proposed only and that no live API calls are authorized.
+- Reaffirmed that the technical pilot is proposed only and that no live local inference is authorized.
