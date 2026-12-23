@@ -19,7 +19,7 @@
     "sampling_seed": 20261223,
     "manifest_destination": "data/manifests/qwen_technical_pilot_seed_20261223.json",
     "planned_generation_calls": 33,
-    "retry_policy": "SAP policy only; any retry must be logged and must not silently replace a task or execution",
+    "retry_policy": "No retries in this technical pilot. Any post-dispatch exception is treated as ambiguous; retain the reservation and halt the condition. A retry requires a tested protocol amendment and explicit approval.",
     "condition_c_budget": {
       "input_token_limit": 12288,
       "output_token_limit": 2048,
