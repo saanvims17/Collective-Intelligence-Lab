@@ -4,8 +4,20 @@
   "model": "qwen3.5:9b",
   "expected_model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
   "agent_count": 3,
-  "failure_categories": ["reasoning", "communication", "coordination", "tool_execution", "progress", "aggregation"],
-  "conditions": ["normal_multi_agent", "fixed_retry", "fixed_rollback", "state_aware_recovery"],
+  "failure_categories": [
+    "reasoning",
+    "communication",
+    "coordination",
+    "tool_execution",
+    "progress",
+    "aggregation"
+  ],
+  "conditions": [
+    "normal_multi_agent",
+    "fixed_retry",
+    "fixed_rollback",
+    "state_aware_recovery"
+  ],
   "max_tasks": null,
   "replicates_per_task": null,
   "max_model_calls_per_task": 4,
@@ -13,5 +25,5 @@
   "max_output_tokens_per_call": 512,
   "max_total_input_tokens_per_task": 12288,
   "max_total_output_tokens_per_task": 2048,
-  "notes": "Not approved. Per-task token ceilings are checked against Ollama usage after each task; a validated preflight and reservation mechanism is still required before live experiments. The 16,384-byte HTTP request ceiling is a byte limit, not a token estimate."
+  "notes": "Not approved. The CLI performs a worst-case reservation for exactly agent_count + 1 calls before dispatch; per-task ceilings must cover the sum of all per-call ceilings. Ollama num_predict bounds output and response usage is checked after each call. Input-token counts are not known exactly before dispatch because no verified Qwen tokenizer is integrated; the request-byte ceiling is enforced pre-dispatch but is not a token estimate."
 }
