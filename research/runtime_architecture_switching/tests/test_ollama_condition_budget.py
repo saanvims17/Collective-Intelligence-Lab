@@ -381,3 +381,86 @@ def test_failed_generation_is_recorded_and_keeps_ambiguous_reservation():
     snapshot = budget.snapshot()
     assert snapshot["pending_calls"] == 1
     assert snapshot["halted"] is True
+
+def test_model_digest_is_verified_before_any_generation_request():
+    from agent.ollama_client import OllamaAPIError
+
+    class DigestCheckingClient(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.verified = False
+
+        def verify_model_digest(self):
+            self.verified = True
+            raise OllamaAPIError("synthetic digest mismatch")
+
+    client = DigestCheckingClient()
+    attempts = []
+    with pytest.raises(OllamaAPIError, match="digest mismatch"):
+        chat_with_condition_budget(
+            client,
+            messages=[{"role": "user", "content": "short prompt"}],
+            output_schema={"type": "object"},
+            condition_budget=None,
+            max_input_tokens=3072,
+            max_output_tokens=512,
+            max_request_bytes=16384,
+            request_attempts=attempts,
+        )
+
+    assert client.verified is True
+    assert client.calls == 0
+    assert [(item.phase, item.status, item.error_type) for item in attempts] == [
+        ("preflight", "failed", "OllamaAPIError")
+    ]
+
+
+def test_ollama_client_accepts_only_the_pinned_model_digest():
+    import json
+    from agent.ollama_client import OllamaAPIError, OllamaChatClient
+
+    class FakeHTTPResponse:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    config = OllamaConfig()
+    observed = []
+
+    def opener(request, timeout):
+        observed.append((request.full_url, request.get_method(), timeout))
+        return FakeHTTPResponse({
+            "models": [{
+                "name": config.model,
+                "model": config.model,
+                "digest": config.expected_model_digest,
+            }]
+        })
+
+    client = OllamaChatClient(config, opener=opener)
+    assert client.verify_model_digest() == config.expected_model_digest
+    assert observed == [
+        ("http://localhost:11434/api/tags", "GET", config.timeout_seconds)
+    ]
+
+    def mismatched_opener(request, timeout):
+        return FakeHTTPResponse({
+            "models": [{
+                "name": config.model,
+                "model": config.model,
+                "digest": "0" * 64,
+            }]
+        })
+
+    mismatched_client = OllamaChatClient(config, opener=mismatched_opener)
+    with pytest.raises(OllamaAPIError, match="digest mismatch"):
+        mismatched_client.verify_model_digest()
+
