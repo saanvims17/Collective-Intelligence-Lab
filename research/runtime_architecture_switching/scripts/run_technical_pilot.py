@@ -272,6 +272,8 @@ def validate_manifest(path: Path, config: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"Manifest population for {hop} hops must be positive.")
         if type(allocation[hop]) is not int or allocation[hop] != 1:
             raise ValueError("A three-task manifest must allocate exactly one task per hop stratum.")
+    if sum(population.values()) != eligible:
+        raise ValueError("Manifest stratum populations do not sum to eligible_records.")
     tasks = manifest.get("tasks")
     if not isinstance(tasks, list) or len(tasks) != 3:
         raise ValueError("Manifest must contain exactly three task entries.")
