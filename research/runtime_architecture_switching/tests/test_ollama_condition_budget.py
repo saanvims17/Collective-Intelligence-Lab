@@ -113,3 +113,91 @@ def test_parallel_condition_budget_is_shared_and_capped():
         budget.reserve(input_tokens=1, output_tokens=1)
     assert budget.snapshot()["input_tokens_reserved"] == 3072 * 4
     assert budget.snapshot()["output_tokens_reserved"] == 512 * 4
+
+def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
+    from agent.c1 import StepExecution
+    from agent.experiment_runner import AggregationResult, FourConditionRunner
+    from checkpoint.schema import (
+        Checkpoint,
+        CheckpointMetadata,
+        CheckpointStatus,
+        Evidence,
+        ExecutionState,
+        TaskData,
+    )
+
+    task = TaskData(
+        question="Where was the event held?",
+        evidence=(Evidence(source_id="S1", content="The event was held in Mysuru."),),
+        success_criteria=("Identify the event location.",),
+    )
+    checkpoint = Checkpoint(
+        checkpoint_id="cp_budget_test",
+        task_id="task_budget_test",
+        task=task,
+        execution_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
+        metadata=CheckpointMetadata(
+            model_id="qwen3.5:9b",
+            input_tokens=0,
+            output_tokens=0,
+        ),
+    )
+
+    class BudgetAwareFakeExecutor:
+        model = "qwen3.5:9b"
+        max_input_tokens_per_call = 3072
+        max_output_tokens = 512
+        supports_condition_token_budget = True
+
+        def __init__(self):
+            self.condition_budget = None
+            self.budget_stage = "unassigned"
+
+        def __call__(self, task, previous_state, step_number):
+            return StepExecution(
+                state=previous_state,
+                input_tokens=100,
+                output_tokens=20,
+            )
+
+    class BudgetAwareFakeAggregator:
+        model = "qwen3.5:9b"
+        max_input_tokens_per_call = 3072
+        max_output_tokens = 512
+        supports_condition_token_budget = True
+
+        def __init__(self):
+            self.condition_budget = None
+
+        def __call__(self, checkpoint, states):
+            return AggregationResult(
+                state=states[0],
+                input_tokens=100,
+                output_tokens=20,
+            )
+
+    aggregator = BudgetAwareFakeAggregator()
+    runner = FourConditionRunner(
+        executor_factory=BudgetAwareFakeExecutor,
+        aggregator=aggregator,
+        post_checkpoint_steps=1,
+    )
+    result = runner.run(
+        checkpoint=checkpoint,
+        original_executor=BudgetAwareFakeExecutor(),
+    )
+
+    snapshots = {
+        name: budget.snapshot()
+        for name, budget in runner._condition_budgets.items()
+    }
+    assert set(snapshots) == {"C", "D"}
+    assert snapshots["C"]["input_token_limit"] == 3072 * 4
+    assert snapshots["D"]["input_token_limit"] == 3072 * 4
+    assert snapshots["C"]["output_token_limit"] == 512 * 4
+    assert snapshots["D"]["output_token_limit"] == 512 * 4
+    assert snapshots["C"]["completed_calls"] == 4
+    assert snapshots["D"]["completed_calls"] == 4
+    assert snapshots["C"]["input_tokens_used"] == 400
+    assert snapshots["D"]["input_tokens_used"] == 400
+    assert result.condition_d.input_tokens == 400
