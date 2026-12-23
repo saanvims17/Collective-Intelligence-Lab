@@ -150,6 +150,23 @@ Report this phase as a technical feasibility pilot only. Three tasks and one exe
 After technical validation, design a separate methodological pilot with repeated independent C and D executions over a larger task sample. Use that pilot to estimate nuisance quantities and plan confirmatory N and r under the Statistical Analysis Plan. Do not pool this technical pilot into a later confirmatory analysis after protocol tuning.
 
 
+## 8A. Frozen prompt and output-schema definitions
+
+**Prompt/schema freeze status:** User-approved for the three-task Protocol 1.2 technical feasibility pilot. This approval freezes these definitions only; it is not Stage 1 approval of the complete protocol and does not authorize live inference.
+
+The exact UTF-8 prompt strings and static schema objects in the implementation are frozen as follows:
+
+| Definition | SHA-256 | Hashing representation |
+|---|---|---|
+| C1 / D-agent instruction prompt (`OLLAMA_C1_INSTRUCTIONS`) | `30afa97e062176db3a62cacaaa42594f8869624c0e9ce6d969582873bdb156a1` | Exact decoded Python string, UTF-8 encoded |
+| C1 / D-agent base JSON schema (`OLLAMA_C1_JSON_SCHEMA`) | `b25ff0682eae9175bf0eb19a807a1211a0f8428d25bf83cd9135068f840ba797` | Canonical JSON: sorted keys, compact separators, UTF-8, non-ASCII preserved |
+| D aggregator instruction prompt (`OLLAMA_AGGREGATOR_INSTRUCTIONS`) | `86ec929763607747ac5a015645cd1965a77b82798eca506db0879d96399942bf` | Exact decoded Python string, UTF-8 encoded |
+| D aggregator base JSON schema (`OLLAMA_AGGREGATION_SCHEMA`) | `b25ff0682eae9175bf0eb19a807a1211a0f8428d25bf83cd9135068f840ba797` | Canonical JSON: sorted keys, compact separators, UTF-8, non-ASCII preserved |
+
+The matching schema hashes mean the two static base schema objects are identical under the stated canonicalization. At runtime, the aggregator schema is specialized with the exact permitted evidence IDs for the current task. That task-specific effective schema is not represented by the static base-schema hash; it must be reproducibly derived from the task evidence-ID set and retained with the run artifacts. The C1 prompt is used for the sequential C1 executor and each of the three isolated D agents. The D aggregator uses its separately frozen instruction prompt.
+
+No prompt or schema wording was changed as part of this freeze. Any subsequent change requires a new hash and explicit protocol amendment before execution.
+
 ## 9. Approval gate
 
 Use two independent approval stages:
