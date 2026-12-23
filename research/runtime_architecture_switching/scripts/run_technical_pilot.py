@@ -42,6 +42,8 @@ from agent.experiment_runner import FourConditionRunner
 from agent.ollama_aggregator import OllamaCentralAggregator
 from agent.ollama_config import OllamaConfig
 from agent.ollama_executor import OllamaC1StepExecutor
+from checkpoint.manager import load_checkpoint
+from checkpoint.schema import Evidence, TaskData
 from benchmark.musique import parse_musique_record
 from benchmark.musique_checkpoint import run_musique_example_to_checkpoint
 from benchmark.musique_predictions import MuSiQuePrediction, write_musique_predictions
@@ -84,7 +86,7 @@ class AgentTaskSample:
     """Agent-only task view; evaluator labels are deliberately not retained."""
 
     task_id: str
-    agent_task: Any
+    agent_task: TaskData
     hop_count: int
 
 
@@ -374,14 +376,46 @@ def load_agent_samples(manifest: dict[str, Any], dataset: Path) -> list[AgentTas
             decomposition = record.get("question_decomposition")
             if not isinstance(decomposition, list) or len(decomposition) != item["hop_count"]:
                 raise ValueError(f"Hop-count mismatch at MuSiQue source line {line_number}.")
-            parsed = parse_musique_record(record, line_number=line_number)
-            if parsed.task_id != item["task_id"]:
+            task_id = record.get("id")
+            question = record.get("question")
+            paragraphs = record.get("paragraphs")
+            if task_id != item["task_id"]:
                 raise ValueError(f"Task ID mismatch at MuSiQue source line {line_number}.")
-            if parsed.task_id in found:
-                raise ValueError(f"Duplicate task ID in dataset: {parsed.task_id}")
-            found[parsed.task_id] = AgentTaskSample(
-                task_id=parsed.task_id,
-                agent_task=parsed.agent_task,
+            if not isinstance(question, str) or not question.strip():
+                raise ValueError(f"Missing question at MuSiQue source line {line_number}.")
+            if not isinstance(paragraphs, list) or not paragraphs:
+                raise ValueError(f"Missing candidate passages at MuSiQue source line {line_number}.")
+            evidence = []
+            seen_source_ids = set()
+            for position, paragraph in enumerate(paragraphs):
+                if not isinstance(paragraph, dict):
+                    raise ValueError(f"Malformed paragraph at line {line_number}, position {position}.")
+                idx = paragraph.get("idx")
+                if isinstance(idx, bool) or not isinstance(idx, (str, int)):
+                    raise ValueError(f"Invalid paragraph index at line {line_number}, position {position}.")
+                source_id = f"P{idx}"
+                title = paragraph.get("title")
+                passage = paragraph.get("paragraph_text")
+                if not isinstance(title, str) or not title.strip() or not isinstance(passage, str) or not passage.strip():
+                    raise ValueError(f"Missing paragraph title/text at line {line_number}, position {position}.")
+                if source_id in seen_source_ids:
+                    raise ValueError(f"Duplicate evidence ID {source_id!r} at line {line_number}.")
+                seen_source_ids.add(source_id)
+                evidence.append(Evidence(source_id=source_id, content=f"Title: {title}\\nPassage: {passage}"))
+            agent_task = TaskData(
+                question=question,
+                evidence=tuple(evidence),
+                success_criteria=(
+                    "Answer the question using only the supplied candidate passages.",
+                    "Cite the passage source IDs that support the answer.",
+                    "If the passages do not support an answer, state the uncertainty.",
+                ),
+            )
+            if task_id in found:
+                raise ValueError(f"Duplicate task ID in dataset: {task_id}")
+            found[task_id] = AgentTaskSample(
+                task_id=task_id,
+                agent_task=agent_task,
                 hop_count=item["hop_count"],
             )
     expected_ids = [item["task_id"] for item in manifest["tasks"]]
@@ -627,6 +661,9 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
                 model_digest=ollama.expected_model_digest,
                 prompt_version="ollama-qwen-c1-v1",
             )
+            # Reloading performs the persisted checkpoint envelope/hash check
+            # before any experimental branch is allowed to issue a request.
+            checkpoint = load_checkpoint(checkpoint_path)
             runner = FourConditionRunner(
                 executor_factory=lambda: OllamaC1StepExecutor(config=ollama),
                 aggregator=OllamaCentralAggregator(config=ollama),
@@ -688,7 +725,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
                 "task_id": sample.task_id,
                 "hop_count": sample.hop_count,
                 "checkpoint_id": checkpoint.checkpoint_id,
-                "checkpoint_sha256": checkpoint_path.with_suffix(".json").is_file(),
+                "checkpoint_sha256": sha256_file(checkpoint_path),
                 "checkpoint_path": str(checkpoint_path.relative_to(ROOT)),
                 "run_id": saved_id,
                 "generation_calls": sum(call_counts.values()),
@@ -712,23 +749,21 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
         for item in summary["task_results"]:
             task_id = item["task_id"]
             raw_gold = gold_records[task_id]
-            evaluation = parse_musique_record(raw_gold)["evaluation_only"] if False else parse_musique_record(raw_gold).evaluation_only
+            evaluation = parse_musique_record(raw_gold).evaluation_only
             task_predictions = {
                 condition: next(pred for pred in all_predictions[condition] if pred.task_id == task_id)
                 for condition in CONDITIONS
             }
-            item["answer_scores"] = {
-                condition: {
-                    "exact_match": score_musique_answer(pred.predicted_answer, evaluation).exact_match,
-                    "answer_f1": score_musique_answer(pred.predicted_answer, evaluation).answer_f1,
-                    "matched_gold_alias": score_musique_answer(pred.predicted_answer, evaluation).matched_gold_alias,
+            item["answer_scores"] = {}
+            for condition, pred in task_predictions.items():
+                score = score_musique_answer(pred.predicted_answer, evaluation)
+                item["answer_scores"][condition] = {
+                    "exact_match": score.exact_match,
+                    "answer_f1": score.answer_f1,
+                    "matched_gold_alias": score.matched_gold_alias,
                 }
-                for condition, pred in task_predictions.items()
-            }
-            exclusive_json(
-                OUTPUT_DIRECTORY / f"{task_id}_answer_scores.json",
-                item["answer_scores"],
-            )
+            score_path = OUTPUT_DIRECTORY / item["output_directory"] / "answer_scores.json"
+            exclusive_json(score_path, item["answer_scores"])
 
         combined_dir = OUTPUT_DIRECTORY / "combined_predictions"
         combined_dir.mkdir(parents=False, exist_ok=False)
