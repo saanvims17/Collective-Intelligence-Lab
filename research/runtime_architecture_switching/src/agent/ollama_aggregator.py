@@ -7,7 +7,7 @@ import json
 from time import perf_counter_ns
 from typing import Any
 
-from checkpoint.schema import Checkpoint, ExecutionState
+from checkpoint.schema import Checkpoint, CheckpointStatus, ExecutionState
 from .aggregation_schema import AggregationOutput
 from .ollama_client import OllamaChatClient
 from .ollama_config import OllamaConfig
@@ -94,6 +94,9 @@ class OllamaCentralAggregator:
         invalid_ids = set(parsed.supporting_evidence) - evidence_ids
         if invalid_ids:
             raise ValueError("Aggregator cited unknown evidence IDs: " + ", ".join(sorted(invalid_ids)))
+        answer = parsed.provisional_answer.strip()
+        if parsed.status == CheckpointStatus.COMPLETE and not answer:
+            raise ValueError("A complete aggregation must include a provisional answer.")
         prompt_tokens = response.get("prompt_eval_count")
         output_tokens = response.get("eval_count")
         if (
@@ -101,9 +104,21 @@ class OllamaCentralAggregator:
             or type(output_tokens) is not int or output_tokens < 0
         ):
             raise RuntimeError("Ollama aggregator response is missing valid token counts.")
+
+        state = ExecutionState(
+            status=parsed.status,
+            completed_steps=checkpoint.execution_state.completed_steps + (parsed.completed_step,),
+            provisional_answer=answer or None,
+            supporting_evidence=tuple(parsed.supporting_evidence),
+            uncertainties=tuple(parsed.uncertainties),
+            remaining_tasks=tuple(parsed.remaining_tasks),
+            assumptions=tuple(parsed.assumptions),
+            observable_history=checkpoint.execution_state.observable_history
+            + ("Condition-D centralized synthesis completed.",),
+        )
         return AggregationResult(
-            state=parsed.to_execution_state(checkpoint.execution_state),
+            state=state,
             input_tokens=prompt_tokens,
             output_tokens=output_tokens,
-            latency_ms=latency_ms,
+            elapsed_ms=latency_ms,
         )
