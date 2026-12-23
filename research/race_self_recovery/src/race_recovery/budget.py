@@ -58,18 +58,21 @@ class ResourceBudget:
             raise ResourceBudgetError("Usage counts must be integers.")
         if input_tokens < 0 or output_tokens < 0:
             raise ResourceBudgetError("Usage counts cannot be negative.")
+        # Preserve observed usage even when it violates a ceiling. This method
+        # raises only after updating counters so failed-run artifacts retain the
+        # over-limit response usage rather than silently reporting zero.
+        next_input = self.actual_input_tokens + input_tokens
+        next_output = self.actual_output_tokens + output_tokens
+        self.actual_input_tokens = next_input
+        self.actual_output_tokens = next_output
         if input_tokens > self.input_tokens_per_call:
             raise ResourceBudgetError("Per-call input token ceiling exceeded after dispatch.")
         if output_tokens > self.output_tokens_per_call:
             raise ResourceBudgetError("Per-call output token ceiling exceeded after dispatch.")
-        next_input = self.actual_input_tokens + input_tokens
-        next_output = self.actual_output_tokens + output_tokens
         if next_input > self.max_total_input_tokens:
             raise ResourceBudgetError("Total task input token ceiling exceeded.")
         if next_output > self.max_total_output_tokens:
             raise ResourceBudgetError("Total task output token ceiling exceeded.")
-        self.actual_input_tokens = next_input
-        self.actual_output_tokens = next_output
 
     def snapshot(self) -> dict:
         return {
