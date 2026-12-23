@@ -1,6 +1,7 @@
 # Technical Feasibility Pilot Protocol
 
-**Status:** Proposed protocol for review. Not yet approved for execution.
+**Status:** Implementation-aligned protocol draft; design details are specified, but explicit execution approval is still pending.
+**Version:** 1.1 (local-Qwen budget, latency, and checkpoint-integrity audit alignment).
 **Purpose:** Verify end-to-end technical feasibility and resource accounting before a larger methodological pilot.
 **Authorization:** This document does not authorize live API calls. Explicit user approval is required before any live execution.
 
@@ -21,7 +22,7 @@ Select exactly one task randomly from each observed decomposition-length stratum
 | 4 hops | 405 | 1 |
 | **Total** | **2,417** | **3** |
 
-Use the existing deterministic stratified sampler with an explicit seed. Record the seed, selected task IDs, source line numbers, hop counts, dataset SHA-256, and manifest SHA-256. The manifest must contain IDs and metadata only.
+Use the existing deterministic stratified sampler with the proposed seed **20261223** and the proposed manifest destination `data/manifests/qwen_technical_pilot_seed_20261223.json`. Record the seed, selected task IDs, source line numbers, hop counts, dataset SHA-256, and manifest SHA-256. The manifest must contain IDs and metadata only. These values remain pending explicit approval; do not create the manifest before approval.
 
 Hop count is used only for outcome-independent sampling. The question decomposition, gold answer, aliases, support labels, and any gold rationale must never be passed to agents or included in checkpoints.
 
@@ -69,7 +70,7 @@ The model tag is not sufficient immutable provenance. Before execution, record a
 
 ### Planned call and token ceilings
 
-The base design remains 11 generation calls per task and 33 across three tasks, excluding any retry permitted by the frozen SAP retry rule:
+The base design is 11 generation calls per task and 33 across three tasks. **This technical pilot has no retry allowance:** any post-dispatch exception is treated as an ambiguous outcome, its reservation is retained, and the affected condition halts. This is intentionally stricter than the general SAP transient-error allowance. A retry would require a protocol amendment and explicit approval before execution:
 
 - Initial C1 checkpoint: 1 call per task.
 - A continuation: 1 call per task.
@@ -89,7 +90,7 @@ Local Ollama inference has no OpenAI API token charge. Therefore the previous Op
 
 The existing `configs/budget.json` is retained unchanged as a separate OpenAI-specific configuration. Do not load it for this local pilot or use its ₹1,200 experiment-spend ceiling as though it were an Ollama provider bill. If an operational rupee-cost estimate is required, define and approve a separate local-compute accounting method before execution.
 
-The planned base workload is 33 generation calls. Retries, if any, are governed only by the SAP rule and must be recorded separately. The pilot must stop on an unexpected model identity, token-budget mismatch, accounting inconsistency, or ambiguous request outcome as specified below.
+The planned workload is exactly 33 generation calls with no retries. Any approved future amendment that adds retries must update the call ceiling, budget accounting, and protocol before execution. The pilot must stop on an unexpected model identity, token-budget mismatch, accounting inconsistency, or ambiguous request outcome as specified below.
 
 ## 5. Technical success criteria
 
@@ -120,7 +121,7 @@ Stop the pilot without further calls if any of the following occurs:
 - An Ollama response cannot be reconciled with the configured token accounting.
 - The configured call/token ceilings are reached or an ambiguous request outcome causes a safety halt.
 
-Do not automatically retry ambiguous transport failures. Apply only the SAP's explicit transient-error retry rule.
+Do not retry any failed post-dispatch request in this technical pilot. The current local Ollama request path conservatively treats post-dispatch exceptions as ambiguous, retains the reservation, and halts the condition. Any future transient-error retry must be added, tested, and approved as a protocol amendment before it is used.
 
 ## 7. Outputs
 
