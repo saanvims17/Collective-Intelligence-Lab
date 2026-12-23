@@ -56,7 +56,7 @@ def test_journal_refuses_overwrite(tmp_path):
 
 def test_journal_corrupt_tail_is_reported_without_rewriting(tmp_path):
     path = tmp_path / "corrupt.journal.jsonl"
-    path.write_text('{"event_type":"run_started"}\nnot-json\n', encoding="utf-8")
+    path.write_text('{"sequence":1,"event_type":"run_started","payload":{}}\nnot-json\n', encoding="utf-8")
     original = path.read_bytes()
     with pytest.raises(JournalCorruptionError, match="line 2"):
         analyze_journal(path)
