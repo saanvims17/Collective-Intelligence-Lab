@@ -107,6 +107,12 @@ def validate_pilot_approval_config(approval_config: object) -> dict:
     ):
         raise PermissionError("Runtime limits must use strict integer values.")
     if (
+        type(pilot.get("eligible_records")) is not int
+        or pilot.get("eligible_records") != 2417
+        or pilot.get("stratum_population") != {"2": 1252, "3": 760, "4": 405}
+    ):
+        raise PermissionError("Verified MuSiQue dev population/strata are not pinned in the pilot config.")
+    if (
         type(pilot.get("tasks")) is not int
         or pilot.get("tasks") != EXPECTED_SAMPLE_SIZE
         or type(pilot.get("sampling_seed")) is not int
@@ -311,12 +317,13 @@ def write_manifest(
     population = manifest.get("stratum_population")
     allocation = manifest.get("stratum_allocation")
     strata = {"2", "3", "4"}
-    if type(eligible) is not int or eligible < 3:
-        raise ValueError("Manifest eligible_records must be at least three.")
+    if type(eligible) is not int or eligible != pilot["eligible_records"]:
+        raise ValueError("Manifest eligible_records differs from the verified dev population.")
     if (
         not isinstance(population, dict)
         or set(population) != strata
         or any(type(value) is not int or value < 1 for value in population.values())
+        or population != pilot["stratum_population"]
         or sum(population.values()) != eligible
         or not isinstance(allocation, dict)
         or allocation != {"2": 1, "3": 1, "4": 1}
