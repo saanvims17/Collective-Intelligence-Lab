@@ -27,6 +27,7 @@ class OllamaChatClient:
             "options": {
                 "temperature": self.config.temperature,
                 "num_ctx": self.config.num_ctx,
+                "num_predict": self.config.max_output_tokens,
             },
         }
         request = Request(
