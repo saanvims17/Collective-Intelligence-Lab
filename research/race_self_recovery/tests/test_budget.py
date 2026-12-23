@@ -40,3 +40,14 @@ def test_actual_usage_is_accounted_against_per_call_and_task_ceilings():
 def test_invalid_boolean_resource_limits_are_rejected():
     with pytest.raises(ValueError, match="non-negative integers"):
         make_budget(max_calls=True)
+
+
+
+def test_over_limit_response_usage_is_still_recorded():
+    budget = make_budget(max_calls=1)
+    budget.reserve_call()
+    with pytest.raises(ResourceBudgetError, match="Per-call input"):
+        budget.record_response(4000, 600)
+    snapshot = budget.snapshot()
+    assert snapshot["actual_input_tokens"] == 4000
+    assert snapshot["actual_output_tokens"] == 600
