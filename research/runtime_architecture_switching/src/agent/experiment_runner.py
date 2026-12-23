@@ -425,10 +425,17 @@ class FourConditionRunner:
             output_limits = {
                 getattr(item, "max_output_tokens", None) for item in participants
             }
-            request_byte_limits = {
-                getattr(item, "max_request_bytes_per_call", None)
-                for item in participants
-            }
+            # Serialized request-byte ceilings are a local Ollama safeguard.
+            # Legacy/API-budgeted executors do not expose this setting; keep
+            # their existing model and token-limit matching checks unchanged.
+            request_byte_limits = (
+                {
+                    getattr(item, "max_request_bytes_per_call", None)
+                    for item in participants
+                }
+                if local_token_budget
+                else set()
+            )
             if (
                 len(models) != 1
                 or None in models
@@ -436,12 +443,18 @@ class FourConditionRunner:
                 or None in input_limits
                 or len(output_limits) != 1
                 or None in output_limits
-                or len(request_byte_limits) != 1
-                or None in request_byte_limits
+                or (
+                    local_token_budget
+                    and (
+                        len(request_byte_limits) != 1
+                        or None in request_byte_limits
+                    )
+                )
             ):
                 raise ValueError(
                     "C, all D agents, and the D aggregator must use the same model "
-                    "and per-call input/output limits for matched resource allocation."
+                    "and per-call input/output limits for matched resource allocation; "
+                    "local-budget participants must also share a request-byte ceiling."
                 )
             max_input = next(iter(input_limits))
             max_output = next(iter(output_limits))
