@@ -416,6 +416,37 @@ class FourConditionRunner:
             getattr(item, "supports_condition_token_budget", False)
             for item in participants
         )
+        if local_token_budget:
+            # Local-Qwen experiments must use one model from checkpoint creation
+            # through every branch, including diagnostic A/B and the D aggregator.
+            # Validate before the first inference request so provenance mismatches
+            # cannot produce partially executed experiments.
+            all_executors = [
+                ("A", original_executor),
+                ("B", b_executor),
+                ("C", c_executor),
+                ("D1", d_executors[0]),
+                ("D2", d_executors[1]),
+                ("D3", d_executors[2]),
+                ("D_aggregator", self.aggregator),
+            ]
+            expected_model = checkpoint.metadata.model_id
+            if not isinstance(expected_model, str) or not expected_model.strip():
+                raise ValueError(
+                    "Local-Qwen experiments require a non-empty checkpoint model_id."
+                )
+            mismatches = []
+            for stage, executor in all_executors:
+                actual_model = getattr(executor, "model", None)
+                if actual_model != expected_model:
+                    mismatches.append(
+                        f"{stage}={actual_model!r} (checkpoint={expected_model!r})"
+                    )
+            if mismatches:
+                raise ValueError(
+                    "Local-Qwen model provenance mismatch: " + "; ".join(mismatches)
+                )
+
         if self._required_budget_guard is not None or local_token_budget:
             models = {getattr(item, "model", None) for item in participants}
             input_limits = {
