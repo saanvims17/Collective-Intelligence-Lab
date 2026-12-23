@@ -154,6 +154,7 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
                 agent_outputs=outputs, events=events, failed_stage="aggregation",
                 failed_agent_id="aggregator",
                 budget_snapshot=budget.snapshot() if budget else {},
+                evidence_ids=tuple(str(item.get("source_id")) for item in task.evidence),
             ) from exc
         except Exception as exc:
             events.append(AgentEvent(
