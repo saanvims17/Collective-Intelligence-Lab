@@ -103,3 +103,10 @@ Airline is a proposed first slice because it provides stateful tool interactions
 - Task schema and evaluation: https://github.com/sierra-research/tau2-bench/blob/main/docs/evaluation.md
 - Runner architecture: https://github.com/sierra-research/tau2-bench/blob/main/src/tau2/runner/README.md
 - Getting started and dependencies: https://github.com/sierra-research/tau2-bench/blob/main/docs/getting-started.md
+
+
+## Tool semantics: DB mutation is not idempotency
+
+The real pinned English-airline toolkit exposes 14 tools: six declared WRITE, six READ, and two GENERIC (`calculate` and `transfer_to_human_agents`). The 2026-12-24 local smoke inspected these declarations without executing any tool. The RACE tool-outcome classifier now records both the benchmark's DB-mutability flag and the declared tool type. A lost or error response from a GENERIC tool requires reconciliation even when `mutates_state=False`; this is deliberately conservative because generic operations are not guaranteed to be read-only or repeatable. In particular, `transfer_to_human_agents` represents a handoff, not a database read. A successful response is never repeated automatically. READ errors or lost READ responses may be considered for retry, but this is not an automatic retry instruction and still requires caller-level policy.
+
+Neither `ToolType.WRITE` nor `mutates_state=True` proves non-idempotency, and neither `ToolType.READ` nor `mutates_state=False` proves idempotency. The benchmark metadata describes operation category/database mutation, not a complete idempotency contract. No automatic tool retry is implemented.
