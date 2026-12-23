@@ -198,14 +198,15 @@ estimating the D-versus-C effect or supporting accuracy claims.
 For post-checkpoint step count s=1, C receives four sequential generation calls;
 D receives three independent one-call agents plus one aggregator call. Both
 receive matched aggregate C/D token ceilings. Initial C1, A, and B calls are
-also counted in the cost estimate. The protocol estimates 33 generation calls
-and approximately ₹8.83 in maximum reserved generation-token cost under the
-currently configured rates; preflight-count request charges and other excluded
-costs must be verified before execution.
+also counted in the cost estimate. The protocol estimates 33 generation calls. It uses local Ollama inference and
+has no OpenAI API token charge; electricity, hardware depreciation, and
+operational costs are not currently monetized. Do not apply legacy OpenAI
+pricing or preflight-count assumptions to this local pilot.
 
 The technical pilot protocol is proposed but not yet approved. No manifest has
-been generated and no live API calls are authorized. The later methodological
-pilot and confirmatory sample-size plan remain separate and must follow the SAP.
+been generated and no live local inference is authorized. The later
+methodological pilot and confirmatory sample-size plan remain separate and must
+follow the SAP.
 
 ## Current status
 
