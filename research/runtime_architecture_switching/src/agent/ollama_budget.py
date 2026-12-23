@@ -1,7 +1,10 @@
 """Shared local-Ollama request-size and actual-token budget helpers."""
 from __future__ import annotations
 
+from time import perf_counter_ns
 from typing import Any
+
+from .request_metrics import RequestAttempt
 
 from budget.guard import (
     BudgetExceededError,
@@ -19,6 +22,7 @@ def chat_with_condition_budget(
     max_input_tokens: int,
     max_output_tokens: int,
     max_request_bytes: int,
+    request_attempts: list[RequestAttempt] | None = None,
 ) -> dict:
     """Guard serialized request size and reconcile actual model token usage.
 
@@ -29,29 +33,73 @@ def chat_with_condition_budget(
     Any ambiguous post-dispatch failure retains the reservation and halts the
     condition rather than releasing potentially consumed capacity.
     """
-    request_size_bytes = conservative_input_token_estimate(
-        messages,
-        schema=output_schema,
-        overhead_bytes=512,
-    )
-    if request_size_bytes > max_request_bytes:
-        raise BudgetExceededError(
-            "Ollama serialized request exceeds the per-call byte ceiling: "
-            f"{request_size_bytes}/{max_request_bytes} bytes."
+    preflight_started = perf_counter_ns()
+    reservation_id = None
+    try:
+        request_size_bytes = conservative_input_token_estimate(
+            messages,
+            schema=output_schema,
+            overhead_bytes=512,
+        )
+        if request_size_bytes > max_request_bytes:
+            raise BudgetExceededError(
+                "Ollama serialized request exceeds the per-call byte ceiling: "
+                f"{request_size_bytes}/{max_request_bytes} bytes."
+            )
+        if condition_budget is not None:
+            reservation_id = condition_budget.reserve(
+                input_tokens=max_input_tokens,
+                output_tokens=max_output_tokens,
+            )
+    except Exception as exc:
+        if request_attempts is not None:
+            request_attempts.append(
+                RequestAttempt(
+                    phase="preflight",
+                    status="failed",
+                    latency_ms=(perf_counter_ns() - preflight_started) / 1_000_000,
+                    error_type=type(exc).__name__,
+                )
+            )
+        raise
+
+    if request_attempts is not None:
+        request_attempts.append(
+            RequestAttempt(
+                phase="preflight",
+                status="succeeded",
+                latency_ms=(perf_counter_ns() - preflight_started) / 1_000_000,
+            )
         )
 
-    if condition_budget is None:
-        return client.chat(messages=messages, output_schema=output_schema)
-
-    reservation_id = condition_budget.reserve(
-        input_tokens=max_input_tokens,
-        output_tokens=max_output_tokens,
-    )
+    generation_started = perf_counter_ns()
     try:
         response = client.chat(messages=messages, output_schema=output_schema)
-    except Exception:
-        condition_budget.retain_reservation(reservation_id)
+    except Exception as exc:
+        if reservation_id is not None:
+            condition_budget.retain_reservation(reservation_id)
+        if request_attempts is not None:
+            request_attempts.append(
+                RequestAttempt(
+                    phase="generation",
+                    status="failed",
+                    latency_ms=(perf_counter_ns() - generation_started) / 1_000_000,
+                    error_type=type(exc).__name__,
+                )
+            )
         raise
+
+    if request_attempts is not None:
+        request_attempts.append(
+            RequestAttempt(
+                phase="generation",
+                status="succeeded",
+                latency_ms=(perf_counter_ns() - generation_started) / 1_000_000,
+            )
+        )
+
+    if reservation_id is None:
+        return response
 
     prompt_tokens = response.get("prompt_eval_count")
     output_tokens = response.get("eval_count")
