@@ -155,3 +155,45 @@ def test_output_cap_mismatch_blocks_before_dispatch():
     with pytest.raises(ValueError, match="does not match"):
         invoke(client, budget)
     assert client.calls == 0
+
+def test_exploratory_policy_snapshot_exposes_context_and_distinct_thresholds():
+    policy = ExploratoryBudgetPolicy()
+    budget = ExploratoryConditionBudget(condition="C", policy=policy)
+
+    snapshot = budget.snapshot()
+
+    assert snapshot["warning_input_tokens"] == 3072
+    assert snapshot["hard_input_tokens_per_call"] == 3328
+    assert snapshot["output_tokens_per_call"] == 512
+    assert snapshot["context_tokens"] == 4096
+    assert snapshot["context_headroom_tokens"] == 256
+    assert (
+        snapshot["hard_input_tokens_per_call"]
+        + snapshot["output_tokens_per_call"]
+        + snapshot["context_headroom_tokens"]
+        == snapshot["context_tokens"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("actual_input", "actual_output"),
+    [(3329, 10), (100, 513)],
+)
+def test_exploratory_actual_per_call_overrun_records_usage_and_halts(
+    actual_input, actual_output
+):
+    budget = ExploratoryConditionBudget(condition="C")
+    client = FakeClient({
+        "prompt_eval_count": actual_input,
+        "eval_count": actual_output,
+    })
+
+    with pytest.raises(ExploratoryBudgetOverrun):
+        invoke(client, budget)
+
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_used"] == actual_input
+    assert snapshot["output_tokens_used"] == actual_output
+    assert snapshot["completed_calls"] == 1
+    assert snapshot["pending_calls"] == 0
+    assert snapshot["halted"] is True
