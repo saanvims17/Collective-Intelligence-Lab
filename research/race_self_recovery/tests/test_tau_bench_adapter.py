@@ -158,3 +158,124 @@ def test_agent_factory_uses_local_client_and_maps_tool_calls(monkeypatch):
     assert client.kwargs["call_label"] == "tau_bench_agent_turn"
     assert journal.records[0][0] == "tau_bench_agent_turn_completed"
     assert client.kwargs["messages"][0]["role"] == "system"
+
+
+
+def test_journaled_tau_orchestrator_records_tool_dispatch_and_result(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    class FakeOrchestrator:
+        def __init__(self, *args, **kwargs):
+            self.environment = kwargs["environment"]
+            self.num_errors = 0
+
+    tau2 = ModuleType("tau2")
+    tau2.__path__ = []
+    orchestrator_package = ModuleType("tau2.orchestrator")
+    orchestrator_package.__path__ = []
+    orchestrator_module = ModuleType("tau2.orchestrator.orchestrator")
+    orchestrator_module.Orchestrator = FakeOrchestrator
+    monkeypatch.setitem(sys.modules, "tau2", tau2)
+    monkeypatch.setitem(sys.modules, "tau2.orchestrator", orchestrator_package)
+    monkeypatch.setitem(
+        sys.modules, "tau2.orchestrator.orchestrator", orchestrator_module
+    )
+
+    class FakeJournal:
+        def __init__(self):
+            self.records = []
+
+        def append(self, event_type, payload):
+            self.records.append((event_type, payload))
+
+    class FakeEnvironment:
+        def __init__(self):
+            self.calls = []
+
+        def _is_mutating_tool(self, name):
+            return name == "cancel_booking"
+
+        def get_response(self, call):
+            self.calls.append(call)
+            return SimpleNamespace(
+                id=call.id, error=False, execution_status="executed",
+                content='{"cancelled":true}',
+            )
+
+    environment = FakeEnvironment()
+    journal = FakeJournal()
+    orchestrator_type = build_journaled_tau2_orchestrator_class()
+    orchestrator = orchestrator_type(environment=environment, journal=journal)
+    call = SimpleNamespace(
+        id="tool-call-9", name="cancel_booking", requestor="assistant",
+        arguments={"booking_id": "SECRET-123"},
+    )
+
+    results = orchestrator._execute_tool_calls([call])
+
+    assert results[0].id == "tool-call-9"
+    assert environment.calls == [call]
+    assert orchestrator.num_errors == 0
+    assert [record[0] for record in journal.records] == [
+        "benchmark_tool_dispatching", "benchmark_tool_response_received"
+    ]
+    dispatch = journal.records[0][1]
+    assert dispatch["mutates_state"] is True
+    assert dispatch["arguments_sha256"]
+    assert "SECRET-123" not in repr(journal.records)
+
+
+def test_journaled_tau_orchestrator_records_unknown_tool_outcome(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    class FakeOrchestrator:
+        def __init__(self, *args, **kwargs):
+            self.environment = kwargs["environment"]
+            self.num_errors = 0
+
+    tau2 = ModuleType("tau2")
+    tau2.__path__ = []
+    orchestrator_package = ModuleType("tau2.orchestrator")
+    orchestrator_package.__path__ = []
+    orchestrator_module = ModuleType("tau2.orchestrator.orchestrator")
+    orchestrator_module.Orchestrator = FakeOrchestrator
+    monkeypatch.setitem(sys.modules, "tau2", tau2)
+    monkeypatch.setitem(sys.modules, "tau2.orchestrator", orchestrator_package)
+    monkeypatch.setitem(
+        sys.modules, "tau2.orchestrator.orchestrator", orchestrator_module
+    )
+
+    class FakeJournal:
+        def __init__(self):
+            self.records = []
+
+        def append(self, event_type, payload):
+            self.records.append((event_type, payload))
+
+    class BrokenEnvironment:
+        def _is_mutating_tool(self, name):
+            return True
+
+        def get_response(self, call):
+            raise RuntimeError("process boundary failed after dispatch")
+
+    journal = FakeJournal()
+    orchestrator_type = build_journaled_tau2_orchestrator_class()
+    orchestrator = orchestrator_type(
+        environment=BrokenEnvironment(), journal=journal
+    )
+    call = SimpleNamespace(
+        id="tool-call-10", name="update_booking", requestor="assistant",
+        arguments={"booking_id": "A123"},
+    )
+
+    try:
+        orchestrator._execute_tool_calls([call])
+    except RuntimeError as exc:
+        assert "after dispatch" in str(exc)
+    else:
+        raise AssertionError("Expected ambiguous tool execution error")
+
+    assert [record[0] for record in journal.records] == [
+        "benchmark_tool_dispatching", "benchmark_tool_outcome_unknown"
+    ]
