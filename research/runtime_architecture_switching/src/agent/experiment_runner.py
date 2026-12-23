@@ -454,63 +454,52 @@ class FourConditionRunner:
             self._create_executor(f"D{index}") for index in range(1, 4)
         ]
 
-        # The primary C-vs-D comparison receives identical aggregate input and
-        # output token ceilings. D's pool is shared by its three concurrent
-        # agents and its aggregator; repeated checkpoint input is charged each
-        # time an agent receives it. A/B remain diagnostic baselines.
-        participants = [c_executor, *d_executors, self.aggregator]
-        local_token_budget = all(
-            getattr(item, "supports_condition_token_budget", False)
-            for item in participants
+        # Detect local-Qwen participation across every condition before
+        # choosing the budget-validation path. Authorization must not depend on
+        # whether all C/D components happen to expose the token-budget interface.
+        all_executors = [
+            ("A", original_executor),
+            ("B", b_executor),
+            ("C", c_executor),
+            ("D1", d_executors[0]),
+            ("D2", d_executors[1]),
+            ("D3", d_executors[2]),
+            ("D_aggregator", self.aggregator),
+        ]
+        local_qwen_provenance = any(
+            hasattr(executor, "model_digest") for _, executor in all_executors
         )
-        if local_token_budget:
-            # Local-Qwen experiments must use one model from checkpoint creation
-            # through every branch, including diagnostic A/B and the D aggregator.
-            # Validate before the first inference request so provenance mismatches
-            # cannot produce partially executed experiments.
-            all_executors = [
-                ("A", original_executor),
-                ("B", b_executor),
-                ("C", c_executor),
-                ("D1", d_executors[0]),
-                ("D2", d_executors[1]),
-                ("D3", d_executors[2]),
-                ("D_aggregator", self.aggregator),
-            ]
-            expected_model = checkpoint.metadata.model_id
-            local_qwen_provenance = any(
-                hasattr(executor, "model_digest") for _, executor in all_executors
+        if local_qwen_provenance:
+            authorization = (pilot_config or {}).get(
+                "approval", (pilot_config or {}).get("pilot_authorization")
             )
-            if local_qwen_provenance:
-                authorization = (pilot_config or {}).get(
-                    "approval", (pilot_config or {}).get("pilot_authorization")
+            required_approvals = (
+                "protocol_approved",
+                "sampling_seed_approved",
+                "manifest_creation_approved",
+                "runtime_model_approved",
+                "resource_limits_approved",
+                "cost_accounting_approved",
+                "live_inference_approved",
+            )
+            if (
+                (pilot_config or {}).get("status") != "approved"
+                or not isinstance(authorization, dict)
+                or any(authorization.get(key) is not True for key in required_approvals)
+            ):
+                raise PermissionError(
+                    "Local-Qwen pilot execution is blocked until all seven "
+                    "explicit approval flags are true."
                 )
-                required_approvals = (
-                    "protocol_approved",
-                    "sampling_seed_approved",
-                    "manifest_creation_approved",
-                    "runtime_model_approved",
-                    "resource_limits_approved",
-                    "cost_accounting_approved",
-                    "live_inference_approved",
-                )
-                if (
-                    (pilot_config or {}).get("status") != "approved"
-                    or not isinstance(authorization, dict)
-                    or any(authorization.get(key) is not True for key in required_approvals)
-                ):
-                    raise PermissionError(
-                        "Local-Qwen pilot execution is blocked until all seven "
-                        "explicit approval flags are true."
-                    )
+
+        if local_qwen_provenance:
+            expected_model = checkpoint.metadata.model_id
             expected_digest = checkpoint.metadata.model_digest
             if not isinstance(expected_model, str) or not expected_model.strip():
                 raise ValueError(
                     "Local-Qwen experiments require a non-empty checkpoint model_id."
                 )
-            if local_qwen_provenance and (
-                not isinstance(expected_digest, str) or not expected_digest.strip()
-            ):
+            if not isinstance(expected_digest, str) or not expected_digest.strip():
                 raise ValueError(
                     "Local-Qwen experiments require a checkpoint model_digest."
                 )
@@ -521,16 +510,25 @@ class FourConditionRunner:
                     mismatches.append(
                         f"{stage}={actual_model!r} (checkpoint={expected_model!r})"
                     )
-                if local_qwen_provenance:
-                    actual_digest = getattr(executor, "model_digest", None)
-                    if actual_digest != expected_digest:
-                        mismatches.append(
-                            f"{stage} digest={actual_digest!r} (checkpoint={expected_digest!r})"
-                        )
+                actual_digest = getattr(executor, "model_digest", None)
+                if actual_digest != expected_digest:
+                    mismatches.append(
+                        f"{stage} digest={actual_digest!r} (checkpoint={expected_digest!r})"
+                    )
             if mismatches:
                 raise ValueError(
                     "Local-Qwen model provenance mismatch: " + "; ".join(mismatches)
                 )
+
+        # The primary C-vs-D comparison receives identical aggregate input and
+        # output token ceilings. D's pool is shared by its three concurrent
+        # agents and its aggregator; repeated checkpoint input is charged each
+        # time an agent receives it. A/B remain diagnostic baselines.
+        participants = [c_executor, *d_executors, self.aggregator]
+        local_token_budget = all(
+            getattr(item, "supports_condition_token_budget", False)
+            for item in participants
+        )
 
         if self._required_budget_guard is not None or local_token_budget:
             models = {getattr(item, "model", None) for item in participants}
