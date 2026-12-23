@@ -181,6 +181,66 @@ def test_request_metrics_record_is_validated_and_immutable() -> None:
 
 
 
+def test_request_metrics_record_supports_optional_http_latency() -> None:
+    legacy_record = RequestMetricsRecord(
+        preflight_latency_ms=2.5,
+        generation_latency_ms=40.0,
+        counted_input_tokens=95,
+        generation_input_tokens=100,
+        output_tokens=25,
+    )
+    assert legacy_record.generation_http_latency_ms is None
+
+    record = RequestMetricsRecord(
+        preflight_latency_ms=2.5,
+        generation_latency_ms=1.0,
+        generation_http_latency_ms=42.5,
+        counted_input_tokens=95,
+        generation_input_tokens=100,
+        output_tokens=25,
+    )
+    assert record.generation_http_latency_ms == 42.5
+    assert RequestMetricsRecord.model_validate(
+        record.model_dump()
+    ).generation_http_latency_ms == 42.5
+
+
+@pytest.mark.parametrize("value", [-1.0, float("inf"), float("nan")])
+def test_request_metrics_record_rejects_invalid_http_latency(value: float) -> None:
+    with pytest.raises(ValidationError):
+        RequestMetricsRecord(
+            preflight_latency_ms=2.5,
+            generation_latency_ms=40.0,
+            generation_http_latency_ms=value,
+            counted_input_tokens=95,
+            generation_input_tokens=100,
+            output_tokens=25,
+        )
+
+
+def test_checkpoint_round_trip_preserves_http_latency(
+    tmp_path: Path, sample_checkpoint: Checkpoint
+) -> None:
+    record = RequestMetricsRecord(
+        preflight_latency_ms=2.5,
+        generation_latency_ms=1.0,
+        generation_http_latency_ms=42.5,
+        counted_input_tokens=95,
+        generation_input_tokens=100,
+        output_tokens=25,
+    )
+    metadata = sample_checkpoint.metadata.model_copy(
+        update={"request_metrics": (record,)}
+    )
+    checkpoint = sample_checkpoint.model_copy(update={"metadata": metadata})
+
+    path = save_checkpoint(checkpoint, tmp_path)
+    loaded = load_checkpoint(path)
+
+    assert loaded.metadata.request_metrics[0].generation_http_latency_ms == 42.5
+
+
+
 def test_checkpoint_load_remains_compatible_with_pre_metrics_schema(
     tmp_path: Path, sample_checkpoint: Checkpoint
 ) -> None:
