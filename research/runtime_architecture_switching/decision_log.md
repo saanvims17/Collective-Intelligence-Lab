@@ -33,6 +33,7 @@ This file records design decisions and unresolved questions. A proposal is not a
 | D-017 | Protocol 1.2 adds a 15,000-byte calibrated early-rejection threshold while retaining the 16,384-byte hard request ceiling and 3,072/512 actual-token ceilings | Proposed; pending fresh approval | Empirical guard based on the first v1.1 task's 14,581-byte/2,935-token checkpoint and 15,852-byte/3,229-token A continuation; it is not a tokenizer or byte-to-token mapping |
 | D-018 | Failed-run usage is reconciled from generation-attempt records, including over-limit returned responses, separately from per-call compliance and experiment completion | Proposed; pending offline tests | Prevents actual dispatched usage from disappearing from failed-run totals or being confused with compliant usage |
 | D-019 | Condition A must retain the original executor and its full conversation history; no reset, truncation, or compaction is permitted to evade a request ceiling | Locked for Protocol 1.2 review | Preserves the continue-condition treatment semantics; an over-threshold request must stop before dispatch |
+| D-020 | Live approval flags must be bound to `approval_protocol_version: "1.2"` in addition to all seven true approval flags | Proposed; implemented as a fail-closed gate | Prevents any v1.1 approval state from being carried forward by changing only the protocol version |
 
 ## Open questions — checkpoint and execution
 
@@ -62,8 +63,8 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Protocol 1.1 received explicit Stage 1 and Stage 2 approval on 2026-12-23. The ID-only three-task manifest was generated and its digest was pinned in the local working configuration.
 - The first v1.1 task dispatched two generations: checkpoint usage was 2,935 input / 135 output tokens; Condition A returned 3,229 input / 190 output tokens and exceeded the 3,072 input-token per-call ceiling. No B, C, or D requests were made and no retry occurred.
 - This attempt is a failed technical execution, not a benchmark result. Its failure JSON, SQLite database, checkpoint, and attempt evidence are immutable and must not be rewritten.
-- Protocol 1.2 is a proposed offline amendment only. The tracked config template keeps `status: proposed`, `manifest_sha256: null`, and all seven approval flags false. The locally pinned existing manifest must be revalidated and preserved; it must not be regenerated.
-- Prior v1.1 approvals do not authorize v1.2. Fresh approval of the amended protocol and the existing sample/runtime/resource configuration is required, followed by separate fresh live-inference approval.
+- Protocol 1.2 remains a proposed offline amendment only. Source/test compilation and the complete offline suite passed GitHub Actions run #55 (353 passed). The tracked config template keeps `status: proposed`, `approval_protocol_version: null`, `manifest_sha256: null`, and all seven approval flags false. The locally pinned existing manifest must be revalidated and preserved; it must not be regenerated.
+- Prior v1.1 approvals do not authorize v1.2. Fresh approval of the amended protocol and the existing sample/runtime/resource configuration is required, followed by separate fresh live-inference approval. The launcher and runner require approvals to be bound to the explicit protocol version.
 - No further live inference is authorized at this stage. The technical engineering pilot, later methodological pilot, and confirmatory study remain separate stages.
 - The confirmatory sample size, number of repetitions, and stopping rules remain unfrozen pending the SAP process.
 
@@ -92,4 +93,4 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Reaffirmed Condition A's original executor and message history as treatment invariants; no truncation or compaction is permitted.
 - Added unique per-run output directories to avoid collision with preserved failure evidence.
 - Archived the v1.1 protocol and retained all original failed-run artifacts. No new inference or manifest generation was performed.
-- Protocol 1.2 remains proposed pending offline tests, CI, and fresh explicit approval.
+- Protocol 1.2 remains proposed after offline tests and CI passed (353 tests); fresh explicit approval is still pending and no inference has been authorized.
