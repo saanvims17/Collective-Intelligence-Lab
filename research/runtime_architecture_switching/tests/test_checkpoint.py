@@ -423,3 +423,20 @@ def test_checkpoint_write_failure_does_not_publish_partial_final_file(
 
     assert not (tmp_path / f"{sample_checkpoint.checkpoint_id}.json").exists()
     assert list(tmp_path.iterdir()) == []
+
+def test_request_attempt_record_rejects_phase_inconsistent_accounting_fields() -> None:
+    with pytest.raises(ValidationError, match="Preflight records"):
+        RequestAttemptRecord(
+            phase="preflight",
+            status="succeeded",
+            latency_ms=1.0,
+            counted_input_tokens=10,
+        )
+
+    with pytest.raises(ValidationError, match="Generation records"):
+        RequestAttemptRecord(
+            phase="generation",
+            status="succeeded",
+            latency_ms=1.0,
+            request_bytes=512,
+        )
