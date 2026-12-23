@@ -11,6 +11,8 @@ class OllamaConfig:
     model: str = "qwen3.5:9b"
     keep_alive: str = "5m"
     num_ctx: int = 4096
+    max_input_tokens_per_call: int = 3072
+    max_output_tokens: int = 512
     temperature: float = 0.0
     think: bool = False
     timeout_seconds: float = 120.0
@@ -22,6 +24,12 @@ class OllamaConfig:
             raise ValueError("Ollama model must be non-empty.")
         if self.num_ctx < 1:
             raise ValueError("num_ctx must be positive.")
+        if self.max_input_tokens_per_call < 1:
+            raise ValueError("max_input_tokens_per_call must be positive.")
+        if self.max_output_tokens < 1:
+            raise ValueError("max_output_tokens must be positive.")
+        if self.max_input_tokens_per_call + self.max_output_tokens > self.num_ctx:
+            raise ValueError("Per-call input and output limits must fit within num_ctx.")
         if self.timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive.")
         if not 0 <= self.temperature <= 2:
