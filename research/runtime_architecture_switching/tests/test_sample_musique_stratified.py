@@ -1,5 +1,6 @@
 """Approval-boundary tests for the MuSiQue manifest writer."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -62,3 +63,32 @@ def test_manifest_approval_requires_literal_true_for_every_flag():
 
     with pytest.raises(PermissionError, match="approved in full"):
         validate_pilot_approval_config(config)
+
+def test_manifest_writer_never_overwrites_an_existing_manifest(tmp_path):
+    destination = tmp_path / "manifest.json"
+    original = b'{"seed": 1, "tasks": []}\\n'
+    destination.write_bytes(original)
+
+    with pytest.raises(FileExistsError):
+        write_manifest(
+            {"manifest_version": 1, "seed": 20261223, "tasks": []},
+            destination,
+            approval_config=approved_config(),
+        )
+
+    assert destination.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [destination]
+
+
+def test_manifest_writer_publishes_valid_json_with_a_trailing_newline(tmp_path):
+    destination = tmp_path / "manifest.json"
+    write_manifest(
+        {"manifest_version": 1, "seed": 20261223, "tasks": []},
+        destination,
+        approval_config=approved_config(),
+    )
+
+    raw = destination.read_bytes()
+    assert raw.endswith(b"\\n")
+    assert json.loads(raw.decode("utf-8"))["seed"] == 20261223
+    assert list(tmp_path.iterdir()) == [destination]
