@@ -454,6 +454,10 @@ def load_agent_samples(manifest: dict[str, Any], dataset: Path) -> list[AgentTas
             # but retain only its agent-facing TaskData view. Evaluator labels and
             # decomposition contents are never placed in AgentTaskSample.
             parsed = parse_musique_record(record, line_number=line_number)
+            if parsed.evaluation_only.answerable is not True:
+                raise ValueError(
+                    f"Pilot task at MuSiQue source line {line_number} is not answerable."
+                )
             task_id = parsed.task_id
             if task_id != item["task_id"]:
                 raise ValueError(f"Task ID mismatch at MuSiQue source line {line_number}.")
@@ -480,8 +484,13 @@ def load_evaluator_records(manifest: dict[str, Any], dataset: Path) -> dict[str,
             if item is None:
                 continue
             record = json.loads(line)
-            if record.get("id") != item["task_id"]:
+            parsed = parse_musique_record(record, line_number=line_number)
+            if parsed.task_id != item["task_id"]:
                 raise ValueError(f"Evaluator task ID mismatch at source line {line_number}.")
+            if parsed.evaluation_only.answerable is not True:
+                raise ValueError(
+                    f"Evaluator task at source line {line_number} is not answerable."
+                )
             found[item["task_id"]] = record
     if len(found) != 3:
         raise ValueError("Could not resolve exactly three evaluator records.")
