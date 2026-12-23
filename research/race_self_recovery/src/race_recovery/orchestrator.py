@@ -24,7 +24,8 @@ class TaskExecutionFailure(RuntimeError):
     def __init__(self, message: str, *, run_id: str, task_id: str,
                  agent_outputs: list[dict], events: list[AgentEvent],
                  failed_stage: str, failed_agent_id: str,
-                 budget_snapshot: dict | None = None):
+                 budget_snapshot: dict | None = None,
+                 evidence_ids: tuple[str, ...] = ()):
         super().__init__(message)
         self.run_id = run_id
         self.task_id = task_id
@@ -36,6 +37,7 @@ class TaskExecutionFailure(RuntimeError):
         self.state = ExecutionState(
             task_id=task_id, run_id=run_id, current_step=0,
             agent_status={event.agent_id: event.status.value for event in events},
+            evidence_ids=evidence_ids,
             events=tuple(events),
         )
 
@@ -127,6 +129,7 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
                 agent_outputs=outputs, events=events, failed_stage="agent",
                 failed_agent_id=agent_id,
                 budget_snapshot=budget.snapshot() if budget else {},
+                evidence_ids=tuple(str(item.get("source_id")) for item in task.evidence),
             ) from exc
         except Exception as exc:
             events.append(AgentEvent(
