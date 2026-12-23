@@ -108,6 +108,13 @@ class LocalQwenClient:
         for key in ("prompt_eval_count", "eval_count"):
             if type(result.get(key)) is not int or result[key] < 0:
                 raise OllamaError(f"Ollama response missing valid {key}.")
+        # Record the observed counts before enforcing caps so even an over-limit
+        # response is represented accurately in the failed-run usage snapshot.
+        if budget is not None:
+            try:
+                budget.record_response(result["prompt_eval_count"], result["eval_count"])
+            except ResourceBudgetError as exc:
+                raise OllamaError(f"Resource budget violation after dispatch: {exc}") from exc
         input_cap = self.config.get("max_input_tokens_per_call", 3072)
         output_cap = self.config.get("max_output_tokens", 512)
         if result["prompt_eval_count"] > input_cap or result["eval_count"] > output_cap:
@@ -115,11 +122,6 @@ class LocalQwenClient:
                 "Ollama-reported per-call token ceiling exceeded after dispatch; "
                 "stop the run and do not retry."
             )
-        if budget is not None:
-            try:
-                budget.record_response(result["prompt_eval_count"], result["eval_count"])
-            except ResourceBudgetError as exc:
-                raise OllamaError(f"Resource budget violation after dispatch: {exc}") from exc
         return result
 
 
