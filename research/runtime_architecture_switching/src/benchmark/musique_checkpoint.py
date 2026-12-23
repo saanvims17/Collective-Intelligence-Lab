@@ -9,10 +9,8 @@ executor, or the checkpoint schema.
 from pathlib import Path
 from typing import Protocol, Union
 
-from checkpoint.schema import TaskData
-
 from agent.c1 import C1Agent, StepExecutor
-from checkpoint.schema import Checkpoint
+from checkpoint.schema import Checkpoint, TaskData
 
 class MuSiQueAgentView(Protocol):
     """Minimal agent-facing view accepted by the checkpoint bridge."""
