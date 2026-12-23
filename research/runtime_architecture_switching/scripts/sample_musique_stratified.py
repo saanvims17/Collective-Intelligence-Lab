@@ -196,7 +196,8 @@ def main() -> None:
     )
     approvals = approval_config.get("approval") if isinstance(approval_config, dict) else None
     if (
-        approval_config.get("status") != "approved"
+        not isinstance(approval_config, dict)
+        or approval_config.get("status") != "approved"
         or not isinstance(approvals, dict)
         or any(approvals.get(key) is not True for key in required_approvals)
     ):
