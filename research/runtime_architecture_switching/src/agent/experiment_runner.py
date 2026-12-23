@@ -220,29 +220,6 @@ class FourConditionRunner:
             run_config.update(config)
 
         try:
-            # Actual local-Qwen experiment runs must carry explicit approvals.
-            # Direct mock/unit-test runner calls remain available through run().
-            if hasattr(original_executor, "model_digest"):
-                authorization = (config or {}).get("approval", (config or {}).get("pilot_authorization"))
-                required_approvals = (
-                    "protocol_approved",
-                    "sampling_seed_approved",
-                    "manifest_creation_approved",
-                    "runtime_model_approved",
-                    "resource_limits_approved",
-                    "cost_accounting_approved",
-                    "live_inference_approved",
-                )
-                if (
-                    (config or {}).get("status") != "approved"
-                    or not isinstance(authorization, dict)
-                    or any(authorization.get(key) is not True for key in required_approvals)
-                ):
-                    raise PermissionError(
-                        "Local-Qwen pilot execution is blocked until all explicit "
-                        "pilot_authorization approvals are true."
-                    )
-
             original_guard = getattr(original_executor, "budget_guard", None)
             aggregator_guard = getattr(self.aggregator, "budget_guard", None)
             if original_guard is not None or aggregator_guard is not None:
@@ -266,6 +243,7 @@ class FourConditionRunner:
             result = self.run(
                 checkpoint=checkpoint,
                 original_executor=original_executor,
+                pilot_config=config,
             )
             run_config["runtime_ms"] = {
                 "A": result.condition_a.elapsed_ms,
@@ -442,6 +420,7 @@ class FourConditionRunner:
         *,
         checkpoint: Checkpoint,
         original_executor: StepExecutor,
+        pilot_config: dict[str, Any] | None = None,
     ) -> ExperimentResult:
         self._condition_budgets = {}
         with self._snapshot_lock:
@@ -502,6 +481,28 @@ class FourConditionRunner:
             local_qwen_provenance = any(
                 hasattr(executor, "model_digest") for _, executor in all_executors
             )
+            if local_qwen_provenance:
+                authorization = (pilot_config or {}).get(
+                    "approval", (pilot_config or {}).get("pilot_authorization")
+                )
+                required_approvals = (
+                    "protocol_approved",
+                    "sampling_seed_approved",
+                    "manifest_creation_approved",
+                    "runtime_model_approved",
+                    "resource_limits_approved",
+                    "cost_accounting_approved",
+                    "live_inference_approved",
+                )
+                if (
+                    (pilot_config or {}).get("status") != "approved"
+                    or not isinstance(authorization, dict)
+                    or any(authorization.get(key) is not True for key in required_approvals)
+                ):
+                    raise PermissionError(
+                        "Local-Qwen pilot execution is blocked until all seven "
+                        "explicit approval flags are true."
+                    )
             expected_digest = checkpoint.metadata.model_digest
             if not isinstance(expected_model, str) or not expected_model.strip():
                 raise ValueError(
