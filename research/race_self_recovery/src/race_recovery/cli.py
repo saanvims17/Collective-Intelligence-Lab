@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import uuid
 
+from .budget import ResourceBudget
 from .dataset import iter_task_records
 from .diagnosis import diagnose
 from .detector import detect_failures
@@ -55,12 +56,25 @@ def main(argv: list[str] | None = None) -> int:
         max_calls = protocol.get("max_model_calls_per_task")
         max_tasks = protocol.get("max_tasks")
         replicates = protocol.get("replicates_per_task")
-        if type(max_calls) is not int or max_calls < args.agents + 1:
-            raise SystemExit("Approved max_model_calls_per_task must cover all agents plus the aggregator.")
+        if type(max_calls) is not int or max_calls != args.agents + 1:
+            raise SystemExit("Approved max_model_calls_per_task must equal agent_count + 1 (agents plus one aggregator).")
         if type(max_tasks) is not int or max_tasks < 1 or type(replicates) is not int or replicates < 1:
             raise SystemExit("Approved protocol must specify positive task and replicate limits.")
-        if not isinstance(protocol.get("max_total_input_tokens_per_task"), int) or not isinstance(protocol.get("max_total_output_tokens_per_task"), int):
-            raise SystemExit("Approved protocol must specify per-task input and output token ceilings.")
+        if type(protocol.get("max_total_input_tokens_per_task")) is not int or type(protocol.get("max_total_output_tokens_per_task")) is not int:
+            raise SystemExit("Approved protocol must specify integer per-task input and output token ceilings.")
+        # Reserve the worst-case per-call allowance for every possible call before
+        # any task is dispatched. This fails closed if the approved task budget is
+        # too small for the configured agent/aggregator topology.
+        try:
+            ResourceBudget(
+                max_calls=max_calls,
+                input_tokens_per_call=protocol["max_input_tokens_per_call"],
+                output_tokens_per_call=protocol["max_output_tokens_per_call"],
+                max_total_input_tokens=protocol["max_total_input_tokens_per_task"],
+                max_total_output_tokens=protocol["max_total_output_tokens_per_task"],
+            )
+        except (ValueError, RuntimeError) as exc:
+            raise SystemExit(f"Resource preflight failed before dispatch: {exc}") from exc
         tasks = list(iter_task_records(args.tasks))
         if len(tasks) < max_tasks:
             raise SystemExit(f"Task file contains {len(tasks)} tasks; approved protocol requires at least {max_tasks}.")
@@ -72,7 +86,14 @@ def main(argv: list[str] | None = None) -> int:
         with output_path.open("x", encoding="utf-8") as handle:
             for task in tasks:
                 for replicate_index in range(1, replicates + 1):
-                    result = run_multi_agent_task(client, task, agent_count=args.agents)
+                    budget = ResourceBudget(
+                        max_calls=max_calls,
+                        input_tokens_per_call=protocol["max_input_tokens_per_call"],
+                        output_tokens_per_call=protocol["max_output_tokens_per_call"],
+                        max_total_input_tokens=protocol["max_total_input_tokens_per_task"],
+                        max_total_output_tokens=protocol["max_total_output_tokens_per_task"],
+                    )
+                    result = run_multi_agent_task(client, task, agent_count=args.agents, budget=budget)
                     state = inject_failure(result.state, args.inject_scenario) if args.inject_scenario else result.state
                     signals = detect_failures(state)
                     decisions = []
@@ -80,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
                         diagnosis = diagnose(signal)
                         plan = select_recovery_plan(diagnosis, state)
                         decisions.append({"signal": signal.model_dump(mode="json"), "diagnosis": diagnosis.model_dump(mode="json"), "plan": plan.model_dump(mode="json")})
-                    usage = {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens}
+                    usage = {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens, "budget": budget.snapshot()}
                     overrun = (
                         usage["input_tokens"] > protocol["max_total_input_tokens_per_task"]
                         or usage["output_tokens"] > protocol["max_total_output_tokens_per_task"]
