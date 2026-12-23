@@ -18,6 +18,11 @@ from race_recovery.tau_bench_safety import (
     RetryDisposition,
     assess_tool_outcome,
 )
+from race_recovery.tau_bench_reconciliation import (
+    StateChange,
+    capture_environment_fingerprint,
+    compare_environment_fingerprints,
+)
 
 
 def inspect_tool_catalog(environment):
@@ -32,8 +37,8 @@ def inspect_tool_catalog(environment):
             response_received=False,
             tool_type=tool_type.value,
         )
-        if mutates_state and assessment.retry_disposition is not RetryDisposition.RECONCILE_BEFORE_RETRY:
-            raise SystemExit(f"FAIL: mutating tool {name} was not gated for reconciliation.")
+        if tool_type.value in {"write", "generic"} and assessment.retry_disposition is not RetryDisposition.RECONCILE_BEFORE_RETRY:
+            raise SystemExit(f"FAIL: {tool_type.value} tool {name} was not gated for reconciliation.")
         catalog.append({
             "name": name,
             "tool_type": tool_type.value,
@@ -69,8 +74,19 @@ def main() -> int:
         raise SystemExit("FAIL: airline environment unexpectedly exposes user DB state.")
 
     tool_catalog = inspect_tool_catalog(first.environment)
-    mutating_count = sum(item["mutates_state"] for item in tool_catalog)
-    read_only_count = len(tool_catalog) - mutating_count
+    mutating_count = sum(item["tool_type"] == "write" for item in tool_catalog)
+    read_only_count = sum(item["tool_type"] == "read" for item in tool_catalog)
+    generic_count = sum(item["tool_type"] == "generic" for item in tool_catalog)
+
+    pre_fingerprint = capture_environment_fingerprint(first.environment)
+    post_fingerprint = capture_environment_fingerprint(first.environment)
+    fingerprint_evidence = compare_environment_fingerprints(
+        pre_fingerprint, post_fingerprint, tool_type="write"
+    )
+    if fingerprint_evidence.state_change is not StateChange.UNCHANGED:
+        raise SystemExit("FAIL: repeated read-only fingerprint capture did not remain stable.")
+    if not fingerprint_evidence.postcondition_verification_required:
+        raise SystemExit("FAIL: WRITE postcondition verification was not required.")
 
     print("TAU2_AIRLINE_ENVIRONMENT_SMOKE_OK")
     print(json.dumps({
@@ -82,7 +98,11 @@ def main() -> int:
         "initial_state_present": task.initial_state is not None,
         "tool_count": len(tool_catalog),
         "mutating_tool_count": mutating_count,
-        "read_only_tool_count": read_only_count,
+        "read_tool_count": read_only_count,
+        "generic_tool_count": generic_count,
+        "fingerprint_capture_available": pre_fingerprint.error_type is None,
+        "fingerprint_state_change": fingerprint_evidence.state_change.value,
+        "write_postcondition_verification_required": fingerprint_evidence.postcondition_verification_required,
         "tool_catalog": tool_catalog,
         "model_calls": 0,
         "tool_calls": 0,
