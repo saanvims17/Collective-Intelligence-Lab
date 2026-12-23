@@ -414,8 +414,6 @@ def test_runner_records_failed_execution_and_reraises_original_error(tmp_path):
     assert saved["usage_complete"] is False
     assert saved["total_input_tokens"] == 109
     assert saved["total_output_tokens"] == 68
-    assert saved["total_input_tokens"] == 10
-    assert saved["total_output_tokens"] == 5
 
 
 
