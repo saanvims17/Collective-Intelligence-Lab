@@ -425,6 +425,10 @@ class FourConditionRunner:
             output_limits = {
                 getattr(item, "max_output_tokens", None) for item in participants
             }
+            request_byte_limits = {
+                getattr(item, "max_request_bytes_per_call", None)
+                for item in participants
+            }
             if (
                 len(models) != 1
                 or None in models
@@ -432,6 +436,8 @@ class FourConditionRunner:
                 or None in input_limits
                 or len(output_limits) != 1
                 or None in output_limits
+                or len(request_byte_limits) != 1
+                or None in request_byte_limits
             ):
                 raise ValueError(
                     "C, all D agents, and the D aggregator must use the same model "
