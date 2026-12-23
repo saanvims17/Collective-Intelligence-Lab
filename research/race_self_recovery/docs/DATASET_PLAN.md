@@ -9,6 +9,8 @@ Before adoption, verify the exact release, license, task domains, environment se
 
 Official repository: https://github.com/sierra-research/tau2-bench
 
+Feasibility findings and integration gates: [TAU_BENCH_FEASIBILITY.md](TAU_BENCH_FEASIBILITY.md). Current conclusion: promising benchmark, but not a drop-in adapter for the existing RACE runner. The local-only user simulator, tool-call bridge, evaluator boundary, reset semantics and expanded resource budget must be implemented and tested before protocol approval.
+
 ## Secondary candidate: MuSiQue-Ans
 Intended use: evidence-grounded multi-hop reasoning, handoff integrity and aggregation/evidence errors.
 
