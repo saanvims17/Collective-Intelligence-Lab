@@ -323,6 +323,7 @@ def test_request_attempts_capture_preflight_and_generation_success():
         ("generation", "succeeded"),
     ]
     assert all(item.latency_ms >= 0 for item in attempts)
+    assert attempts[-1].counted_input_tokens == 120
 
 
 def test_failed_preflight_is_recorded_without_generation_attempt():
