@@ -14,7 +14,7 @@ from checkpoint.schema import Checkpoint, CheckpointStatus, ExecutionState, Task
 
 from .aggregation_schema import AggregationOutput
 from .c1 import StepExecution
-from .experiment_runner import AggregationResult
+from .experiment_runner import AggregationResult, FourConditionRunner
 from .ollama_aggregator import (
     OLLAMA_AGGREGATOR_INSTRUCTIONS,
     OLLAMA_AGGREGATION_SCHEMA,
@@ -375,6 +375,43 @@ class ExploratoryOllamaCentralAggregator(OllamaCentralAggregator):
             output_tokens=output_tokens,
             elapsed_ms=latency_ms,
             request_metrics=metrics,
+        )
+
+
+class ExploratoryFourConditionRunner(FourConditionRunner):
+    """Four-condition runner that validates the exploratory C/D call plan."""
+
+    def __init__(
+        self,
+        *,
+        executor_factory: Any,
+        aggregator: ExploratoryOllamaCentralAggregator,
+        exploratory_budgets: dict[str, ExploratoryConditionBudget],
+        post_checkpoint_steps: int = 1,
+    ) -> None:
+        if not {"C", "D"}.issubset(exploratory_budgets):
+            raise ValueError("Exploratory budgets for C and D are required.")
+        expected_calls = 3 * post_checkpoint_steps + 1
+        policies = {
+            exploratory_budgets["C"].policy,
+            exploratory_budgets["D"].policy,
+        }
+        if len(policies) != 1:
+            raise ValueError("C and D must use identical exploratory budget policies.")
+        policy = exploratory_budgets["C"].policy
+        if policy.call_opportunities != expected_calls:
+            raise ValueError(
+                "Exploratory call_opportunities must equal 3 * "
+                "post_checkpoint_steps + 1; expected "
+                f"{expected_calls}, received {policy.call_opportunities}."
+            )
+        if aggregator.exploratory_budgets["D"] is not exploratory_budgets["D"]:
+            raise ValueError("Aggregator must share the runner's exact D budget instance.")
+        self.exploratory_budgets = exploratory_budgets
+        super().__init__(
+            executor_factory=executor_factory,
+            aggregator=aggregator,
+            post_checkpoint_steps=post_checkpoint_steps,
         )
 
 
