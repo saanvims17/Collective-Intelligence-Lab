@@ -162,11 +162,11 @@ Confirmatory API execution remains blocked until all are true:
 
 - [ ] Benchmark version, license, split, task sampling, and eligibility rules are frozen.
 - [ ] One-checkpoint-per-task rule and checkpoint-generation procedure are frozen.
-- [ ] Mock tests validate exact input-token preflight arguments, including structured-output schemas and `previous_response_id`; technical pilot validates checkpoint integrity, counted context growth, 20,000 input-token cap, and 350 output-token cap for all C/D calls including aggregation.
-- [ ] Preflight input-token-count request overhead and its latency-accounting treatment are specified; no assumption is made that the count endpoint is free.
+- [ ] Mock tests validate the local Ollama request construction and budget accounting; technical pilot validates checkpoint integrity, counted context growth, the 3,072 input-token cap, 512 output-token cap, and 16,384-byte serialized-request cap for all C/D calls including aggregation.
+- [ ] Ollama serialized-request byte accounting, actual prompt/evaluation token reconciliation, and latency measurement boundaries are specified and tested; no OpenAI token-count preflight endpoint is used in the local pilot.
 - [ ] Model identifier/version, prompts, decoding settings, and per-call caps are frozen.
 - [ ] Retry, timeout, malformed-output, and infrastructure-outage rules are tested.
-- [x] MuSiQue-Ans task-level primary Answer EM normalization and alias matching are implemented with offline tests; Answer F1 is secondary. Official aggregate evaluator round-trip must still be run on the local dataset before confirmatory use.
+- [x] MuSiQue-Ans task-level primary Answer EM normalization and alias matching are implemented with offline tests; Answer F1 is secondary. Synthetic oracle round-trip against the official evaluator was completed on all 2,417 dev records; this validates evaluator plumbing, not model performance.
 - [ ] Blinded adjudication rules are frozen.
 - [ ] Pilot-based delta, N, and r are selected and frozen.
 - [ ] Analysis script and randomization seeds/procedure are versioned.
