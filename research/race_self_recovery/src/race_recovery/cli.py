@@ -101,7 +101,13 @@ def main(argv: list[str] | None = None) -> int:
                         diagnosis = diagnose(signal)
                         plan = select_recovery_plan(diagnosis, state)
                         decisions.append({"signal": signal.model_dump(mode="json"), "diagnosis": diagnosis.model_dump(mode="json"), "plan": plan.model_dump(mode="json")})
-                    usage = {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens, "budget": budget.snapshot()}
+                    usage = {
+                        "input_tokens": budget.actual_input_tokens,
+                        "output_tokens": budget.actual_output_tokens,
+                        "successfully_traced_input_tokens": result.input_tokens,
+                        "successfully_traced_output_tokens": result.output_tokens,
+                        "budget": budget.snapshot(),
+                    }
                     overrun = (
                         usage["input_tokens"] > protocol["max_total_input_tokens_per_task"]
                         or usage["output_tokens"] > protocol["max_total_output_tokens_per_task"]
