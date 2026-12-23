@@ -469,37 +469,51 @@ def prediction(task_id: str, state: Any, valid_evidence: set[str]) -> MuSiQuePre
     return MuSiQuePrediction(task_id, answer, tuple(indices), True)
 
 
-def _validate_attempt_group(attempts: object, expected_calls: int, label: str) -> int:
+def _validate_attempt_group(attempts: object, expected_calls: int, label: str) -> list[dict[str, float | int]]:
+    """Validate an exact no-retry attempt sequence and return per-call usage."""
     if not isinstance(attempts, list):
         raise ValueError(f"Missing request-attempt records for {label}.")
     expected_phases = ["preflight", "generation"] * expected_calls
     phases = [item.get("phase") for item in attempts if isinstance(item, dict)]
     if len(phases) != len(attempts) or phases != expected_phases:
         raise ValueError(f"{label} must contain exactly {expected_calls} preflight/generation pairs.")
-    for item in attempts:
-        if item.get("status") != "succeeded":
-            raise RuntimeError(f"{label} contains a failed attempt; no retry is permitted.")
-        latency = item.get("latency_ms")
-        if isinstance(latency, bool) or not isinstance(latency, (int, float)) or not math.isfinite(latency) or latency < 0:
-            raise ValueError(f"{label} contains an invalid attempt latency.")
-        if item["phase"] == "preflight":
-            request_bytes = item.get("request_bytes")
-            if type(request_bytes) is not int or not 1 <= request_bytes <= 16384:
-                raise ValueError(f"{label} contains a missing or over-limit serialized request byte count.")
-        else:
-            input_tokens = item.get("counted_input_tokens")
-            output_tokens = item.get("counted_output_tokens")
-            if type(input_tokens) is not int or not 0 <= input_tokens <= 3072:
-                raise ValueError(f"{label} contains a missing or over-limit actual input token count.")
-            if type(output_tokens) is not int or not 0 <= output_tokens <= 512:
-                raise ValueError(f"{label} contains a missing or over-limit actual output token count.")
-    return expected_calls
+    usage: list[dict[str, float | int]] = []
+    for index in range(expected_calls):
+        preflight, generation = attempts[index * 2:index * 2 + 2]
+        for item in (preflight, generation):
+            if item.get("status") != "succeeded":
+                raise RuntimeError(f"{label} contains a failed attempt; no retry is permitted.")
+            latency = item.get("latency_ms")
+            if isinstance(latency, bool) or not isinstance(latency, (int, float)) or not math.isfinite(latency) or latency < 0:
+                raise ValueError(f"{label} contains an invalid attempt latency.")
+        request_bytes = preflight.get("request_bytes")
+        input_tokens = generation.get("counted_input_tokens")
+        output_tokens = generation.get("counted_output_tokens")
+        if type(request_bytes) is not int or not 1 <= request_bytes <= 16384:
+            raise ValueError(f"{label} contains a missing or over-limit serialized request byte count.")
+        if type(input_tokens) is not int or not 0 <= input_tokens <= 3072:
+            raise ValueError(f"{label} contains a missing or over-limit actual input token count.")
+        if type(output_tokens) is not int or not 0 <= output_tokens <= 512:
+            raise ValueError(f"{label} contains a missing or over-limit actual output token count.")
+        usage.append({
+            "request_bytes": request_bytes,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "preflight_latency_ms": preflight["latency_ms"],
+            "generation_http_latency_ms": generation["latency_ms"],
+        })
+    return usage
 
 
-def _validate_metric_group(metrics: object, expected_calls: int, label: str) -> None:
+def _validate_metric_group(
+    metrics: object,
+    expected_calls: int,
+    label: str,
+    attempt_usage: list[dict[str, float | int]],
+) -> None:
     if not isinstance(metrics, list) or len(metrics) != expected_calls:
         raise ValueError(f"{label} must contain exactly {expected_calls} request metrics.")
-    for item in metrics:
+    for index, item in enumerate(metrics):
         if not isinstance(item, dict):
             raise ValueError(f"{label} contains a malformed metric.")
         for field in ("preflight_latency_ms", "generation_latency_ms", "generation_http_latency_ms"):
@@ -510,6 +524,15 @@ def _validate_metric_group(metrics: object, expected_calls: int, label: str) -> 
             value = item.get(field)
             if type(value) is not int or value < 0:
                 raise ValueError(f"{label} is missing a valid {field} count.")
+        observed = attempt_usage[index]
+        if (
+            item["preflight_latency_ms"] != observed["preflight_latency_ms"]
+            or item["generation_http_latency_ms"] != observed["generation_http_latency_ms"]
+            or item["counted_input_tokens"] != observed["input_tokens"]
+            or item["generation_input_tokens"] != observed["input_tokens"]
+            or item["output_tokens"] != observed["output_tokens"]
+        ):
+            raise RuntimeError(f"{label} persisted metrics do not match the recorded request attempts.")
 
 
 def validate_successful_run(checkpoint: Any, run_record: dict[str, Any]) -> dict[str, int]:
@@ -520,21 +543,30 @@ def validate_successful_run(checkpoint: Any, run_record: dict[str, Any]) -> dict
     if not isinstance(run_config, dict):
         raise ValueError("Experiment ledger run configuration is missing.")
 
-    initial_attempts = run_config.get("initial_request_attempts")
-    _validate_attempt_group(initial_attempts, 1, "checkpoint")
-    initial_metrics = run_config.get("initial_request_metrics")
-    _validate_metric_group(initial_metrics, 1, "checkpoint")
+    initial_usage = _validate_attempt_group(
+        run_config.get("initial_request_attempts"), 1, "checkpoint"
+    )
+    _validate_metric_group(
+        run_config.get("initial_request_metrics"), 1, "checkpoint", initial_usage
+    )
+    if (
+        checkpoint.metadata.input_tokens != initial_usage[0]["input_tokens"]
+        or checkpoint.metadata.output_tokens != initial_usage[0]["output_tokens"]
+    ):
+        raise RuntimeError("Checkpoint metadata token totals do not match the initial generation attempt.")
 
     attempts = run_config.get("request_attempts")
     metrics = run_config.get("request_metrics")
     if not isinstance(attempts, dict) or not isinstance(metrics, dict):
         raise ValueError("Persisted branch request attempts/metrics are missing.")
     actual = {"checkpoint": 1}
+    stage_usage: dict[str, list[dict[str, float | int]]] = {}
     for stage, count in EXPECTED_STAGE_CALLS.items():
-        actual[stage] = _validate_attempt_group(attempts.get(stage), count, stage)
+        stage_usage[stage] = _validate_attempt_group(attempts.get(stage), count, stage)
+        actual[stage] = count
         metric_value = metrics.get(stage)
         metric_group = [metric_value] if isinstance(metric_value, dict) else metric_value
-        _validate_metric_group(metric_group, count, stage)
+        _validate_metric_group(metric_group, count, stage, stage_usage[stage])
 
     total = sum(actual.values())
     if total != 11:
@@ -543,24 +575,36 @@ def validate_successful_run(checkpoint: Any, run_record: dict[str, Any]) -> dict
     budgets = run_config.get("condition_token_budgets")
     if not isinstance(budgets, dict) or set(budgets) != {"C", "D"}:
         raise ValueError("Persisted matched C/D token-budget snapshots are missing.")
+    pool_usage = {
+        "C": stage_usage["C"],
+        "D": stage_usage["D1"] + stage_usage["D2"] + stage_usage["D3"] + stage_usage["D_aggregator"],
+    }
     for condition in ("C", "D"):
         snapshot = budgets[condition]
-        if (
-            snapshot.get("input_token_limit") != 12288
-            or snapshot.get("output_token_limit") != 2048
-            or snapshot.get("completed_calls") != 4
-            or snapshot.get("pending_calls") != 0
-            or snapshot.get("input_tokens_reserved") != 0
-            or snapshot.get("output_tokens_reserved") != 0
-            or snapshot.get("halted") is not False
-            or not 0 <= snapshot.get("input_tokens_used", -1) <= 12288
-            or not 0 <= snapshot.get("output_tokens_used", -1) <= 2048
+        if not isinstance(snapshot, dict):
+            raise ValueError(f"Condition {condition} budget snapshot is malformed.")
+        expected_input = sum(item["input_tokens"] for item in pool_usage[condition])
+        expected_output = sum(item["output_tokens"] for item in pool_usage[condition])
+        for field, expected in (
+            ("input_token_limit", 12288),
+            ("output_token_limit", 2048),
+            ("completed_calls", 4),
+            ("pending_calls", 0),
+            ("input_tokens_reserved", 0),
+            ("output_tokens_reserved", 0),
+            ("input_tokens_used", expected_input),
+            ("output_tokens_used", expected_output),
         ):
-            raise RuntimeError(f"Condition {condition} token-budget reconciliation failed.")
+            value = snapshot.get(field)
+            if type(value) is not int or value != expected:
+                raise RuntimeError(
+                    f"Condition {condition} budget field {field}={value!r}; expected {expected}."
+                )
+        if snapshot.get("halted") is not False:
+            raise RuntimeError(f"Condition {condition} token budget is halted or malformed.")
     if checkpoint.metadata.model_id != EXPECTED_MODEL or checkpoint.metadata.model_digest != EXPECTED_DIGEST:
         raise RuntimeError("Checkpoint model provenance differs from the pinned Qwen model.")
     return actual
-
 
 def run_official_evaluator(evaluator: Path, official_repo: Path, prediction_path: Path, gold_path: Path) -> dict[str, Any]:
     completed = subprocess.run(
