@@ -1041,6 +1041,7 @@ def test_local_qwen_approval_gate_covers_fresh_branches_and_aggregator(tmp_path)
         max_input_tokens_per_call = 3072
         max_output_tokens = 512
         max_request_bytes_per_call = 16384
+        max_preflight_request_bytes_per_call = 15000
 
     class LocalQwenAggregator:
         supports_condition_token_budget = True
@@ -1049,6 +1050,7 @@ def test_local_qwen_approval_gate_covers_fresh_branches_and_aggregator(tmp_path)
         max_input_tokens_per_call = 3072
         max_output_tokens = 512
         max_request_bytes_per_call = 16384
+        max_preflight_request_bytes_per_call = 15000
 
         def __call__(self, checkpoint, states):
             raise AssertionError("Approval gate must run before inference.")
@@ -1087,6 +1089,7 @@ def test_direct_run_cannot_bypass_local_qwen_approval_gate(tmp_path):
         max_input_tokens_per_call = 3072
         max_output_tokens = 512
         max_request_bytes_per_call = 16384
+        max_preflight_request_bytes_per_call = 15000
 
     class LocalQwenAggregator:
         supports_condition_token_budget = True
@@ -1095,6 +1098,7 @@ def test_direct_run_cannot_bypass_local_qwen_approval_gate(tmp_path):
         max_input_tokens_per_call = 3072
         max_output_tokens = 512
         max_request_bytes_per_call = 16384
+        max_preflight_request_bytes_per_call = 15000
 
         def __call__(self, checkpoint, states):
             raise AssertionError("Approval gate must run before inference.")
