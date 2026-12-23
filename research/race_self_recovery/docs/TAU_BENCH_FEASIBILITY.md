@@ -1,6 +1,6 @@
 # τ-bench 2.0 Feasibility Assessment
 
-**Status:** Source review complete; offline agent, user-simulator, tool-journal, deterministic evaluator and fresh-instance environment adapters implemented. Full runner/environment integration remains outstanding.
+**Status:** Source review complete; offline agent, user-simulator, tool-journal, deterministic evaluator and fresh-instance environment adapters implemented. The pinned τ-bench 2.0 airline environment smoke passed locally on 2026-12-24. Full runner/environment integration remains outstanding.
 **Reviewed:** 2026-12-24
 **Candidate:** Official `text-v1` benchmark, initially English airline cell.
 
@@ -50,7 +50,7 @@ For a first local-only smoke test, a deterministic communication scorer may avoi
 
 ### Reset and recovery
 
-The upstream English-airline `get_environment()` constructor creates a fresh `FlightDB` from the packaged database when no DB is supplied; if a DB is supplied, it deep-copies it before building `AirlineTools`. The RACE adapter now exposes this constructor lazily through `build_tau2_airline_environment_factory()`. Each call builds a new native environment, then invokes `set_state()` once with the task's initial data/actions/history and strict replay. Agent and user DB hashes are captured for subsequent state-change checks. Airline's constructor does not supply a user toolkit, so the adapter rejects task initial state containing `user_data` rather than silently dropping it or failing midway through replay.
+The upstream English-airline `get_environment()` constructor creates a fresh `FlightDB` from the packaged database when no DB is supplied; if a DB is supplied, it deep-copies it before building `AirlineTools`. The RACE adapter exposes this constructor lazily through `build_tau2_airline_environment_factory()`. Each call builds a new native environment, then invokes `set_state()` once with the task's initial data/actions/history and strict replay. Agent and user DB hashes are captured for subsequent state-change checks. Airline's constructor does not supply a user toolkit, so the adapter rejects task initial state containing `user_data` rather than silently dropping it or failing midway through replay. The user ran the pinned 2.0.0 environment smoke for task `0`: two distinct instances had the same initial agent DB hash (`124e39a664b56402bcd09cb8a6a9cece6acb8462337c969799d5658e3250f263`), no user DB, and zero model/tool calls. The smoke script is being extended to inspect the real toolkit's declared tool types and `mutates_state` metadata without invoking any tool.
 
 This is fresh initial-state reconstruction, not arbitrary mid-task rollback. The factory's standard CI tests use mocked τ-bench objects. A separately pinned dependency file and `scripts/validate_tau2_airline.py` now provide a real-constructor smoke check; it has not yet been run in this environment. RACE still needs explicit tests for:
 - a fresh environment per task replicate;
@@ -85,8 +85,8 @@ Airline is a proposed first slice because it provides stateful tool interactions
 - [x] Keep the evaluator-side Task object separate from the agent/user prompt adapters and journal evaluation boundaries.
 - [ ] Verify evaluator-only fields never enter agent-visible prompts or logs in a real τ-bench end-to-end run (adapter-level boundary tests are in place).
 - [x] Add a fresh-instance environment factory that applies task initialization exactly once with strict replay, records agent/user DB fingerprints, and reconstructs a new instance on restore.
-- [ ] Run the pinned, isolated real-airline environment smoke script (`scripts/validate_tau2_airline.py`) and confirm two fresh instances have matching initial DB hashes.
-- [ ] Validate actual τ-bench task initialization and tool idempotency in an isolated dependency install.
+- [x] Run the pinned, isolated real-airline environment smoke script and confirm two fresh instances have matching initial DB hashes (task 0, user-run 2026-12-24; zero model/tool calls).
+- [ ] Validate actual τ-bench task initialization and tool idempotency in an isolated dependency install. Tool mutation metadata is now inspected by the smoke script; τ-bench does not declare idempotency, so RACE must not infer it from READ/WRITE or mutates_state metadata.
 - [ ] Extend per-task call/token reservation to include all agent and user-simulator calls.
 - [ ] Journal every model dispatch and tool invocation with durable before/after records.
 - [x] Add mocked offline tests for deterministic evaluator configuration, unsupported judge rejection, and evaluation journaling.
