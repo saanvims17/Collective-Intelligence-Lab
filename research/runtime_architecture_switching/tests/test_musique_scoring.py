@@ -42,7 +42,7 @@ def test_exact_match_accepts_any_gold_alias():
 
 
 def test_partial_answer_is_not_primary_correct_even_when_f1_is_positive():
-    scored = score_musique_answer("University of California", record())
+    scored = score_musique_answer("University California", record())
     assert scored.exact_match == 0
     assert 0.0 < scored.answer_f1 < 1.0
     assert scored.matched_gold_alias is None
