@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import random
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -64,8 +65,18 @@ def build_manifest(dataset_path: str | Path, sample_size: int, seed: int) -> dic
     source = Path(dataset_path)
     if not source.is_file():
         raise FileNotFoundError(f"MuSiQue JSONL file does not exist: {source}")
-    if isinstance(sample_size, bool) or sample_size < 1:
+    if isinstance(sample_size, bool) or not isinstance(sample_size, int) or sample_size < 1:
         raise ValueError("sample_size must be a positive integer.")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer.")
+
+    # Reuse the adapter's full schema validation so the sampler cannot select
+    # records that the execution pipeline will later reject.
+    source_root = Path(__file__).resolve().parents[1]
+    source_path = str(source_root / "src")
+    if source_path not in sys.path:
+        sys.path.insert(0, source_path)
+    from benchmark.musique import parse_musique_record
 
     strata: dict[int, list[dict]] = defaultdict(list)
     seen_ids = set()
@@ -96,6 +107,12 @@ def build_manifest(dataset_path: str | Path, sample_size: int, seed: int) -> dic
                 raise ValueError(
                     f"Missing or invalid decomposition at source line {line_number}."
                 )
+            try:
+                parse_musique_record(record, line_number=line_number)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Schema-invalid MuSiQue record at source line {line_number}: {exc}"
+                ) from exc
             hop_count = len(decomposition)
             strata[hop_count].append(
                 {"task_id": task_id, "source_line": line_number, "hop_count": hop_count}
