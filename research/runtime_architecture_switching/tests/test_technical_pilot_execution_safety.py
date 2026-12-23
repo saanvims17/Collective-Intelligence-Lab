@@ -192,6 +192,8 @@ def test_successful_run_requires_exact_generation_attempts_latency_and_budget_re
     checkpoint = SimpleNamespace(metadata=SimpleNamespace(
         model_id=pilot.EXPECTED_MODEL,
         model_digest=pilot.EXPECTED_DIGEST,
+        input_tokens=100,
+        output_tokens=20,
     ))
 
     observed = pilot.validate_successful_run(checkpoint, run_record)
@@ -221,7 +223,45 @@ def test_successful_run_rejects_extra_generation_attempt_as_retry():
         },
     }
     checkpoint = SimpleNamespace(metadata=SimpleNamespace(
-        model_id=pilot.EXPECTED_MODEL, model_digest=pilot.EXPECTED_DIGEST
+        model_id=pilot.EXPECTED_MODEL, model_digest=pilot.EXPECTED_DIGEST,
+        input_tokens=100, output_tokens=20,
     ))
     with pytest.raises(ValueError, match="exactly 1 preflight/generation pairs"):
+        pilot.validate_successful_run(checkpoint, run_record)
+
+def test_successful_run_rejects_budget_usage_that_does_not_match_attempts():
+    stages = pilot.EXPECTED_STAGE_CALLS
+    attempt_map = {stage: _attempts(count) for stage, count in stages.items()}
+    metrics_map = {stage: _metrics(count) for stage, count in stages.items()}
+    budget_snapshot = {
+        "input_token_limit": 12288,
+        "output_token_limit": 2048,
+        "input_tokens_used": 399,
+        "output_tokens_used": 80,
+        "input_tokens_reserved": 0,
+        "output_tokens_reserved": 0,
+        "completed_calls": 4,
+        "pending_calls": 0,
+        "halted": False,
+    }
+    run_record = {
+        "status": "completed",
+        "usage_complete": True,
+        "config": {
+            "initial_request_attempts": _attempts(1),
+            "initial_request_metrics": _metrics(1),
+            "request_attempts": attempt_map,
+            "request_metrics": metrics_map,
+            "condition_token_budgets": {"C": budget_snapshot, "D": {
+                **budget_snapshot, "input_tokens_used": 400
+            }},
+        },
+    }
+    checkpoint = SimpleNamespace(metadata=SimpleNamespace(
+        model_id=pilot.EXPECTED_MODEL,
+        model_digest=pilot.EXPECTED_DIGEST,
+        input_tokens=100,
+        output_tokens=20,
+    ))
+    with pytest.raises(RuntimeError, match="input_tokens_used"):
         pilot.validate_successful_run(checkpoint, run_record)
