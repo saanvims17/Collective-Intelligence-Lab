@@ -124,22 +124,19 @@ def ollama_request_metrics(
     ):
         raise RuntimeError("Ollama response is missing valid token counts.")
 
-    generation_attempt = next(
-        (item for item in reversed(attempts) if item.phase == "generation"),
-        None,
-    )
-    preflight_attempt = next(
-        (item for item in reversed(attempts) if item.phase == "preflight"),
-        None,
-    )
+    if len(attempts) < 2:
+        raise RuntimeError(
+            "A successful Ollama request requires a preflight/generation attempt pair."
+        )
+    preflight_attempt, generation_attempt = attempts[-2:]
     if (
-        generation_attempt is None
-        or generation_attempt.status != "succeeded"
-        or preflight_attempt is None
+        preflight_attempt.phase != "preflight"
+        or generation_attempt.phase != "generation"
         or preflight_attempt.status != "succeeded"
+        or generation_attempt.status != "succeeded"
     ):
         raise RuntimeError(
-            "A successful Ollama request requires successful preflight and generation attempts."
+            "The latest Ollama request must have a successful preflight/generation attempt pair."
         )
     if type(preflight_attempt.request_bytes) is not int or preflight_attempt.request_bytes < 1:
         raise RuntimeError("Successful Ollama preflight must record accounted request bytes.")
