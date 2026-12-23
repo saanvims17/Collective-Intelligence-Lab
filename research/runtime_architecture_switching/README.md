@@ -101,3 +101,34 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 8. Make no live local inference calls until the user explicitly authorizes the technical pilot after the protocol, seed, manifest destination, model identity, resource limits, and cost accounting are approved.
 
 The OpenAI adapter and its spend guard remain a separate provider-specific implementation. The proposed technical pilot uses the isolated local Ollama/Qwen adapter and must not load the OpenAI budget configuration. No benchmark inference or empirical result is claimed.
+
+## One-request local Qwen technical validation
+
+The local Ollama/Qwen path has a dedicated one-request validation entry point.
+It is intentionally separate from the proposed multi-task technical pilot and
+from the four-condition experiment. It runs one C-stage generation only,
+checks the pinned local model digest and cached tokenizer asset hashes, and
+writes its measurements to an ignored local directory.
+
+From this project directory:
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/run_local_qwen_validation.py --confirm-one-request
+```
+
+The script refuses non-loopback Ollama endpoints. It uses the pinned
+`qwen3.5:9b` digest and the existing exploratory C budget (3,328 input tokens
+per call, 512 output tokens, 4,096 context, 256-token policy headroom). The
+preflight tokenizer estimate is recorded separately from Ollama's authoritative
+`prompt_eval_count`; the JSON output also includes output tokens, timings,
+request attempts, and the budget snapshot.
+
+Measurement records are written beneath
+`data/technical_validation_qwen/`, which is ignored by Git. Do not commit
+runtime measurements or downloaded benchmark data. A failed request is
+recorded and must not be automatically retried.
+
+This script is a one-request engineering smoke validation only. It does not
+run A/B/C/D, create a benchmark result, or authorize the three-task pilot or
+confirmatory experiments.
