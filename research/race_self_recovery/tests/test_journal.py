@@ -1,0 +1,63 @@
+import json
+
+import pytest
+
+from race_recovery.journal import (
+    ExecutionJournal,
+    JournalCorruptionError,
+    analyze_journal,
+)
+
+
+def test_journal_fsync_records_and_detects_interrupted_dispatch(tmp_path):
+    path = tmp_path / "run.journal.jsonl"
+    journal = ExecutionJournal(path, run_id="r1", task_id="t1", replicate=1)
+    journal.append("request_dispatching", {
+        "call_id": "c1", "call_label": "agent_1",
+    })
+    journal.close()
+
+    summary = analyze_journal(path)
+    assert summary["dispatch_count"] == 1
+    assert summary["responses_received"] == 0
+    assert summary["crash_interrupted"] is True
+    assert summary["unresolved_dispatches"] == [
+        {"call_id": "c1", "call_label": "agent_1"}
+    ]
+
+
+def test_journal_distinguishes_received_and_unknown_outcomes(tmp_path):
+    path = tmp_path / "run.journal.jsonl"
+    with ExecutionJournal(path, run_id="r2", task_id="t2", replicate=2) as journal:
+        journal.append("request_dispatching", {"call_id": "c1", "call_label": "agent_1"})
+        journal.append("request_response_received", {
+            "call_id": "c1", "call_label": "agent_1",
+            "prompt_eval_count": 10, "eval_count": 5,
+        })
+        journal.append("request_dispatching", {"call_id": "c2", "call_label": "agent_2"})
+        journal.append("request_outcome_unknown", {
+            "call_id": "c2", "call_label": "agent_2",
+        })
+
+    summary = analyze_journal(path)
+    assert summary["responses_received"] == 1
+    assert summary["outcomes_unknown"] == 1
+    assert summary["crash_interrupted"] is False
+    assert summary["unresolved_dispatches"] == []
+
+
+def test_journal_refuses_overwrite(tmp_path):
+    path = tmp_path / "run.journal.jsonl"
+    with ExecutionJournal(path, run_id="r3", task_id="t3", replicate=1):
+        pass
+    with pytest.raises(FileExistsError):
+        ExecutionJournal(path, run_id="r3", task_id="t3", replicate=1)
+
+
+def test_journal_corrupt_tail_is_reported_without_rewriting(tmp_path):
+    path = tmp_path / "corrupt.journal.jsonl"
+    path.write_text('{"event_type":"run_started"}\nnot-json\n', encoding="utf-8")
+    original = path.read_bytes()
+    with pytest.raises(JournalCorruptionError, match="line 2"):
+        analyze_journal(path)
+    assert path.read_bytes() == original
