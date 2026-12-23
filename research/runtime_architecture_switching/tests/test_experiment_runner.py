@@ -1025,3 +1025,51 @@ def test_failed_run_persists_request_attempts_from_failing_original_executor(tmp
     assert attempts[0]["latency_ms"] == 12.5
     assert saved["status"] == "failed"
 
+
+
+def test_local_qwen_approval_gate_covers_fresh_branches_and_aggregator(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+
+    class LocalQwenExecutor(RecordingExecutor):
+        supports_condition_token_budget = True
+        model = "qwen3.5:9b"
+        model_digest = "a" * 64
+        max_input_tokens_per_call = 3072
+        max_output_tokens = 512
+        max_request_bytes_per_call = 16384
+
+    class LocalQwenAggregator:
+        supports_condition_token_budget = True
+        model = "qwen3.5:9b"
+        model_digest = "a" * 64
+        max_input_tokens_per_call = 3072
+        max_output_tokens = 512
+        max_request_bytes_per_call = 16384
+
+        def __call__(self, checkpoint, states):
+            raise AssertionError("Approval gate must run before inference.")
+
+    ledger = ExperimentLedger(tmp_path / "approval-gate.sqlite3")
+    runner = FourConditionRunner(
+        executor_factory=lambda: LocalQwenExecutor("fresh-qwen", calls),
+        aggregator=LocalQwenAggregator(),
+    )
+
+    # The original executor is deliberately non-Qwen. Fresh local-Qwen
+    # participants must still trigger the authorization gate.
+    with pytest.raises(PermissionError, match="all seven"):
+        runner.run_and_persist(
+            checkpoint=checkpoint,
+            original_executor=RecordingExecutor("original-mock", calls),
+            ledger=ledger,
+            run_id="RUN_MIXED_QWEN_APPROVAL",
+            config={"status": "proposed_not_approved", "approval": {}},
+        )
+
+    assert calls == []
+    saved = ledger.get_run("RUN_MIXED_QWEN_APPROVAL")
+    assert saved["status"] == "failed"
+    assert saved["error"]["exception_type"] == "PermissionError"
