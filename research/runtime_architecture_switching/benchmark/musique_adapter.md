@@ -147,9 +147,22 @@ integer-compatible. Do not send `P0` strings to the official evaluator.
 
 `src/benchmark/musique_predictions.py` provides a small prediction dataclass
 and JSONL writer. It checks unique task IDs and, when expected IDs are supplied,
-requires exact count and order before writing. It does not calculate metrics or
-read gold labels. For MuSiQue-Ans dev, the official evaluator reports answer EM,
-answer F1, and support F1. The official evaluator source is maintained at
+requires exact count and order before writing. It does not calculate metrics.
+
+`src/benchmark/musique_scoring.py` provides evaluator-side task-level answer
+scoring. **Answer EM is the primary binary correctness outcome**: it applies the
+official Stony Brook normalization (lowercase, remove ASCII punctuation, remove
+whole-word articles "a", "an", "the", and collapse whitespace), then checks for
+an exact match against the gold answer or any answer alias. Answer F1 is retained
+as a secondary continuous outcome and uses the official token-overlap F1 with
+maximum over gold answers/aliases. The scorer rejects unanswerable records;
+MuSiQue-Ans is an answerable-only split. Its evaluator-only input must never be
+passed to agents.
+
+The batch scorer checks prediction/evaluator task-ID alignment and preserves
+task order, providing one unrounded EM value per task for the paired primary
+analysis. The official aggregate evaluator remains the validation authority for
+aggregate answer EM, answer F1, and support F1:
 https://github.com/StonyBrookNLP/musique/blob/main/evaluate_v1.0.py.
 
 The offline tests validate output shape, ordering, support-index normalization,
@@ -185,7 +198,8 @@ MuSiQue-Ans.
 
 ## Remaining work
 
-- Run the new offline checkpoint-integration tests locally.
+- Run the full offline test suite, including task-level scoring tests.
+- Run the synthetic oracle round-trip against the official evaluator and verify aggregate Answer EM agrees with the mean of task-level EM scores (allowing for the official three-decimal rounding).
 - Inspect a larger sample of actual dev records without printing gold labels or passage contents.
 - Freeze an outcome-independent sampling manifest and eligible-task policy.
-- Implement the evaluator and official MuSiQue prediction writer separately from the agent-facing adapter.
+- Keep all evaluator-only scoring code separate from the agent-facing adapter and execution path.
