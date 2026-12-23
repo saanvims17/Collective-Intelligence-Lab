@@ -2,6 +2,7 @@ import pytest
 from urllib.error import URLError
 
 from race_recovery.budget import ResourceBudget
+from race_recovery.journal import ExecutionJournal, analyze_journal
 from race_recovery.ollama import LocalQwenClient, OllamaError
 
 
@@ -67,3 +68,42 @@ def test_exhausted_reservation_blocks_before_http_dispatch():
 
     with pytest.raises(OllamaError, match="reservation exhausted"):
         client.chat([{"role":"user","content":"hello"}], budget=budget)
+
+
+
+def test_qwen_client_journals_dispatch_and_response(tmp_path):
+    import json
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def read(self):
+            return json.dumps({
+                "message":{"content":"ok"},
+                "prompt_eval_count":12,
+                "eval_count":7,
+                "done_reason":"stop",
+            }).encode()
+
+    class FakeOpener:
+        def open(self, request, timeout=None):
+            return FakeResponse()
+
+    client = LocalQwenClient(config())
+    client.verify_model = lambda: {"model":"qwen3.5:9b"}
+    client.opener = FakeOpener()
+    budget = make_budget()
+    path = tmp_path / "qwen.journal.jsonl"
+    with ExecutionJournal(path, run_id="r1", task_id="t1", replicate=1) as journal:
+        client.chat([{"role":"user","content":"test"}], budget=budget, journal=journal, call_label="agent_1")
+
+    summary = analyze_journal(path)
+    assert summary["dispatch_count"] == 1
+    assert summary["responses_received"] == 1
+    assert summary["crash_interrupted"] is False
+    assert budget.actual_input_tokens == 12
+    assert budget.actual_output_tokens == 7
