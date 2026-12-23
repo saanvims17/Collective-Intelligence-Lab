@@ -203,6 +203,15 @@ def test_run_and_persist_writes_exploratory_budget_snapshots():
     assert snapshots["C"]["completed_calls"] == 4
     assert snapshots["D"]["completed_calls"] == 4
 
+    request_metrics = ledger.config["request_metrics"]
+    assert request_metrics["C"][0]["generation_latency_ms"] == 1.0
+    assert request_metrics["C"][0]["generation_http_latency_ms"] >= 0
+    assert all(
+        request_metrics[name][0]["generation_http_latency_ms"] >= 0
+        for name in ("D1", "D2", "D3")
+    )
+    assert request_metrics["D_aggregator"]["generation_latency_ms"] == 1.0
+    assert request_metrics["D_aggregator"]["generation_http_latency_ms"] >= 0
 
 
 def test_runner_rejects_call_plan_that_does_not_match_four_call_policy():
@@ -267,3 +276,62 @@ def test_runner_rejects_executor_factory_with_unshared_budget_mapping_before_a()
             pilot_config=_approved_config(),
         )
     assert original_client.calls == []
+
+
+
+def test_c1_executor_records_http_and_model_evaluation_latency_separately():
+    config = OllamaConfig()
+    budgets = build_exploratory_budgets()
+    executor = ExploratoryOllamaC1StepExecutor(
+        exploratory_budgets=budgets,
+        prompt_estimator=FakeEstimate(),
+        config=config,
+        client=FakeOllamaClient(config),
+    )
+    executor.budget_stage = "C"
+
+    checkpoint = _checkpoint()
+    result = executor(
+        checkpoint.task,
+        checkpoint.execution_state,
+        step_number=1,
+    )
+
+    metrics = result.request_metrics
+
+    assert metrics.generation_latency_ms == 1.0
+    assert metrics.generation_http_latency_ms is not None
+    assert metrics.generation_http_latency_ms >= 0
+    assert metrics.total_request_latency_ms == (
+        metrics.preflight_latency_ms + metrics.generation_http_latency_ms
+    )
+
+
+def test_d_aggregator_records_http_and_model_evaluation_latency_separately():
+    config = OllamaConfig()
+    budgets = build_exploratory_budgets()
+    aggregator = ExploratoryOllamaCentralAggregator(
+        exploratory_budgets=budgets,
+        prompt_estimator=FakeEstimate(),
+        config=config,
+        client=FakeOllamaClient(config),
+    )
+    checkpoint = _checkpoint()
+
+    result = aggregator(
+        checkpoint,
+        (
+            checkpoint.execution_state,
+            checkpoint.execution_state,
+            checkpoint.execution_state,
+        ),
+    )
+
+    metrics = result.request_metrics
+
+    assert metrics.generation_latency_ms == 1.0
+    assert metrics.generation_http_latency_ms is not None
+    assert metrics.generation_http_latency_ms >= 0
+    assert metrics.total_request_latency_ms == (
+        metrics.preflight_latency_ms + metrics.generation_http_latency_ms
+    )
