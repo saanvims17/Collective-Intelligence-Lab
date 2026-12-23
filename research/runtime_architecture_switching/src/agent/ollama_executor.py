@@ -77,6 +77,10 @@ class OllamaC1StepExecutor:
         return self.config.max_input_tokens_per_call
 
     @property
+    def max_preflight_request_bytes_per_call(self) -> int:
+        return self.config.max_preflight_request_bytes_per_call
+
+    @property
     def max_request_bytes_per_call(self) -> int:
         return self.config.max_request_bytes_per_call
 
@@ -139,6 +143,7 @@ class OllamaC1StepExecutor:
             max_input_tokens=self.max_input_tokens_per_call,
             max_output_tokens=self.max_output_tokens,
             max_request_bytes=self.max_request_bytes_per_call,
+            max_preflight_request_bytes=self.max_preflight_request_bytes_per_call,
             request_attempts=self.request_attempts,
         )
         if response.get("done") is not True or response.get("done_reason") != "stop":
