@@ -174,6 +174,7 @@ def test_manifest_rejects_population_metadata_that_does_not_match_verified_split
 
 def test_manifest_cannot_be_used_without_a_pinned_digest(tmp_path):
     config = _config()
+    config["pilot"]["manifest_sha256"] = None
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text("{}", encoding="utf-8")
     with pytest.raises(PermissionError, match="not pinned"):
