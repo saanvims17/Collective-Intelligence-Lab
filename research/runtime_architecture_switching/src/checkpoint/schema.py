@@ -119,6 +119,7 @@ class CheckpointMetadata(BaseModel):
 
     model_id: str
     model_version: Optional[str] = None
+    model_digest: Optional[str] = None
     prompt_version: Optional[str] = None
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
