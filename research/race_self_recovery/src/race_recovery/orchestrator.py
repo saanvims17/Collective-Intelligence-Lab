@@ -1,7 +1,12 @@
-"""Parallel Qwen agent execution followed by Qwen aggregation."""
+"""Fail-stop Qwen agent execution followed by Qwen aggregation.
+
+Agent calls are deliberately dispatched sequentially. A client-side timeout or
+transport error can leave a generation in an unknown state; dispatching sibling
+requests concurrently would make it impossible to guarantee that no new request
+is sent after that failure is observed.
+"""
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 import json
 import uuid
@@ -69,33 +74,28 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
     events: list[AgentEvent] = []
     input_tokens = output_tokens = 0
 
-    with ThreadPoolExecutor(max_workers=agent_count) as pool:
-        futures = {
-            pool.submit(run_qwen_agent, client, task, run_id=run_id, agent_id=f"agent_{i}"): f"agent_{i}"
-            for i in range(1, agent_count + 1)
-        }
-        for future in as_completed(futures):
-            agent_id = futures[future]
-            try:
-                parsed, event = future.result()
-                outputs.append({"agent_id": agent_id, **parsed})
-                events.append(event)
-                input_tokens += int(event.metadata["prompt_eval_count"])
-                output_tokens += int(event.metadata["eval_count"])
-            except OllamaError:
-                # An ambiguous post-dispatch failure halts the task; do not
-                # continue issuing sibling calls or retry the failed request.
-                raise
-            except Exception as exc:
-                events.append(AgentEvent(
-                    event_id=uuid.uuid4().hex, task_id=task.task_id, run_id=run_id,
-                    agent_id=agent_id, step_index=0, event_type="agent_call",
-                    status=EventStatus.FAILED, error_type=type(exc).__name__,
-                    output_summary=str(exc)[:500],
-                ))
+    # Do not parallelize these calls: once an ambiguous failure is observed,
+    # no subsequent agent or aggregator request may be dispatched.
+    for index in range(1, agent_count + 1):
+        agent_id = f"agent_{index}"
+        try:
+            parsed, event = run_qwen_agent(client, task, run_id=run_id, agent_id=agent_id)
+            outputs.append({"agent_id": agent_id, **parsed})
+            events.append(event)
+            input_tokens += int(event.metadata["prompt_eval_count"])
+            output_tokens += int(event.metadata["eval_count"])
+        except OllamaError:
+            # A post-dispatch failure may have consumed resources. Never retry
+            # and never dispatch another model request for this task.
+            raise
+        except Exception as exc:
+            events.append(AgentEvent(
+                event_id=uuid.uuid4().hex, task_id=task.task_id, run_id=run_id,
+                agent_id=agent_id, step_index=0, event_type="agent_call",
+                status=EventStatus.FAILED, error_type=type(exc).__name__,
+                output_summary=str(exc)[:500],
+            ))
 
-    outputs.sort(key=lambda item: item["agent_id"])
-    events.sort(key=lambda item: item.agent_id)
     final_output = None
     if outputs:
         try:
