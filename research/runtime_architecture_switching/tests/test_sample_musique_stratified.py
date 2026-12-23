@@ -230,7 +230,7 @@ def test_build_manifest_selects_answerable_records_and_only_id_line_hop_fields(t
         _musique_record("four_hop", 4),
     ]
     source.write_text(
-        "".join(json.dumps(record) + "\\n" for record in records),
+        "".join(json.dumps(record) + "\n" for record in records),
         encoding="utf-8",
     )
 
@@ -252,7 +252,7 @@ def test_build_manifest_rejects_unanswerable_records(tmp_path):
         _musique_record("four_hop", 4),
     ]
     source.write_text(
-        "".join(json.dumps(record) + "\\n" for record in records),
+        "".join(json.dumps(record) + "\n" for record in records),
         encoding="utf-8",
     )
 
