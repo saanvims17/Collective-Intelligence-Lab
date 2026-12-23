@@ -76,7 +76,7 @@
     "mlx_dynamic_library_warning": "observed; inference impact not established"
   },
   "client_server_version_discrepancy": {
-    "status": "resolved",
+    "status": "verified_resolved",
     "recommended_cli_path": "/usr/local/bin/ollama",
     "recommended_cli_version": "0.40.25",
     "recommended_cli_target": "/Applications/Ollama.app/Contents/Resources/ollama",
@@ -85,6 +85,12 @@
     "alternate_homebrew_cli_path": "/opt/homebrew/bin/ollama",
     "alternate_homebrew_cli_version": "0.16.3",
     "explanation": "The 0.16.3 warning comes from the Homebrew CLI selected at /opt/homebrew/bin/ollama. /usr/local/bin/ollama is a symlink to the desktop application's bundled CLI, which matches the 0.40.25 app and server.",
-    "reproducibility_instruction": "Use /usr/local/bin/ollama explicitly for pilot commands, or put /usr/local/bin before /opt/homebrew/bin in PATH. Record the resolved executable path and version in the runtime manifest."
+    "reproducibility_instruction": "Use /usr/local/bin/ollama explicitly for pilot commands, or put /usr/local/bin before /opt/homebrew/bin in PATH. Record the resolved executable path and version in the runtime manifest.",
+    "last_verification": {
+      "which_ollama": "/usr/local/bin/ollama",
+      "cli_version": "0.40.25",
+      "server_api_version": "0.40.25",
+      "result": "CLI and server versions match using the recommended executable."
+    }
   }
 }
