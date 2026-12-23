@@ -172,9 +172,35 @@ def main() -> None:
     parser.add_argument("--n", type=int, required=True, help="Number of tasks to sample.")
     parser.add_argument("--seed", type=int, required=True, help="Explicit reproducibility seed.")
     parser.add_argument("--output", type=Path, required=True, help="Local manifest JSON path.")
+    parser.add_argument(
+        "--approval-config",
+        type=Path,
+        required=True,
+        help="Approved pilot configuration JSON; all approval flags must be true.",
+    )
     args = parser.parse_args()
     if args.n < 1:
         parser.error("--n must be positive.")
+    try:
+        approval_config = json.loads(args.approval_config.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        parser.error(f"Could not read approval config: {exc}")
+    required_approvals = (
+        "protocol_approved",
+        "sampling_seed_approved",
+        "manifest_creation_approved",
+        "runtime_model_approved",
+        "resource_limits_approved",
+        "cost_accounting_approved",
+        "live_inference_approved",
+    )
+    approvals = approval_config.get("approval") if isinstance(approval_config, dict) else None
+    if (
+        approval_config.get("status") != "approved"
+        or not isinstance(approvals, dict)
+        or any(approvals.get(key) is not True for key in required_approvals)
+    ):
+        parser.error("Manifest creation is blocked until the pilot config is approved in full.")
     manifest = build_manifest(args.jsonl_path, args.n, args.seed)
     write_manifest(manifest, args.output)
     print("MuSiQue stratified manifest created.")
