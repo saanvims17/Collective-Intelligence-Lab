@@ -111,7 +111,7 @@ A technical failure is useful pilot evidence; do not silently replace a task or 
 Stop the pilot without further calls if any of the following occurs:
 
 - Model identity/digest or the Ollama runtime version cannot be verified.
-- The shared spend guard, C/D token pools, or provider usage reconciliation fails.
+- The shared C/D token guard, token-pool accounting, or Ollama usage reconciliation fails.
 - Any gold-side leakage is detected.
 - C/D resource ceilings differ or call counts do not match the protocol.
 - Checkpoint integrity fails.
