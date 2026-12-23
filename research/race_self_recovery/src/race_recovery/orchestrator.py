@@ -17,6 +17,39 @@ from .ollama import LocalQwenClient, OllamaError
 from .runner import run_qwen_agent
 
 
+
+class TaskExecutionFailure(RuntimeError):
+    """Fail-stop exception carrying the observable partial execution record."""
+
+    def __init__(self, message: str, *, run_id: str, task_id: str,
+                 agent_outputs: list[dict], events: list[AgentEvent],
+                 failed_stage: str, failed_agent_id: str,
+                 budget_snapshot: dict | None = None):
+        super().__init__(message)
+        self.run_id = run_id
+        self.task_id = task_id
+        self.agent_outputs = tuple(agent_outputs)
+        self.events = tuple(events)
+        self.failed_stage = failed_stage
+        self.failed_agent_id = failed_agent_id
+        self.budget_snapshot = budget_snapshot or {}
+        self.state = ExecutionState(
+            task_id=task_id, run_id=run_id, current_step=0,
+            agent_status={event.agent_id: event.status.value for event in events},
+            events=tuple(events),
+        )
+
+
+def _failure_event(task: TaskRecord, run_id: str, agent_id: str,
+                   stage: str, exc: Exception) -> AgentEvent:
+    return AgentEvent(
+        event_id=uuid.uuid4().hex, task_id=task.task_id, run_id=run_id,
+        agent_id=agent_id, step_index=0, event_type=f"{stage}_failure",
+        status=EventStatus.UNKNOWN, error_type=type(exc).__name__,
+        output_summary=str(exc)[:500],
+        metadata={"outcome": "unknown_after_dispatch", "stage": stage},
+    )
+
 AGGREGATOR_SYSTEM = (
     "You are an evidence-grounded aggregator. Compare the supplied agent outputs, "
     "resolve conflicts only using the original task evidence, and do not invent facts. "
@@ -85,10 +118,16 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
             events.append(event)
             input_tokens += int(event.metadata["prompt_eval_count"])
             output_tokens += int(event.metadata["eval_count"])
-        except OllamaError:
-            # A post-dispatch failure may have consumed resources. Never retry
-            # and never dispatch another model request for this task.
-            raise
+        except OllamaError as exc:
+            # Preserve the completed prefix and the ambiguous failed call.
+            failed_event = _failure_event(task, run_id, agent_id, "agent", exc)
+            events.append(failed_event)
+            raise TaskExecutionFailure(
+                str(exc), run_id=run_id, task_id=task.task_id,
+                agent_outputs=outputs, events=events, failed_stage="agent",
+                failed_agent_id=agent_id,
+                budget_snapshot=budget.snapshot() if budget else {},
+            ) from exc
         except Exception as exc:
             events.append(AgentEvent(
                 event_id=uuid.uuid4().hex, task_id=task.task_id, run_id=run_id,
@@ -104,8 +143,15 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
             events.append(aggregate_event)
             input_tokens += in_tokens
             output_tokens += out_tokens
-        except OllamaError:
-            raise
+        except OllamaError as exc:
+            failed_event = _failure_event(task, run_id, "aggregator", "aggregation", exc)
+            events.append(failed_event)
+            raise TaskExecutionFailure(
+                str(exc), run_id=run_id, task_id=task.task_id,
+                agent_outputs=outputs, events=events, failed_stage="aggregation",
+                failed_agent_id="aggregator",
+                budget_snapshot=budget.snapshot() if budget else {},
+            ) from exc
         except Exception as exc:
             events.append(AgentEvent(
                 event_id=uuid.uuid4().hex, task_id=task.task_id, run_id=run_id,
