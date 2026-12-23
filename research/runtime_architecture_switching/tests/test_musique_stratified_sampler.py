@@ -81,7 +81,19 @@ def test_manifest_writer_creates_json_file(tmp_path):
     manifest = build_manifest(dataset, sample_size=12, seed=7)
     output = tmp_path / "manifests" / "pilot.json"
 
-    write_manifest(manifest, output)
+    approved_config = {
+        "status": "approved",
+        "approval": {
+            "protocol_approved": True,
+            "sampling_seed_approved": True,
+            "manifest_creation_approved": True,
+            "runtime_model_approved": True,
+            "resource_limits_approved": True,
+            "cost_accounting_approved": True,
+            "live_inference_approved": True,
+        },
+    }
+    write_manifest(manifest, output, approval_config=approved_config)
 
     assert json.loads(output.read_text()) == manifest
     assert not output.with_name(output.name + ".tmp").exists()
