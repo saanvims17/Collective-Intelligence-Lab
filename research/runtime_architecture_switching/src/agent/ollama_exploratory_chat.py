@@ -16,7 +16,7 @@ from .ollama_exploratory_budget import (
     ExploratoryConditionBudget,
     ExploratoryBudgetOverrun,
 )
-from budget.guard import BudgetExceededError, conservative_input_token_estimate
+from budget.guard import BudgetExceededError, serialized_request_size_bytes
 
 from .ollama_prompt_estimator import OllamaPromptEstimator
 from .request_metrics import RequestAttempt
@@ -57,7 +57,7 @@ def chat_with_exploratory_budget(
             raise ValueError(
                 "Client must expose a positive max_request_bytes_per_call."
             )
-        request_size_bytes = conservative_input_token_estimate(
+        request_size_bytes = serialized_request_size_bytes(
             messages,
             schema=output_schema,
             overhead_bytes=512,
