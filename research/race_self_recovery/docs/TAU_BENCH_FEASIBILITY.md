@@ -1,6 +1,6 @@
 # τ-bench 2.0 Feasibility Assessment
 
-**Status:** Source review complete; offline agent, user-simulator, tool-journal and deterministic evaluator adapters implemented. Full runner/environment integration remains outstanding.
+**Status:** Source review complete; offline agent, user-simulator, tool-journal, deterministic evaluator and fresh-instance environment adapters implemented. Full runner/environment integration remains outstanding.
 **Reviewed:** 2026-12-24
 **Candidate:** Official `text-v1` benchmark, initially English airline cell.
 
@@ -82,7 +82,8 @@ Airline is a proposed first slice because it provides stateful tool interactions
 - [x] Fail closed when a task reward basis includes NL_ASSERTION, which requires an LLM judge.
 - [x] Keep the evaluator-side Task object separate from the agent/user prompt adapters and journal evaluation boundaries.
 - [ ] Verify evaluator-only fields never enter agent-visible prompts or logs in a real τ-bench end-to-end run (adapter-level boundary tests are in place).
-- [ ] Verify environment reset, state reconstruction and tool idempotency semantics.
+- [x] Add a fresh-instance environment factory that applies task initialization exactly once with strict replay, records agent/user DB fingerprints, and reconstructs a new instance on restore.
+- [ ] Validate actual τ-bench domain environment constructors, task initialization and tool idempotency in an isolated dependency install.
 - [ ] Extend per-task call/token reservation to include all agent and user-simulator calls.
 - [ ] Journal every model dispatch and tool invocation with durable before/after records.
 - [x] Add mocked offline tests for deterministic evaluator configuration, unsupported judge rejection, and evaluation journaling.
