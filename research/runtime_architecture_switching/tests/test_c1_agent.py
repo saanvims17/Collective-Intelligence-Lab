@@ -130,6 +130,7 @@ def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
         )
 
     fake_executor.request_attempts = []
+    fake_executor.model_digest = "a" * 64
     checkpoint, path = agent.run_to_checkpoint(
         checkpoint_id="CK_FIXED_001",
         task_id="TASK_FIXED_001",
@@ -138,7 +139,6 @@ def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
         checkpoint_after_steps=3,
         model_id="mock-model",
         model_version="mock-version",
-        model_digest="a" * 64,
         prompt_version="c1-fixed-v1",
     )
 
@@ -146,6 +146,7 @@ def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
     assert len(checkpoint.execution_state.completed_steps) == 3
     assert checkpoint.metadata.input_tokens == 300
     assert checkpoint.metadata.output_tokens == 75
+    assert checkpoint.metadata.model_digest == "a" * 64
     assert len(checkpoint.metadata.request_metrics) == 3
     assert checkpoint.metadata.request_metrics[0].counted_input_tokens == 95
     assert checkpoint.metadata.request_metrics[0].generation_input_tokens == 100
