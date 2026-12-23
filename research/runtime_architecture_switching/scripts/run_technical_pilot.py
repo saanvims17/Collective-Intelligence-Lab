@@ -132,6 +132,8 @@ def _require_loopback_url(value: object) -> str:
     if (
         parsed.scheme != "http"
         or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+        or parsed.port != 11434
+        or parsed.path not in {"", "/"}
         or parsed.username is not None
         or parsed.password is not None
         or parsed.query
@@ -401,7 +403,7 @@ def load_agent_samples(manifest: dict[str, Any], dataset: Path) -> list[AgentTas
                 if source_id in seen_source_ids:
                     raise ValueError(f"Duplicate evidence ID {source_id!r} at line {line_number}.")
                 seen_source_ids.add(source_id)
-                evidence.append(Evidence(source_id=source_id, content=f"Title: {title}\\nPassage: {passage}"))
+                evidence.append(Evidence(source_id=source_id, content=f"Title: {title}\nPassage: {passage}"))
             agent_task = TaskData(
                 question=question,
                 evidence=tuple(evidence),
