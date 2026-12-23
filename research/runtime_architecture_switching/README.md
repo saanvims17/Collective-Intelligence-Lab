@@ -2,7 +2,7 @@
 
 **Working title:** Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents
 
-**Status:** Implementation and offline validation in progress. The local-Qwen technical-pilot runner, checkpoint integrity controls, request/token/latency accounting, and offline CI are implemented. Live pilot execution remains blocked pending explicit approval. No benchmark results are claimed.
+**Status:** Protocol 1.2 implementation and offline validation in progress. The v1.1 technical execution stopped on the first task after Condition A exceeded its per-call input-token cap. The failure artifacts are preserved; no benchmark result is claimed. Protocol 1.2 adds failure-usage reconciliation, a calibrated preflight guard, and explicit Condition A history-preservation tests. Fresh v1.2 approval is required before any further live inference.
 
 ## Purpose
 
@@ -81,7 +81,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `scripts/inspect_musique_hops.py`: aggregate-only decomposition-step counts for planning hop-stratified sampling; never prints decomposition content.
 - `scripts/sample_musique_stratified.py`: deterministic proportional hop-stratified sampler; writes a local ID-only manifest and requires explicit sample size and seed.
 - `benchmark/musique_adapter.md`: adapter/checkpoint contract and leakage safeguards.
-- `src/budget/`: shared API spend guard, exact Responses input-token preflight, and thread-safe per-condition token pools for matched C/D resource ceilings.
+- `src/budget/`: shared budget guards and thread-safe per-condition token pools. The technical-pilot Ollama preflight measures serialized UTF-8 request bytes, not model tokens; Ollama `prompt_eval_count` and `eval_count` remain authoritative after generation.
 - `src/persistence/`: SQLite experiment ledger for run, condition, and agent records.
 - `budgeting.md`: spend ceiling, pricing assumptions, setup, and guard limitations.
 - `research/output_schema_stress.md`: offline structured-output stress coverage and limits.
@@ -95,11 +95,11 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 1. Run the complete mock-only test suite, including the MuSiQue adapter-to-checkpoint integration tests.
 2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
 3. Run the synthetic oracle round-trip against the official MuSiQue evaluator; this validates format plumbing only, not model quality.
-4. Review and explicitly approve `benchmark/technical_pilot_protocol.md` before generating its three-task ID-only manifest; the methodological pilot and confirmatory N/r remain separate.
+4. Review the amended Protocol 1.2 and revalidate the existing three-task ID-only manifest; do not resample or replace it. Obtain fresh version-specific approval before any new live inference; the methodological pilot and confirmatory N/r remain separate.
 5. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
-6. For the local Ollama pilot, verify the pinned model digest, CLI/server versions, hardware/runtime details, local token-pool accounting, and the approved local-compute cost treatment before any live inference.
+6. For a future local Ollama run, verify the pinned model digest, CLI/server versions, hardware/runtime details, 15,000-byte calibrated preflight threshold, hard byte ceiling, token-pool accounting, and local-compute cost treatment before any live inference.
 7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
-8. Make no live local inference calls until the user explicitly authorizes the technical pilot after the protocol, seed, manifest destination, model identity, resource limits, and cost accounting are approved.
+8. Make no further live local inference calls until the user explicitly approves Protocol 1.2 and separately grants fresh v1.2 live-inference approval. The previous v1.1 Stage 2 approval was consumed by the failed attempt and does not carry forward.
 
 The OpenAI adapter and its spend guard remain a separate provider-specific implementation. The proposed technical pilot uses the isolated local Ollama/Qwen adapter and must not load the OpenAI budget configuration. No benchmark inference or empirical result is claimed.
 
