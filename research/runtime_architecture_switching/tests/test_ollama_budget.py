@@ -21,7 +21,7 @@ def test_observed_in_budget_request_sizes_pass_preflight(monkeypatch, request_by
     import agent.ollama_budget as module
 
     monkeypatch.setattr(
-        module, "conservative_input_token_estimate",
+        module, "serialized_request_size_bytes",
         lambda *args, **kwargs: request_bytes,
     )
     client = FakeClient()
@@ -50,7 +50,7 @@ def test_over_threshold_request_is_rejected_before_generation(
     import agent.ollama_budget as module
 
     monkeypatch.setattr(
-        module, "conservative_input_token_estimate",
+        module, "serialized_request_size_bytes",
         lambda *args, **kwargs: request_bytes,
     )
     client = FakeClient()
