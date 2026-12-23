@@ -405,14 +405,22 @@ class ExploratoryFourConditionRunner(FourConditionRunner):
                 "post_checkpoint_steps + 1; expected "
                 f"{expected_calls}, received {policy.call_opportunities}."
             )
-        if aggregator.exploratory_budgets["D"] is not exploratory_budgets["D"]:
-            raise ValueError("Aggregator must share the runner's exact D budget instance.")
+        if aggregator.exploratory_budgets is not exploratory_budgets:
+            raise ValueError("Aggregator must share the runner's exact exploratory budget mapping.")
         self.exploratory_budgets = exploratory_budgets
         super().__init__(
             executor_factory=executor_factory,
             aggregator=aggregator,
             post_checkpoint_steps=post_checkpoint_steps,
         )
+
+    def _create_executor(self, stage: str):
+        executor = super()._create_executor(stage)
+        if getattr(executor, "exploratory_budgets", None) is not self.exploratory_budgets:
+            raise ValueError(
+                f"Executor for {stage} must share the runner's exact exploratory budget mapping."
+            )
+        return executor
 
 
 def build_exploratory_budgets(
