@@ -118,7 +118,6 @@ class CheckpointMetadata(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     model_id: str
-    model_digest: Optional[str] = None
     model_version: Optional[str] = None
     model_digest: Optional[str] = None
     prompt_version: Optional[str] = None
