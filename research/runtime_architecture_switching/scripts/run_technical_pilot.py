@@ -968,7 +968,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
         )
         if isinstance(observed_usage, dict):
             summary["observed_generation_calls"] += observed_usage["generation_attempts"]
-            summary["observed_generation_usage"] = observed_usage
+            summary["observed_generation_usage_on_failed_task"] = observed_usage
         failure = {
             "failed_at": datetime.now(timezone.utc).isoformat(),
             "task_id": active_task_id,
