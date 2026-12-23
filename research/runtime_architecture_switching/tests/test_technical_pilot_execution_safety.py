@@ -59,6 +59,16 @@ def test_current_config_is_valid_but_cannot_authorize_live_execution():
         pilot.validate_config(config, require_approval=True)
 
 
+def test_manifest_stage_approval_cannot_authorize_live_inference():
+    config = _config()
+    config["status"] = "approved"
+    config["approval"] = {name: True for name in pilot.APPROVALS}
+    config["approval"]["live_inference_approved"] = False
+
+    with pytest.raises(PermissionError, match="Live inference is blocked"):
+        pilot.validate_config(config, require_approval=True)
+
+
 def test_legacy_approved_original_workspace_config_is_rejected():
     legacy = _config()
     legacy["status"] = "approved"
