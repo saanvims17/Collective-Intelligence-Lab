@@ -1,5 +1,15 @@
 # API Budget Guard
 
+> **Scope warning:** This document describes the separate OpenAI API adapter and
+> its monetary spend guard. It does not govern the local Ollama/Qwen technical
+> pilot. The local pilot uses `configs/qwen_technical_pilot.json`,
+> `OllamaConfig`, and C/D condition token pools; it must not load
+> `configs/budget.json`, use OpenAI token pricing, call the Responses
+> input-token-count endpoint, or treat the ₹1,200 OpenAI experiment ceiling as
+> an Ollama provider bill. Local electricity, hardware depreciation, and
+> operational costs are not monetized by this OpenAI guard.
+
+
 **Status:** Implemented as an application-level reservation guard; integration tests use mock clients only. No live API calls are made by the test suite.
 
 ## Budget policy
