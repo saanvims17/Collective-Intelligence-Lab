@@ -100,6 +100,7 @@ def test_qwen_client_journals_dispatch_and_response(tmp_path):
     path = tmp_path / "qwen.journal.jsonl"
     with ExecutionJournal(path, run_id="r1", task_id="t1", replicate=1) as journal:
         client.chat([{"role":"user","content":"test"}], budget=budget, journal=journal, call_label="agent_1")
+        journal.append("task_execution_completed", {"input_tokens": 12, "output_tokens": 7})
 
     summary = analyze_journal(path)
     assert summary["dispatch_count"] == 1
