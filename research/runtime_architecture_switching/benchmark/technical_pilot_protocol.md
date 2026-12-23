@@ -1,9 +1,9 @@
 # Technical Feasibility Pilot Protocol
 
-**Status:** Implementation-aligned protocol draft; design details are specified, but explicit execution approval is still pending.
-**Version:** 1.1 (local-Qwen budget, latency, and checkpoint-integrity audit alignment).
+**Status:** Proposed amendment; offline implementation and regression tests are under review. Protocol 1.2 is not approved for execution.
+**Version:** 1.2 (failure-usage reconciliation, calibrated request preflight, and execution-history preservation).
 **Purpose:** Verify end-to-end technical feasibility and resource accounting before a larger methodological pilot.
-**Authorization:** This document does not authorize live API calls. Explicit user approval is required before any live execution.
+**Authorization:** This document does not authorize live inference. Fresh, version-specific approval is required after the full amendment review.
 
 ## 1. Scope
 
@@ -22,7 +22,7 @@ Select exactly one task randomly from each observed decomposition-length stratum
 | 4 hops | 405 | 1 |
 | **Total** | **2,417** | **3** |
 
-Use the existing deterministic stratified sampler with the proposed seed **20261223** and the proposed manifest destination `data/manifests/qwen_technical_pilot_seed_20261223.json`. Record the seed, selected task IDs, source line numbers, hop counts, dataset SHA-256, and manifest SHA-256. The manifest must contain IDs and metadata only. These values remain pending explicit approval; do not create the manifest before approval.
+Continue to use the existing deterministic ID-only manifest selected with seed **20261223** at `data/manifests/qwen_technical_pilot_seed_20261223.json`. Its dataset and manifest SHA-256 values remain pinned in the local working configuration; the tracked template intentionally does not contain local manifest hashes. Protocol 1.2 does not change the sample, seed, or manifest and must not create a replacement manifest. Revalidate the existing file and digest before any new execution.
 
 Hop count is used only for outcome-independent sampling. The question decomposition, gold answer, aliases, support labels, and any gold rationale must never be passed to agents or included in checkpoints.
 
@@ -48,6 +48,8 @@ Thus C and D each receive four post-checkpoint generation-call opportunities and
 
 The pilot has one checkpoint per task and one execution per architecture. There are no repeated stochastic replicates in this technical feasibility phase.
 
+**Condition A history invariant:** A must continue on the exact original `OllamaC1StepExecutor` instance that created the checkpoint. Its continuation request must retain the complete prior conversation message sequence (system instruction, original task/evidence request, and checkpointing assistant response), followed by the next continuation user message. Do not reset, truncate, compact, reconstruct, or otherwise rewrite this history in order to fit a request ceiling. A request that does not pass the amended preflight stops before dispatch; that is a recorded protocol stop, not permission to change A semantics.
+
 ## 4. Local Qwen call and resource accounting
 
 The pilot uses the local Ollama runtime, not the OpenAI API. The configuration is stored separately in `configs/qwen_technical_pilot.json`; it does not replace or modify the existing OpenAI budget configuration. That configuration is currently marked proposed/pending approval. Repository implementation work and offline tests do not grant approval to create the manifest or execute live inference.
@@ -59,7 +61,8 @@ Pinned application settings:
 | Model tag | `qwen3.5:9b` |
 | Context window | 4,096 tokens |
 | Maximum input tokens per call | 3,072 |
-| Maximum serialized request size | 16,384 bytes |
+| Calibrated preflight request threshold | 15,000 serialized UTF-8 bytes (early-rejection guard; not tokens) |
+| Hard serialized request ceiling | 16,384 bytes |
 | Maximum output tokens per call | 512 |
 | Temperature | 0.0 |
 | Thinking | disabled (`think=false`) |
@@ -80,9 +83,11 @@ The base design is 11 generation calls per task and 33 across three tasks. **Thi
 
 For each task, C and D each have a four-call opportunity and a shared condition pool of 12,288 input tokens and 2,048 output tokens. Each individual request remains subject to the 3,072 input-token, 512 output-token, and 16,384 serialized-byte ceilings. The D pool is shared by its three agents and aggregator; all actual prompt and output token counts must be reconciled from Ollama response usage fields. A and B are diagnostic arms and are not part of the matched C/D resource comparison.
 
-The technical-pilot request path does not call an external token-count endpoint and does not use the exploratory tokenizer estimator. Before each generation it checks the serialized request byte ceiling (including messages, schema, and fixed overhead) and reserves the full 3,072-input/512-output per-call allowance from the matched C or D pool. Ollama's `prompt_eval_count` and `eval_count` are authoritative after generation and reconcile the reservation. A post-generation overrun is recorded and halts the condition; it cannot prevent the already-incurred overrun. The exploratory one-request smoke path has a separate policy (3,072 warning, 3,328 hard input, 512 output, 256 headroom) and its limits must not be substituted into this pilot.
+The technical-pilot request path does not call an external token-count endpoint and does not use the exploratory tokenizer estimator. It serializes messages and the structured-output schema as UTF-8 JSON and includes a fixed 512-byte envelope allowance. Before every generation it rejects requests above the calibrated 15,000-byte early-rejection threshold and also retains the independent 16,384-byte hard ceiling. The 15,000-byte threshold is an empirical guard calibrated only against the observed v1.1 requests: the checkpoint request measured 14,581 bytes and returned 2,935 input tokens; Condition A measured 15,852 bytes and returned 3,229 input tokens, exceeding the 3,072-token cap. This does not establish a byte-to-token conversion, a tokenizer estimate, or a guarantee for unseen requests. It is a conservative admission rule; Ollama's `prompt_eval_count` and `eval_count` remain authoritative after generation. The full 3,072-input/512-output per-call allowance is still reserved from each matched C or D pool. Actual post-generation overruns are recorded as incurred usage and halt execution. The exploratory one-request smoke path has a separate policy (3,072 warning, 3,328 hard input, 512 output, 256 headroom) and its limits must not be substituted into this pilot.
 
-Record actual prompt/evaluation token counts, accounted request bytes (UTF-8 messages + structured-output schema + fixed 512-byte envelope allowance), preflight latency, generation HTTP wall-clock latency, Ollama model-evaluation duration, call count, budget reservations, reconciliation, and every halted/failed request for each condition. Persist accounted request bytes on each preflight attempt and actual input/output token counts on each generation attempt. Persisted request metrics must cross-match those attempt records. Apply the actual 3,072-input/512-output token caps and 16,384-byte request ceiling to checkpoint, A, B, C, D-agent, and D-aggregator calls; the matched C/D pools additionally enforce the 12,288-input/2,048-output aggregate condition ceilings. Preserve complete budget snapshots, including context size and reserved headroom.
+Record actual prompt/evaluation token counts, accounted request bytes (UTF-8 messages + structured-output schema + fixed 512-byte envelope allowance), preflight latency, generation HTTP wall-clock latency, Ollama model-evaluation duration, call count, budget reservations, reconciliation, and every halted/failed request for each condition. Persist accounted request bytes on each preflight attempt and actual input/output token counts on each generation attempt. Persisted request metrics must cross-match those attempt records. Apply the 15,000-byte preflight threshold, 16,384-byte hard ceiling, and actual 3,072-input/512-output token caps to checkpoint, A, B, C, D-agent, and D-aggregator calls; the matched C/D pools additionally enforce the 12,288-input/2,048-output aggregate condition ceilings. Preserve complete budget snapshots, including context size and reserved headroom.
+
+**Failure usage reconciliation:** Every generation-phase attempt record counts as a dispatched generation attempt, whether its generation status is succeeded or failed. When Ollama returns valid `prompt_eval_count`/`eval_count`, those actual counts must be included in observed usage even when the response violates a per-call ceiling or later output validation fails. Report observed input/output usage and number of attempts separately from per-call-compliant attempts and from experiment completion. Requests without valid response counts remain explicitly unaccounted and must not be guessed from byte size or reservations. A failed/incomplete experiment remains `usage_complete=false`; reconciling its observed usage does not turn it into a completed result. Ambiguous requests retain reservations and halt; this amendment does not add retries.
 
 ### Cost treatment
 
@@ -106,6 +111,8 @@ The pilot is technically successful only if all are satisfied or explicitly docu
 - Official MuSiQue prediction writing and evaluation work on the resulting predictions.
 - Ollama model digest and server/client versions are recorded; response token usage, request bytes, reservations, token-pool snapshots, latency, failures, and local-runtime metadata are recorded and reconcile without unexplained discrepancies.
 - Any truncation, incomplete response, refusal, timeout, budget halt, or technical failure is retained and reported.
+- Failed-run observed usage reconciles to the union of checkpoint and branch generation attempt records; every attempt with available Ollama counts is included, and attempts without valid counts are marked unaccounted.
+- Per-call protocol compliance is reported separately from actual usage and from whether the whole task/experiment completed.
 
 A technical failure is useful pilot evidence; do not silently replace a task or discard a failed execution.
 
@@ -119,6 +126,7 @@ Stop the pilot without further calls if any of the following occurs:
 - C/D resource ceilings differ or call counts do not match the protocol.
 - Checkpoint integrity fails.
 - An Ollama response cannot be reconciled with the configured token accounting.
+- A serialized request exceeds the calibrated 15,000-byte preflight threshold or hard 16,384-byte ceiling.
 - The configured call/token ceilings are reached or an ambiguous request outcome causes a safety halt.
 
 Do not retry any failed post-dispatch request in this technical pilot. The current local Ollama request path conservatively treats post-dispatch exceptions as ambiguous, retains the reservation, and halts the condition. Any future transient-error retry must be added, tested, and approved as a protocol amendment before it is used.
@@ -158,11 +166,13 @@ The sampler requires these six design/runtime approvals and also requires `live_
 
 ### Implementation-level execution gates
 
-The reconciliation-branch launcher reads only its colocated `configs/qwen_technical_pilot.json`; it does not accept an alternate config path. The legacy launcher and approved configuration in any other checkout cannot authorize this runner. The current config remains `proposed`, all seven approval flags remain false, and `manifest_sha256` remains null. Stage 1 requires the six manifest-stage approvals while keeping `live_inference_approved` explicitly false; Stage 2 separately requires all seven flags true after the manifest is pinned. The launcher never creates or modifies a sampling manifest.
+The reconciliation-branch launcher reads only its colocated `configs/qwen_technical_pilot.json`; it does not accept an alternate config path. The legacy launcher and approved configuration in any other checkout cannot authorize this runner. The tracked configuration template remains `proposed`, has all seven approval flags false, and leaves `manifest_sha256` null; the locally pinned manifest hash must be preserved in the user's working copy and revalidated. The original v1.1 Stage 1 and Stage 2 approvals are historical and do not authorize v1.2. Stage 1 approval for v1.2 must explicitly approve the amended protocol and continued use of the existing ID-only manifest (no resampling); `live_inference_approved` remains false. Stage 2 must separately grant fresh v1.2 live-inference approval. The launcher never creates or modifies a sampling manifest.
 
 Before dispatch, the launcher validates the config/protocol version, exact local-only provider and model digest, 3-task/33-call design, no-retry policy, resource limits, dataset checksum, manifest checksum and ID-only sampling schema, official evaluator availability, and the local Ollama CLI/server/model identity. The Ollama endpoint must be loopback-only. The installed model digest and server/client versions are checked again after the run.
 
-Every completed task must persist exactly one checkpoint call, one A call, one B call, four C calls, three isolated D-agent calls, and one D-aggregator call. The launcher independently audits request-attempt pairs, rejects any failed attempt or extra/retry attempt, checks per-call accounted bytes and actual token caps, cross-checks request metrics against attempt records, and reconciles C/D pool totals exactly to summed per-call usage. Each checkpoint is reloaded and hash-verified before branching. Any post-dispatch exception is ambiguous: no retry, no task substitution, retain unresolved reservation, and halt the affected condition.
+Every completed task must persist exactly one checkpoint call, one A call, one B call, four C calls, three isolated D-agent calls, and one D-aggregator call. The launcher independently audits request-attempt pairs, rejects any failed attempt or extra/retry attempt, checks the calibrated and hard request-byte ceilings plus actual token caps, cross-checks request metrics against attempt records, and reconciles C/D pool totals exactly to summed per-call usage. Failed-run ledger summaries must reconcile actual usage from the attempt log, including over-limit returned responses, without marking those calls compliant. Each checkpoint is reloaded and hash-verified before branching. Every run receives a new unique output directory; previous failed output directories and SQLite evidence are immutable and must not be overwritten. Any post-dispatch exception is ambiguous: no retry, no task substitution, retain unresolved reservation, and halt the affected condition.
 
 
-**No sampling manifest has been generated and no live local inference is authorized by this document.**
+**Historical v1.1 execution record:** The three-task ID-only manifest was generated after the v1.1 Stage 1 approval and its SHA-256 was pinned in the local working configuration. The user then explicitly approved v1.1 Stage 2 live local inference. The first task stopped after two generation requests: the checkpoint returned 2,935 input / 135 output tokens; Condition A returned 3,229 input / 190 output tokens and exceeded the 3,072 input-token per-call ceiling. No B, C, or D calls were dispatched; no retry occurred. This was a failed technical execution, not a benchmark result. Its failure JSON, SQLite ledger, checkpoint, and raw attempt evidence must remain unchanged. Protocol 1.2 changes the admission and accounting behavior only; the v1.1 approvals do not extend to it.
+
+**No v1.2 live local inference is authorized by this document. A fresh, explicit approval is required after review.**
