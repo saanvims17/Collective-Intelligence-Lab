@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import uuid
 
+from .budget import ResourceBudget
 from .models import AgentEvent, EventStatus, TaskRecord
 from .ollama import LocalQwenClient
 
@@ -15,7 +16,7 @@ AGENT_SYSTEM = (
 )
 
 
-def run_qwen_agent(client: LocalQwenClient, task: TaskRecord, *, run_id: str, agent_id: str) -> tuple[dict, AgentEvent]:
+def run_qwen_agent(client: LocalQwenClient, task: TaskRecord, *, run_id: str, agent_id: str, budget: ResourceBudget | None = None) -> tuple[dict, AgentEvent]:
     user_payload = {
         "task_id": task.task_id, "question": task.question,
         "evidence": list(task.evidence), "success_criteria": list(task.success_criteria),
@@ -34,7 +35,7 @@ def run_qwen_agent(client: LocalQwenClient, task: TaskRecord, *, run_id: str, ag
     response = client.chat(
         [{"role": "system", "content": AGENT_SYSTEM},
          {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)}],
-        schema=schema,
+        schema=schema, budget=budget,
     )
     content = response["message"].get("content")
     if not isinstance(content, str):
