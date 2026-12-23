@@ -162,9 +162,9 @@ Confirmatory model execution remains blocked until all are true:
 
 - [ ] Benchmark version, license, split, task sampling, and eligibility rules are frozen.
 - [ ] One-checkpoint-per-task rule and checkpoint-generation procedure are frozen.
-- [ ] Mock tests validate local Ollama request construction, request-byte preflight, reservation/reconciliation, ambiguous-failure halting, and actual prompt/evaluation token caps; the technical pilot must validate the 3,072 input-token cap, 512 output-token cap, and 16,384-byte serialized-request cap for every C/D call including aggregation.
+- [ ] Mock tests validate local Ollama request construction, accounted request-byte preflight, reservation/reconciliation, ambiguous-failure halting, and actual prompt/evaluation token caps. The technical-pilot runner must audit the 3,072 input-token cap, 512 output-token cap, and 16,384-byte accounted-request ceiling for checkpoint, A, B, C, all D agents, and aggregation; reject any retry; and cross-check persisted attempt records against request metrics and C/D pool totals.
 - [ ] Checkpoint schema/hash validation, tamper detection, no-overwrite behavior, atomic publication, and write-failure recovery pass the focused regression suite; the technical pilot must verify every checkpoint before branching.
-- [ ] Ollama request-byte accounting, actual prompt/evaluation token reconciliation, and latency boundaries are specified and tested. The local pilot uses no OpenAI token-count preflight endpoint.
+- [ ] Ollama accounted request bytes and actual input/output usage are persisted per attempt; preflight, generation HTTP wall-clock, and model-evaluation latency are separate, tested fields. The local pilot uses no OpenAI token-count preflight endpoint.
 - [ ] Model identifier/version, prompts, decoding settings, and per-call caps are frozen.
 - [ ] Retry, timeout, malformed-output, and infrastructure-outage rules are tested.
 - [x] MuSiQue-Ans task-level primary Answer EM normalization and alias matching are implemented with offline tests; Answer F1 is secondary. Synthetic oracle round-trip against the official evaluator was completed on all 2,417 dev records; this validates evaluator plumbing, not model performance.
