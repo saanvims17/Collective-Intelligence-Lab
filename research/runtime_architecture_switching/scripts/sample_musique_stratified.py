@@ -14,6 +14,32 @@ from collections import defaultdict
 from pathlib import Path
 
 
+REQUIRED_APPROVALS = (
+    "protocol_approved",
+    "sampling_seed_approved",
+    "manifest_creation_approved",
+    "runtime_model_approved",
+    "resource_limits_approved",
+    "cost_accounting_approved",
+    "live_inference_approved",
+)
+
+
+def validate_pilot_approval_config(approval_config: object) -> None:
+    """Reject manifest creation unless every explicit pilot approval is granted."""
+    if not isinstance(approval_config, dict):
+        raise ValueError("Pilot approval config must be a JSON object.")
+    approvals = approval_config.get("approval")
+    if (
+        approval_config.get("status") != "approved"
+        or not isinstance(approvals, dict)
+        or any(approvals.get(key) is not True for key in REQUIRED_APPROVALS)
+    ):
+        raise PermissionError(
+            "Manifest creation is blocked until the pilot config is approved in full."
+        )
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -153,7 +179,14 @@ def build_manifest(dataset_path: str | Path, sample_size: int, seed: int) -> dic
     }
 
 
-def write_manifest(manifest: dict, output_path: str | Path) -> None:
+def write_manifest(
+    manifest: dict,
+    output_path: str | Path,
+    *,
+    approval_config: object,
+) -> None:
+    """Write a manifest only after validating the complete pilot approval block."""
+    validate_pilot_approval_config(approval_config)
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".tmp")
@@ -185,25 +218,12 @@ def main() -> None:
         approval_config = json.loads(args.approval_config.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         parser.error(f"Could not read approval config: {exc}")
-    required_approvals = (
-        "protocol_approved",
-        "sampling_seed_approved",
-        "manifest_creation_approved",
-        "runtime_model_approved",
-        "resource_limits_approved",
-        "cost_accounting_approved",
-        "live_inference_approved",
-    )
-    approvals = approval_config.get("approval") if isinstance(approval_config, dict) else None
-    if (
-        not isinstance(approval_config, dict)
-        or approval_config.get("status") != "approved"
-        or not isinstance(approvals, dict)
-        or any(approvals.get(key) is not True for key in required_approvals)
-    ):
-        parser.error("Manifest creation is blocked until the pilot config is approved in full.")
+    try:
+        validate_pilot_approval_config(approval_config)
+    except (ValueError, PermissionError) as exc:
+        parser.error(str(exc))
     manifest = build_manifest(args.jsonl_path, args.n, args.seed)
-    write_manifest(manifest, args.output)
+    write_manifest(manifest, args.output, approval_config=approval_config)
     print("MuSiQue stratified manifest created.")
     print(f"Eligible records: {manifest['eligible_records']}")
     print(f"Sample size: {manifest['sample_size']}")
