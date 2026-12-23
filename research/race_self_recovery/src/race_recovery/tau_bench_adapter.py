@@ -127,13 +127,14 @@ def _build_assistant_message(response_message: dict, assistant_message_type: Any
 def build_tau2_agent_class(
     client: LocalQwenClient,
     *,
-    budget: ResourceBudget | None = None,
-    journal: ExecutionJournal | None = None,
+    budget: ResourceBudget,
+    journal: ExecutionJournal,
 ):
     """Create a τ-bench HalfDuplexAgent class without importing τ-bench eagerly.
 
-    The caller supplies a preconfigured local Qwen client. No provider name,
-    hosted fallback, or implicit retry is introduced here.
+    The caller must supply a preflighted per-task budget and an open durable
+    journal. No unbudgeted or unjournaled generation is allowed by this bridge.
+    No provider name, hosted fallback, or implicit retry is introduced here.
     """
     try:
         from tau2.agent.base_agent import HalfDuplexAgent
@@ -172,8 +173,7 @@ def build_tau2_agent_class(
             assistant = _build_assistant_message(
                 response.get("message", {}), AssistantMessage, ToolCall
             )
-            if journal is not None:
-                journal.append("tau_bench_agent_turn_completed", {
+            journal.append("tau_bench_agent_turn_completed", {
                     "call_label": "tau_bench_agent_turn",
                     "prompt_eval_count": response.get("prompt_eval_count"),
                     "eval_count": response.get("eval_count"),
