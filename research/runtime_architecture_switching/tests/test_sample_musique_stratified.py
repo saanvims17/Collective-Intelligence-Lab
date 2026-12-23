@@ -11,6 +11,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts import sample_musique_stratified as sampler  # noqa: E402
 from scripts.sample_musique_stratified import (
+    build_manifest,
     validate_pilot_approval_config,
     write_manifest,
 )
@@ -203,3 +204,57 @@ def test_manifest_writer_rejects_gold_fields_even_with_approved_config(tmp_path,
             approval_config=approved_config(),
         )
     assert not (tmp_path / "manifest.json").exists()
+
+def _musique_record(task_id, hops, *, answerable=True):
+    return {
+        "id": task_id,
+        "question": f"Question for {task_id}?",
+        "answer": "answer",
+        "answer_aliases": ["answer"],
+        "answerable": answerable,
+        "question_decomposition": [{"question": f"subquestion {i}"} for i in range(hops)],
+        "paragraphs": [{
+            "idx": 0,
+            "title": "Evidence",
+            "paragraph_text": "A supporting passage.",
+            "is_supporting": True,
+        }],
+    }
+
+
+def test_build_manifest_selects_answerable_records_and_only_id_line_hop_fields(tmp_path):
+    source = tmp_path / "musique_ans_v1.0_dev.jsonl"
+    records = [
+        _musique_record("two_hop", 2),
+        _musique_record("three_hop", 3),
+        _musique_record("four_hop", 4),
+    ]
+    source.write_text(
+        "".join(json.dumps(record) + "\\n" for record in records),
+        encoding="utf-8",
+    )
+
+    manifest = build_manifest(source, sample_size=3, seed=20261223)
+
+    assert manifest["sample_size"] == 3
+    assert sorted(item["hop_count"] for item in manifest["tasks"]) == [2, 3, 4]
+    assert all(set(item) == {"task_id", "source_line", "hop_count"} for item in manifest["tasks"])
+    assert {item["task_id"] for item in manifest["tasks"]} == {
+        "two_hop", "three_hop", "four_hop"
+    }
+
+
+def test_build_manifest_rejects_unanswerable_records(tmp_path):
+    source = tmp_path / "musique_ans_v1.0_dev.jsonl"
+    records = [
+        _musique_record("two_hop", 2),
+        _musique_record("three_hop", 3, answerable=False),
+        _musique_record("four_hop", 4),
+    ]
+    source.write_text(
+        "".join(json.dumps(record) + "\\n" for record in records),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="answerable MuSiQue-Ans split"):
+        build_manifest(source, sample_size=3, seed=20261223)
