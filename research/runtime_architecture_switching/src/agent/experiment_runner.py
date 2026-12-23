@@ -584,6 +584,14 @@ class FourConditionRunner:
                 if local_token_budget
                 else set()
             )
+            preflight_byte_limits = (
+                {
+                    getattr(item, "max_preflight_request_bytes_per_call", None)
+                    for item in participants
+                }
+                if local_token_budget
+                else set()
+            )
             if (
                 len(models) != 1
                 or None in models
@@ -596,13 +604,16 @@ class FourConditionRunner:
                     and (
                         len(request_byte_limits) != 1
                         or None in request_byte_limits
+                        or len(preflight_byte_limits) != 1
+                        or None in preflight_byte_limits
                     )
                 )
             ):
                 raise ValueError(
                     "C, all D agents, and the D aggregator must use the same model "
                     "and per-call input/output limits for matched resource allocation; "
-                    "local-budget participants must also share a request-byte ceiling."
+                    "local-budget participants must also share hard and calibrated "
+                    "preflight request-byte thresholds."
                 )
             max_input = next(iter(input_limits))
             max_output = next(iter(output_limits))
