@@ -61,6 +61,11 @@ The committed experiment config is deliberately DRAFT_NOT_APPROVED, has no sampl
 ## Execution safety note
 Agent calls are currently dispatched sequentially, not concurrently. This sacrifices throughput to make the fail-stop guarantee enforceable: if a request fails ambiguously, the orchestrator does not dispatch later agents or the aggregator. Calls already dispatched cannot be cancelled reliably. A future concurrent mode would require a separately specified and tested in-flight cancellation/resource protocol before it can be used in experiments.
 
+## Resource-budget semantics
+Before any task call is dispatched, the CLI reserves the worst-case allowance for exactly `agent_count + 1` calls (one per agent plus one aggregator). The approved per-task input/output ceilings must cover the sum of all per-call ceilings; otherwise preflight refuses the run. Each call consumes one reservation before its HTTP request is sent. Ollama's `num_predict` bounds generated output, and reported input/output token counts are checked against per-call and total limits after the response. The HTTP request-byte ceiling is enforced before dispatch.
+
+**Important input-token limitation:** the current client does not use a verified Qwen tokenizer before dispatch. Therefore the input-token ceiling is a reserved worst-case allowance and a post-response validation, not an exact pre-dispatch token-count guarantee. Do not describe it as exact input-token enforcement until a tokenizer matching the pinned model is integrated and validated. Ambiguous transport failures consume their call reservation and halt the task; there is no automatic retry.
+
 ## Limitations
 Detectors are an initial rule-based baseline, not validated. Recovery adapters require benchmark-specific environment integration. No τ-bench or MuSiQue tasks are bundled. Example tasks are synthetic fixtures. No experiment has been run and no improvement is claimed.
 
