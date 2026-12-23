@@ -380,8 +380,11 @@ def test_protocol_11_approval_cannot_authorize_protocol_12():
     config = _config()
     config["status"] = "approved"
     config["approval"] = {name: True for name in pilot.APPROVALS}
-    config["approval_protocol_version"] = "1.1"
+    config["approval_protocol_version"] = None
+    with pytest.raises(PermissionError, match="Fresh approval"):
+        pilot.validate_config(config, require_approval=True)
 
+    config["approval_protocol_version"] = "1.1"
     with pytest.raises(PermissionError, match="Fresh approval"):
         pilot.validate_config(config, require_approval=True)
 
