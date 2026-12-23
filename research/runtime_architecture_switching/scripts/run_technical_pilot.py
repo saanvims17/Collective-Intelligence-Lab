@@ -188,6 +188,7 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     cost = config.get("cost_accounting")
     if (
         not isinstance(cost, dict)
+        or type(cost.get("provider_token_charge_inr")) is not int
         or cost.get("provider_token_charge_inr") != 0
         or cost.get("do_not_use_openai_budget_json") is not True
     ):
@@ -222,6 +223,16 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
         raise ValueError("Ollama CLI and server versions must match for this frozen runtime.")
     if discrepancy.get("recommended_cli_target") != "/Applications/Ollama.app/Contents/Resources/ollama":
         raise ValueError("Unexpected Ollama CLI target.")
+
+    hardware = config.get("hardware_runtime")
+    if (
+        not isinstance(hardware, dict)
+        or hardware.get("platform_architecture") != "arm64"
+        or type(hardware.get("memory_bytes")) is not int
+        or hardware.get("memory_bytes") != 17179869184
+        or hardware.get("cpu") != "Apple M3"
+    ):
+        raise ValueError("Pinned Apple M3 hardware provenance is missing or inconsistent.")
 
 
 def resolve_project_path(relative_path: str) -> Path:
