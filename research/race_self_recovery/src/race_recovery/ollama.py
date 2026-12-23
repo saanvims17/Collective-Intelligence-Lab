@@ -43,7 +43,10 @@ class LocalQwenClient:
             budget.reserve_call()
         # Reserve the call only after all local pre-dispatch checks pass.
         if budget is not None:
-            budget.reserve_call()
+            try:
+                budget.reserve_call()
+            except ResourceBudgetError as exc:
+                raise OllamaError(f"Model-call dispatch blocked by resource budget: {exc}") from exc
         try:
             with self.opener.open(request, timeout=self.config.get("timeout_seconds", 120)) as response:
                 payload = json.loads(response.read().decode("utf-8"))
