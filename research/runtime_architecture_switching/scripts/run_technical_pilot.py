@@ -64,6 +64,8 @@ APPROVALS = (
 )
 EXPECTED_MODEL = "qwen3.5:9b"
 EXPECTED_DIGEST = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
+EXPECTED_PREFLIGHT_REQUEST_BYTES = 15000
+EXPECTED_HARD_REQUEST_BYTES = 16384
 EXPECTED_DATASET_DIGEST = "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b"
 EXPECTED_CONDITION_BUDGET = {
     "input_token_limit": 12288,
@@ -80,7 +82,7 @@ EXPECTED_STAGE_CALLS = {
     "D_aggregator": 1,
 }
 CONDITIONS = ("A", "B", "C", "D")
-OUTPUT_DIRECTORY = ROOT / "data" / "technical_pilot_qwen_20261223"
+OUTPUT_ROOT = ROOT / "data"
 
 
 @dataclass(frozen=True)
@@ -155,7 +157,8 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
 
     _require_int(config.get("num_ctx"), 4096, "num_ctx")
     _require_int(config.get("max_input_tokens_per_call"), 3072, "max_input_tokens_per_call")
-    _require_int(config.get("max_request_bytes_per_call"), 16384, "max_request_bytes_per_call")
+    _require_int(config.get("max_preflight_request_bytes_per_call"), EXPECTED_PREFLIGHT_REQUEST_BYTES, "max_preflight_request_bytes_per_call")
+    _require_int(config.get("max_request_bytes_per_call"), EXPECTED_HARD_REQUEST_BYTES, "max_request_bytes_per_call")
     _require_int(config.get("max_output_tokens_per_call"), 512, "max_output_tokens_per_call")
     _require_int(config.get("temperature"), 0, "temperature")
     if config.get("think") is not False:
@@ -167,8 +170,8 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     pilot = config.get("pilot")
     if not isinstance(pilot, dict):
         raise ValueError("Pilot configuration is missing.")
-    if pilot.get("protocol_version") != "1.1":
-        raise ValueError("Pilot config is not pinned to protocol version 1.1.")
+    if pilot.get("protocol_version") != "1.2":
+        raise ValueError("Pilot config is not pinned to protocol version 1.2.")
     _require_int(pilot.get("tasks"), 3, "pilot.tasks")
     _require_int(pilot.get("sampling_seed"), 20261223, "pilot.sampling_seed")
     _require_int(pilot.get("planned_generation_calls"), 33, "pilot.planned_generation_calls")
@@ -445,6 +448,7 @@ def make_ollama_config(raw: dict[str, Any]) -> OllamaConfig:
         keep_alive=raw["keep_alive"],
         num_ctx=raw["num_ctx"],
         max_input_tokens_per_call=raw["max_input_tokens_per_call"],
+        max_preflight_request_bytes_per_call=raw["max_preflight_request_bytes_per_call"],
         max_request_bytes_per_call=raw["max_request_bytes_per_call"],
         max_output_tokens=raw["max_output_tokens_per_call"],
         temperature=raw["temperature"],
@@ -558,8 +562,11 @@ def _validate_attempt_group(attempts: object, expected_calls: int, label: str) -
         request_bytes = preflight.get("request_bytes")
         input_tokens = generation.get("counted_input_tokens")
         output_tokens = generation.get("counted_output_tokens")
-        if type(request_bytes) is not int or not 1 <= request_bytes <= 16384:
-            raise ValueError(f"{label} contains a missing or over-limit serialized request byte count.")
+        if type(request_bytes) is not int or not 1 <= request_bytes <= EXPECTED_PREFLIGHT_REQUEST_BYTES:
+            raise ValueError(
+                f"{label} request bytes must be within the calibrated preflight threshold "
+                f"{EXPECTED_PREFLIGHT_REQUEST_BYTES} (hard ceiling {EXPECTED_HARD_REQUEST_BYTES})."
+            )
         if type(input_tokens) is not int or not 0 <= input_tokens <= 3072:
             raise ValueError(f"{label} contains a missing or over-limit actual input token count.")
         if type(output_tokens) is not int or not 0 <= output_tokens <= 512:
@@ -702,7 +709,10 @@ def validate_only(raw: dict[str, Any], official_repo: Path | None, check_runtime
     validate_config(raw, require_approval=False)
     print("Configuration validation: PASSED")
     print("Provider/model: local Ollama / pinned Qwen 3.5 9B")
-    print("Protocol: 1.1; retry policy: none")
+    print(
+        "Protocol: 1.2; calibrated preflight byte threshold: "
+        f"{EXPECTED_PREFLIGHT_REQUEST_BYTES} bytes (not a tokenizer); retry policy: none"
+    )
     if official_repo is not None:
         dataset, evaluator = validate_dataset_and_evaluator(official_repo, raw)
         print(f"Dataset checksum: PASSED ({dataset})")
@@ -743,15 +753,19 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
     # All static and local-runtime checks complete before the first generation.
     runtime_before = verify_local_runtime(raw)
     ollama = make_ollama_config(raw)
-    OUTPUT_DIRECTORY.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_DIRECTORY.mkdir(parents=False, exist_ok=False)
+    OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
+    run_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+    output_directory = OUTPUT_ROOT / (
+        f"technical_pilot_qwen_1_2_{run_stamp}_{uuid.uuid4().hex[:8]}"
+    )
+    output_directory.mkdir(parents=False, exist_ok=False)
 
     ledger: ExperimentLedger | None = None
     active_run_id: str | None = None
     all_predictions: dict[str, list[MuSiQuePrediction]] = {condition: [] for condition in CONDITIONS}
     summary: dict[str, Any] = {
         "pilot": "qwen_technical_pilot_20261223",
-        "protocol_version": "1.1",
+        "protocol_version": "1.2",
         "started_at": datetime.now(timezone.utc).isoformat(),
         "model": ollama.model,
         "model_digest": ollama.expected_model_digest,
@@ -767,14 +781,14 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
     active_task_id: str | None = None
     try:
         exclusive_json(
-            OUTPUT_DIRECTORY / "runtime_provenance.json",
+            output_directory / "runtime_provenance.json",
             {
                 "before": runtime_before,
                 "config_model": ollama.model,
                 "config_digest": ollama.expected_model_digest,
             },
         )
-        ledger = ExperimentLedger(str(OUTPUT_DIRECTORY / "experiments.sqlite3"))
+        ledger = ExperimentLedger(str(output_directory / "experiments.sqlite3"))
         for index, sample in enumerate(samples, start=1):
             slug = f"task{index}_{sample.task_id}"
             active_task_id = sample.task_id
@@ -785,7 +799,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
             active_executor = original
             checkpoint, checkpoint_path = run_musique_example_to_checkpoint(
                 sample,
-                c1_agent=C1Agent(checkpoint_directory=OUTPUT_DIRECTORY / "checkpoints"),
+                c1_agent=C1Agent(checkpoint_directory=output_directory / "checkpoints"),
                 step_executor=original,
                 checkpoint_id=checkpoint_id,
                 checkpoint_after_steps=1,
@@ -837,7 +851,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
                 "D": result.condition_d_aggregation.state,
             }
             valid_ids = {item.source_id for item in sample.agent_task.evidence}
-            task_dir = OUTPUT_DIRECTORY / slug
+            task_dir = output_directory / slug
             task_dir.mkdir(parents=False, exist_ok=False)
             for condition in CONDITIONS:
                 pred = prediction(sample.task_id, states[condition], valid_ids)
@@ -866,7 +880,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
                 "output_directory": str(task_dir.relative_to(ROOT)),
             })
             exclusive_json(
-                OUTPUT_DIRECTORY / f"{slug}_completion.json",
+                output_directory / f"{slug}_completion.json",
                 {"task_id": sample.task_id, "run_id": saved_id, "generation_calls": call_counts},
             )
             print(f"[{index}/3] {sample.task_id}: persisted and audited ({sum(call_counts.values())} generation calls).")
@@ -897,7 +911,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
             score_path = ROOT / item["output_directory"] / "answer_scores.json"
             exclusive_json(score_path, item["answer_scores"])
 
-        combined_dir = OUTPUT_DIRECTORY / "combined_predictions"
+        combined_dir = output_directory / "combined_predictions"
         combined_dir.mkdir(parents=False, exist_ok=False)
         expected_ids = [item["task_id"] for item in manifest["tasks"]]
         combined_paths: dict[str, Path] = {}
@@ -918,17 +932,17 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
 
         runtime_after = verify_local_runtime(raw)
         exclusive_json(
-            OUTPUT_DIRECTORY / "runtime_provenance_after.json",
+            output_directory / "runtime_provenance_after.json",
             runtime_after,
         )
-        exclusive_json(OUTPUT_DIRECTORY / "official_evaluator_metrics.json", official_metrics)
+        exclusive_json(output_directory / "official_evaluator_metrics.json", official_metrics)
         summary["official_evaluator_metrics"] = official_metrics
         summary["combined_prediction_files"] = {
             condition: str(path.relative_to(ROOT)) for condition, path in combined_paths.items()
         }
         summary["finished_at"] = datetime.now(timezone.utc).isoformat()
-        exclusive_json(OUTPUT_DIRECTORY / "pilot_summary.json", summary)
-        print(f"Pilot complete: {OUTPUT_DIRECTORY.relative_to(ROOT)}")
+        exclusive_json(output_directory / "pilot_summary.json", summary)
+        print(f"Pilot complete: {output_directory.relative_to(ROOT)}")
         return 0
     except Exception as exc:
         ledger_failure_record = None
@@ -940,6 +954,14 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
                     "read_error": type(ledger_error).__name__,
                     "message": str(ledger_error),
                 }
+        observed_usage = (
+            ledger_failure_record.get("observed_usage_on_failure")
+            if isinstance(ledger_failure_record, dict)
+            else None
+        )
+        if isinstance(observed_usage, dict):
+            summary["observed_generation_calls"] = observed_usage["generation_attempts"]
+            summary["observed_generation_usage"] = observed_usage
         failure = {
             "failed_at": datetime.now(timezone.utc).isoformat(),
             "task_id": active_task_id,
@@ -951,9 +973,10 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
                 item.__dict__ for item in getattr(active_executor, "request_attempts", [])
             ],
             "ledger_failure_record": ledger_failure_record,
+            "observed_usage_on_failure": observed_usage,
             "partial_summary": summary,
         }
-        exclusive_json(OUTPUT_DIRECTORY / "pilot_failure.json", failure)
+        exclusive_json(output_directory / "pilot_failure.json", failure)
         raise
 
 
