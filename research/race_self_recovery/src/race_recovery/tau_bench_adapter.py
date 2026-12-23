@@ -5,9 +5,9 @@ optional, so the offline RACE baseline works without τ-bench installed.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
 import uuid
+from dataclasses import dataclass, field
 from typing import Any
 
 from .budget import ResourceBudget
