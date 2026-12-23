@@ -194,6 +194,20 @@ def test_legacy_approved_config_cannot_authorize_manifest_creation():
         validate_pilot_approval_config(legacy)
 
 
+def test_manifest_writer_rejects_unverified_stratum_population(tmp_path, monkeypatch):
+    monkeypatch.setattr(sampler, "PROJECT_ROOT", tmp_path)
+    manifest = _sample_manifest()
+    manifest["stratum_population"]["2"] -= 1
+    manifest["stratum_population"]["3"] += 1
+
+    with pytest.raises(ValueError, match="stratum population/allocation"):
+        write_manifest(
+            manifest,
+            tmp_path / "data/manifests/qwen_technical_pilot_seed_20261223.json",
+            approval_config=approved_config(),
+        )
+
+
 def test_manifest_writer_rejects_gold_fields_even_with_approved_config(tmp_path, monkeypatch):
     monkeypatch.setattr(sampler, "PROJECT_ROOT", tmp_path)
     manifest = _sample_manifest()
