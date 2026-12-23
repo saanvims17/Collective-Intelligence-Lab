@@ -1,0 +1,145 @@
+from types import ModuleType, SimpleNamespace
+import sys
+
+from race_recovery.tau_bench_adapter import (
+    build_tau2_agent_class,
+    to_ollama_messages,
+    to_ollama_tools,
+)
+
+
+def test_tau_messages_convert_in_order_and_keep_tool_call_linkage():
+    history = [
+        SimpleNamespace(role="system", content="policy"),
+        SimpleNamespace(role="user", content="Please check my booking.", tool_calls=None),
+        SimpleNamespace(
+            role="assistant",
+            content=None,
+            tool_calls=[
+                SimpleNamespace(
+                    id="call-1", name="lookup_booking",
+                    arguments={"booking_id": "A123"},
+                )
+            ],
+        ),
+        SimpleNamespace(
+            role="tool", id="call-1", requestor="assistant",
+            content='{"status":"confirmed"}',
+        ),
+    ]
+
+    converted = to_ollama_messages(history)
+    assert [item["role"] for item in converted] == [
+        "system", "user", "assistant", "tool"
+    ]
+    assert converted[2]["tool_calls"][0]["function"] == {
+        "name": "lookup_booking", "arguments": {"booking_id": "A123"}
+    }
+    assert converted[3]["tool_call_id"] == "call-1"
+
+
+def test_multi_tool_message_flattens_and_user_tool_result_stays_user_context():
+    grouped = SimpleNamespace(
+        role="tool",
+        tool_messages=[
+            SimpleNamespace(
+                role="tool", id="u1", requestor="user", content="Caller profile found"
+            ),
+            SimpleNamespace(
+                role="tool", id="a1", requestor="assistant", content="Booking found"
+            ),
+        ],
+    )
+    converted = to_ollama_messages([grouped])
+    assert len(converted) == 2
+    assert converted[0]["role"] == "user"
+    assert "Caller profile found" in converted[0]["content"]
+    assert converted[1] == {
+        "role": "tool", "tool_call_id": "a1", "content": "Booking found"
+    }
+
+
+def test_tau_tools_convert_to_ollama_function_schema():
+    schema = {
+        "type": "function",
+        "function": {
+            "name": "lookup_booking",
+            "description": "Look up a booking",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    }
+    assert to_ollama_tools([SimpleNamespace(openai_schema=schema)]) == [schema]
+
+
+def test_agent_factory_uses_local_client_and_maps_tool_calls(monkeypatch):
+    class FakeHalfDuplexAgent:
+        def __class_getitem__(cls, item):
+            return cls
+
+        def __init__(self, tools, domain_policy):
+            self.tools = tools
+            self.domain_policy = domain_policy
+
+    class FakeMessage:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    tau2 = ModuleType("tau2")
+    agent_package = ModuleType("tau2.agent")
+    base_agent = ModuleType("tau2.agent.base_agent")
+    base_agent.HalfDuplexAgent = FakeHalfDuplexAgent
+    data_model = ModuleType("tau2.data_model")
+    message_module = ModuleType("tau2.data_model.message")
+    message_module.AssistantMessage = FakeMessage
+    message_module.SystemMessage = FakeMessage
+    message_module.ToolCall = FakeMessage
+
+    monkeypatch.setitem(sys.modules, "tau2", tau2)
+    monkeypatch.setitem(sys.modules, "tau2.agent", agent_package)
+    monkeypatch.setitem(sys.modules, "tau2.agent.base_agent", base_agent)
+    monkeypatch.setitem(sys.modules, "tau2.data_model", data_model)
+    monkeypatch.setitem(sys.modules, "tau2.data_model.message", message_module)
+
+    class FakeClient:
+        def __init__(self):
+            self.kwargs = None
+
+        def chat(self, messages, **kwargs):
+            self.kwargs = {"messages": messages, **kwargs}
+            return {
+                "message": {
+                    "content": None,
+                    "tool_calls": [{
+                        "id": "call-42",
+                        "function": {
+                            "name": "lookup_booking",
+                            "arguments": {"booking_id": "A123"},
+                        },
+                    }],
+                }
+            }
+
+    schema = {
+        "type": "function",
+        "function": {
+            "name": "lookup_booking",
+            "description": "Look up a booking",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    }
+    tool = SimpleNamespace(openai_schema=schema)
+    client = FakeClient()
+    agent_type = build_tau2_agent_class(client)
+    agent = agent_type([tool], "Never disclose another customer's data.")
+    state = agent.get_init_state()
+    response, returned_state = agent.generate_next_message(
+        SimpleNamespace(role="user", content="Find booking A123", tool_calls=None),
+        state,
+    )
+
+    assert returned_state is state
+    assert response.tool_calls[0].name == "lookup_booking"
+    assert response.tool_calls[0].arguments == {"booking_id": "A123"}
+    assert client.kwargs["tools"] == [schema]
+    assert client.kwargs["call_label"] == "tau_bench_agent_turn"
+    assert client.kwargs["messages"][0]["role"] == "system"
