@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Callable
+from weakref import WeakSet
 
 
 class TauBenchStateError(RuntimeError):
@@ -56,7 +57,7 @@ class TauBenchFreshEnvironmentFactory:
         self.env_kwargs = dict(env_kwargs or {})
         self.solo_mode = solo_mode
         self.journal = journal
-        self._issued_environments: dict[int, Any] = {}
+        self._issued_environments: WeakSet[Any] = WeakSet()
 
     def create(self, task: Any, *, replicate: int) -> TauBenchEnvironmentInstance:
         """Create and initialize one fresh environment for a task replicate."""
@@ -70,14 +71,18 @@ class TauBenchFreshEnvironmentFactory:
             solo_mode=self.solo_mode,
             **dict(self.env_kwargs),
         )
-        identity = id(environment)
-        if identity in self._issued_environments:
+        if environment in self._issued_environments:
             raise TauBenchStateError(
                 "Environment constructor reused an object; isolated replicates "
                 "require a genuinely fresh environment instance."
             )
-        # Keep a strong reference so Python cannot recycle an earlier object's id.
-        self._issued_environments[identity] = environment
+        # Weak references detect singleton reuse without retaining every DB in memory.
+        try:
+            self._issued_environments.add(environment)
+        except TypeError as exc:
+            raise TauBenchStateError(
+                "Environment instances must support weak references and identity hashing."
+            ) from exc
 
         initial_state = getattr(task, "initial_state", None)
         initialization_data = getattr(initial_state, "initialization_data", None)
@@ -159,3 +164,26 @@ def verify_tau2_environment_unchanged(
             "unchanged_from_initial": unchanged,
         })
     return unchanged
+
+
+
+def build_tau2_airline_environment_factory(*, journal: Any | None = None):
+    """Build the candidate English-airline factory using τ-bench's native constructor.
+
+    Import is lazy so the core RACE package remains usable without τ-bench.
+    The returned factory creates a new FlightDB-backed Environment per call.
+    """
+    try:
+        from tau2.domains.airline.environment import get_environment
+    except ImportError as exc:
+        raise RuntimeError(
+            "τ-bench is optional. Install the pinned τ-bench 2.0 package to use "
+            "the native airline environment."
+        ) from exc
+
+    return TauBenchFreshEnvironmentFactory(
+        get_environment,
+        domain="airline",
+        solo_mode=False,
+        journal=journal,
+    )
