@@ -12,6 +12,106 @@ from checkpoint.schema import Checkpoint
 from .database import canonical_json, database_connection, initialize_database
 
 
+def _summarize_failed_request_usage(config: dict[str, Any]) -> dict[str, Any] | None:
+    """Reconcile all observed Ollama generation responses in a failed run.
+
+    Attempt records, rather than completed branch summaries, are authoritative
+    for dispatched requests. This includes a response whose generation
+    succeeded but whose actual usage subsequently violated a protocol ceiling.
+    """
+    groups: dict[str, Any] = {
+        "checkpoint": config.get("initial_request_attempts", []),
+    }
+    branch_groups = config.get("request_attempts_on_failure", {})
+    if isinstance(branch_groups, dict):
+        groups.update(branch_groups)
+
+    attempts_by_stage: dict[str, int] = {}
+    generation_attempts: list[tuple[str, dict[str, Any]]] = []
+    for stage, records in groups.items():
+        if not isinstance(records, list):
+            continue
+        stage_attempts = [
+            item for item in records
+            if isinstance(item, dict) and item.get("phase") == "generation"
+        ]
+        attempts_by_stage[stage] = len(stage_attempts)
+        generation_attempts.extend((stage, item) for item in stage_attempts)
+
+    if not generation_attempts:
+        return None
+
+    input_limit = config.get("max_input_tokens_per_call", 3072)
+    output_limit = config.get("max_output_tokens_per_call", 512)
+    if type(input_limit) is not int or input_limit < 1:
+        input_limit = 3072
+    if type(output_limit) is not int or output_limit < 1:
+        output_limit = 512
+
+    input_tokens = 0
+    output_tokens = 0
+    with_usage = 0
+    without_usage = 0
+    compliant = 0
+    over_limit = 0
+    over_limit_input_tokens = 0
+    over_limit_output_tokens = 0
+    per_attempt: list[dict[str, Any]] = []
+
+    for stage, attempt in generation_attempts:
+        actual_input = attempt.get("counted_input_tokens")
+        actual_output = attempt.get("counted_output_tokens")
+        valid_input = type(actual_input) is int and actual_input >= 0
+        valid_output = type(actual_output) is int and actual_output >= 0
+        if valid_input and valid_output:
+            with_usage += 1
+            input_tokens += actual_input
+            output_tokens += actual_output
+            input_excess = max(0, actual_input - input_limit)
+            output_excess = max(0, actual_output - output_limit)
+            if input_excess or output_excess:
+                over_limit += 1
+                over_limit_input_tokens += input_excess
+                over_limit_output_tokens += output_excess
+                compliance = "over_limit"
+            else:
+                compliant += 1
+                compliance = "within_per_call_limits"
+        else:
+            without_usage += 1
+            compliance = "usage_unavailable"
+        per_attempt.append({
+            "stage": stage,
+            "status": attempt.get("status"),
+            "input_tokens": actual_input if valid_input else None,
+            "output_tokens": actual_output if valid_output else None,
+            "compliance": compliance,
+        })
+
+    return {
+        "generation_attempts": len(generation_attempts),
+        "generation_attempts_with_usage": with_usage,
+        "generation_attempts_without_usage": without_usage,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "total_tokens": input_tokens + output_tokens,
+        "per_call_compliant_generation_attempts": compliant,
+        "over_limit_generation_attempts": over_limit,
+        "over_limit_input_tokens": over_limit_input_tokens,
+        "over_limit_output_tokens": over_limit_output_tokens,
+        "attempt_usage_status": (
+            "complete_for_recorded_attempts" if without_usage == 0
+            else "partial_for_recorded_attempts"
+        ),
+        "per_call_limits": {
+            "input_tokens": input_limit,
+            "output_tokens": output_limit,
+        },
+        "generation_attempts_by_stage": attempts_by_stage,
+        "attempts": per_attempt,
+    }
+
+
 class ExperimentLedger:
     """Persist run metadata, four condition outcomes, and D-agent outcomes."""
 
@@ -262,6 +362,19 @@ class ExperimentLedger:
         unresolved_guard_calls = int(
             guard_snapshot.get("pending_reservations", 0)
         )
+        observed_usage = (
+            _summarize_failed_request_usage(run_data["config"])
+            if run_data["status"] == "failed"
+            else None
+        )
+        if observed_usage is not None:
+            # The attempt log includes every dispatched generation, including
+            # over-limit responses that never became completed branch steps.
+            # Replace partial branch totals to avoid either omitting or
+            # double-counting the same request usage.
+            run_data["observed_usage_on_failure"] = observed_usage
+            run_data["total_input_tokens"] = observed_usage["input_tokens"]
+            run_data["total_output_tokens"] = observed_usage["output_tokens"]
         run_data["known_input_tokens"] = run_data["total_input_tokens"]
         run_data["known_output_tokens"] = run_data["total_output_tokens"]
         run_data["unresolved_reserved_input_tokens"] = unresolved_input
