@@ -158,7 +158,7 @@ Any protocol amendment after confirmatory collection begins must be dated, justi
 
 ## 12. Confirmatory readiness checklist
 
-Confirmatory API execution remains blocked until all are true:
+Confirmatory model execution remains blocked until all are true:
 
 - [ ] Benchmark version, license, split, task sampling, and eligibility rules are frozen.
 - [ ] One-checkpoint-per-task rule and checkpoint-generation procedure are frozen.
@@ -170,7 +170,7 @@ Confirmatory API execution remains blocked until all are true:
 - [ ] Blinded adjudication rules are frozen.
 - [ ] Pilot-based delta, N, and r are selected and frozen.
 - [ ] Analysis script and randomization seeds/procedure are versioned.
-- [ ] Budget ledger and protected contingency are verified.
-- [ ] User explicitly authorizes live API execution.
+- [ ] The applicable provider or local-compute cost ledger and any protected contingency are verified for the frozen runtime.
+- [ ] User explicitly authorizes live model execution.
 
-**This SAP specifies how results will be analyzed; it does not authorize or initiate API calls.**
+**This SAP specifies how results will be analyzed; it does not authorize or initiate model execution.**
