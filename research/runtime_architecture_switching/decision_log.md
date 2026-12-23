@@ -100,3 +100,9 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Added unique per-run output directories to avoid collision with preserved failure evidence.
 - Archived the v1.1 protocol and retained all original failed-run artifacts. No new inference or manifest generation was performed.
 - Protocol 1.2 remains proposed after offline tests and CI passed (353 tests); fresh explicit approval is still pending and no inference has been authorized.
+
+### 2026-12-24 — Stage 1 Protocol 1.2 approval
+- User explicitly approved Stage 1 after local verification of the existing three-task manifest SHA-256, all four frozen prompt/schema hashes, the pinned Qwen model digest, and Ollama CLI/server version 0.40.25.
+- Approval covers the Protocol 1.2 amendment and unchanged three-task design; reuse of the exact existing ID-only manifest without regeneration or task substitution; the pinned local Qwen runtime; resource limits; and local cost-accounting treatment.
+- This is Stage 1 approval only. The local configuration may record the six Stage 1 approval flags as true and bind them to `approval_protocol_version: "1.2"`; `live_inference_approved` must remain false.
+- Stage 1 does not authorize live inference. A separate fresh Stage 2 approval and explicit execution confirmation are required before any benchmark inference.
