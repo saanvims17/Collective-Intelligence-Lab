@@ -12,7 +12,7 @@ import string
 from typing import Sequence
 
 
-_ARTICLES = re.compile(r"\\b(a|an|the)\\b", re.UNICODE)
+_ARTICLES = re.compile(r"\b(a|an|the)\b", re.UNICODE)
 _PUNCTUATION = set(string.punctuation)
 
 
