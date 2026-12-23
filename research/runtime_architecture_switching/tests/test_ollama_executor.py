@@ -81,9 +81,22 @@ def test_same_executor_reuses_message_history():
     executor = OllamaC1StepExecutor(client=client)
     first = executor(task, previous, 1)
     executor(task, first.state, 2)
-    assert len(client.calls[0]["messages"]) == 2
-    assert len(client.calls[1]["messages"]) == 4
-    assert client.calls[1]["messages"][0]["role"] == "system"
+    first_request = client.calls[0]["messages"]
+    continuation_request = client.calls[1]["messages"]
+    first_response_content = _response()["message"]["content"]
+
+    assert len(first_request) == 2
+    assert len(continuation_request) == 4
+    # Condition A receives the exact original system/user exchange and the
+    # assistant response that was committed by the checkpointing call.
+    assert continuation_request[:3] == first_request + [
+        {"role": "assistant", "content": first_response_content}
+    ]
+    assert continuation_request[3]["role"] == "user"
+    continuation_payload = json.loads(continuation_request[3]["content"])
+    assert continuation_payload["step_number"] == 2
+    assert continuation_payload["instruction"].startswith("Continue the same task")
+    assert executor.conversation_length == 5
 
 
 def test_fresh_executor_starts_with_only_observable_checkpoint():
