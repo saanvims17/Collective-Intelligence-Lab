@@ -23,7 +23,7 @@ from .experiment_runner import AggregationResult
 from .ollama_budget import chat_with_condition_budget
 from .ollama_client import OllamaChatClient
 from .ollama_config import OllamaConfig
-from .request_metrics import RequestMetrics
+from .request_metrics import RequestAttempt, RequestMetrics
 
 
 OLLAMA_AGGREGATOR_INSTRUCTIONS = """You are the independent centralized
@@ -231,6 +231,7 @@ class OllamaCentralAggregator:
         self.config = config or OllamaConfig()
         self.client = client or OllamaChatClient(self.config)
         self.condition_budget = None
+        self.request_attempts: list[RequestAttempt] = []
         self.budget_stage = "D_aggregator"
 
     @property
@@ -307,6 +308,7 @@ class OllamaCentralAggregator:
             max_input_tokens=self.max_input_tokens_per_call,
             max_output_tokens=self.max_output_tokens,
             max_request_bytes=self.max_request_bytes_per_call,
+            request_attempts=self.request_attempts,
         )
 
         latency_ms = (perf_counter_ns() - started) / 1_000_000
