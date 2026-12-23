@@ -8,6 +8,7 @@ from .request_metrics import RequestAttempt
 
 from budget.guard import (
     BudgetExceededError,
+    BudgetOverrunError,
     ConditionTokenBudget,
     conservative_input_token_estimate,
 )
@@ -108,18 +109,36 @@ def chat_with_condition_budget(
             )
         )
 
-    if reservation_id is None:
-        return response
+    if not isinstance(response, dict):
+        if reservation_id is not None:
+            condition_budget.retain_reservation(reservation_id)
+        raise RuntimeError("Ollama response must be a JSON object.")
 
     if (
         type(prompt_tokens) is not int or prompt_tokens < 0
         or type(output_tokens) is not int or output_tokens < 0
     ):
-        condition_budget.retain_reservation(reservation_id)
-        raise RuntimeError(
-            "Ollama response is missing valid token counts; condition budget halted."
-        )
+        if reservation_id is not None:
+            condition_budget.retain_reservation(reservation_id)
+            raise RuntimeError(
+                "Ollama response is missing valid token counts; condition budget halted."
+            )
+        raise RuntimeError("Ollama response is missing valid token counts.")
 
+    # Per-call token ceilings apply to checkpoint, A, and B requests too.
+    # Those diagnostic paths do not have a shared C/D condition pool, but
+    # they must still fail closed on Ollama-reported per-call overruns.
+    if reservation_id is None:
+        if prompt_tokens > max_input_tokens or output_tokens > max_output_tokens:
+            raise BudgetOverrunError(
+                "Ollama-reported usage exceeded a per-call token ceiling "
+                f"(input {prompt_tokens}/{max_input_tokens}, "
+                f"output {output_tokens}/{max_output_tokens})."
+            )
+        return response
+
+    # record_usage reconciles the pool and also halts if either actual count
+    # exceeds the reserved per-call allowance or the aggregate condition cap.
     condition_budget.record_usage(
         reservation_id,
         input_tokens=prompt_tokens,
