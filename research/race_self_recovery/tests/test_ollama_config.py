@@ -108,3 +108,45 @@ def test_qwen_client_journals_dispatch_and_response(tmp_path):
     assert summary["crash_interrupted"] is False
     assert budget.actual_input_tokens == 12
     assert budget.actual_output_tokens == 7
+
+
+
+def test_qwen_client_includes_optional_tool_schemas_in_request():
+    import json
+
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def read(self):
+            return json.dumps({
+                "message": {"content": "done"},
+                "prompt_eval_count": 8,
+                "eval_count": 3,
+            }).encode()
+
+    class CapturingOpener:
+        def open(self, request, timeout=None):
+            captured["payload"] = json.loads(request.data.decode("utf-8"))
+            return FakeResponse()
+
+    client = LocalQwenClient(config())
+    client.verify_model = lambda: {"model": "qwen3.5:9b"}
+    client.opener = CapturingOpener()
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "lookup_booking",
+            "description": "Look up a booking",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    }]
+
+    client.chat([{"role": "user", "content": "Find booking A123"}], tools=tools)
+
+    assert captured["payload"]["tools"] == tools
