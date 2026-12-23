@@ -56,7 +56,7 @@ class TauBenchFreshEnvironmentFactory:
         self.env_kwargs = dict(env_kwargs or {})
         self.solo_mode = solo_mode
         self.journal = journal
-        self._issued_environment_ids: set[int] = set()
+        self._issued_environments: dict[int, Any] = {}
 
     def create(self, task: Any, *, replicate: int) -> TauBenchEnvironmentInstance:
         """Create and initialize one fresh environment for a task replicate."""
@@ -71,12 +71,12 @@ class TauBenchFreshEnvironmentFactory:
             **dict(self.env_kwargs),
         )
         identity = id(environment)
-        if identity in self._issued_environment_ids:
+        if identity in self._issued_environments:
             raise TauBenchStateError(
                 "Environment constructor reused an object; isolated replicates "
                 "require a genuinely fresh environment instance."
             )
-        self._issued_environment_ids.add(identity)
+        # Keep a strong reference so Python cannot recycle an earlier object's id.\n        self._issued_environments[identity] = environment
 
         initial_state = getattr(task, "initial_state", None)
         initialization_data = getattr(initial_state, "initialization_data", None)
