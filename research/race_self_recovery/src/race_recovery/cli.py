@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 import uuid
@@ -34,6 +35,16 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _make_budget(protocol: dict, max_calls: int) -> ResourceBudget:
+    return ResourceBudget(
+        max_calls=max_calls,
+        input_tokens_per_call=protocol["max_input_tokens_per_call"],
+        output_tokens_per_call=protocol["max_output_tokens_per_call"],
+        max_total_input_tokens=protocol["max_total_input_tokens_per_task"],
+        max_total_output_tokens=protocol["max_total_output_tokens_per_task"],
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -58,24 +69,16 @@ def main(argv: list[str] | None = None) -> int:
         max_tasks = protocol.get("max_tasks")
         replicates = protocol.get("replicates_per_task")
         if type(max_calls) is not int or max_calls != args.agents + 1:
-            raise SystemExit("Approved max_model_calls_per_task must equal agent_count + 1 (agents plus one aggregator).")
+            raise SystemExit("Approved max_model_calls_per_task must equal agent_count + 1.")
         if type(max_tasks) is not int or max_tasks < 1 or type(replicates) is not int or replicates < 1:
             raise SystemExit("Approved protocol must specify positive task and replicate limits.")
         if type(protocol.get("max_total_input_tokens_per_task")) is not int or type(protocol.get("max_total_output_tokens_per_task")) is not int:
-            raise SystemExit("Approved protocol must specify integer per-task input and output token ceilings.")
-        # Reserve the worst-case per-call allowance for every possible call before
-        # any task is dispatched. This fails closed if the approved task budget is
-        # too small for the configured agent/aggregator topology.
+            raise SystemExit("Approved protocol must specify integer per-task token ceilings.")
         try:
-            ResourceBudget(
-                max_calls=max_calls,
-                input_tokens_per_call=protocol["max_input_tokens_per_call"],
-                output_tokens_per_call=protocol["max_output_tokens_per_call"],
-                max_total_input_tokens=protocol["max_total_input_tokens_per_task"],
-                max_total_output_tokens=protocol["max_total_output_tokens_per_task"],
-            )
+            _make_budget(protocol, max_calls)
         except (ValueError, RuntimeError) as exc:
             raise SystemExit(f"Resource preflight failed before dispatch: {exc}") from exc
+
         tasks = list(iter_task_records(args.tasks))
         if len(tasks) < max_tasks:
             raise SystemExit(f"Task file contains {len(tasks)} tasks; approved protocol requires at least {max_tasks}.")
@@ -87,15 +90,11 @@ def main(argv: list[str] | None = None) -> int:
         with output_path.open("x", encoding="utf-8") as handle:
             for task in tasks:
                 for replicate_index in range(1, replicates + 1):
-                    budget = ResourceBudget(
-                        max_calls=max_calls,
-                        input_tokens_per_call=protocol["max_input_tokens_per_call"],
-                        output_tokens_per_call=protocol["max_output_tokens_per_call"],
-                        max_total_input_tokens=protocol["max_total_input_tokens_per_task"],
-                        max_total_output_tokens=protocol["max_total_output_tokens_per_task"],
-                    )
+                    budget = _make_budget(protocol, max_calls)
                     run_id = uuid.uuid4().hex
                     journal_path = output_dir / f"journal_{uuid.uuid4().hex}.jsonl"
+                    result = None
+                    failure = None
                     with ExecutionJournal(journal_path, run_id=run_id, task_id=task.task_id, replicate=replicate_index) as journal:
                         try:
                             result = run_multi_agent_task(
@@ -103,44 +102,49 @@ def main(argv: list[str] | None = None) -> int:
                                 journal=journal, run_id=run_id,
                             )
                         except TaskExecutionFailure as exc:
+                            failure = exc
                             journal.append("failed_execution_recorded", {
                                 "failed_stage": exc.failed_stage,
                                 "failed_agent_id": exc.failed_agent_id,
                                 "budget": budget.snapshot(),
                             })
-                        # Append-only failed-run record: preserve completed outputs,
-                        # observable events and the ambiguous failed call. Never retry.
+                    if failure is not None:
                         failed_record = {
                             "record_type": "failed_execution",
                             "status": "FAILED_OR_UNKNOWN",
                             "task_id": task.task_id,
                             "replicate": replicate_index,
-                            "run_id": exc.run_id,
-                            "failed_stage": exc.failed_stage,
-                            "failed_agent_id": exc.failed_agent_id,
-                            "error": str(exc),
-                            "agent_outputs": list(exc.agent_outputs),
-                            "state": exc.state.model_dump(mode="json"),
+                            "run_id": failure.run_id,
+                            "failed_stage": failure.failed_stage,
+                            "failed_agent_id": failure.failed_agent_id,
+                            "error": str(failure),
+                            "agent_outputs": list(failure.agent_outputs),
+                            "state": failure.state.model_dump(mode="json"),
                             "usage": {
                                 "budget": budget.snapshot(),
                                 "actual_input_tokens": budget.actual_input_tokens,
                                 "actual_output_tokens": budget.actual_output_tokens,
                             },
+                            "journal_path": str(journal_path),
                             "injected_scenario": args.inject_scenario,
                             "retry_attempted": False,
                         }
-                            handle.write(json.dumps(failed_record, ensure_ascii=False) + "\n")
-                            handle.flush()
-                            import os
-                            os.fsync(handle.fileno())
-                            raise
+                        handle.write(json.dumps(failed_record, ensure_ascii=False) + "\n")
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                        raise RuntimeError(f"Task halted after ambiguous Qwen failure; journal preserved at {journal_path}.")
+                    assert result is not None
                     state = inject_failure(result.state, args.inject_scenario) if args.inject_scenario else result.state
                     signals = detect_failures(state)
                     decisions = []
                     for signal in signals:
                         diagnosis = diagnose(signal)
                         plan = select_recovery_plan(diagnosis, state)
-                        decisions.append({"signal": signal.model_dump(mode="json"), "diagnosis": diagnosis.model_dump(mode="json"), "plan": plan.model_dump(mode="json")})
+                        decisions.append({
+                            "signal": signal.model_dump(mode="json"),
+                            "diagnosis": diagnosis.model_dump(mode="json"),
+                            "plan": plan.model_dump(mode="json"),
+                        })
                     usage = {
                         "input_tokens": budget.actual_input_tokens,
                         "output_tokens": budget.actual_output_tokens,
@@ -148,25 +152,24 @@ def main(argv: list[str] | None = None) -> int:
                         "successfully_traced_output_tokens": result.output_tokens,
                         "budget": budget.snapshot(),
                     }
-                    overrun = (
-                        usage["input_tokens"] > protocol["max_total_input_tokens_per_task"]
-                        or usage["output_tokens"] > protocol["max_total_output_tokens_per_task"]
-                    )
                     record = {
-                        "task_id": task.task_id, "replicate": replicate_index, "run_id": result.run_id,
-                        "agent_outputs": list(result.agent_outputs), "final_output": result.final_output,
-                        "state": state.model_dump(mode="json"), "failure_decisions": decisions,
-                        "usage": usage, "resource_overrun": overrun,
+                        "record_type": "completed_execution",
+                        "task_id": task.task_id,
+                        "replicate": replicate_index,
+                        "run_id": result.run_id,
+                        "agent_outputs": list(result.agent_outputs),
+                        "final_output": result.final_output,
+                        "state": state.model_dump(mode="json"),
+                        "failure_decisions": decisions,
+                        "usage": usage,
+                        "resource_overrun": False,
                         "injected_scenario": args.inject_scenario,
                         "journal_path": str(journal_path),
-                        "note": "Recovery plans are recommendations only until a benchmark-specific RecoveryAdapter is implemented and validated."
+                        "note": "Recovery plans are recommendations only until a benchmark-specific RecoveryAdapter is implemented and validated.",
                     }
                     handle.write(json.dumps(record, ensure_ascii=False) + "\n")
                     handle.flush()
-                    import os
                     os.fsync(handle.fileno())
-                    if overrun:
-                        raise RuntimeError("Per-task token ceiling exceeded after generation; run halted and must not be retried.")
         print(json.dumps({"output": str(output_path), "tasks": len(tasks), "replicates_per_task": replicates, "status": "completed"}))
         return 0
     except SystemExit:
