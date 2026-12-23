@@ -159,6 +159,9 @@ def _run_steps(
 
 
 class FourConditionRunner:
+    # Subclasses may opt out only when they implement a separate, explicit
+    # experimental authorization protocol (for example, exploratory budgets).
+    requires_local_qwen_protocol_approval = True
     """Run A/B/C/D from one validated checkpoint.
 
     A must receive the original executor instance that created the checkpoint,
@@ -500,7 +503,7 @@ class FourConditionRunner:
             getattr(executor, "supports_condition_token_budget", False)
             for _, executor in all_executors
         )
-        if local_qwen_provenance:
+        if local_qwen_provenance and self.requires_local_qwen_protocol_approval:
             authorization = (pilot_config or {}).get(
                 "approval", (pilot_config or {}).get("pilot_authorization")
             )
@@ -536,8 +539,8 @@ class FourConditionRunner:
                 or approval_protocol_version != expected_protocol_version
             ):
                 raise PermissionError(
-                    "Local-Qwen pilot approvals must be explicitly bound to "
-                    "Protocol 1.2; a missing or mismatched protocol version is rejected."
+                    "Local-Qwen pilot approvals must match the configured protocol version "
+                    "'1.2'; missing or mismatched protocol versions are rejected."
                 )
 
         if local_budget_runtime or local_qwen_provenance:
