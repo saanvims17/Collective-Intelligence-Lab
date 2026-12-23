@@ -133,6 +133,7 @@ def validate_pilot_approval_config(approval_config: object) -> dict:
     cost = approval_config.get("cost_accounting")
     if (
         not isinstance(cost, dict)
+        or type(cost.get("provider_token_charge_inr")) is not int
         or cost.get("provider_token_charge_inr") != 0
         or cost.get("do_not_use_openai_budget_json") is not True
     ):
