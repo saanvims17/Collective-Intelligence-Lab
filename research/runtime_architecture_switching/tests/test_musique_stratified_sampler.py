@@ -75,13 +75,13 @@ def test_different_seed_changes_sample_but_preserves_allocation(tmp_path):
     }
 
 
-def test_manifest_writer_creates_json_file(tmp_path):
+def test_manifest_writer_rejects_legacy_approval_config(tmp_path):
     dataset = tmp_path / "dev.jsonl"
     _write_dataset(dataset)
     manifest = build_manifest(dataset, sample_size=12, seed=7)
     output = tmp_path / "manifests" / "pilot.json"
 
-    approved_config = {
+    legacy_config = {
         "status": "approved",
         "approval": {
             "protocol_approved": True,
@@ -93,10 +93,10 @@ def test_manifest_writer_creates_json_file(tmp_path):
             "live_inference_approved": True,
         },
     }
-    write_manifest(manifest, output, approval_config=approved_config)
+    with pytest.raises(PermissionError, match="reconciliation pilot configuration"):
+        write_manifest(manifest, output, approval_config=legacy_config)
 
-    assert json.loads(output.read_text()) == manifest
-    assert not output.with_name(output.name + ".tmp").exists()
+    assert not output.exists()
 
 
 def test_rejects_sample_smaller_than_number_of_strata(tmp_path):
