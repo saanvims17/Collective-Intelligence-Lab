@@ -19,3 +19,6 @@ venv/
 # Large generated outputs
 /results/raw_runs/
 /results/predictions/
+
+# Local one-request Qwen validation output (never commit measurements)
+/data/technical_validation_qwen/
