@@ -1,0 +1,98 @@
+# τ-bench 2.0 Feasibility Assessment
+
+**Status:** Source review complete; integration not yet approved or implemented.
+**Reviewed:** 2026-12-24
+**Candidate:** Official `text-v1` benchmark, initially English airline cell.
+
+## Decision
+
+τ-bench 2.0 is a strong candidate for the stateful tool-use portion of RACE, but it is **not a drop-in dataset adapter** for the current RACE runner. Proceed with a small, offline integration spike before selecting task IDs or freezing an experiment protocol.
+
+Keep the current synthetic/offline RACE path unchanged. Do not run model inference as part of this assessment.
+
+## Verified facts
+
+- The upstream repository is MIT-licensed and publishes τ-bench 2.0.
+- The `text-v1` manifest pins task subsets and binding revisions. It covers six languages (English, Spanish, Portuguese, Hindi, Chinese and Korean) across airline, retail and telecom. Each language/domain cell contains 50 frozen tasks; the complete frame is 900 task calls at one trial.
+- τ-bench text agents implement the `HalfDuplexAgent` contract: initialize state and generate the next assistant message from a user/tool message. The environment supplies tool definitions and a domain policy.
+- Task evaluation can include database end-state, environment assertions, communication and natural-language assertions. The final reward is the product of the components selected by each task's `reward_basis`.
+- `evaluation_criteria.actions` is generally a reference trajectory used to derive the target database state; it is not necessarily the only valid agent trajectory. It becomes a hard action-match requirement only when `ACTION` is in `reward_basis`.
+- The default semantic communication scorer uses an LLM judge. A substring scorer is available, but that is a scoring-method change and must be declared rather than presented as official-default scoring.
+- τ-bench's core package requires Python `>=3.12,<3.14`, which is compatible with this project's Python `>=3.12,<3.13` constraint. It depends on LiteLLM and Pydantic `>=2.12`; dependency resolution and lock compatibility still need an isolated install test.
+
+## Compatibility with RACE constraints
+
+### Local-only Qwen
+
+A custom τ-bench `HalfDuplexAgent` can be implemented around RACE's `LocalQwenClient`, but the default τ-bench LLM user simulator and default semantic communication judge also make model calls. They cannot be left at hosted-provider defaults under the RACE local-only rule.
+
+Before any run, the integration must ensure every model-backed component is explicitly routed to the pinned local Qwen model or replaced by a documented deterministic component. No provider fallback is permitted. Any local Qwen user-simulator calls and judge calls must be included in the resource budget and execution journal.
+
+### Agent and orchestrator mismatch
+
+The current RACE runner performs three sequential evidence-answering agent calls followed by one aggregator call. It does not implement τ-bench's multi-turn conversational protocol, tool-call message types, tool dispatch, or stateful environment interaction.
+
+A valid integration therefore needs a benchmark-facing adapter that:
+1. Implements the τ-bench half-duplex agent interface.
+2. Converts τ-bench user/tool messages and tool schemas into the local Qwen request format.
+3. Converts Qwen tool-call outputs back into τ-bench assistant messages.
+4. Routes all tool execution through the τ-bench environment.
+5. Preserves RACE event, budget and journal records across every turn and sub-agent call.
+6. Fails closed on ambiguous dispatch outcomes; it must not silently use τ-bench's generic retry/resume behavior for an uncertain non-idempotent action.
+
+The current four-call-per-task reservation is not valid for multi-turn τ-bench tasks. A new bound must account for the maximum conversation turns, any user-simulator generations, and all RACE sub-agent/aggregation calls.
+
+### Evaluation boundary
+
+The adapter must keep task instructions and permitted environment tools agent-visible, while keeping task evaluation criteria, reference actions, target database state, and evaluator labels outside agent prompts. Evaluator access must be separate from the agent adapter.
+
+For a first local-only smoke test, a deterministic communication scorer may avoid a hosted judge, but its results must be labelled as a modified evaluation protocol. Do not claim leaderboard or official-default score parity unless the official scorer configuration is reproduced.
+
+### Reset and recovery
+
+τ-bench models a stateful environment and supports replaying initialization and tool-call history to reconstruct environment state. This is promising for reproducible task setup, but RACE still needs explicit tests for:
+- a fresh environment per task replicate;
+- deterministic reset to the same initial state;
+- checkpoint/restore or reconstruction at a selected event boundary;
+- replay safety for read-only versus mutating tools;
+- evaluation against the benchmark's untouched evaluator state.
+
+Do not assume that a generic environment reset is equivalent to a safe mid-task rollback.
+
+## Recommended first slice
+
+Candidate only; do not freeze until the integration spike verifies task complexity and tool coverage:
+
+- Benchmark: `text-v1`
+- Language: `en`
+- Domain: `airline`
+- Task population: the 50 frozen English-airline tasks
+- Initial engineering smoke: one task, offline/mock transport only
+- First model-backed pilot: not authorized by this document
+
+Airline is a proposed first slice because it provides stateful tool interactions and database-backed outcomes. The exact task IDs should be selected only after inspecting the frozen task set and classifying tool operations, mutability, expected turns and recovery-relevant failure opportunities. Avoid choosing tasks based on model performance.
+
+## Integration gate (must pass before protocol approval)
+
+- [ ] Pin upstream τ-bench version/tag and verify the exact source revision and benchmark manifest hashes.
+- [ ] Isolated dependency-resolution test; do not alter the existing RACE environment yet.
+- [ ] Implement and unit-test the half-duplex agent/tool-call adapter with a fake Qwen transport.
+- [ ] Implement a local-only user simulator or a documented deterministic alternative.
+- [ ] Configure a non-hosted evaluation path and document any deviation from official scoring.
+- [ ] Verify evaluator-only fields never enter agent-visible prompts or logs.
+- [ ] Verify environment reset, state reconstruction and tool idempotency semantics.
+- [ ] Extend per-task call/token reservation to include all agent and user-simulator calls.
+- [ ] Journal every model dispatch and tool invocation with durable before/after records.
+- [ ] Add offline integration tests for success, tool failure, ambiguous model outcome, interrupted task and recovery verification.
+- [ ] Freeze task IDs, trial count, seeds, split policy, resource ceilings and analysis plan.
+- [ ] Obtain explicit live-inference approval before any Qwen generation.
+
+## Upstream references
+
+- Repository and license: https://github.com/sierra-research/tau2-bench
+- Release notes: https://github.com/sierra-research/tau2-bench/blob/main/RELEASE_NOTES.md
+- Frozen text benchmark manifest: https://github.com/sierra-research/tau2-bench/blob/main/data/tau2/benchmarks/text.json
+- Agent developer guide: https://github.com/sierra-research/tau2-bench/blob/main/src/tau2/agent/README.md
+- Task schema and evaluation: https://github.com/sierra-research/tau2-bench/blob/main/docs/evaluation.md
+- Runner architecture: https://github.com/sierra-research/tau2-bench/blob/main/src/tau2/runner/README.md
+- Getting started and dependencies: https://github.com/sierra-research/tau2-bench/blob/main/docs/getting-started.md
