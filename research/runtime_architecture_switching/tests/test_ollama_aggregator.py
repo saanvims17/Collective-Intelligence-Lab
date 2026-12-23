@@ -4,7 +4,6 @@ import pytest
 
 from checkpoint.schema import Checkpoint, CheckpointMetadata, CheckpointStatus, Evidence, ExecutionState, TaskData
 from agent.ollama_aggregator import OllamaCentralAggregator
-from agent.ollama_config import OllamaConfig
 
 
 def _checkpoint():
@@ -24,10 +23,13 @@ def _checkpoint():
 
 def _aggregation():
     return json.dumps({
-        "status": "complete", "final_answer": "Mysuru",
-        "supporting_evidence": ["S1"], "uncertainties": [],
-        "agent_comparison": "All agents cite S1.",
-        "synthesis_summary": "The original evidence supports Mysuru.",
+        "status": "complete",
+        "completed_step": "Compared all three agent states against the original evidence.",
+        "provisional_answer": "Mysuru",
+        "supporting_evidence": ["S1"],
+        "uncertainties": [],
+        "remaining_tasks": [],
+        "assumptions": [],
     })
 
 
@@ -60,10 +62,17 @@ def test_aggregator_validates_source_ids_and_returns_aggregation_result():
         provisional_answer="Mysuru",
         supporting_evidence=("S1",),
     )
-    aggregator = OllamaCentralAggregator(client=FakeClient())
+    client = FakeClient()
+    aggregator = OllamaCentralAggregator(client=client)
     result = aggregator(checkpoint, (state, state, state))
     assert result.state.status == CheckpointStatus.COMPLETE
     assert result.state.provisional_answer == "Mysuru"
+    assert result.input_tokens == 150
+    assert result.output_tokens == 80
+    assert client.calls[0]["output_schema"]["required"] == [
+        "status", "completed_step", "provisional_answer", "supporting_evidence",
+        "uncertainties", "remaining_tasks", "assumptions",
+    ]
 
 
 def test_aggregator_rejects_unknown_source_id():
