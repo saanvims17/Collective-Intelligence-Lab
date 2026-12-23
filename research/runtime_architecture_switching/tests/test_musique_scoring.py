@@ -28,7 +28,7 @@ def record(answer="The University of California", aliases=("UC Berkeley",), answ
 
 
 def test_exact_match_uses_official_lowercase_punctuation_article_normalization():
-    scored = score_musique_answer("THE university-of California!", record())
+    scored = score_musique_answer("THE, university of California!", record())
     assert scored.exact_match == 1
     assert scored.answer_f1 == pytest.approx(1.0)
     assert scored.matched_gold_alias == "The University of California"
