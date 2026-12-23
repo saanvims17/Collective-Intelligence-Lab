@@ -1,6 +1,6 @@
 # τ-bench 2.0 Feasibility Assessment
 
-**Status:** Source review complete; integration not yet approved or implemented.
+**Status:** Source review complete; offline agent, user-simulator, tool-journal and deterministic evaluator adapters implemented. Full runner/environment integration remains outstanding.
 **Reviewed:** 2026-12-24
 **Candidate:** Official `text-v1` benchmark, initially English airline cell.
 
@@ -78,12 +78,15 @@ Airline is a proposed first slice because it provides stateful tool interactions
 - [ ] Isolated dependency-resolution test; do not alter the existing RACE environment yet.
 - [ ] Implement and unit-test the half-duplex agent/tool-call adapter with a fake Qwen transport.
 - [ ] Implement a local-only user simulator or a documented deterministic alternative.
-- [ ] Configure a non-hosted evaluation path and document any deviation from official scoring.
-- [ ] Verify evaluator-only fields never enter agent-visible prompts or logs.
+- [x] Configure a non-hosted deterministic evaluation path and document the substring-scoring deviation from the default semantic judge.
+- [x] Fail closed when a task reward basis includes NL_ASSERTION, which requires an LLM judge.
+- [x] Keep the evaluator-side Task object separate from the agent/user prompt adapters and journal evaluation boundaries.
+- [ ] Verify evaluator-only fields never enter agent-visible prompts or logs in a real τ-bench end-to-end run (adapter-level boundary tests are in place).
 - [ ] Verify environment reset, state reconstruction and tool idempotency semantics.
 - [ ] Extend per-task call/token reservation to include all agent and user-simulator calls.
 - [ ] Journal every model dispatch and tool invocation with durable before/after records.
-- [ ] Add offline integration tests for success, tool failure, ambiguous model outcome, interrupted task and recovery verification.
+- [x] Add mocked offline tests for deterministic evaluator configuration, unsupported judge rejection, and evaluation journaling.
+- [ ] Add full offline integration tests for success, tool failure, ambiguous model outcome, interrupted task and recovery verification.
 - [ ] Freeze task IDs, trial count, seeds, split policy, resource ceilings and analysis plan.
 - [ ] Obtain explicit live-inference approval before any Qwen generation.
 
