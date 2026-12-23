@@ -142,6 +142,16 @@ def _compact_state(
     return result
 
 
+def _agent_history_delta(
+    checkpoint_history: tuple[str, ...],
+    agent_history: tuple[str, ...],
+) -> tuple[str, ...]:
+    """Return only agent-added events when the shared prefix is present."""
+    if agent_history[:len(checkpoint_history)] == checkpoint_history:
+        return agent_history[len(checkpoint_history):]
+    return agent_history
+
+
 def _build_aggregation_payload(
     checkpoint: Checkpoint,
     agent_states: tuple[ExecutionState, ...],
@@ -232,6 +242,10 @@ class OllamaCentralAggregator:
         return self.config.max_input_tokens_per_call
 
     @property
+    def max_request_bytes_per_call(self) -> int:
+        return self.config.max_request_bytes_per_call
+
+    @property
     def max_output_tokens(self) -> int:
         return self.config.max_output_tokens
 
@@ -292,6 +306,7 @@ class OllamaCentralAggregator:
             condition_budget=self.condition_budget,
             max_input_tokens=self.max_input_tokens_per_call,
             max_output_tokens=self.max_output_tokens,
+            max_request_bytes=self.max_request_bytes_per_call,
         )
 
         latency_ms = (perf_counter_ns() - started) / 1_000_000
@@ -388,7 +403,15 @@ class OllamaCentralAggregator:
             assumptions=tuple(parsed.assumptions),
             observable_history=(
                 checkpoint.execution_state.observable_history
-                + ("Condition-D centralized synthesis completed.",)
+                + tuple(
+                    f"D{index} | {event}"
+                    for index, agent_state in enumerate(agent_states, start=1)
+                    for event in _agent_history_delta(
+                        checkpoint.execution_state.observable_history,
+                        agent_state.observable_history,
+                    )
+                )
+                + ("D_AGGREGATOR | Condition-D centralized synthesis completed.",)
             ),
         )
 
