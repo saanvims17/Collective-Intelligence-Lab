@@ -58,3 +58,38 @@ def test_invalid_tool_outcome_combinations_are_rejected():
         assess_tool_outcome(
             mutates_state=True, response_received=True, tool_error=None
         )
+
+
+
+def test_ambiguous_generic_tool_requires_reconciliation_even_without_db_mutation():
+    result = assess_tool_outcome(
+        mutates_state=False,
+        response_received=False,
+        tool_error=None,
+        tool_type="generic",
+    )
+    assert result.outcome_class is ToolOutcomeClass.UNKNOWN_GENERIC_OUTCOME
+    assert result.retry_disposition is RetryDisposition.RECONCILE_BEFORE_RETRY
+    assert result.mutates_state is False
+
+
+def test_generic_tool_error_response_requires_reconciliation():
+    result = assess_tool_outcome(
+        mutates_state=False,
+        response_received=True,
+        tool_error=True,
+        tool_type="generic",
+    )
+    assert result.outcome_class is ToolOutcomeClass.GENERIC_ERROR_RESPONSE
+    assert result.retry_disposition is RetryDisposition.RECONCILE_BEFORE_RETRY
+
+
+def test_unknown_tool_type_is_conservative_generic():
+    result = assess_tool_outcome(
+        mutates_state=False,
+        response_received=False,
+        tool_error=None,
+        tool_type="unregistered",
+    )
+    assert result.tool_type == "generic"
+    assert result.retry_disposition is RetryDisposition.RECONCILE_BEFORE_RETRY
