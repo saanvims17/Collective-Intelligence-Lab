@@ -722,12 +722,9 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
     ollama = make_ollama_config(raw)
     OUTPUT_DIRECTORY.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIRECTORY.mkdir(parents=False, exist_ok=False)
-    exclusive_json(
-        OUTPUT_DIRECTORY / "runtime_provenance.json",
-        {"before": runtime_before, "config_model": ollama.model, "config_digest": ollama.expected_model_digest},
-    )
 
-    ledger = ExperimentLedger(str(OUTPUT_DIRECTORY / "experiments.sqlite3"))
+    ledger: ExperimentLedger | None = None
+    active_run_id: str | None = None
     all_predictions: dict[str, list[MuSiQuePrediction]] = {condition: [] for condition in CONDITIONS}
     summary: dict[str, Any] = {
         "pilot": "qwen_technical_pilot_20261223",
@@ -746,11 +743,21 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
     active_executor: OllamaC1StepExecutor | None = None
     active_task_id: str | None = None
     try:
+        exclusive_json(
+            OUTPUT_DIRECTORY / "runtime_provenance.json",
+            {
+                "before": runtime_before,
+                "config_model": ollama.model,
+                "config_digest": ollama.expected_model_digest,
+            },
+        )
+        ledger = ExperimentLedger(str(OUTPUT_DIRECTORY / "experiments.sqlite3"))
         for index, sample in enumerate(samples, start=1):
             slug = f"task{index}_{sample.task_id}"
             active_task_id = sample.task_id
             checkpoint_id = f"qwenpilot_{slug}_{uuid.uuid4().hex}"
             run_id = f"qwenpilot_{slug}_{uuid.uuid4().hex}"
+            active_run_id = run_id
             original = OllamaC1StepExecutor(config=ollama)
             active_executor = original
             checkpoint, checkpoint_path = run_musique_example_to_checkpoint(
@@ -901,15 +908,26 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
         print(f"Pilot complete: {OUTPUT_DIRECTORY.relative_to(ROOT)}")
         return 0
     except Exception as exc:
+        ledger_failure_record = None
+        if ledger is not None and active_run_id is not None:
+            try:
+                ledger_failure_record = ledger.get_run(active_run_id)
+            except Exception as ledger_error:
+                ledger_failure_record = {
+                    "read_error": type(ledger_error).__name__,
+                    "message": str(ledger_error),
+                }
         failure = {
             "failed_at": datetime.now(timezone.utc).isoformat(),
             "task_id": active_task_id,
+            "run_id": active_run_id,
             "exception_type": type(exc).__name__,
             "message": str(exc),
             "retry_performed": False,
             "active_executor_attempts": [
                 item.__dict__ for item in getattr(active_executor, "request_attempts", [])
             ],
+            "ledger_failure_record": ledger_failure_record,
             "partial_summary": summary,
         }
         exclusive_json(OUTPUT_DIRECTORY / "pilot_failure.json", failure)
