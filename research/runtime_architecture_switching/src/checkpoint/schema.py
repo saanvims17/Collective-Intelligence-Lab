@@ -98,6 +98,8 @@ class RequestAttemptRecord(BaseModel):
     latency_ms: float = Field(ge=0)
     counted_input_tokens: int | None = Field(default=None, ge=0, strict=True)
     error_type: str | None = None
+    counted_output_tokens: int | None = Field(default=None, ge=0, strict=True)
+    request_bytes: int | None = Field(default=None, ge=0, strict=True)
 
     @field_validator("phase")
     @classmethod
