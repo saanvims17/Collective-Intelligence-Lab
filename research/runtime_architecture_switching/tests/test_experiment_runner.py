@@ -407,9 +407,13 @@ def test_runner_records_failed_execution_and_reraises_original_error(tmp_path):
     assert saved["status"] == "failed"
     assert saved["error"]["exception_type"] == "RuntimeError"
     assert saved["error"]["message"] == "synthetic aggregator failure"
-    assert saved["conditions"] == []
-    assert saved["agents"] == []
+    assert [item["condition_name"] for item in saved["conditions"]] == ["A", "B", "C"]
+    assert all(item["status"] == "completed" for item in saved["conditions"])
+    assert [item["agent_id"] for item in saved["agents"]] == ["D1", "D2", "D3"]
+    assert all(item["status"] == "completed" for item in saved["agents"])
     assert saved["usage_complete"] is False
+    assert saved["total_input_tokens"] == 109
+    assert saved["total_output_tokens"] == 68
     assert saved["total_input_tokens"] == 10
     assert saved["total_output_tokens"] == 5
 
@@ -855,3 +859,82 @@ def test_api_budgeted_branch_cannot_run_without_experiment_shared_guard(tmp_path
         )
 
     assert calls == []
+
+
+def test_runner_persists_partial_condition_c_when_later_step_fails(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+    checkpoint, _ = make_checkpoint(tmp_path)
+    ledger = ExperimentLedger(tmp_path / "partial-c.sqlite3")
+    created = []
+
+    class FailsOnSecondCall(RecordingExecutor):
+        def __init__(self, label):
+            super().__init__(label, [])
+            self.count = 0
+        def __call__(self, task, previous_state, step_number):
+            self.count += 1
+            if self.count == 2:
+                raise RuntimeError("synthetic C step failure")
+            return super().__call__(task, previous_state, step_number)
+
+    def factory():
+        label = f"fresh-{len(created) + 1}"
+        created.append(label)
+        return FailsOnSecondCall(label) if label == "fresh-2" else RecordingExecutor(label, [])
+
+    runner = FourConditionRunner(
+        executor_factory=factory,
+        aggregator=lambda checkpoint, states: AggregationResult(states[0], 1, 1),
+        post_checkpoint_steps=2,
+    )
+    with pytest.raises(RuntimeError, match="synthetic C step failure"):
+        runner.run_and_persist(checkpoint=checkpoint, original_executor=RecordingExecutor("original", []),
+                               ledger=ledger, run_id="RUN_PARTIAL_C")
+    saved = ledger.get_run("RUN_PARTIAL_C")
+    by_name = {item["condition_name"]: item for item in saved["conditions"]}
+    assert saved["status"] == "failed"
+    assert set(by_name) == {"A", "B", "C"}
+    assert by_name["C"]["status"] == "partial"
+    assert by_name["C"]["steps"] == 1
+    assert by_name["C"]["provisional_answer"] == "fresh-2"
+    assert saved["agents"] == []
+    assert saved["usage_complete"] is False
+
+
+def test_runner_persists_completed_and_partial_d_agents_when_one_fails(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+    checkpoint, _ = make_checkpoint(tmp_path)
+    ledger = ExperimentLedger(tmp_path / "partial-d.sqlite3")
+    created = []
+
+    class FailsOnSecondCall(RecordingExecutor):
+        def __init__(self):
+            super().__init__("D2", [])
+            self.count = 0
+        def __call__(self, task, previous_state, step_number):
+            self.count += 1
+            if self.count == 2:
+                raise RuntimeError("synthetic D2 failure")
+            return super().__call__(task, previous_state, step_number)
+
+    def factory():
+        label = f"fresh-{len(created) + 1}"
+        created.append(label)
+        return FailsOnSecondCall() if label == "fresh-4" else RecordingExecutor(label, [])
+
+    runner = FourConditionRunner(
+        executor_factory=factory,
+        aggregator=lambda checkpoint, states: AggregationResult(states[0], 1, 1),
+        post_checkpoint_steps=2,
+    )
+    with pytest.raises(RuntimeError, match="synthetic D2 failure"):
+        runner.run_and_persist(checkpoint=checkpoint, original_executor=RecordingExecutor("original", []),
+                               ledger=ledger, run_id="RUN_PARTIAL_D")
+    saved = ledger.get_run("RUN_PARTIAL_D")
+    agents = {item["agent_id"]: item for item in saved["agents"]}
+    assert saved["status"] == "failed"
+    assert {item["condition_name"] for item in saved["conditions"]} == {"A", "B", "C"}
+    assert set(agents) == {"D1", "D2", "D3"}
+    assert agents["D2"]["status"] == "partial" and agents["D2"]["steps"] == 1
+    assert agents["D1"]["steps"] == agents["D3"]["steps"] == 2
+    assert saved["usage_complete"] is False

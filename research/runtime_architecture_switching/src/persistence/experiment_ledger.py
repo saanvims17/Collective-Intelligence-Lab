@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from agent.experiment_runner import ExperimentResult
+from agent.experiment_runner import AgentResult, BranchResult, ExperimentResult
 from checkpoint.manager import calculate_checkpoint_hash
 from checkpoint.schema import Checkpoint
 
@@ -137,12 +137,10 @@ class ExperimentLedger:
         started_at: str,
         finished_at: str,
         error: dict[str, Any],
+        partial_conditions: dict[str, BranchResult] | None = None,
+        partial_agents: tuple[AgentResult, ...] = (),
     ) -> None:
-        """Persist a failed run when execution aborts before full results exist.
-
-        Failed records intentionally have no condition rows unless a later
-        extension adds explicit partial-branch persistence.
-        """
+        """Persist a failed run together with available observable snapshots."""
         if not run_id or not run_id.strip():
             raise ValueError("run_id must be a non-empty string.")
         with database_connection(self.database_path) as connection:
@@ -171,6 +169,27 @@ class ExperimentLedger:
                     canonical_json(error),
                 ),
             )
+            progress = config.get("partial_execution", {})
+            for name, branch in (partial_conditions or {}).items():
+                if name not in {"A", "B", "C", "D"}:
+                    raise ValueError(f"Unknown partial condition: {name}")
+                expected = progress.get("conditions", {}).get(name, {}).get("steps_expected", branch.steps)
+                row_status = branch.state.status.value if branch.steps >= expected else "partial"
+                connection.execute(
+                    "INSERT INTO condition_results (run_id, condition_name, status, provisional_answer, state_json, input_tokens, output_tokens, steps) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (run_id, name, row_status, branch.state.provisional_answer,
+                     canonical_json(branch.state.model_dump(mode="json")), branch.input_tokens,
+                     branch.output_tokens, branch.steps),
+                )
+            for agent in partial_agents:
+                expected = progress.get("agents", {}).get(agent.agent_id, {}).get("steps_expected", agent.steps)
+                row_status = agent.state.status.value if agent.steps >= expected else "partial"
+                connection.execute(
+                    "INSERT INTO agent_results (run_id, agent_id, status, provisional_answer, state_json, input_tokens, output_tokens, steps) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (run_id, agent.agent_id, row_status, agent.state.provisional_answer,
+                     canonical_json(agent.state.model_dump(mode="json")), agent.input_tokens,
+                     agent.output_tokens, agent.steps),
+                )
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         """Return one run with decoded configuration, conditions, and agents."""
@@ -204,12 +223,13 @@ class ExperimentLedger:
             self._decode_result_row(row) for row in conditions
         ]
         run_data["agents"] = [self._decode_result_row(row) for row in agents]
-        run_data["total_input_tokens"] = run_data["initial_input_tokens"] + sum(
-            item["input_tokens"] for item in run_data["conditions"]
-        )
-        run_data["total_output_tokens"] = run_data["initial_output_tokens"] + sum(
-            item["output_tokens"] for item in run_data["conditions"]
-        )
+        condition_input = sum(item["input_tokens"] for item in run_data["conditions"])
+        condition_output = sum(item["output_tokens"] for item in run_data["conditions"])
+        if not any(item["condition_name"] == "D" for item in run_data["conditions"]):
+            condition_input += sum(item["input_tokens"] for item in run_data["agents"])
+            condition_output += sum(item["output_tokens"] for item in run_data["agents"])
+        run_data["total_input_tokens"] = run_data["initial_input_tokens"] + condition_input
+        run_data["total_output_tokens"] = run_data["initial_output_tokens"] + condition_output
         run_data["usage_complete"] = (
             run_data["status"] == "completed"
             and len(run_data["conditions"]) == 4

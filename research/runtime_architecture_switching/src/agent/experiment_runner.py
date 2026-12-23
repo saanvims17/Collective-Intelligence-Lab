@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from time import perf_counter_ns
+from threading import RLock
 from typing import Any, Callable, Protocol
 from uuid import uuid4
 
@@ -116,6 +117,8 @@ def _run_steps(
     executor: StepExecutor,
     steps: int,
     first_step_number: int = 1,
+    condition: str = "",
+    progress_callback: Callable[[BranchResult], None] | None = None,
 ) -> BranchResult:
     if steps < 1:
         raise ValueError("post-checkpoint steps must be at least 1.")
@@ -135,9 +138,17 @@ def _run_steps(
         output_tokens += result.output_tokens
         if result.request_metrics is not None:
             request_metrics.append(result.request_metrics)
+        if progress_callback is not None:
+            progress_callback(BranchResult(
+                condition=condition, state=state, input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                steps=step_number - first_step_number + 1,
+                elapsed_ms=(perf_counter_ns() - started_ns) / 1_000_000,
+                request_metrics=tuple(request_metrics),
+            ))
 
     return BranchResult(
-        condition="",
+        condition=condition,
         state=state,
         input_tokens=input_tokens,
         output_tokens=output_tokens,
@@ -176,6 +187,9 @@ class FourConditionRunner:
         self._required_budget_guard: Any | None = None
         self._created_executors: list[tuple[str, StepExecutor]] = []
         self._original_attempt_offset = 0
+        self._partial_conditions: dict[str, BranchResult] = {}
+        self._partial_agents: dict[str, AgentResult] = {}
+        self._snapshot_lock = RLock()
 
     def run_and_persist(
         self,
@@ -190,7 +204,7 @@ class FourConditionRunner:
 
         Returns the immutable run ID and the in-memory result. If execution
         raises, a failed-run record is written before the original exception
-        is re-raised. Partial condition outputs are not currently persisted.
+        is re-raised. Observable partial branch and agent outputs are persisted.
         """
         resolved_run_id = run_id or f"run_{uuid4().hex}"
         started_at = datetime.now(timezone.utc).isoformat()
@@ -217,6 +231,8 @@ class FourConditionRunner:
 
             self._condition_budgets = {}
             self._created_executors = []
+            self._partial_conditions = {}
+            self._partial_agents = {}
             self._original_attempt_offset = len(
                 getattr(original_executor, "request_attempts", ())
             )
@@ -286,6 +302,21 @@ class FourConditionRunner:
             snapshot = getattr(self._required_budget_guard, "snapshot", None)
             if callable(snapshot):
                 run_config["budget_snapshot_on_failure"] = snapshot()
+            run_config["partial_execution"] = {
+                "conditions": {
+                    name: {"steps_completed": branch.steps,
+                           "steps_expected": 3 * self.post_checkpoint_steps + 1 if name == "C" else self.post_checkpoint_steps,
+                           "request_metrics": [asdict(item) for item in branch.request_metrics]}
+                    for name, branch in self._partial_conditions.items()
+                },
+                "agents": {
+                    name: {"steps_completed": agent.steps,
+                           "steps_expected": self.post_checkpoint_steps,
+                           "request_metrics": [asdict(item) for item in agent.request_metrics]}
+                    for name, agent in self._partial_agents.items()
+                },
+                "aggregator_completed": False,
+            }
             finished_at = datetime.now(timezone.utc).isoformat()
             try:
                 ledger.save_failure(
@@ -298,6 +329,8 @@ class FourConditionRunner:
                         "exception_type": type(exc).__name__,
                         "message": str(exc),
                     },
+                    partial_conditions=dict(self._partial_conditions),
+                    partial_agents=tuple(self._partial_agents[name] for name in sorted(self._partial_agents)),
                 )
             except Exception as persistence_error:
                 exc.add_note(
@@ -318,6 +351,14 @@ class FourConditionRunner:
             finished_at=finished_at,
         )
         return resolved_run_id, result
+
+    def _record_condition_progress(self, branch: BranchResult) -> None:
+        with self._snapshot_lock:
+            self._partial_conditions[branch.condition] = branch
+
+    def _record_agent_progress(self, agent: AgentResult) -> None:
+        with self._snapshot_lock:
+            self._partial_agents[agent.agent_id] = agent
 
     def _collect_request_attempts(
         self, original_executor: StepExecutor, checkpoint: Checkpoint
@@ -379,6 +420,9 @@ class FourConditionRunner:
         original_executor: StepExecutor,
     ) -> ExperimentResult:
         self._condition_budgets = {}
+        with self._snapshot_lock:
+            self._partial_conditions = {}
+            self._partial_agents = {}
         # Do not carry a previous run's D pool into a later unbudgeted run.
         if hasattr(self.aggregator, "condition_budget"):
             self.aggregator.condition_budget = None
@@ -511,6 +555,7 @@ class FourConditionRunner:
             executor=original_executor,
             steps=steps,
             first_step_number=len(checkpoint_state.completed_steps) + 1,
+            condition="A", progress_callback=self._record_condition_progress,
         )
         a = BranchResult("A", a.state, a.input_tokens, a.output_tokens, a.steps, a.elapsed_ms, a.request_metrics)
 
@@ -521,6 +566,7 @@ class FourConditionRunner:
             executor=b_executor,
             steps=steps,
             first_step_number=1,
+            condition="B", progress_callback=self._record_condition_progress,
         )
         b = BranchResult("B", b.state, b.input_tokens, b.output_tokens, b.steps, b.elapsed_ms, b.request_metrics)
 
@@ -535,6 +581,7 @@ class FourConditionRunner:
             executor=c_executor,
             steps=c_steps,
             first_step_number=len(checkpoint_state.completed_steps) + 1,
+            condition="C", progress_callback=self._record_condition_progress,
         )
         c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps, c.elapsed_ms, c.request_metrics)
 
@@ -550,8 +597,15 @@ class FourConditionRunner:
                 executor=executor,
                 steps=steps,
                 first_step_number=len(checkpoint_state.completed_steps) + 1,
+                condition=f"D{index}",
+                progress_callback=lambda branch: self._record_agent_progress(
+                    AgentResult(agent_id=f"D{index}", state=branch.state,
+                                input_tokens=branch.input_tokens, output_tokens=branch.output_tokens,
+                                steps=branch.steps, elapsed_ms=branch.elapsed_ms,
+                                request_metrics=branch.request_metrics)
+                ),
             )
-            return AgentResult(
+            agent = AgentResult(
                 agent_id=f"D{index}",
                 state=result.state,
                 input_tokens=result.input_tokens,
@@ -560,6 +614,8 @@ class FourConditionRunner:
                 elapsed_ms=result.elapsed_ms,
                 request_metrics=result.request_metrics,
             )
+            self._record_agent_progress(agent)
+            return agent
 
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = [
