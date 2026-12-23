@@ -139,6 +139,13 @@ def test_manifest_approval_requires_literal_true_for_every_flag():
     with pytest.raises(PermissionError, match="approved in full"):
         validate_pilot_approval_config(config)
 
+def test_manifest_approval_rejects_boolean_zero_cost():
+    config = approved_config()
+    config["cost_accounting"]["provider_token_charge_inr"] = False
+
+    with pytest.raises(PermissionError, match="cost accounting"):
+        validate_pilot_approval_config(config)
+
 def test_manifest_writer_never_overwrites_an_existing_manifest(tmp_path, monkeypatch):
     monkeypatch.setattr(sampler, "PROJECT_ROOT", tmp_path)
     destination = tmp_path / "data/manifests/qwen_technical_pilot_seed_20261223.json"
