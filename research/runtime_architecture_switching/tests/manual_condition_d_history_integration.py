@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # Resolve the runtime-switching source directory.
-REPO_ROOT = Path(__file__).resolve().parents[4]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 SRC = REPO_ROOT / "research" / "runtime_architecture_switching" / "src"
 
 if str(SRC) not in sys.path:
@@ -51,6 +51,7 @@ def main() -> None:
     print(f"\nModel: {config.model}")
     print(f"Per-call input allowance: {config.max_input_tokens_per_call}")
     print(f"Per-call output allowance: {config.max_output_tokens}")
+    print(f"Serialized request byte ceiling: {config.max_request_bytes_per_call}")
     print(f"Context window: {config.num_ctx}")
 
     # ---------------------------------------------------------
@@ -245,7 +246,30 @@ def main() -> None:
     print(f"Output tokens: {aggregation_result.output_tokens}")
 
     # ---------------------------------------------------------
-    # 9. Verify budget accounting
+    # 9. Verify final answer, evidence, and merged observable history
+    # ---------------------------------------------------------
+
+    assert final_state.status == CheckpointStatus.COMPLETE, (
+        "Aggregator did not mark the evidence-supported task complete."
+    )
+    assert final_state.provisional_answer is not None
+    assert "mysuru" in final_state.provisional_answer.casefold(), (
+        "Aggregator answer did not identify Mysuru."
+    )
+    assert "S1" in final_state.supporting_evidence, (
+        "Aggregator omitted the primary supporting evidence S1."
+    )
+    assert final_state.observable_history[:len(initial_history)] == initial_history
+
+    for agent_number, state in enumerate(agent_states, start=1):
+        added_events = state.observable_history[len(initial_history):]
+        for event in added_events:
+            assert f"D{agent_number} | {event}" in final_state.observable_history, (
+                f"Final state dropped observable history from D{agent_number}."
+            )
+
+    # ---------------------------------------------------------
+    # 10. Verify budget accounting
     # ---------------------------------------------------------
 
     snapshot = d_budget.snapshot()
@@ -282,7 +306,7 @@ def main() -> None:
     )
 
     # ---------------------------------------------------------
-    # 10. Final summary
+    # 11. Final summary
     # ---------------------------------------------------------
 
     print("\n" + "=" * 72)
@@ -295,7 +319,8 @@ def main() -> None:
     print("Total completed calls:", snapshot["completed_calls"])
     print("Pending calls:", snapshot["pending_calls"])
     print("Budget halted:", snapshot["halted"])
-    print("Original checkpoint history: preserved by all three agents")
+    print("Original checkpoint history: preserved")
+    print("All three agent histories: retained with agent labels")
     print("Final answer:", final_state.provisional_answer)
 
 
