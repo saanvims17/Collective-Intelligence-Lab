@@ -223,7 +223,7 @@ class FourConditionRunner:
             # Actual local-Qwen experiment runs must carry explicit approvals.
             # Direct mock/unit-test runner calls remain available through run().
             if hasattr(original_executor, "model_digest"):
-                authorization = (config or {}).get("pilot_authorization")
+                authorization = (config or {}).get("approval", (config or {}).get("pilot_authorization"))
                 required_approvals = (
                     "protocol_approved",
                     "sampling_seed_approved",
@@ -233,8 +233,10 @@ class FourConditionRunner:
                     "cost_accounting_approved",
                     "live_inference_approved",
                 )
-                if not isinstance(authorization, dict) or any(
-                    authorization.get(key) is not True for key in required_approvals
+                if (
+                    (config or {}).get("status") != "approved"
+                    or not isinstance(authorization, dict)
+                    or any(authorization.get(key) is not True for key in required_approvals)
                 ):
                     raise PermissionError(
                         "Local-Qwen pilot execution is blocked until all explicit "
