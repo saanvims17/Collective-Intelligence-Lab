@@ -52,7 +52,7 @@ For a first local-only smoke test, a deterministic communication scorer may avoi
 
 The upstream English-airline `get_environment()` constructor creates a fresh `FlightDB` from the packaged database when no DB is supplied; if a DB is supplied, it deep-copies it before building `AirlineTools`. The RACE adapter now exposes this constructor lazily through `build_tau2_airline_environment_factory()`. Each call builds a new native environment, then invokes `set_state()` once with the task's initial data/actions/history and strict replay. Agent and user DB hashes are captured for subsequent state-change checks. Airline's constructor does not supply a user toolkit, so the adapter rejects task initial state containing `user_data` rather than silently dropping it or failing midway through replay.
 
-This is fresh initial-state reconstruction, not arbitrary mid-task rollback. The factory's offline tests currently use mocked τ-bench objects; an isolated install and actual frozen airline task test are still required. RACE still needs explicit tests for:
+This is fresh initial-state reconstruction, not arbitrary mid-task rollback. The factory's standard CI tests use mocked τ-bench objects. A separately pinned dependency file and `scripts/validate_tau2_airline.py` now provide a real-constructor smoke check; it has not yet been run in this environment. RACE still needs explicit tests for:
 - a fresh environment per task replicate;
 - deterministic reset to the same initial state;
 - checkpoint/restore or reconstruction at a selected event boundary;
@@ -85,7 +85,8 @@ Airline is a proposed first slice because it provides stateful tool interactions
 - [x] Keep the evaluator-side Task object separate from the agent/user prompt adapters and journal evaluation boundaries.
 - [ ] Verify evaluator-only fields never enter agent-visible prompts or logs in a real τ-bench end-to-end run (adapter-level boundary tests are in place).
 - [x] Add a fresh-instance environment factory that applies task initialization exactly once with strict replay, records agent/user DB fingerprints, and reconstructs a new instance on restore.
-- [ ] Validate actual τ-bench domain environment constructors, task initialization and tool idempotency in an isolated dependency install.
+- [ ] Run the pinned, isolated real-airline environment smoke script (`scripts/validate_tau2_airline.py`) and confirm two fresh instances have matching initial DB hashes.
+- [ ] Validate actual τ-bench task initialization and tool idempotency in an isolated dependency install.
 - [ ] Extend per-task call/token reservation to include all agent and user-simulator calls.
 - [ ] Journal every model dispatch and tool invocation with durable before/after records.
 - [x] Add mocked offline tests for deterministic evaluator configuration, unsupported judge rejection, and evaluation journaling.
