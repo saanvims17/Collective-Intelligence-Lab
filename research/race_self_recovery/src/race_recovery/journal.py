@@ -49,3 +49,60 @@ class ExecutionJournal:
 
     def __exit__(self, exc_type, exc, tb) -> None:
         self.close()
+
+
+
+class JournalCorruptionError(RuntimeError):
+    pass
+
+
+def analyze_journal(path: str | Path) -> dict:
+    """Read a journal without modifying it and identify unresolved dispatches."""
+    records = []
+    with Path(path).open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise JournalCorruptionError(
+                    f"Invalid JSON at line {line_number}; preserve the original journal."
+                ) from exc
+            if not isinstance(record, dict) or not isinstance(record.get("event_type"), str):
+                raise JournalCorruptionError(f"Invalid journal record at line {line_number}.")
+            records.append(record)
+
+    calls: dict[str, dict] = {}
+    for record in records:
+        event_type = record["event_type"]
+        payload = record.get("payload", {})
+        if not isinstance(payload, dict):
+            raise JournalCorruptionError("Journal payload must be an object.")
+        call_id = payload.get("call_id")
+        if event_type == "request_dispatching":
+            if not isinstance(call_id, str) or call_id in calls:
+                raise JournalCorruptionError("Missing or duplicate call_id in dispatch record.")
+            calls[call_id] = {"dispatch": record, "terminal": None}
+        elif event_type in {"request_response_received", "request_outcome_unknown"}:
+            if call_id not in calls or calls[call_id]["terminal"] is not None:
+                raise JournalCorruptionError("Terminal request record has no unique prior dispatch.")
+            calls[call_id]["terminal"] = record
+
+    unresolved = [
+        {"call_id": call_id, "call_label": item["dispatch"]["payload"].get("call_label")}
+        for call_id, item in calls.items() if item["terminal"] is None
+    ]
+    return {
+        "record_count": len(records),
+        "dispatch_count": len(calls),
+        "responses_received": sum(
+            1 for item in calls.values()
+            if item["terminal"] and item["terminal"]["event_type"] == "request_response_received"
+        ),
+        "outcomes_unknown": sum(
+            1 for item in calls.values()
+            if item["terminal"] and item["terminal"]["event_type"] == "request_outcome_unknown"
+        ),
+        "unresolved_dispatches": unresolved,
+        "crash_interrupted": bool(unresolved),
+        "last_sequence": records[-1].get("sequence") if records else 0,
+    }
