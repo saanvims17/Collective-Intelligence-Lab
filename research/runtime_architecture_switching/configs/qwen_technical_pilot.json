@@ -2,10 +2,10 @@
   "status": "proposed_not_approved",
   "provider": "local_ollama",
   "model_tag": "qwen3.5:9b",
-  "model_digest": "must_be_captured_and_verified_at_execution_time",
+  "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
   "ollama_base_url": "http://localhost:11434",
-  "ollama_server_version": "must_be_recorded_at_execution_time",
-  "ollama_client_version": "must_be_recorded_at_execution_time",
+  "ollama_server_version": "0.40.25",
+  "ollama_client_version": "unresolved: CLI reports 0.40.25; Ollama warning reports client version 0.16.3",
   "num_ctx": 4096,
   "max_input_tokens_per_call": 3072,
   "max_request_bytes_per_call": 16384,
@@ -41,5 +41,15 @@
     "sampling_seed_approved": false,
     "manifest_creation_approved": false,
     "live_inference_approved": false
+  },
+  "runtime_observation": {
+    "observed_on": "2026-12-23",
+    "cli_reported_version": "0.40.25",
+    "server_api_version": "0.40.25",
+    "client_warning_version": "0.16.3",
+    "model_digest_verified_from_api_tags": true,
+    "model_loaded_at_observation": "no (ollama ps was empty)",
+    "mlx_dynamic_library_warning": "observed; not treated as inference failure",
+    "hardware_runtime_details": "not yet recorded"
   }
 }
