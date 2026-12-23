@@ -1,0 +1,45 @@
+{
+  "status": "proposed_not_approved",
+  "provider": "local_ollama",
+  "model_tag": "qwen3.5:9b",
+  "model_digest": "must_be_captured_and_verified_at_execution_time",
+  "ollama_base_url": "http://localhost:11434",
+  "ollama_server_version": "must_be_recorded_at_execution_time",
+  "ollama_client_version": "must_be_recorded_at_execution_time",
+  "num_ctx": 4096,
+  "max_input_tokens_per_call": 3072,
+  "max_request_bytes_per_call": 16384,
+  "max_output_tokens_per_call": 512,
+  "temperature": 0,
+  "think": false,
+  "timeout_seconds": 120,
+  "keep_alive": "5m",
+  "pilot": {
+    "tasks": 3,
+    "sampling_seed": null,
+    "manifest_destination": null,
+    "planned_generation_calls": 33,
+    "retry_policy": "SAP policy only; any retry must be logged and must not silently replace a task or execution",
+    "condition_c_budget": {
+      "input_token_limit": 12288,
+      "output_token_limit": 2048,
+      "generation_call_opportunities": 4
+    },
+    "condition_d_budget": {
+      "input_token_limit": 12288,
+      "output_token_limit": 2048,
+      "generation_call_opportunities": 4
+    }
+  },
+  "cost_accounting": {
+    "provider_token_charge_inr": 0,
+    "note": "Local inference has no OpenAI API token charge. This does not imply zero electricity, hardware, or operational cost.",
+    "do_not_use_openai_budget_json": true
+  },
+  "approval": {
+    "protocol_approved": false,
+    "sampling_seed_approved": false,
+    "manifest_creation_approved": false,
+    "live_inference_approved": false
+  }
+}
