@@ -15,6 +15,9 @@
   "timeout_seconds": 120,
   "keep_alive": "5m",
   "pilot": {
+    "protocol_version": "1.1",
+    "dataset_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
+    "manifest_sha256": null,
     "tasks": 3,
     "sampling_seed": 20261223,
     "manifest_destination": "data/manifests/qwen_technical_pilot_seed_20261223.json",
