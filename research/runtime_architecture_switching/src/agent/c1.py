@@ -151,10 +151,11 @@ class C1Agent:
                 )
             observed_attempt_count = len(executor_attempts)
 
+        resolved_model_digest = model_digest or getattr(step_executor, "model_digest", None)
         metadata = CheckpointMetadata(
             model_id=model_id,
             model_version=model_version,
-            model_digest=model_digest,
+            model_digest=resolved_model_digest,
             prompt_version=prompt_version,
             input_tokens=total_input_tokens,
             output_tokens=total_output_tokens,
