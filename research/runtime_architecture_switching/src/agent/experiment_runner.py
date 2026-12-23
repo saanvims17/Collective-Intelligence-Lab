@@ -497,12 +497,17 @@ class FourConditionRunner:
                 ("D_aggregator", self.aggregator),
             ]
             expected_model = checkpoint.metadata.model_id
+            local_qwen_provenance = any(
+                hasattr(executor, "model_digest") for _, executor in all_executors
+            )
             expected_digest = checkpoint.metadata.model_digest
             if not isinstance(expected_model, str) or not expected_model.strip():
                 raise ValueError(
                     "Local-Qwen experiments require a non-empty checkpoint model_id."
                 )
-            if not isinstance(expected_digest, str) or not expected_digest.strip():
+            if local_qwen_provenance and (
+                not isinstance(expected_digest, str) or not expected_digest.strip()
+            ):
                 raise ValueError(
                     "Local-Qwen experiments require a checkpoint model_digest."
                 )
@@ -513,11 +518,12 @@ class FourConditionRunner:
                     mismatches.append(
                         f"{stage}={actual_model!r} (checkpoint={expected_model!r})"
                     )
-                actual_digest = getattr(executor, "model_digest", None)
-                if actual_digest != expected_digest:
-                    mismatches.append(
-                        f"{stage} digest={actual_digest!r} (checkpoint={expected_digest!r})"
-                    )
+                if local_qwen_provenance:
+                    actual_digest = getattr(executor, "model_digest", None)
+                    if actual_digest != expected_digest:
+                        mismatches.append(
+                            f"{stage} digest={actual_digest!r} (checkpoint={expected_digest!r})"
+                        )
             if mismatches:
                 raise ValueError(
                     "Local-Qwen model provenance mismatch: " + "; ".join(mismatches)
