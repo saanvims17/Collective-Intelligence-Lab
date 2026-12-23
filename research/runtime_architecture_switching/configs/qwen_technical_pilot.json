@@ -17,7 +17,7 @@
   "pilot": {
     "tasks": 3,
     "sampling_seed": 20261223,
-    "manifest_destination": null,
+    "manifest_destination": "data/manifests/qwen_technical_pilot_seed_20261223.json",
     "planned_generation_calls": 33,
     "retry_policy": "SAP policy only; any retry must be logged and must not silently replace a task or execution",
     "condition_c_budget": {
