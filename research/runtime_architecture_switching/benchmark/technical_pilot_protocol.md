@@ -1,6 +1,6 @@
 # Technical Feasibility Pilot Protocol
 
-**Status:** Proposed amendment; offline implementation and regression tests are under review. Protocol 1.2 is not approved for execution.
+**Status:** Proposed amendment; offline implementation, source/test compilation, and the full offline suite passed CI (353 tests). Final protocol review and fresh explicit approval are still required; Protocol 1.2 is not approved for execution.
 **Version:** 1.2 (failure-usage reconciliation, calibrated request preflight, and execution-history preservation).
 **Purpose:** Verify end-to-end technical feasibility and resource accounting before a larger methodological pilot.
 **Authorization:** This document does not authorize live inference. Fresh, version-specific approval is required after the full amendment review.
