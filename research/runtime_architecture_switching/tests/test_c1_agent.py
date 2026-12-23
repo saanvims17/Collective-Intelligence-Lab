@@ -138,6 +138,7 @@ def test_c1_runs_exact_fixed_number_of_sequential_steps(tmp_path):
         checkpoint_after_steps=3,
         model_id="mock-model",
         model_version="mock-version",
+        model_digest="a" * 64,
         prompt_version="c1-fixed-v1",
     )
 
@@ -199,4 +200,17 @@ def test_c1_rejects_nonpositive_checkpoint_step_count(tmp_path):
             step_executor=lambda *_: None,
             checkpoint_after_steps=0,
             model_id="mock-model",
+        )
+
+
+
+def test_checkpoint_metadata_rejects_malformed_model_digest():
+    import pytest
+
+    with pytest.raises(ValueError, match="64-character lowercase SHA-256"):
+        CheckpointMetadata(
+            model_id="mock-model",
+            model_digest="NOT_A_VALID_DIGEST",
+            input_tokens=0,
+            output_tokens=0,
         )
