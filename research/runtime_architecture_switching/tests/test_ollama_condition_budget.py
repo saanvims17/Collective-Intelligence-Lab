@@ -298,3 +298,85 @@ def test_actual_input_token_overrun_is_reconciled_and_halts_condition():
     assert snapshot["input_tokens_used"] == 3073
     assert snapshot["halted"] is True
     assert snapshot["pending_calls"] == 0
+
+
+
+def test_request_attempts_capture_preflight_and_generation_success():
+    from agent.request_metrics import RequestAttempt
+
+    attempts: list[RequestAttempt] = []
+    client = FakeClient()
+    response = chat_with_condition_budget(
+        client,
+        messages=[{"role": "user", "content": "short prompt"}],
+        output_schema={"type": "object"},
+        condition_budget=None,
+        max_input_tokens=3072,
+        max_output_tokens=512,
+        max_request_bytes=16384,
+        request_attempts=attempts,
+    )
+
+    assert response["done"] is True
+    assert [(item.phase, item.status) for item in attempts] == [
+        ("preflight", "succeeded"),
+        ("generation", "succeeded"),
+    ]
+    assert all(item.latency_ms >= 0 for item in attempts)
+
+
+def test_failed_preflight_is_recorded_without_generation_attempt():
+    from agent.request_metrics import RequestAttempt
+
+    attempts: list[RequestAttempt] = []
+    client = FakeClient()
+    with pytest.raises(BudgetExceededError, match="byte ceiling"):
+        chat_with_condition_budget(
+            client,
+            messages=[{"role": "user", "content": "x" * 20000}],
+            output_schema={"type": "object"},
+            condition_budget=None,
+            max_input_tokens=3072,
+            max_output_tokens=512,
+            max_request_bytes=16384,
+            request_attempts=attempts,
+        )
+
+    assert client.calls == 0
+    assert len(attempts) == 1
+    assert attempts[0].phase == "preflight"
+    assert attempts[0].status == "failed"
+    assert attempts[0].error_type == "BudgetExceededError"
+
+
+def test_failed_generation_is_recorded_and_keeps_ambiguous_reservation():
+    from agent.request_metrics import RequestAttempt
+
+    attempts: list[RequestAttempt] = []
+    budget = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=3072 * 4,
+        output_token_limit=512 * 4,
+    )
+    client = FakeClient(error=TimeoutError("synthetic timeout"))
+
+    with pytest.raises(TimeoutError, match="synthetic timeout"):
+        chat_with_condition_budget(
+            client,
+            messages=[{"role": "user", "content": "short prompt"}],
+            output_schema={"type": "object"},
+            condition_budget=budget,
+            max_input_tokens=3072,
+            max_output_tokens=512,
+            max_request_bytes=16384,
+            request_attempts=attempts,
+        )
+
+    assert [(item.phase, item.status) for item in attempts] == [
+        ("preflight", "succeeded"),
+        ("generation", "failed"),
+    ]
+    assert attempts[-1].error_type == "TimeoutError"
+    snapshot = budget.snapshot()
+    assert snapshot["pending_calls"] == 1
+    assert snapshot["halted"] is True
