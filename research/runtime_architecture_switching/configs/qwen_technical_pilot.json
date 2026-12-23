@@ -110,5 +110,26 @@
     "generation_latency_ms": 2709.788583,
     "condition_budget_attached": false,
     "interpretation": "Validated one real local inference request, structured-output parsing, evidence-ID validation, and Ollama-reported token counts. This did not exercise ConditionTokenBudget reservation/reconciliation or constitute a benchmark result."
+  },
+  "condition_budget_smoke_test": {
+    "status": "passed",
+    "observed_on": "2026-12-23",
+    "test_type": "single real local Qwen C1 request with ConditionTokenBudget attached; synthetic evidence; not benchmark data",
+    "model": "qwen3.5:9b",
+    "condition": "SMOKE_TEST",
+    "configured_input_token_limit": 12288,
+    "configured_output_token_limit": 2048,
+    "per_call_input_reservation": 3072,
+    "per_call_output_reservation": 512,
+    "actual_prompt_eval_count": 262,
+    "actual_eval_count": 52,
+    "completed_calls": 1,
+    "pending_calls": 0,
+    "input_tokens_reserved_after_reconciliation": 0,
+    "output_tokens_reserved_after_reconciliation": 0,
+    "input_tokens_remaining": 12026,
+    "output_tokens_remaining": 1996,
+    "halted": false,
+    "assertions": "Actual token usage matched result metrics; reservation fully reconciled; no pending reservation; condition remained active."
   }
 }
