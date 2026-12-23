@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+import uuid
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from .budget import ResourceBudget, ResourceBudgetError
+from .journal import ExecutionJournal
 
 
 class OllamaError(RuntimeError):
@@ -66,6 +68,8 @@ class LocalQwenClient:
         schema: dict | None = None,
         *,
         budget: ResourceBudget | None = None,
+        journal: ExecutionJournal | None = None,
+        call_label: str = "qwen_call",
     ) -> dict:
         self.verify_model()
         payload = {
@@ -98,10 +102,22 @@ class LocalQwenClient:
                 budget.reserve_call()
             except ResourceBudgetError as exc:
                 raise OllamaError(f"Model-call dispatch blocked by resource budget: {exc}") from exc
+        call_id = uuid.uuid4().hex
+        if journal is not None:
+            journal.append("request_dispatching", {
+                "call_id": call_id, "call_label": call_label,
+                "model": self.config["model"], "request_bytes": len(body),
+                "max_output_tokens": self.config.get("max_output_tokens", 512),
+            })
         try:
             with self.opener.open(request, timeout=self.config.get("timeout_seconds", 120)) as response:
                 result = json.loads(response.read().decode("utf-8"))
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
+            if journal is not None:
+                journal.append("request_outcome_unknown", {
+                    "call_id": call_id, "call_label": call_label,
+                    "error_type": type(exc).__name__, "error": str(exc)[:500],
+                })
             raise OllamaError(f"Local Qwen generation failed; outcome may be ambiguous: {exc}") from exc
         if not isinstance(result, dict) or not isinstance(result.get("message"), dict):
             raise OllamaError("Ollama returned an invalid chat response.")
@@ -122,6 +138,13 @@ class LocalQwenClient:
                 "Ollama-reported per-call token ceiling exceeded after dispatch; "
                 "stop the run and do not retry."
             )
+        if journal is not None:
+            journal.append("request_response_received", {
+                "call_id": call_id, "call_label": call_label,
+                "prompt_eval_count": result["prompt_eval_count"],
+                "eval_count": result["eval_count"],
+                "done_reason": result.get("done_reason"),
+            })
         return result
 
 
