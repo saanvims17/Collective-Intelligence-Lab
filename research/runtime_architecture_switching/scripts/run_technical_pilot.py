@@ -172,6 +172,9 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     _require_int(pilot.get("tasks"), 3, "pilot.tasks")
     _require_int(pilot.get("sampling_seed"), 20261223, "pilot.sampling_seed")
     _require_int(pilot.get("planned_generation_calls"), 33, "pilot.planned_generation_calls")
+    _require_int(pilot.get("eligible_records"), 2417, "pilot.eligible_records")
+    if pilot.get("stratum_population") != {"2": 1252, "3": 760, "4": 405}:
+        raise ValueError("Pinned MuSiQue hop-stratum population differs from the verified dev split.")
     if pilot.get("manifest_destination") != "data/manifests/qwen_technical_pilot_seed_20261223.json":
         raise ValueError("Unexpected manifest destination.")
     if pilot.get("dataset_sha256") != EXPECTED_DATASET_DIGEST:
@@ -271,8 +274,8 @@ def validate_manifest(path: Path, config: dict[str, Any]) -> dict[str, Any]:
     _require_int(manifest.get("seed"), config["pilot"]["sampling_seed"], "manifest.seed")
     _require_int(manifest.get("sample_size"), 3, "manifest.sample_size")
     eligible = manifest.get("eligible_records")
-    if type(eligible) is not int or eligible < 3:
-        raise ValueError("Manifest eligible_records must be an integer of at least three.")
+    if type(eligible) is not int or eligible != config["pilot"]["eligible_records"]:
+        raise ValueError("Manifest eligible_records differs from the verified MuSiQue dev population.")
     population = manifest.get("stratum_population")
     allocation = manifest.get("stratum_allocation")
     expected_strata = {"2", "3", "4"}
@@ -285,6 +288,8 @@ def validate_manifest(path: Path, config: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"Manifest population for {hop} hops must be positive.")
         if type(allocation[hop]) is not int or allocation[hop] != 1:
             raise ValueError("A three-task manifest must allocate exactly one task per hop stratum.")
+    if population != config["pilot"]["stratum_population"]:
+        raise ValueError("Manifest hop-stratum populations differ from the verified dev split.")
     if sum(population.values()) != eligible:
         raise ValueError("Manifest stratum populations do not sum to eligible_records.")
     tasks = manifest.get("tasks")
