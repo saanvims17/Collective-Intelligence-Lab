@@ -532,12 +532,12 @@ class FourConditionRunner:
                     "explicit approval flags are true."
                 )
             if (
-                expected_protocol_version is not None
-                and approval_protocol_version != expected_protocol_version
+                expected_protocol_version != "1.2"
+                or approval_protocol_version != expected_protocol_version
             ):
                 raise PermissionError(
-                    "Local-Qwen pilot approvals must be explicitly bound to the "
-                    f"configured protocol version {expected_protocol_version!r}."
+                    "Local-Qwen pilot approvals must be explicitly bound to "
+                    "Protocol 1.2; a missing or mismatched protocol version is rejected."
                 )
 
         if local_budget_runtime or local_qwen_provenance:
