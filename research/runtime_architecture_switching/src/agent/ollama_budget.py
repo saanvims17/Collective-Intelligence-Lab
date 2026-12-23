@@ -36,6 +36,7 @@ def chat_with_condition_budget(
     """
     preflight_started = perf_counter_ns()
     reservation_id = None
+    request_size_bytes: int | None = None
     try:
         request_size_bytes = conservative_input_token_estimate(
             messages,
@@ -63,6 +64,7 @@ def chat_with_condition_budget(
                     status="failed",
                     latency_ms=(perf_counter_ns() - preflight_started) / 1_000_000,
                     error_type=type(exc).__name__,
+                    request_bytes=request_size_bytes,
                 )
             )
         raise
@@ -73,6 +75,7 @@ def chat_with_condition_budget(
                 phase="preflight",
                 status="succeeded",
                 latency_ms=(perf_counter_ns() - preflight_started) / 1_000_000,
+                request_bytes=request_size_bytes,
             )
         )
 
@@ -109,6 +112,11 @@ def chat_with_condition_budget(
                 counted_input_tokens=(
                     prompt_tokens
                     if type(prompt_tokens) is int and prompt_tokens >= 0
+                    else None
+                ),
+                counted_output_tokens=(
+                    output_tokens
+                    if type(output_tokens) is int and output_tokens >= 0
                     else None
                 ),
             )
