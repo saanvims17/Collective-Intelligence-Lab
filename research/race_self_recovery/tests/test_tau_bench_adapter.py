@@ -221,6 +221,9 @@ def test_journaled_tau_orchestrator_records_tool_dispatch_and_result(monkeypatch
     ]
     dispatch = journal.records[0][1]
     assert dispatch["mutates_state"] is True
+    response = journal.records[1][1]
+    assert response["outcome_class"] == "completed"
+    assert response["retry_disposition"] == "do_not_repeat"
     assert dispatch["arguments_sha256"]
     assert "SECRET-123" not in repr(journal.records)
 
@@ -279,3 +282,6 @@ def test_journaled_tau_orchestrator_records_unknown_tool_outcome(monkeypatch):
     assert [record[0] for record in journal.records] == [
         "benchmark_tool_dispatching", "benchmark_tool_outcome_unknown"
     ]
+    unknown = journal.records[1][1]
+    assert unknown["outcome_class"] == "unknown_mutating_outcome"
+    assert unknown["retry_disposition"] == "reconcile_before_retry"
