@@ -30,6 +30,7 @@ def test_ollama_config_pins_approved_per_call_limits():
     config = OllamaConfig()
     assert config.max_input_tokens_per_call == 3072
     assert config.max_output_tokens == 512
+    assert config.max_preflight_request_bytes_per_call == 15000
     assert config.max_request_bytes_per_call == 16384
     assert (
         config.max_input_tokens_per_call + config.max_output_tokens
@@ -177,6 +178,7 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
         model = "qwen3.5:9b"
         max_input_tokens_per_call = 3072
         max_request_bytes_per_call = 16384
+        max_preflight_request_bytes_per_call = 15000
         max_output_tokens = 512
         supports_condition_token_budget = True
 
@@ -206,6 +208,7 @@ def test_runner_assigns_equal_four_call_pools_to_ollama_c_and_d():
         model = "qwen3.5:9b"
         max_input_tokens_per_call = 3072
         max_request_bytes_per_call = 16384
+        max_preflight_request_bytes_per_call = 15000
         max_output_tokens = 512
         supports_condition_token_budget = True
 
