@@ -23,7 +23,7 @@ from .experiment_runner import AggregationResult
 from .ollama_budget import chat_with_condition_budget
 from .ollama_client import OllamaChatClient
 from .ollama_config import OllamaConfig
-from .request_metrics import RequestAttempt, RequestMetrics
+from .request_metrics import RequestAttempt, ollama_request_metrics
 
 
 OLLAMA_AGGREGATOR_INSTRUCTIONS = """You are the independent centralized
@@ -381,18 +381,9 @@ class OllamaCentralAggregator:
                 "A complete aggregation must include a provisional answer."
             )
 
-        prompt_tokens = response.get("prompt_eval_count")
-        output_tokens = response.get("eval_count")
-
-        if (
-            type(prompt_tokens) is not int
-            or prompt_tokens < 0
-            or type(output_tokens) is not int
-            or output_tokens < 0
-        ):
-            raise RuntimeError(
-                "Ollama aggregator response is missing valid token counts."
-            )
+        metrics = ollama_request_metrics(response, self.request_attempts)
+        prompt_tokens = metrics.generation_input_tokens
+        output_tokens = metrics.output_tokens
 
         state = ExecutionState(
             status=parsed.status,
@@ -419,14 +410,6 @@ class OllamaCentralAggregator:
                 )
                 + ("D_AGGREGATOR | Condition-D centralized synthesis completed.",)
             ),
-        )
-
-        metrics = RequestMetrics(
-            preflight_latency_ms=0.0,
-            generation_latency_ms=latency_ms,
-            counted_input_tokens=prompt_tokens,
-            generation_input_tokens=prompt_tokens,
-            output_tokens=output_tokens,
         )
 
         return AggregationResult(
