@@ -1,0 +1,216 @@
+"""Offline safety tests for the fail-closed local Qwen pilot runner."""
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+import run_technical_pilot as pilot  # noqa: E402
+
+
+def _config():
+    return json.loads(
+        (PROJECT_ROOT / "configs" / "qwen_technical_pilot.json").read_text(encoding="utf-8")
+    )
+
+
+def _attempts(count):
+    return [
+        {"phase": phase, "status": "succeeded", "latency_ms": 1.25}
+        for _ in range(count)
+        for phase in ("preflight", "generation")
+    ]
+
+
+def _metrics(count):
+    return [
+        {
+            "preflight_latency_ms": 1.0,
+            "generation_latency_ms": 8.0,
+            "generation_http_latency_ms": 12.0,
+            "counted_input_tokens": 100,
+            "generation_input_tokens": 100,
+            "output_tokens": 20,
+        }
+        for _ in range(count)
+    ]
+
+
+def test_current_config_is_valid_but_cannot_authorize_live_execution():
+    config = _config()
+    pilot.validate_config(config, require_approval=False)
+    with pytest.raises(PermissionError, match="Live inference is blocked"):
+        pilot.validate_config(config, require_approval=True)
+
+
+def test_legacy_approved_original_workspace_config_is_rejected():
+    legacy = _config()
+    legacy["status"] = "approved"
+    legacy["approval"] = {name: True for name in pilot.APPROVALS}
+    legacy["pilot"]["retry_policy"] = (
+        "SAP policy only; any retry must be logged and must not silently replace a task or execution"
+    )
+    legacy["pilot"].pop("protocol_version")
+    legacy["pilot"].pop("dataset_sha256")
+    legacy["pilot"].pop("manifest_sha256")
+    with pytest.raises(ValueError, match="protocol version"):
+        pilot.validate_config(legacy, require_approval=True)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://localhost:11434",
+        "http://example.com:11434",
+        "http://localhost:11435",
+        "http://localhost:11434/proxy",
+    ],
+)
+def test_non_pinned_or_non_loopback_ollama_urls_are_rejected(url):
+    with pytest.raises(ValueError, match="loopback"):
+        pilot._require_loopback_url(url)
+
+
+def test_pinned_local_ollama_url_is_accepted():
+    assert pilot._require_loopback_url("http://localhost:11434") == "http://localhost:11434"
+
+
+def test_manifest_requires_exact_seed_digest_and_one_task_per_hop_stratum(tmp_path):
+    config = _config()
+    manifest = {
+        "dataset_sha256": config["pilot"]["dataset_sha256"],
+        "seed": config["pilot"]["sampling_seed"],
+        "sample_size": 3,
+        "tasks": [
+            {"task_id": "task_two", "source_line": 2, "hop_count": 2},
+            {"task_id": "task_three", "source_line": 3, "hop_count": 3},
+            {"task_id": "task_four", "source_line": 4, "hop_count": 4},
+        ],
+    }
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    config["pilot"]["manifest_sha256"] = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    assert pilot.validate_manifest(manifest_path, config) == manifest
+
+    manifest["tasks"][2]["hop_count"] = 3
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    config["pilot"]["manifest_sha256"] = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="one task from each"):
+        pilot.validate_manifest(manifest_path, config)
+
+
+def test_manifest_cannot_be_used_without_a_pinned_digest(tmp_path):
+    config = _config()
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text("{}", encoding="utf-8")
+    with pytest.raises(PermissionError, match="not pinned"):
+        pilot.validate_manifest(manifest_path, config)
+
+
+def test_agent_sample_loader_does_not_copy_gold_or_support_labels_into_task(tmp_path):
+    config = _config()
+    rows = []
+    tasks = []
+    for line_number, hops in enumerate((2, 3, 4), start=1):
+        task_id = f"sample_{hops}"
+        tasks.append({"task_id": task_id, "source_line": line_number, "hop_count": hops})
+        rows.append({
+            "id": task_id,
+            "question": f"Question for {hops} hops?",
+            "answer": "GOLD_ANSWER_SECRET",
+            "answer_aliases": ["GOLD_ALIAS_SECRET"],
+            "answerable": True,
+            "question_decomposition": [{"question": "hidden"} for _ in range(hops)],
+            "paragraphs": [{
+                "idx": 0,
+                "title": "Evidence title",
+                "paragraph_text": "Evidence passage.",
+                "is_supporting": True,
+            }],
+        })
+    dataset = tmp_path / "dev.jsonl"
+    dataset.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    manifest = {
+        "tasks": tasks,
+        "seed": config["pilot"]["sampling_seed"],
+        "sample_size": 3,
+        "dataset_sha256": config["pilot"]["dataset_sha256"],
+    }
+
+    samples = pilot.load_agent_samples(manifest, dataset)
+    assert [sample.task_id for sample in samples] == ["sample_2", "sample_3", "sample_4"]
+    serialized_tasks = [sample.agent_task.model_dump(mode="json") for sample in samples]
+    serialized = json.dumps(serialized_tasks)
+    assert "GOLD_ANSWER_SECRET" not in serialized
+    assert "GOLD_ALIAS_SECRET" not in serialized
+    assert "is_supporting" not in serialized
+    assert "question_decomposition" not in serialized
+
+
+def test_successful_run_requires_exact_generation_attempts_latency_and_budget_reconciliation():
+    stages = pilot.EXPECTED_STAGE_CALLS
+    attempt_map = {stage: _attempts(count) for stage, count in stages.items()}
+    metrics_map = {stage: _metrics(count) for stage, count in stages.items()}
+    budget_snapshot = {
+        "input_token_limit": 12288,
+        "output_token_limit": 2048,
+        "input_tokens_used": 400,
+        "output_tokens_used": 80,
+        "input_tokens_reserved": 0,
+        "output_tokens_reserved": 0,
+        "completed_calls": 4,
+        "pending_calls": 0,
+        "halted": False,
+    }
+    run_record = {
+        "status": "completed",
+        "usage_complete": True,
+        "config": {
+            "initial_request_attempts": _attempts(1),
+            "initial_request_metrics": _metrics(1),
+            "request_attempts": attempt_map,
+            "request_metrics": metrics_map,
+            "condition_token_budgets": {"C": budget_snapshot, "D": budget_snapshot},
+        },
+    }
+    checkpoint = SimpleNamespace(metadata=SimpleNamespace(
+        model_id=pilot.EXPECTED_MODEL,
+        model_digest=pilot.EXPECTED_DIGEST,
+    ))
+
+    observed = pilot.validate_successful_run(checkpoint, run_record)
+    assert observed["checkpoint"] == 1
+    assert sum(observed.values()) == 11
+
+
+def test_successful_run_rejects_extra_generation_attempt_as_retry():
+    stages = pilot.EXPECTED_STAGE_CALLS
+    attempt_map = {stage: _attempts(count) for stage, count in stages.items()}
+    attempt_map["A"].extend(_attempts(1))
+    metrics_map = {stage: _metrics(count) for stage, count in stages.items()}
+    budget_snapshot = {
+        "input_token_limit": 12288, "output_token_limit": 2048,
+        "input_tokens_used": 400, "output_tokens_used": 80,
+        "input_tokens_reserved": 0, "output_tokens_reserved": 0,
+        "completed_calls": 4, "pending_calls": 0, "halted": False,
+    }
+    run_record = {
+        "status": "completed", "usage_complete": True,
+        "config": {
+            "initial_request_attempts": _attempts(1),
+            "initial_request_metrics": _metrics(1),
+            "request_attempts": attempt_map,
+            "request_metrics": metrics_map,
+            "condition_token_budgets": {"C": budget_snapshot, "D": budget_snapshot},
+        },
+    }
+    checkpoint = SimpleNamespace(metadata=SimpleNamespace(
+        model_id=pilot.EXPECTED_MODEL, model_digest=pilot.EXPECTED_DIGEST
+    ))
+    with pytest.raises(ValueError, match="exactly 1 preflight/generation pairs"):
+        pilot.validate_successful_run(checkpoint, run_record)
