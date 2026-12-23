@@ -13,12 +13,16 @@ class RequestMetrics:
     counted_input_tokens: int
     generation_input_tokens: int
     output_tokens: int
+    generation_http_latency_ms: float | None = None
 
     def __post_init__(self) -> None:
-        latencies = (
+        latencies = [
             self.preflight_latency_ms,
             self.generation_latency_ms,
-        )
+        ]
+
+        if self.generation_http_latency_ms is not None:
+            latencies.append(self.generation_http_latency_ms)
 
         if any(
             not isinstance(value, (int, float))
@@ -40,8 +44,15 @@ class RequestMetrics:
 
     @property
     def total_request_latency_ms(self) -> float:
-        """Total time spent in preflight and generation."""
-        return self.preflight_latency_ms + self.generation_latency_ms
+        """Total time spent in preflight and generation, measured wall-clock."""
+
+        generation_time = (
+            self.generation_http_latency_ms
+            if self.generation_http_latency_ms is not None
+            else self.generation_latency_ms
+        )
+
+        return self.preflight_latency_ms + generation_time
 
 
 
