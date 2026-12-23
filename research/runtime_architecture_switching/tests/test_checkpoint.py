@@ -316,6 +316,37 @@ def test_request_attempt_record_validates_failure_metadata() -> None:
 
 @pytest.mark.parametrize(
     "field",
+    ["counted_output_tokens", "request_bytes"],
+)
+def test_request_attempt_record_rejects_boolean_accounting_fields(field: str) -> None:
+    payload = {
+        "phase": "generation",
+        "status": "succeeded",
+        "latency_ms": 1.0,
+        "counted_output_tokens": 2,
+        "request_bytes": 512,
+    }
+    payload[field] = True
+
+    with pytest.raises(ValidationError):
+        RequestAttemptRecord.model_validate(payload)
+
+
+def test_request_attempt_record_accepts_byte_and_output_token_measurements() -> None:
+    record = RequestAttemptRecord(
+        phase="generation",
+        status="succeeded",
+        latency_ms=1.0,
+        counted_input_tokens=10,
+        counted_output_tokens=2,
+        request_bytes=512,
+    )
+    assert record.counted_output_tokens == 2
+    assert record.request_bytes == 512
+
+
+@pytest.mark.parametrize(
+    "field",
     ["preflight_latency_ms", "generation_latency_ms", "generation_http_latency_ms"],
 )
 def test_request_metrics_record_rejects_boolean_latency(field: str) -> None:
