@@ -1,11 +1,31 @@
 import pytest
-from race_recovery.ollama import LocalQwenClient
+from urllib.error import URLError
+
+from race_recovery.budget import ResourceBudget
+from race_recovery.ollama import LocalQwenClient, OllamaError
 
 
 def config(**updates):
-    value = {"base_url":"http://127.0.0.1:11434","model":"qwen3.5:9b","expected_model_digest":"d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"}
+    value = {
+        "base_url":"http://127.0.0.1:11434",
+        "model":"qwen3.5:9b",
+        "expected_model_digest":"d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
+        "max_request_bytes_per_call":16384,
+        "max_input_tokens_per_call":3072,
+        "max_output_tokens":512,
+    }
     value.update(updates)
     return value
+
+
+def make_budget(max_calls=1):
+    return ResourceBudget(
+        max_calls=max_calls,
+        input_tokens_per_call=3072,
+        output_tokens_per_call=512,
+        max_total_input_tokens=max_calls * 3072,
+        max_total_output_tokens=max_calls * 512,
+    )
 
 
 def test_client_rejects_remote_endpoint():
@@ -16,3 +36,34 @@ def test_client_rejects_remote_endpoint():
 def test_client_rejects_non_qwen_model():
     with pytest.raises(ValueError, match="qwen3.5:9b"):
         LocalQwenClient(config(model="gpt-4"))
+
+
+def test_ambiguous_transport_failure_consumes_call_reservation():
+    class FailingOpener:
+        def open(self, request, timeout=None):
+            raise URLError("connection interrupted")
+
+    client = LocalQwenClient(config())
+    client.verify_model = lambda: {"model":"qwen3.5:9b"}
+    client.opener = FailingOpener()
+    budget = make_budget()
+
+    with pytest.raises(OllamaError, match="ambiguous"):
+        client.chat([{"role":"user","content":"hello"}], budget=budget)
+
+    assert budget.snapshot()["dispatched_calls"] == 1
+
+
+def test_exhausted_reservation_blocks_before_http_dispatch():
+    class MustNotDispatch:
+        def open(self, request, timeout=None):
+            raise AssertionError("HTTP dispatch must not happen")
+
+    client = LocalQwenClient(config())
+    client.verify_model = lambda: {"model":"qwen3.5:9b"}
+    client.opener = MustNotDispatch()
+    budget = make_budget(max_calls=1)
+    budget.reserve_call()
+
+    with pytest.raises(OllamaError, match="reservation exhausted"):
+        client.chat([{"role":"user","content":"hello"}], budget=budget)
