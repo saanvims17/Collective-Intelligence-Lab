@@ -76,6 +76,24 @@ def validate_pilot_approval_config(approval_config: object) -> dict:
     }
     if any(approval_config.get(key) != expected for key, expected in fixed_runtime.items()):
         raise PermissionError("Runtime identity or resource limits differ from the approved local-Qwen protocol.")
+    runtime = approval_config.get("runtime_observation")
+    discrepancy = approval_config.get("client_server_version_discrepancy")
+    hardware = approval_config.get("hardware_runtime")
+    if (
+        not isinstance(runtime, dict)
+        or runtime.get("cli_path") != "/usr/local/bin/ollama"
+        or runtime.get("cli_reported_version") != "0.40.25"
+        or runtime.get("server_api_version") != "0.40.25"
+        or not isinstance(discrepancy, dict)
+        or discrepancy.get("recommended_cli_target") != "/Applications/Ollama.app/Contents/Resources/ollama"
+        or not isinstance(hardware, dict)
+        or hardware.get("platform_architecture") != "arm64"
+        or hardware.get("memory_bytes") != 17179869184
+        or hardware.get("cpu") != "Apple M3"
+    ):
+        raise PermissionError("Pinned Ollama CLI/server and Apple M3 runtime provenance is incomplete.")
+    if type(hardware.get("memory_bytes")) is not int:
+        raise PermissionError("Pinned physical-memory size must be an integer.")
     if type(approval_config.get("num_ctx")) is not int:
         raise PermissionError("num_ctx must be an integer.")
     if (
