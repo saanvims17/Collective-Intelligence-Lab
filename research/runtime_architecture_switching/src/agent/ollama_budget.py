@@ -93,6 +93,11 @@ def chat_with_condition_budget(
             )
         raise
 
+    if not isinstance(response, dict):
+        if reservation_id is not None:
+            condition_budget.retain_reservation(reservation_id)
+        raise RuntimeError("Ollama response must be a JSON object.")
+
     prompt_tokens = response.get("prompt_eval_count")
     output_tokens = response.get("eval_count")
     if request_attempts is not None:
@@ -108,11 +113,6 @@ def chat_with_condition_budget(
                 ),
             )
         )
-
-    if not isinstance(response, dict):
-        if reservation_id is not None:
-            condition_budget.retain_reservation(reservation_id)
-        raise RuntimeError("Ollama response must be a JSON object.")
 
     if (
         type(prompt_tokens) is not int or prompt_tokens < 0
