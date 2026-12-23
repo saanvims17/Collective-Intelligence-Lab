@@ -45,7 +45,8 @@ The committed experiment config is deliberately DRAFT_NOT_APPROVED, has no sampl
 
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
-- ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.\n- tau_bench_adapter.py: optional, lazy-imported τ-bench half-duplex bridge; maps messages/tool schemas and routes each turn through the pinned local Qwen client. It is not yet a complete benchmark runner.
+- ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.
+- tau_bench_adapter.py: optional, lazy-imported τ-bench half-duplex bridge; maps messages/tool schemas and routes each turn through the pinned local Qwen client. It also provides a subclass of τ-bench's native orchestrator that journals tool dispatches and outcomes. It is not yet a complete benchmark runner.
 - orchestrator.py: sequential fail-stop Qwen agent dispatch and Qwen aggregation. Sequential dispatch is intentional: after an ambiguous post-dispatch failure, no later agent or aggregator request is sent.
 - detector.py: deterministic initial failure detectors.
 - diagnosis.py: failure classification.
@@ -77,6 +78,11 @@ After an abrupt process or machine interruption, inspect a journal without modif
 race-recovery inspect-journal data/runs/journal_<id>.jsonl
 \`\`\`
 A dispatch record without a matching response/unknown terminal record is reported as an unresolved dispatch and must be treated as an unknown outcome. A journal with no task-level terminal event is also marked interrupted, even if all HTTP responses were received (for example, a crash during local validation or aggregation). Malformed, truncated, or sequence-gapped JSONL is reported as corruption; the original journal is never repaired or overwritten automatically. This is a local filesystem durability mechanism, not a guarantee against storage hardware failure or filesystem corruption.
+
+## τ-bench tool execution journal
+The optional adapter wraps τ-bench's native half-duplex orchestrator without replacing its environment or tool implementations. Before each tool call, it writes a durable dispatch record containing the call ID, tool name, requestor, mutability classification and a hash of the arguments. After the native environment returns, it records the error/status fields and a hash of the response. Raw tool arguments and outputs are not copied into the journal. A returned tool error is not evidence that a mutating operation had no effect; an exception escaping the tool boundary is recorded as an unknown outcome.
+
+This is instrumentation only. It does not implement the τ-bench user simulator, evaluator, task builder, environment reset/restore, or full multi-turn resource preflight.
 
 ## Limitations
 Detectors are an initial rule-based baseline, not validated. Recovery adapters require benchmark-specific environment integration. No τ-bench or MuSiQue tasks are bundled. Example tasks are synthetic fixtures. No experiment has been run and no improvement is claimed.
