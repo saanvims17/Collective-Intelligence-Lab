@@ -7,6 +7,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+from .budget import ResourceBudget, ResourceBudgetError
+
 
 class OllamaError(RuntimeError):
     pass
@@ -34,6 +36,9 @@ class LocalQwenClient:
 
     def _get_json(self, endpoint: str) -> dict:
         request = Request(self.base_url + endpoint, headers={"Accept": "application/json"}, method="GET")
+        # Reserve the call only after all local pre-dispatch checks pass.
+        if budget is not None:
+            budget.reserve_call()
         try:
             with self.opener.open(request, timeout=self.config.get("timeout_seconds", 120)) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -58,7 +63,7 @@ class LocalQwenClient:
             raise OllamaError(f"Qwen model digest mismatch: expected {expected}, got {digest}.")
         return {"ollama_version": version.get("version"), "model": self.config["model"], "digest": digest}
 
-    def chat(self, messages: list[dict[str, str]], schema: dict | None = None) -> dict:
+    def chat(self, messages: list[dict[str, str]], schema: dict | None = None, *, budget: ResourceBudget | None = None) -> dict:
         self.verify_model()
         payload = {
             "model": self.config["model"], "messages": messages, "stream": False,
@@ -94,6 +99,11 @@ class LocalQwenClient:
                 "Ollama-reported per-call token ceiling exceeded after dispatch; "
                 "stop the run and do not retry."
             )
+        if budget is not None:
+            try:
+                budget.record_response(result["prompt_eval_count"], result["eval_count"])
+            except ResourceBudgetError as exc:
+                raise OllamaError(f"Resource budget violation after dispatch: {exc}") from exc
         return result
 
 
