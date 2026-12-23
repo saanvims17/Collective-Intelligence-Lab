@@ -61,3 +61,15 @@ def test_journal_corrupt_tail_is_reported_without_rewriting(tmp_path):
     with pytest.raises(JournalCorruptionError, match="line 2"):
         analyze_journal(path)
     assert path.read_bytes() == original
+
+
+
+def test_journal_sequence_gap_is_corruption(tmp_path):
+    path = tmp_path / "gap.journal.jsonl"
+    path.write_text(
+        json.dumps({"sequence": 1, "event_type": "run_started", "payload": {}}) + "\n"
+        + json.dumps({"sequence": 3, "event_type": "task_execution_started", "payload": {}}) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(JournalCorruptionError, match="sequence"):
+        analyze_journal(path)
