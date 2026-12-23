@@ -1,5 +1,5 @@
 {
-  "status": "approved",
+  "status": "proposed",
   "provider": "local_ollama",
   "model_tag": "qwen3.5:9b",
   "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
@@ -36,14 +36,15 @@
     "note": "Local inference has no OpenAI API token charge. This does not imply zero electricity, hardware, or operational cost.",
     "do_not_use_openai_budget_json": true
   },
+  "approval_note": "Pending explicit user approval of the technical-pilot protocol, sampling seed and manifest destination, runtime/model identity, resource limits, cost treatment, and live local inference. Offline implementation and test work do not authorize execution.",
   "approval": {
-    "protocol_approved": true,
-    "sampling_seed_approved": true,
-    "manifest_creation_approved": true,
-    "runtime_model_approved": true,
-    "resource_limits_approved": true,
-    "cost_accounting_approved": true,
-    "live_inference_approved": true
+    "protocol_approved": false,
+    "sampling_seed_approved": false,
+    "manifest_creation_approved": false,
+    "runtime_model_approved": false,
+    "resource_limits_approved": false,
+    "cost_accounting_approved": false,
+    "live_inference_approved": false
   },
   "runtime_observation": {
     "observed_on": "2026-12-23",
