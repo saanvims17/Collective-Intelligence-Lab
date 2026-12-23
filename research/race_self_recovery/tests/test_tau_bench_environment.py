@@ -160,7 +160,15 @@ def test_native_airline_factory_uses_lazy_tau2_constructor(monkeypatch):
     monkeypatch.setitem(sys.modules, "tau2.domains.airline.environment", environment_module)
 
     factory = build_tau2_airline_environment_factory()
-    instance = factory.create(_task(), replicate=0)
+    airline_task = SimpleNamespace(
+        id="airline-task",
+        initial_state=SimpleNamespace(
+            initialization_data=SimpleNamespace(agent_data={"balance": 100}, user_data=None),
+            initialization_actions=[],
+            message_history=[],
+        ),
+    )
+    instance = factory.create(airline_task, replicate=0)
 
     assert factory.domain == "airline"
     assert constructed == [instance.environment]
