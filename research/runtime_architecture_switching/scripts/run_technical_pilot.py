@@ -32,7 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -42,6 +42,7 @@ from agent.experiment_runner import FourConditionRunner
 from agent.ollama_aggregator import OllamaCentralAggregator
 from agent.ollama_config import OllamaConfig
 from agent.ollama_executor import OllamaC1StepExecutor
+from agent.ollama_client import open_local_url
 from checkpoint.manager import load_checkpoint
 from checkpoint.schema import TaskData
 from benchmark.musique import parse_musique_record
@@ -318,7 +319,7 @@ def validate_dataset_and_evaluator(official_repo: Path, config: dict[str, Any]) 
 
 def _read_local_json(url: str, timeout: float) -> dict[str, Any]:
     request = Request(url, headers={"Accept": "application/json"}, method="GET")
-    with urlopen(request, timeout=timeout) as response:
+    with open_local_url(request, timeout=timeout) as response:
         payload = json.loads(response.read().decode("utf-8"))
     if not isinstance(payload, dict):
         raise ValueError(f"Local Ollama endpoint did not return a JSON object: {url}")
