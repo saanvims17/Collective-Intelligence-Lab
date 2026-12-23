@@ -196,10 +196,16 @@ they are never included in agent prompts or API requests. The evaluator
 repository's README documents the command and the three metrics for
 MuSiQue-Ans.
 
-## Remaining work
+## Validation status and remaining work
 
-- Run the full offline test suite, including task-level scoring tests.
-- Run the synthetic oracle round-trip against the official evaluator and verify aggregate Answer EM agrees with the mean of task-level EM scores (allowing for the official three-decimal rounding).
-- Inspect a larger sample of actual dev records without printing gold labels or passage contents.
-- Freeze an outcome-independent sampling manifest and eligible-task policy.
-- Keep all evaluator-only scoring code separate from the agent-facing adapter and execution path.
+Completed offline validation:
+- The complete runtime architecture switching test suite passed locally: 223 passed, 0 failed (reported by the user on 2026-12-23).
+- The focused stratified sampler suite passed locally: 18 passed, 0 failed.
+- The synthetic oracle round-trip invoked the official Stony Brook evaluator on all 2,417 MuSiQue-Ans dev records and returned Answer EM=1.0, Answer F1=1.0, and Support F1=1.0. This validates prediction/evaluator plumbing only, not model performance.
+
+Remaining work before the technical pilot:
+- Inspect a larger sample of actual dev records without printing gold labels or passage contents, if additional schema assurance is needed.
+- Approve the three-task technical pilot protocol, choose and record the explicit seed, and approve the local manifest destination.
+- Capture and verify the exact local Qwen model digest and Ollama server/client versions.
+- Keep evaluator-only scoring code separate from the agent-facing adapter and execution path.
+- Do not generate a sampling manifest or run local inference before the approval gate is satisfied.
