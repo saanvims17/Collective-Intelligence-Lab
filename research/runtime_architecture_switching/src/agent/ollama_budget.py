@@ -58,6 +58,11 @@ def chat_with_condition_budget(
             schema=output_schema,
             overhead_bytes=512,
         )
+        if request_size_bytes > max_request_bytes:
+            raise BudgetExceededError(
+                "Ollama serialized request exceeds the per-call byte ceiling: "
+                f"{request_size_bytes}/{max_request_bytes} bytes."
+            )
         if request_size_bytes > preflight_byte_limit:
             raise BudgetExceededError(
                 "Ollama serialized request exceeds the calibrated preflight byte threshold: "
