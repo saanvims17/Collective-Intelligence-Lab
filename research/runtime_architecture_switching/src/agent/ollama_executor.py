@@ -7,7 +7,6 @@ Only validated observable state is returned to the checkpoint layer.
 from __future__ import annotations
 
 import json
-from time import perf_counter_ns
 from typing import Any
 
 from checkpoint.schema import CheckpointStatus, ExecutionState, TaskData
@@ -15,7 +14,7 @@ from .c1 import StepExecution
 from .ollama_client import OllamaChatClient
 from .ollama_budget import chat_with_condition_budget
 from .ollama_config import OllamaConfig
-from .request_metrics import RequestAttempt
+from .request_metrics import RequestAttempt, ollama_request_metrics
 from .output_schema import C1StepOutput
 
 
@@ -132,7 +131,6 @@ class OllamaC1StepExecutor:
                 }
             ]
 
-        started = perf_counter_ns()
         response = chat_with_condition_budget(
             self.client,
             messages=messages,
@@ -143,8 +141,6 @@ class OllamaC1StepExecutor:
             max_request_bytes=self.max_request_bytes_per_call,
             request_attempts=self.request_attempts,
         )
-        latency_ms = (perf_counter_ns() - started) / 1_000_000
-
         if response.get("done") is not True or response.get("done_reason") != "stop":
             raise RuntimeError("Ollama response did not complete successfully.")
         message = response.get("message")
@@ -169,27 +165,12 @@ class OllamaC1StepExecutor:
         if parsed.status == CheckpointStatus.COMPLETE and not parsed.provisional_answer.strip():
             raise ValueError("A complete C1 step must include a provisional answer.")
 
-        prompt_tokens = response.get("prompt_eval_count")
-        output_tokens = response.get("eval_count")
-        if (
-            type(prompt_tokens) is not int or prompt_tokens < 0
-            or type(output_tokens) is not int or output_tokens < 0
-        ):
-            raise RuntimeError("Ollama response is missing valid token counts.")
+        metrics = ollama_request_metrics(response, self.request_attempts)
+        prompt_tokens = metrics.generation_input_tokens
+        output_tokens = metrics.output_tokens
 
-        eval_ns = response.get("eval_duration")
-        generation_ms = eval_ns / 1_000_000 if isinstance(eval_ns, int) and eval_ns >= 0 else latency_ms
         # Only commit conversation history after a fully validated response.
         self._messages = messages + [{"role": "assistant", "content": content}]
-
-        from .request_metrics import RequestMetrics
-        metrics = RequestMetrics(
-            preflight_latency_ms=0.0,
-            generation_latency_ms=generation_ms,
-            counted_input_tokens=prompt_tokens,
-            generation_input_tokens=prompt_tokens,
-            output_tokens=output_tokens,
-        )
         return StepExecution(
             state=parsed.to_execution_state(previous_state),
             input_tokens=prompt_tokens,
