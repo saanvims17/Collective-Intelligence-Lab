@@ -239,6 +239,10 @@ class OllamaCentralAggregator:
         return self.config.model
 
     @property
+    def model_digest(self) -> str:
+        return self.config.expected_model_digest
+
+    @property
     def max_input_tokens_per_call(self) -> int:
         return self.config.max_input_tokens_per_call
 
