@@ -1139,3 +1139,28 @@ def test_direct_run_cannot_bypass_local_qwen_approval_gate(tmp_path):
         )
 
     assert calls == []
+
+    # Even an all-true approval object cannot authorize direct execution
+    # unless it is explicitly bound to the frozen Protocol 1.2.
+    unbound_approval = {
+        "status": "approved",
+        "approval": {
+            name: True for name in (
+                "protocol_approved",
+                "sampling_seed_approved",
+                "manifest_creation_approved",
+                "runtime_model_approved",
+                "resource_limits_approved",
+                "cost_accounting_approved",
+                "live_inference_approved",
+            )
+        },
+    }
+    with pytest.raises(PermissionError, match="explicitly bound to Protocol 1.2"):
+        runner.run(
+            checkpoint=checkpoint,
+            original_executor=RecordingExecutor("original-mock", calls),
+            pilot_config=unbound_approval,
+        )
+
+    assert calls == []
