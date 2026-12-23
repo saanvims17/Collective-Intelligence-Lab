@@ -469,6 +469,10 @@ class FourConditionRunner:
         local_qwen_provenance = any(
             hasattr(executor, "model_digest") for _, executor in all_executors
         )
+        local_budget_runtime = any(
+            getattr(executor, "supports_condition_token_budget", False)
+            for _, executor in all_executors
+        )
         if local_qwen_provenance:
             authorization = (pilot_config or {}).get(
                 "approval", (pilot_config or {}).get("pilot_authorization")
@@ -492,14 +496,16 @@ class FourConditionRunner:
                     "explicit approval flags are true."
                 )
 
-        if local_qwen_provenance:
+        if local_budget_runtime or local_qwen_provenance:
             expected_model = checkpoint.metadata.model_id
-            expected_digest = checkpoint.metadata.model_digest
             if not isinstance(expected_model, str) or not expected_model.strip():
                 raise ValueError(
-                    "Local-Qwen experiments require a non-empty checkpoint model_id."
+                    "Local runtime experiments require a non-empty checkpoint model_id."
                 )
-            if not isinstance(expected_digest, str) or not expected_digest.strip():
+            expected_digest = checkpoint.metadata.model_digest
+            if local_qwen_provenance and (
+                not isinstance(expected_digest, str) or not expected_digest.strip()
+            ):
                 raise ValueError(
                     "Local-Qwen experiments require a checkpoint model_digest."
                 )
@@ -510,11 +516,12 @@ class FourConditionRunner:
                     mismatches.append(
                         f"{stage}={actual_model!r} (checkpoint={expected_model!r})"
                     )
-                actual_digest = getattr(executor, "model_digest", None)
-                if actual_digest != expected_digest:
-                    mismatches.append(
-                        f"{stage} digest={actual_digest!r} (checkpoint={expected_digest!r})"
-                    )
+                if local_qwen_provenance:
+                    actual_digest = getattr(executor, "model_digest", None)
+                    if actual_digest != expected_digest:
+                        mismatches.append(
+                            f"{stage} digest={actual_digest!r} (checkpoint={expected_digest!r})"
+                        )
             if mismatches:
                 raise ValueError(
                     "Local-Qwen model provenance mismatch: " + "; ".join(mismatches)
