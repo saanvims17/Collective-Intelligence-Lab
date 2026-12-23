@@ -1,0 +1,78 @@
+import json
+
+import pytest
+
+from checkpoint.schema import Checkpoint, CheckpointMetadata, CheckpointStatus, Evidence, ExecutionState, TaskData
+from agent.ollama_aggregator import OllamaCentralAggregator
+from agent.ollama_config import OllamaConfig
+
+
+def _checkpoint():
+    task = TaskData(
+        question="Where was the event held?",
+        evidence=(Evidence(source_id="S1", content="The event was held in Mysuru."),),
+        success_criteria=("Identify the event location.",),
+    )
+    return Checkpoint(
+        checkpoint_id="cp_test",
+        task_id="task_test",
+        task=task,
+        execution_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
+        metadata=CheckpointMetadata(model_id="qwen3.5:9b", input_tokens=0, output_tokens=0),
+    )
+
+
+def _aggregation():
+    return json.dumps({
+        "status": "complete", "final_answer": "Mysuru",
+        "supporting_evidence": ["S1"], "uncertainties": [],
+        "agent_comparison": "All agents cite S1.",
+        "synthesis_summary": "The original evidence supports Mysuru.",
+    })
+
+
+class FakeClient:
+    def __init__(self, response=None):
+        self.response = response or {
+            "done": True, "done_reason": "stop",
+            "message": {"role": "assistant", "content": _aggregation()},
+            "prompt_eval_count": 150, "eval_count": 80,
+            "total_duration": 1_000_000_000, "eval_duration": 500_000_000,
+        }
+        self.calls = []
+
+    def chat(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.response
+
+
+def test_aggregator_requires_exactly_three_agents():
+    aggregator = OllamaCentralAggregator(client=FakeClient())
+    with pytest.raises(ValueError, match="exactly three"):
+        aggregator(_checkpoint(), ())
+
+
+def test_aggregator_validates_source_ids_and_returns_aggregation_result():
+    checkpoint = _checkpoint()
+    state = ExecutionState(
+        status=CheckpointStatus.COMPLETE,
+        completed_steps=("Reviewed evidence S1.",),
+        provisional_answer="Mysuru",
+        supporting_evidence=("S1",),
+    )
+    aggregator = OllamaCentralAggregator(client=FakeClient())
+    result = aggregator(checkpoint, (state, state, state))
+    assert result.state.status == CheckpointStatus.COMPLETE
+    assert result.state.provisional_answer == "Mysuru"
+
+
+def test_aggregator_rejects_unknown_source_id():
+    response = {
+        "done": True, "done_reason": "stop",
+        "message": {"role": "assistant", "content": _aggregation().replace('"S1"', '"S999"')},
+        "prompt_eval_count": 150, "eval_count": 80,
+    }
+    aggregator = OllamaCentralAggregator(client=FakeClient(response))
+    state = ExecutionState(status=CheckpointStatus.COMPLETE, provisional_answer="Mysuru")
+    with pytest.raises(ValueError, match="unknown evidence IDs"):
+        aggregator(_checkpoint(), (state, state, state))

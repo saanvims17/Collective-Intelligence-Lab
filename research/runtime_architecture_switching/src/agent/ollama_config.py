@@ -1,0 +1,28 @@
+"""Pinned local Ollama configuration for the runtime-switching study.
+
+This module is deliberately separate from all OpenAI configuration.
+"""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class OllamaConfig:
+    base_url: str = "http://localhost:11434"
+    model: str = "qwen3.5:9b"
+    keep_alive: str = "5m"
+    num_ctx: int = 4096
+    temperature: float = 0.0
+    think: bool = False
+    timeout_seconds: float = 120.0
+
+    def __post_init__(self) -> None:
+        if not self.base_url.startswith(("http://", "https://")):
+            raise ValueError("Ollama base_url must be an HTTP(S) URL.")
+        if not self.model.strip():
+            raise ValueError("Ollama model must be non-empty.")
+        if self.num_ctx < 1:
+            raise ValueError("num_ctx must be positive.")
+        if self.timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive.")
+        if not 0 <= self.temperature <= 2:
+            raise ValueError("temperature must be between 0 and 2.")
