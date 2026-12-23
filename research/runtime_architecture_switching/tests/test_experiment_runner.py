@@ -1073,3 +1073,40 @@ def test_local_qwen_approval_gate_covers_fresh_branches_and_aggregator(tmp_path)
     saved = ledger.get_run("RUN_MIXED_QWEN_APPROVAL")
     assert saved["status"] == "failed"
     assert saved["error"]["exception_type"] == "PermissionError"
+
+
+def test_direct_run_cannot_bypass_local_qwen_approval_gate(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+
+    class LocalQwenExecutor(RecordingExecutor):
+        supports_condition_token_budget = True
+        model = "qwen3.5:9b"
+        model_digest = "a" * 64
+        max_input_tokens_per_call = 3072
+        max_output_tokens = 512
+        max_request_bytes_per_call = 16384
+
+    class LocalQwenAggregator:
+        supports_condition_token_budget = True
+        model = "qwen3.5:9b"
+        model_digest = "a" * 64
+        max_input_tokens_per_call = 3072
+        max_output_tokens = 512
+        max_request_bytes_per_call = 16384
+
+        def __call__(self, checkpoint, states):
+            raise AssertionError("Approval gate must run before inference.")
+
+    runner = FourConditionRunner(
+        executor_factory=lambda: LocalQwenExecutor("fresh-qwen", calls),
+        aggregator=LocalQwenAggregator(),
+    )
+
+    with pytest.raises(PermissionError, match="all seven"):
+        runner.run(
+            checkpoint=checkpoint,
+            original_executor=RecordingExecutor("original-mock", calls),
+        )
+
+    assert calls == []
