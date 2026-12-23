@@ -43,7 +43,7 @@ from agent.ollama_aggregator import OllamaCentralAggregator
 from agent.ollama_config import OllamaConfig
 from agent.ollama_executor import OllamaC1StepExecutor
 from checkpoint.manager import load_checkpoint
-from checkpoint.schema import Evidence, TaskData
+from checkpoint.schema import TaskData
 from benchmark.musique import parse_musique_record
 from benchmark.musique_checkpoint import run_musique_example_to_checkpoint
 from benchmark.musique_predictions import MuSiQuePrediction, write_musique_predictions
@@ -409,46 +409,18 @@ def load_agent_samples(manifest: dict[str, Any], dataset: Path) -> list[AgentTas
             decomposition = record.get("question_decomposition")
             if not isinstance(decomposition, list) or len(decomposition) != item["hop_count"]:
                 raise ValueError(f"Hop-count mismatch at MuSiQue source line {line_number}.")
-            task_id = record.get("id")
-            question = record.get("question")
-            paragraphs = record.get("paragraphs")
+            # Reuse the canonical adapter for complete source-record validation,
+            # but retain only its agent-facing TaskData view. Evaluator labels and
+            # decomposition contents are never placed in AgentTaskSample.
+            parsed = parse_musique_record(record, line_number=line_number)
+            task_id = parsed.task_id
             if task_id != item["task_id"]:
                 raise ValueError(f"Task ID mismatch at MuSiQue source line {line_number}.")
-            if not isinstance(question, str) or not question.strip():
-                raise ValueError(f"Missing question at MuSiQue source line {line_number}.")
-            if not isinstance(paragraphs, list) or not paragraphs:
-                raise ValueError(f"Missing candidate passages at MuSiQue source line {line_number}.")
-            evidence = []
-            seen_source_ids = set()
-            for position, paragraph in enumerate(paragraphs):
-                if not isinstance(paragraph, dict):
-                    raise ValueError(f"Malformed paragraph at line {line_number}, position {position}.")
-                idx = paragraph.get("idx")
-                if isinstance(idx, bool) or not isinstance(idx, (str, int)):
-                    raise ValueError(f"Invalid paragraph index at line {line_number}, position {position}.")
-                source_id = f"P{idx}"
-                title = paragraph.get("title")
-                passage = paragraph.get("paragraph_text")
-                if not isinstance(title, str) or not title.strip() or not isinstance(passage, str) or not passage.strip():
-                    raise ValueError(f"Missing paragraph title/text at line {line_number}, position {position}.")
-                if source_id in seen_source_ids:
-                    raise ValueError(f"Duplicate evidence ID {source_id!r} at line {line_number}.")
-                seen_source_ids.add(source_id)
-                evidence.append(Evidence(source_id=source_id, content=f"Title: {title}\nPassage: {passage}"))
-            agent_task = TaskData(
-                question=question,
-                evidence=tuple(evidence),
-                success_criteria=(
-                    "Answer the question using only the supplied candidate passages.",
-                    "Cite the passage source IDs that support the answer.",
-                    "If the passages do not support an answer, state the uncertainty.",
-                ),
-            )
             if task_id in found:
                 raise ValueError(f"Duplicate task ID in dataset: {task_id}")
             found[task_id] = AgentTaskSample(
                 task_id=task_id,
-                agent_task=agent_task,
+                agent_task=parsed.agent_task,
                 hop_count=item["hop_count"],
             )
     expected_ids = [item["task_id"] for item in manifest["tasks"]]
