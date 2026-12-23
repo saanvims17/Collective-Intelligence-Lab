@@ -241,6 +241,17 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
         raise ValueError("Pinned Apple M3 hardware provenance is missing or inconsistent.")
 
 
+def create_run_output_directory(output_root: Path) -> Path:
+    """Create a unique run folder without touching prior evidence."""
+    output_root.mkdir(parents=True, exist_ok=True)
+    run_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+    output_directory = output_root / (
+        f"technical_pilot_qwen_1_2_{run_stamp}_{uuid.uuid4().hex[:8]}"
+    )
+    output_directory.mkdir(parents=False, exist_ok=False)
+    return output_directory
+
+
 def resolve_project_path(relative_path: str) -> Path:
     candidate = (ROOT / relative_path).resolve()
     if not candidate.is_relative_to(ROOT.resolve()):
@@ -753,12 +764,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
     # All static and local-runtime checks complete before the first generation.
     runtime_before = verify_local_runtime(raw)
     ollama = make_ollama_config(raw)
-    OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
-    run_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
-    output_directory = OUTPUT_ROOT / (
-        f"technical_pilot_qwen_1_2_{run_stamp}_{uuid.uuid4().hex[:8]}"
-    )
-    output_directory.mkdir(parents=False, exist_ok=False)
+    output_directory = create_run_output_directory(OUTPUT_ROOT)
 
     ledger: ExperimentLedger | None = None
     active_run_id: str | None = None
@@ -774,6 +780,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
         "seed": manifest["seed"],
         "planned_generation_calls": 33,
         "observed_generation_calls": 0,
+        "output_directory": str(output_directory.relative_to(ROOT)),
         "task_results": [],
         "retry_policy": "none",
     }
