@@ -3,7 +3,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from budget.guard import ConditionTokenBudget, conservative_input_token_estimate
+from budget.guard import (
+    BudgetExceededError,
+    ConditionTokenBudget,
+    conservative_input_token_estimate,
+)
 
 
 def chat_with_condition_budget(
@@ -29,7 +33,12 @@ def chat_with_condition_budget(
         schema=output_schema,
         overhead_bytes=512,
     )
-    input_reservation = min(estimated_input, max_input_tokens)
+    if estimated_input > max_input_tokens:
+        raise BudgetExceededError(
+            "Ollama request input estimate exceeds the per-call input allowance: "
+            f"{estimated_input}/{max_input_tokens} tokens."
+        )
+    input_reservation = estimated_input
     reservation_id = condition_budget.reserve(
         input_tokens=input_reservation,
         output_tokens=max_output_tokens,
