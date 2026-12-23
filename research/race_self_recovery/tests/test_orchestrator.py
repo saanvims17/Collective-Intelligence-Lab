@@ -4,7 +4,7 @@ import pytest
 
 from race_recovery.models import TaskRecord
 from race_recovery.ollama import OllamaError
-from race_recovery.orchestrator import run_multi_agent_task
+from race_recovery.orchestrator import TaskExecutionFailure, run_multi_agent_task
 
 
 class FakeQwen:
@@ -56,6 +56,46 @@ def test_ambiguous_agent_failure_stops_all_later_dispatches():
         evidence=({"source_id":"S1","content":"The service is active."},),
     )
     client = FailingQwen()
-    with pytest.raises(OllamaError, match="ambiguous"):
+    with pytest.raises(TaskExecutionFailure, match="ambiguous") as captured:
         run_multi_agent_task(client, task, agent_count=3)
     assert client.calls == 2
+    failure = captured.value
+    assert failure.failed_stage == "agent"
+    assert failure.failed_agent_id == "agent_2"
+    assert len(failure.agent_outputs) == 1
+    assert len(failure.events) == 2
+    assert failure.events[-1].status.value == "unknown"
+    assert failure.events[-1].metadata["outcome"] == "unknown_after_dispatch"
+
+
+
+def test_ambiguous_aggregator_failure_preserves_all_agent_outputs():
+    class AggregatorFailureQwen:
+        def __init__(self):
+            self.calls = 0
+
+        def chat(self, messages, schema=None, **kwargs):
+            self.calls += 1
+            if "aggregator" in messages[0]["content"].lower():
+                raise OllamaError("aggregator response lost")
+            return {
+                "message":{"content":json.dumps({
+                    "answer":"active","evidence_ids":["S1"],"uncertainties":[]
+                })},
+                "prompt_eval_count":10,
+                "eval_count":5,
+            }
+
+    task = TaskRecord(
+        task_id="t2", question="What is the service status?",
+        evidence=({"source_id":"S1","content":"The service is active."},),
+    )
+    client = AggregatorFailureQwen()
+    with pytest.raises(TaskExecutionFailure) as captured:
+        run_multi_agent_task(client, task, agent_count=3)
+    failure = captured.value
+    assert client.calls == 4
+    assert len(failure.agent_outputs) == 3
+    assert failure.failed_stage == "aggregation"
+    assert failure.failed_agent_id == "aggregator"
+    assert failure.events[-1].metadata["outcome"] == "unknown_after_dispatch"
