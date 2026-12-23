@@ -1,7 +1,12 @@
 """Minimal HTTP client for the local Ollama chat API."""
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import (
+    HTTPRedirectHandler,
+    ProxyHandler,
+    Request,
+    build_opener,
+)
 import json
 
 from .ollama_config import OllamaConfig
@@ -11,10 +16,23 @@ class OllamaAPIError(RuntimeError):
     """Raised when the local Ollama endpoint returns an invalid response."""
 
 
+class _NoRedirectHandler(HTTPRedirectHandler):
+    """Refuse redirects so a loopback Ollama client cannot leave localhost."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def open_local_url(request: Request, *, timeout: float):
+    """Open a local Ollama request without environment proxies or redirects."""
+    opener = build_opener(ProxyHandler({}), _NoRedirectHandler())
+    return opener.open(request, timeout=timeout)
+
+
 class OllamaChatClient:
     def __init__(self, config: OllamaConfig, opener: Any | None = None) -> None:
         self.config = config
-        self._opener = opener or urlopen
+        self._opener = opener or open_local_url
 
     def verify_model_digest(self) -> str:
         """Verify the served model tag resolves to the pinned immutable digest."""
