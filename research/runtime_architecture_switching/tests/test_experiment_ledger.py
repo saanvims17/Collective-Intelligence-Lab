@@ -352,7 +352,10 @@ def test_failed_run_reconciles_all_observed_generation_usage_including_overrun(t
     assert observed["over_limit_generation_attempts"] == 1
     assert observed["over_limit_input_tokens"] == 157
     assert observed["over_limit_output_tokens"] == 0
-    assert observed["generation_attempts_by_stage"] == {"checkpoint": 1, "A": 1}
+    assert observed["generation_attempts_by_stage"] == {
+        "checkpoint": 1, "A": 1, "B": 0, "C": 0,
+        "D1": 0, "D2": 0, "D3": 0, "D_aggregator": 0,
+    }
     # Actual usage is reconciled while the incomplete experiment stays failed.
     assert saved["known_input_tokens"] == saved["total_input_tokens"] == 6164
     assert saved["known_output_tokens"] == saved["total_output_tokens"] == 325
