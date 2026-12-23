@@ -110,7 +110,7 @@ def _sample_manifest():
 def test_manifest_writer_rejects_unapproved_config_without_creating_file(tmp_path):
     destination = tmp_path / "manifest.json"
 
-    with pytest.raises(PermissionError, match="approved in full"):
+    with pytest.raises(PermissionError, match="Manifest creation requires approval"):
         write_manifest({"tasks": []}, destination, approval_config={
             "status": "proposed_not_approved",
             "approval": {},
