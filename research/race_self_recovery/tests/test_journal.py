@@ -38,6 +38,7 @@ def test_journal_distinguishes_received_and_unknown_outcomes(tmp_path):
         journal.append("request_outcome_unknown", {
             "call_id": "c2", "call_label": "agent_2",
         })
+        journal.append("execution_failed", {"stage": "agent", "agent_id": "agent_2"})
 
     summary = analyze_journal(path)
     assert summary["responses_received"] == 1
@@ -73,3 +74,19 @@ def test_journal_sequence_gap_is_corruption(tmp_path):
     )
     with pytest.raises(JournalCorruptionError, match="sequence"):
         analyze_journal(path)
+
+
+
+def test_journal_detects_crash_after_response_before_task_terminal(tmp_path):
+    path = tmp_path / "post-response-crash.journal.jsonl"
+    with ExecutionJournal(path, run_id="r4", task_id="t4", replicate=1) as journal:
+        journal.append("request_dispatching", {"call_id":"c1","call_label":"agent_1"})
+        journal.append("request_response_received", {
+            "call_id":"c1","call_label":"agent_1",
+            "prompt_eval_count":12,"eval_count":4,
+        })
+    summary = analyze_journal(path)
+    assert summary["unresolved_dispatches"] == []
+    assert summary["task_terminal"] is False
+    assert summary["task_interrupted"] is True
+    assert summary["crash_interrupted"] is True
