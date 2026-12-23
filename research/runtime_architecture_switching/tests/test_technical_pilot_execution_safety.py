@@ -41,9 +41,9 @@ def _attempts(count):
 def _metrics(count):
     return [
         {
-            "preflight_latency_ms": 1.0,
+            "preflight_latency_ms": 1.25,
             "generation_latency_ms": 8.0,
-            "generation_http_latency_ms": 12.0,
+            "generation_http_latency_ms": 12.5,
             "counted_input_tokens": 100,
             "generation_input_tokens": 100,
             "output_tokens": 20,
