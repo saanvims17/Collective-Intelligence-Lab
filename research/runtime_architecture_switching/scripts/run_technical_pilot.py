@@ -157,12 +157,10 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     _require_int(config.get("max_input_tokens_per_call"), 3072, "max_input_tokens_per_call")
     _require_int(config.get("max_request_bytes_per_call"), 16384, "max_request_bytes_per_call")
     _require_int(config.get("max_output_tokens_per_call"), 512, "max_output_tokens_per_call")
-    if config.get("temperature") != 0 or type(config.get("temperature")) is bool:
-        raise ValueError("temperature must remain 0.")
+    _require_int(config.get("temperature"), 0, "temperature")
     if config.get("think") is not False:
         raise ValueError("Qwen thinking must remain disabled.")
-    if config.get("timeout_seconds") != 120:
-        raise ValueError("timeout_seconds must remain 120.")
+    _require_int(config.get("timeout_seconds"), 120, "timeout_seconds")
     if config.get("keep_alive") != "5m":
         raise ValueError("keep_alive must remain 5m.")
 
