@@ -23,6 +23,7 @@ def chat_with_condition_budget(
     max_input_tokens: int,
     max_output_tokens: int,
     max_request_bytes: int,
+    max_preflight_request_bytes: int | None = None,
     request_attempts: list[RequestAttempt] | None = None,
 ) -> dict:
     """Guard serialized request size and reconcile actual model token usage.
@@ -37,16 +38,31 @@ def chat_with_condition_budget(
     preflight_started = perf_counter_ns()
     reservation_id = None
     request_size_bytes: int | None = None
+    preflight_byte_limit = (
+        max_request_bytes
+        if max_preflight_request_bytes is None
+        else max_preflight_request_bytes
+    )
+    if (
+        type(preflight_byte_limit) is not int
+        or preflight_byte_limit < 1
+        or preflight_byte_limit > max_request_bytes
+    ):
+        raise ValueError(
+            "max_preflight_request_bytes must be a positive integer no greater "
+            "than max_request_bytes."
+        )
     try:
         request_size_bytes = conservative_input_token_estimate(
             messages,
             schema=output_schema,
             overhead_bytes=512,
         )
-        if request_size_bytes > max_request_bytes:
+        if request_size_bytes > preflight_byte_limit:
             raise BudgetExceededError(
-                "Ollama serialized request exceeds the per-call byte ceiling: "
-                f"{request_size_bytes}/{max_request_bytes} bytes."
+                "Ollama serialized request exceeds the calibrated preflight byte threshold: "
+                f"{request_size_bytes}/{preflight_byte_limit} bytes "
+                f"(hard ceiling {max_request_bytes} bytes)."
             )
         verify_model_digest = getattr(client, "verify_model_digest", None)
         if callable(verify_model_digest):
