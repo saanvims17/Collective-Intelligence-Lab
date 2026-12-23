@@ -285,3 +285,67 @@ def test_journaled_tau_orchestrator_records_unknown_tool_outcome(monkeypatch):
     unknown = journal.records[1][1]
     assert unknown["outcome_class"] == "unknown_mutating_outcome"
     assert unknown["retry_disposition"] == "reconcile_before_retry"
+
+
+
+def test_generic_tool_metadata_is_journaled_and_not_treated_as_read_retry(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    class FakeOrchestrator:
+        def __init__(self, *args, **kwargs):
+            self.environment = kwargs["environment"]
+            self.num_errors = 0
+
+    tau2 = ModuleType("tau2")
+    tau2.__path__ = []
+    orchestrator_package = ModuleType("tau2.orchestrator")
+    orchestrator_package.__path__ = []
+    orchestrator_module = ModuleType("tau2.orchestrator.orchestrator")
+    orchestrator_module.Orchestrator = FakeOrchestrator
+    monkeypatch.setitem(sys.modules, "tau2", tau2)
+    monkeypatch.setitem(sys.modules, "tau2.orchestrator", orchestrator_package)
+    monkeypatch.setitem(
+        sys.modules, "tau2.orchestrator.orchestrator", orchestrator_module
+    )
+
+    class FakeJournal:
+        def __init__(self):
+            self.records = []
+
+        def append(self, event_type, payload):
+            self.records.append((event_type, payload))
+
+    class GenericEnvironment:
+        tools = SimpleNamespace(tool_type=lambda name: "generic")
+
+        def _is_mutating_tool(self, name):
+            return False
+
+        def get_response(self, call):
+            raise RuntimeError("ambiguous generic action outcome")
+
+    journal = FakeJournal()
+    orchestrator_type = build_journaled_tau2_orchestrator_class()
+    orchestrator = orchestrator_type(
+        environment=GenericEnvironment(), journal=journal
+    )
+    call = SimpleNamespace(
+        id="handoff-1",
+        name="transfer_to_human_agents",
+        requestor="assistant",
+        arguments={"summary": "Customer requests a human"},
+    )
+
+    try:
+        orchestrator._execute_tool_calls([call])
+    except RuntimeError as exc:
+        assert "ambiguous generic action" in str(exc)
+    else:
+        raise AssertionError("Expected ambiguous generic tool outcome")
+
+    dispatch = journal.records[0][1]
+    unknown = journal.records[1][1]
+    assert dispatch["mutates_state"] is False
+    assert dispatch["tool_type"] == "generic"
+    assert unknown["outcome_class"] == "unknown_generic_outcome"
+    assert unknown["retry_disposition"] == "reconcile_before_retry"
