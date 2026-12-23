@@ -28,7 +28,7 @@ class Evidence(BaseModel):
 
 
 class TaskData(BaseModel):
-    """Task information shared by all branches."""
+    """Task information shared across all branches."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -53,7 +53,7 @@ class ExecutionState(BaseModel):
 
 
 class RequestMetricsRecord(BaseModel):
-    """Validated measurements for one initial C1 API request."""
+    """Validated measurements for one initial C1 generation request."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -68,6 +68,18 @@ class RequestMetricsRecord(BaseModel):
         "preflight_latency_ms",
         "generation_latency_ms",
         "generation_http_latency_ms",
+        mode="before",
+    )
+    @classmethod
+    def reject_boolean_latencies(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("Boolean values are not valid latency measurements.")
+        return value
+
+    @field_validator(
+        "preflight_latency_ms",
+        "generation_latency_ms",
+        "generation_http_latency_ms",
     )
     @classmethod
     def validate_finite_latency(cls, value: float | None) -> float | None:
@@ -77,7 +89,7 @@ class RequestMetricsRecord(BaseModel):
 
 
 class RequestAttemptRecord(BaseModel):
-    """Validated outcome of one API preflight or generation attempt."""
+    """Validated outcome of one local preflight or generation attempt."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -99,6 +111,13 @@ class RequestAttemptRecord(BaseModel):
     def validate_status(cls, value: str) -> str:
         if value not in {"succeeded", "failed"}:
             raise ValueError("Invalid request-attempt status.")
+        return value
+
+    @field_validator("latency_ms", mode="before")
+    @classmethod
+    def reject_boolean_latency(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("Boolean values are not valid latency measurements.")
         return value
 
     @field_validator("latency_ms")
@@ -126,11 +145,18 @@ class CheckpointMetadata(BaseModel):
     model_version: Optional[str] = None
     model_digest: Optional[str] = None
     prompt_version: Optional[str] = None
-    input_tokens: int = Field(ge=0)
-    output_tokens: int = Field(ge=0)
+    input_tokens: int = Field(ge=0, strict=True)
+    output_tokens: int = Field(ge=0, strict=True)
     request_metrics: tuple[RequestMetricsRecord, ...] = ()
     request_attempts: tuple[RequestAttemptRecord, ...] = ()
     checkpoint_version: str = "1.0"
+
+    @field_validator("model_id")
+    @classmethod
+    def validate_model_id(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("model_id must be non-empty.")
+        return value
 
     @field_validator("model_digest")
     @classmethod
