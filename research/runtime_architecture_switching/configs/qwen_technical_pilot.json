@@ -51,5 +51,35 @@
     "model_loaded_at_observation": "no (ollama ps was empty)",
     "mlx_dynamic_library_warning": "observed; not treated as inference failure",
     "hardware_runtime_details": "not yet recorded"
+  },
+  "model_metadata": {
+    "architecture": "qwen3_5",
+    "parameters": "9.7B",
+    "advertised_context_length": 262144,
+    "embedding_length": 4096,
+    "quantization": "nvfp4",
+    "minimum_ollama_version": "0.22.0",
+    "capabilities": [
+      "completion",
+      "vision",
+      "tools",
+      "thinking"
+    ],
+    "license": "Apache License 2.0",
+    "source": "ollama show qwen3.5:9b"
+  },
+  "hardware_runtime": {
+    "platform_architecture": "arm64",
+    "memory_bytes": 17179869184,
+    "memory_gib": 16,
+    "cpu": "Apple M3",
+    "mlx_dynamic_library_warning": "observed; inference impact not established"
+  },
+  "client_server_version_discrepancy": {
+    "status": "unresolved",
+    "cli_version": "0.40.25",
+    "server_api_version": "0.40.25",
+    "warning_mentions_client_version": "0.16.3",
+    "pilot_gate": "Resolve or explicitly document the client/server binary provenance before freezing the runtime manifest."
   }
 }
