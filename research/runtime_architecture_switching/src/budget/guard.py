@@ -80,17 +80,17 @@ class _Reservation:
     reserved_cost_inr: float
 
 
-def conservative_input_token_estimate(
+def serialized_request_size_bytes(
     payload: object,
     *,
     schema: object | None = None,
     overhead_bytes: int = 512,
 ) -> int:
-    """Return a conservative byte-based token allowance for text-only requests.
+    """Return the serialized UTF-8 request byte count, not a token estimate.
 
-    UTF-8 byte count is intentionally used instead of an assumed tokenizer
-    mapping. The allowance includes structured-output schema bytes and fixed
-    protocol overhead. Provider-reported usage is reconciled after each call.
+    The count includes structured-output schema bytes and fixed protocol
+    overhead. It is suitable for byte-size guards only. Provider-reported
+    prompt/evaluation counts remain the authoritative token usage.
     """
     if overhead_bytes < 0:
         raise ValueError("overhead_bytes cannot be negative.")
@@ -452,3 +452,8 @@ class ConditionTokenBudget:
                 "pending_calls": len(self._reservations),
                 "halted": self._halted_reason is not None,
             }
+
+
+# Backwards-compatible alias for existing callers. Despite the legacy
+# identifier, this function returns bytes and never estimates model tokens.
+conservative_input_token_estimate = serialized_request_size_bytes
