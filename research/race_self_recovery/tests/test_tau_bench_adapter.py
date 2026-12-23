@@ -361,3 +361,5 @@ def test_generic_tool_metadata_is_journaled_and_not_treated_as_read_retry(monkey
     assert dispatch["tool_type"] == "generic"
     assert unknown["outcome_class"] == "unknown_generic_outcome"
     assert unknown["retry_disposition"] == "reconcile_before_retry"
+    assert unknown["state_change"] == "unavailable"
+    assert unknown["postcondition_verification_required"] is True
