@@ -142,14 +142,6 @@ Report this phase as a technical feasibility pilot only. Three tasks and one exe
 After technical validation, design a separate methodological pilot with repeated independent C and D executions over a larger task sample. Use that pilot to estimate nuisance quantities and plan confirmatory N and r under the Statistical Analysis Plan. Do not pool this technical pilot into a later confirmatory analysis after protocol tuning.
 
 
-## 9.1 Implementation-level execution gates
-
-The reconciliation-branch launcher reads only its colocated `configs/qwen_technical_pilot.json`; it does not accept an alternate config path. The legacy launcher and approved configuration in any other checkout cannot authorize this runner. The current config remains `proposed`, all seven approval flags remain false, and `manifest_sha256` remains null until the manifest is separately approved, created, and pinned. The launcher never creates or modifies a sampling manifest.
-
-Before dispatch, the launcher validates the config/protocol version, exact local-only provider and model digest, 3-task/33-call design, no-retry policy, resource limits, dataset checksum, manifest checksum and ID-only sampling schema, official evaluator availability, and the local Ollama CLI/server/model identity. The Ollama endpoint must be loopback-only. The installed model digest and server/client versions are checked again after the run.
-
-Every completed task must persist exactly one checkpoint call, one A call, one B call, four C calls, three isolated D-agent calls, and one D-aggregator call. The launcher independently audits request-attempt pairs, rejects any failed attempt or extra/retry attempt, checks per-call accounted bytes and actual token caps, cross-checks request metrics against attempt records, and reconciles C/D pool totals exactly to summed per-call usage. Each checkpoint is reloaded and hash-verified before branching. Any post-dispatch exception is ambiguous: no retry, no task substitution, retain unresolved reservation, and halt the affected condition.
-
 ## 9. Approval gate
 
 Before generating the manifest or making any API call, obtain explicit approval for:
@@ -158,5 +150,14 @@ Before generating the manifest or making any API call, obtain explicit approval 
 - exact Qwen model digest and recorded Ollama server/client versions;
 - local token/call ceilings and any separately approved operational-cost accounting;
 - explicit live local-inference execution.
+
+### Implementation-level execution gates
+
+The reconciliation-branch launcher reads only its colocated `configs/qwen_technical_pilot.json`; it does not accept an alternate config path. The legacy launcher and approved configuration in any other checkout cannot authorize this runner. The current config remains `proposed`, all seven approval flags remain false, and `manifest_sha256` remains null until the manifest is separately approved, created, and pinned. The launcher never creates or modifies a sampling manifest.
+
+Before dispatch, the launcher validates the config/protocol version, exact local-only provider and model digest, 3-task/33-call design, no-retry policy, resource limits, dataset checksum, manifest checksum and ID-only sampling schema, official evaluator availability, and the local Ollama CLI/server/model identity. The Ollama endpoint must be loopback-only. The installed model digest and server/client versions are checked again after the run.
+
+Every completed task must persist exactly one checkpoint call, one A call, one B call, four C calls, three isolated D-agent calls, and one D-aggregator call. The launcher independently audits request-attempt pairs, rejects any failed attempt or extra/retry attempt, checks per-call accounted bytes and actual token caps, cross-checks request metrics against attempt records, and reconciles C/D pool totals exactly to summed per-call usage. Each checkpoint is reloaded and hash-verified before branching. Any post-dispatch exception is ambiguous: no retry, no task substitution, retain unresolved reservation, and halt the affected condition.
+
 
 **No sampling manifest has been generated and no live local inference is authorized by this document.**
