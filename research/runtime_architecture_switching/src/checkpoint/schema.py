@@ -118,6 +118,7 @@ class CheckpointMetadata(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     model_id: str
+    model_digest: Optional[str] = None
     model_version: Optional[str] = None
     model_digest: Optional[str] = None
     prompt_version: Optional[str] = None
@@ -126,6 +127,13 @@ class CheckpointMetadata(BaseModel):
     request_metrics: tuple[RequestMetricsRecord, ...] = ()
     request_attempts: tuple[RequestAttemptRecord, ...] = ()
     checkpoint_version: str = "1.0"
+
+    @field_validator("model_digest")
+    @classmethod
+    def validate_model_digest(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise ValueError("model_digest must be a 64-character lowercase SHA-256 digest.")
+        return value
 
 
 class Checkpoint(BaseModel):
