@@ -482,6 +482,17 @@ def _validate_attempt_group(attempts: object, expected_calls: int, label: str) -
         latency = item.get("latency_ms")
         if isinstance(latency, bool) or not isinstance(latency, (int, float)) or not math.isfinite(latency) or latency < 0:
             raise ValueError(f"{label} contains an invalid attempt latency.")
+        if item["phase"] == "preflight":
+            request_bytes = item.get("request_bytes")
+            if type(request_bytes) is not int or not 1 <= request_bytes <= 16384:
+                raise ValueError(f"{label} contains a missing or over-limit serialized request byte count.")
+        else:
+            input_tokens = item.get("counted_input_tokens")
+            output_tokens = item.get("counted_output_tokens")
+            if type(input_tokens) is not int or not 0 <= input_tokens <= 3072:
+                raise ValueError(f"{label} contains a missing or over-limit actual input token count.")
+            if type(output_tokens) is not int or not 0 <= output_tokens <= 512:
+                raise ValueError(f"{label} contains a missing or over-limit actual output token count.")
     return expected_calls
 
 
@@ -763,7 +774,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
                     "answer_f1": score.answer_f1,
                     "matched_gold_alias": score.matched_gold_alias,
                 }
-            score_path = OUTPUT_DIRECTORY / item["output_directory"] / "answer_scores.json"
+            score_path = ROOT / item["output_directory"] / "answer_scores.json"
             exclusive_json(score_path, item["answer_scores"])
 
         combined_dir = OUTPUT_DIRECTORY / "combined_predictions"
