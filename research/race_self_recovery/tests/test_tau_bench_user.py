@@ -216,6 +216,9 @@ def test_local_qwen_user_simulator_enforces_turn_ceiling_without_extra_call(monk
     class FakeState:
         system_messages = [SimpleNamespace(role="system", content="scenario")]
 
+        def __init__(self):
+            self.messages = []
+
         def flip_roles(self):
             return []
 
