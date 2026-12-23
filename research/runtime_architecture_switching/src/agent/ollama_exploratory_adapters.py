@@ -217,11 +217,19 @@ class ExploratoryOllamaC1StepExecutor:
         metrics = RequestMetrics(
             preflight_latency_ms=preflight_ms,
             generation_latency_ms=generation_ms,
+            # The diagnostic B path uses the legacy byte-size preflight,
+            # which intentionally does not claim a token estimate. In that
+            # case, retain the provider-observed prompt count as the only
+            # defensible token-valued metric.
             counted_input_tokens=next(
                 (
                     item.counted_input_tokens
                     for item in attempts
-                    if item.phase == "preflight" and item.status == "succeeded"
+                    if (
+                        item.phase == "preflight"
+                        and item.status == "succeeded"
+                        and item.counted_input_tokens is not None
+                    )
                 ),
                 prompt_tokens,
             ),
