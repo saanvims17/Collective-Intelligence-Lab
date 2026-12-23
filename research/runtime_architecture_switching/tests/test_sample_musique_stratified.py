@@ -18,6 +18,33 @@ from scripts.sample_musique_stratified import (  # noqa: E402
 def approved_config():
     return {
         "status": "approved",
+        "provider": "local_ollama",
+        "model_tag": "qwen3.5:9b",
+        "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
+        "cost_accounting": {
+            "provider_token_charge_inr": 0,
+            "do_not_use_openai_budget_json": True,
+        },
+        "pilot": {
+            "protocol_version": "1.1",
+            "tasks": 3,
+            "sampling_seed": 20261223,
+            "manifest_destination": "data/manifests/qwen_technical_pilot_seed_20261223.json",
+            "planned_generation_calls": 33,
+            "retry_policy": "No retries in this technical pilot. Ambiguous failures halt.",
+            "dataset_sha256": "a" * 64,
+            "manifest_sha256": None,
+            "condition_c_budget": {
+                "input_token_limit": 12288,
+                "output_token_limit": 2048,
+                "generation_call_opportunities": 4,
+            },
+            "condition_d_budget": {
+                "input_token_limit": 12288,
+                "output_token_limit": 2048,
+                "generation_call_opportunities": 4,
+            },
+        },
         "approval": {
             "protocol_approved": True,
             "sampling_seed_approved": True,
@@ -29,6 +56,28 @@ def approved_config():
         },
     }
 
+
+
+
+def _sample_manifest():
+    return {
+        "manifest_version": 1,
+        "dataset": "MuSiQue-Ans",
+        "split": "dev",
+        "dataset_filename": "musique_ans_v1.0_dev.jsonl",
+        "dataset_sha256": "a" * 64,
+        "sampling_method": "proportional_stratified_random_sampling_by_decomposition_length",
+        "seed": 20261223,
+        "eligible_records": 3,
+        "sample_size": 3,
+        "stratum_population": {"2": 1, "3": 1, "4": 1},
+        "stratum_allocation": {"2": 1, "3": 1, "4": 1},
+        "tasks": [
+            {"task_id": "task_two", "source_line": 1, "hop_count": 2},
+            {"task_id": "task_three", "source_line": 2, "hop_count": 3},
+            {"task_id": "task_four", "source_line": 3, "hop_count": 4},
+        ],
+    }
 
 def test_manifest_writer_rejects_unapproved_config_without_creating_file(tmp_path):
     destination = tmp_path / "manifest.json"
@@ -48,7 +97,7 @@ def test_manifest_writer_accepts_only_complete_approval_config(tmp_path):
 
     validate_pilot_approval_config(config)
     write_manifest(
-        {"manifest_version": 1, "tasks": []},
+        _sample_manifest(),
         destination,
         approval_config=config,
     )
@@ -71,7 +120,7 @@ def test_manifest_writer_never_overwrites_an_existing_manifest(tmp_path):
 
     with pytest.raises(FileExistsError):
         write_manifest(
-            {"manifest_version": 1, "seed": 20261223, "tasks": []},
+            _sample_manifest(),
             destination,
             approval_config=approved_config(),
         )
@@ -83,7 +132,7 @@ def test_manifest_writer_never_overwrites_an_existing_manifest(tmp_path):
 def test_manifest_writer_publishes_valid_json_with_a_trailing_newline(tmp_path):
     destination = tmp_path / "manifest.json"
     write_manifest(
-        {"manifest_version": 1, "seed": 20261223, "tasks": []},
+        _sample_manifest(),
         destination,
         approval_config=approved_config(),
     )
