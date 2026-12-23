@@ -47,32 +47,47 @@ Thus C and D each receive four post-checkpoint generation-call opportunities and
 
 The pilot has one checkpoint per task and one execution per architecture. There are no repeated stochastic replicates in this technical feasibility phase.
 
-## 4. Call-count and reservation estimate
+## 4. Local Qwen call and resource accounting
 
-Per task:
+The pilot uses the local Ollama runtime, not the OpenAI API. The proposed configuration is stored separately in `configs/qwen_technical_pilot.json`; it does not replace or modify the existing OpenAI budget configuration.
 
-| Stage | Generation calls |
+Pinned application settings:
+
+| Setting | Proposed value |
 |---|---:|
-| Initial C1 checkpoint generation | 1 |
-| A continuation | 1 |
-| B restart | 1 |
-| C resume | 4 |
-| D1, D2, D3 | 3 |
-| D aggregator | 1 |
-| **Total per task** | **11** |
+| Model tag | `qwen3.5:9b` |
+| Context window | 4,096 tokens |
+| Maximum input tokens per call | 3,072 |
+| Maximum serialized request size | 16,384 bytes |
+| Maximum output tokens per call | 512 |
+| Temperature | 0.0 |
+| Thinking | disabled (`think=false`) |
+| Request timeout | 120 seconds |
+| Keep-alive | 5 minutes |
 
-For three tasks: **33 generation calls**.
+The model tag is not sufficient immutable provenance. Before execution, record and verify the full Ollama model digest, Ollama server version, client version, hardware/runtime details, and the exact configuration. Verify the digest again after the pilot. Stop if the served model cannot be matched to the recorded model identity. Do not silently pull or substitute another model.
 
-The current per-call reservation settings are 20,000 input tokens and 350 output tokens. The standard input rate is $0.10 per 1M tokens and the output rate is $0.50 per 1M tokens. For the application reservation, all input tokens are conservatively priced at the $0.125 per 1M cache-write rate rather than assuming standard input pricing. The configured rates are recorded in `configs/budget.json`.
+### Planned call and token ceilings
 
-- Input reservation per call: 20,000 × $0.125 / 1,000,000 × ₹100 = ₹0.25.
-- Output reservation per call: 350 × $0.50 / 1,000,000 × ₹100 = ₹0.0175.
-- Maximum generation reservation per call: ₹0.2675.
-- Maximum generation reservation for 33 calls: **₹8.8275 (approximately ₹8.83)**.
+The base design remains 11 generation calls per task and 33 across three tasks, excluding any retry permitted by the frozen SAP retry rule:
 
-This is a conservative reservation estimate under the stated price assumptions, not a guaranteed final bill or a guaranteed live quote. The Responses API input-token-count preflight endpoint has been verified as non-billable and does not consume normal inference quota; generation requests remain subject to normal token-based billing. The estimate excludes retries, taxes, foreign-exchange changes, provider-side charges not represented by the configured token rates, and any price/model mismatch. If model pricing or model identity cannot be verified at execution time, do not run.
+- Initial C1 checkpoint: 1 call per task.
+- A continuation: 1 call per task.
+- B restart: 1 call per task.
+- C resume: 4 sequential calls per task.
+- D: 3 independent agent calls plus 1 aggregator call per task.
 
-The application's budget guard is not a provider-enforced hard cap. Retain the ₹300 contingency and ₹1,200 experiment-spend ceiling; configure provider-side spending controls separately.
+For each task, C and D each have a four-call opportunity and a shared condition pool of 12,288 input tokens and 2,048 output tokens. Each individual request remains subject to the 3,072 input-token, 512 output-token, and 16,384 serialized-byte ceilings. The D pool is shared by its three agents and aggregator; all actual prompt and output token counts must be reconciled from Ollama response usage fields. A and B are diagnostic arms and are not part of the matched C/D resource comparison.
+
+The per-call input and output maxima are reservation ceilings, not a forecast of actual consumption. Record actual prompt/evaluation token counts, request bytes, latency, call count, budget reservations, reconciliation, and any halted/failed request for every condition. Preserve the full budget snapshots.
+
+### Cost treatment
+
+Local Ollama inference has no OpenAI API token charge. Therefore the previous OpenAI token-price calculation, USD conversion, ₹8.83 estimate, Responses API preflight description, and provider-side spend-control requirement do not apply to this pilot. Do not report local inference as literally cost-free: electricity, hardware depreciation, and operational costs are outside the provider-token-charge figure and are not currently monetized in this protocol.
+
+The existing `configs/budget.json` is retained unchanged as a separate OpenAI-specific configuration. Do not load it for this local pilot or use its ₹1,200 experiment-spend ceiling as though it were an Ollama provider bill. If an operational rupee-cost estimate is required, define and approve a separate local-compute accounting method before execution.
+
+The planned base workload is 33 generation calls. Retries, if any, are governed only by the SAP rule and must be recorded separately. The pilot must stop on an unexpected model identity, token-budget mismatch, accounting inconsistency, or ambiguous request outcome as specified below.
 
 ## 5. Technical success criteria
 
@@ -86,7 +101,7 @@ The pilot is technically successful only if all are satisfied or explicitly docu
 - D agents receive identical checkpoint/task content and remain isolated until aggregation.
 - Structured outputs parse and validate; evidence IDs are valid.
 - Official MuSiQue prediction writing and evaluation work on the resulting predictions.
-- Provider usage, served model, spend reservations, actual cost, token-pool snapshots, and latency are recorded and reconcile without unexplained discrepancies.
+- Ollama model digest and server/client versions are recorded; response token usage, request bytes, reservations, token-pool snapshots, latency, failures, and local-runtime metadata are recorded and reconcile without unexplained discrepancies.
 - Any truncation, incomplete response, refusal, timeout, budget halt, or technical failure is retained and reported.
 
 A technical failure is useful pilot evidence; do not silently replace a task or discard a failed execution.
@@ -95,13 +110,13 @@ A technical failure is useful pilot evidence; do not silently replace a task or 
 
 Stop the pilot without further calls if any of the following occurs:
 
-- Model identity or current pricing cannot be verified.
+- Model identity/digest or the Ollama runtime version cannot be verified.
 - The shared spend guard, C/D token pools, or provider usage reconciliation fails.
 - Any gold-side leakage is detected.
 - C/D resource ceilings differ or call counts do not match the protocol.
 - Checkpoint integrity fails.
-- A provider response cannot be reconciled with the configured model pricing.
-- The experiment-spend ceiling is reached or an ambiguous request outcome causes a safety halt.
+- An Ollama response cannot be reconciled with the configured token accounting.
+- The configured call/token ceilings are reached or an ambiguous request outcome causes a safety halt.
 
 Do not automatically retry ambiguous transport failures. Apply only the SAP's explicit transient-error retry rule.
 
@@ -111,7 +126,7 @@ For each task, retain:
 - ID-only sampling manifest entry and dataset checksum;
 - checkpoint hash and observable checkpoint metadata;
 - final predictions and official evaluator output;
-- per-condition generation call counts, token usage, cost, latency, and failures;
+- per-condition generation call counts, actual input/output tokens, request bytes, latency, failures, and local-runtime metadata;
 - C/D condition-token-budget snapshots;
 - protocol deviations and stop decisions.
 
@@ -128,8 +143,8 @@ After technical validation, design a separate methodological pilot with repeated
 Before generating the manifest or making any API call, obtain explicit approval for:
 - this three-task technical pilot design;
 - the random seed and local manifest destination;
-- current model identifier and verified pricing;
-- provider-side spend limit and the ₹1,200 application experiment ceiling;
-- live API execution.
+- exact Qwen model digest and recorded Ollama server/client versions;
+- local token/call ceilings and any separately approved operational-cost accounting;
+- explicit live local-inference execution.
 
-**No sampling manifest has been generated and no live API call is authorized by this document.**
+**No sampling manifest has been generated and no live local inference is authorized by this document.**
