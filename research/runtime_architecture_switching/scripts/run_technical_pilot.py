@@ -239,10 +239,39 @@ def validate_manifest(path: Path, config: dict[str, Any]) -> dict[str, Any]:
     if actual_digest != expected_digest:
         raise ValueError("Sampling manifest SHA-256 mismatch; refusing to run.")
     manifest = read_json_object(path)
+    required_keys = {
+        "manifest_version", "dataset", "split", "dataset_filename",
+        "dataset_sha256", "sampling_method", "seed", "eligible_records",
+        "sample_size", "stratum_population", "stratum_allocation", "tasks",
+    }
+    if set(manifest) != required_keys:
+        raise ValueError("Manifest must contain exactly the frozen sampler metadata fields.")
+    _require_int(manifest.get("manifest_version"), 1, "manifest.manifest_version")
+    if manifest.get("dataset") != "MuSiQue-Ans" or manifest.get("split") != "dev":
+        raise ValueError("Manifest dataset/split identity is not MuSiQue-Ans dev.")
+    if manifest.get("dataset_filename") != "musique_ans_v1.0_dev.jsonl":
+        raise ValueError("Manifest dataset filename differs from the frozen dev split.")
+    if manifest.get("sampling_method") != "proportional_stratified_random_sampling_by_decomposition_length":
+        raise ValueError("Manifest sampling method differs from the frozen sampler.")
     if manifest.get("dataset_sha256") != config["pilot"]["dataset_sha256"]:
         raise ValueError("Manifest dataset digest differs from the approved config.")
     _require_int(manifest.get("seed"), config["pilot"]["sampling_seed"], "manifest.seed")
     _require_int(manifest.get("sample_size"), 3, "manifest.sample_size")
+    eligible = manifest.get("eligible_records")
+    if type(eligible) is not int or eligible < 3:
+        raise ValueError("Manifest eligible_records must be an integer of at least three.")
+    population = manifest.get("stratum_population")
+    allocation = manifest.get("stratum_allocation")
+    expected_strata = {"2", "3", "4"}
+    if not isinstance(population, dict) or set(population) != expected_strata:
+        raise ValueError("Manifest population must contain exactly the 2/3/4-hop strata.")
+    if not isinstance(allocation, dict) or set(allocation) != expected_strata:
+        raise ValueError("Manifest allocation must contain exactly the 2/3/4-hop strata.")
+    for hop in expected_strata:
+        if type(population[hop]) is not int or population[hop] < 1:
+            raise ValueError(f"Manifest population for {hop} hops must be positive.")
+        if type(allocation[hop]) is not int or allocation[hop] != 1:
+            raise ValueError("A three-task manifest must allocate exactly one task per hop stratum.")
     tasks = manifest.get("tasks")
     if not isinstance(tasks, list) or len(tasks) != 3:
         raise ValueError("Manifest must contain exactly three task entries.")
@@ -250,8 +279,8 @@ def validate_manifest(path: Path, config: dict[str, Any]) -> dict[str, Any]:
     source_lines = []
     task_ids = []
     for item in tasks:
-        if not isinstance(item, dict):
-            raise ValueError("Manifest task entries must be JSON objects.")
+        if not isinstance(item, dict) or set(item) != {"task_id", "source_line", "hop_count"}:
+            raise ValueError("Manifest task entries must contain only task_id, source_line, and hop_count.")
         source_line = item.get("source_line")
         hop_count = item.get("hop_count")
         task_id = item.get("task_id")
