@@ -228,13 +228,29 @@ def build_journaled_tau2_orchestrator_class():
         def _execute_tool_calls(self, tool_calls: list[Any]) -> list[Any]:
             tool_results = []
             for tool_call in tool_calls:
+                # Capture both DB mutation and the toolkit's declared operation
+                # type. GENERIC is not synonymous with READ or retry-safe.
+                try:
+                    declared_tool_type = self.environment.tools.tool_type(
+                        tool_call.name
+                    )
+                    tool_type = getattr(declared_tool_type, "value", declared_tool_type)
+                    tool_type = str(tool_type).lower()
+                except Exception:
+                    tool_type = "generic"
+
                 try:
                     mutates_state = bool(
                         self.environment._is_mutating_tool(tool_call.name)
                     )
                 except Exception:
-                    # Unknown tool semantics are treated as potentially mutating.
-                    mutates_state = True
+                    try:
+                        mutates_state = bool(
+                            self.environment.tools.tool_mutates_state(tool_call.name)
+                        )
+                    except Exception:
+                        # Unknown tool semantics are treated as potentially mutating.
+                        mutates_state = True
 
                 dispatch_id = uuid.uuid4().hex
                 self.race_journal.append("benchmark_tool_dispatching", {
@@ -244,6 +260,7 @@ def build_journaled_tau2_orchestrator_class():
                     "requestor": tool_call.requestor,
                     "arguments_sha256": _tool_call_fingerprint(tool_call),
                     "mutates_state": mutates_state,
+                    "tool_type": tool_type,
                 })
                 try:
                     tool_result = self.environment.get_response(tool_call)
@@ -251,12 +268,14 @@ def build_journaled_tau2_orchestrator_class():
                     assessment = assess_tool_outcome(
                         mutates_state=mutates_state,
                         response_received=False,
+                        tool_type=tool_type,
                     )
                     self.race_journal.append("benchmark_tool_outcome_unknown", {
                         "dispatch_id": dispatch_id,
                         "tool_call_id": tool_call.id,
                         "tool_name": tool_call.name,
                         "mutates_state": mutates_state,
+                        "tool_type": tool_type,
                         "outcome_class": assessment.outcome_class.value,
                         "retry_disposition": assessment.retry_disposition.value,
                         "error_type": type(exc).__name__,
@@ -270,12 +289,14 @@ def build_journaled_tau2_orchestrator_class():
                     mutates_state=mutates_state,
                     response_received=True,
                     tool_error=bool(tool_result.error),
+                    tool_type=tool_type,
                 )
                 self.race_journal.append("benchmark_tool_response_received", {
                     "dispatch_id": dispatch_id,
                     "tool_call_id": tool_call.id,
                     "tool_name": tool_call.name,
                     "mutates_state": mutates_state,
+                    "tool_type": tool_type,
                     "tool_error": bool(tool_result.error),
                     "outcome_class": assessment.outcome_class.value,
                     "retry_disposition": assessment.retry_disposition.value,
