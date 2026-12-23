@@ -1,5 +1,6 @@
 {
   "status": "proposed",
+  "approval_protocol_version": null,
   "provider": "local_ollama",
   "model_tag": "qwen3.5:9b",
   "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
