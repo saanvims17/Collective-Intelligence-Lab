@@ -50,6 +50,9 @@ def test_unbudgeted_checkpoint_a_and_b_calls_enforce_actual_per_call_caps(respon
     assert client.calls == 1
     assert [item.phase for item in attempts] == ["preflight", "generation"]
     assert attempts[-1].status == "succeeded"
+    assert attempts[0].request_bytes > 0
+    assert attempts[-1].counted_input_tokens == response.get("prompt_eval_count")
+    assert attempts[-1].counted_output_tokens == response.get("eval_count")
 
 
 def test_unbudgeted_request_requires_actual_ollama_usage_counts():
@@ -60,8 +63,11 @@ def test_unbudgeted_request_requires_actual_ollama_usage_counts():
 
 def test_ollama_request_metrics_separate_preflight_http_and_model_eval_latency():
     attempts = [
-        RequestAttempt("preflight", "succeeded", 4.25),
-        RequestAttempt("generation", "succeeded", 28.5, counted_input_tokens=120),
+        RequestAttempt("preflight", "succeeded", 4.25, request_bytes=640),
+        RequestAttempt(
+            "generation", "succeeded", 28.5,
+            counted_input_tokens=120, counted_output_tokens=38,
+        ),
     ]
     metrics = ollama_request_metrics(
         {
@@ -82,8 +88,11 @@ def test_ollama_request_metrics_separate_preflight_http_and_model_eval_latency()
 
 def test_ollama_request_metrics_fall_back_to_http_when_eval_duration_is_missing():
     attempts = [
-        RequestAttempt("preflight", "succeeded", 2.0),
-        RequestAttempt("generation", "succeeded", 11.0, counted_input_tokens=20),
+        RequestAttempt("preflight", "succeeded", 2.0, request_bytes=600),
+        RequestAttempt(
+            "generation", "succeeded", 11.0,
+            counted_input_tokens=20, counted_output_tokens=4,
+        ),
     ]
     metrics = ollama_request_metrics(
         {"prompt_eval_count": 20, "eval_count": 4},
