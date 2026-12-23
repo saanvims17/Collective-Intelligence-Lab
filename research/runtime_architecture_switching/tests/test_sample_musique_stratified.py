@@ -21,6 +21,19 @@ def approved_config():
         "provider": "local_ollama",
         "model_tag": "qwen3.5:9b",
         "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
+        "runtime_observation": {
+            "cli_path": "/usr/local/bin/ollama",
+            "cli_reported_version": "0.40.25",
+            "server_api_version": "0.40.25",
+        },
+        "client_server_version_discrepancy": {
+            "recommended_cli_target": "/Applications/Ollama.app/Contents/Resources/ollama",
+        },
+        "hardware_runtime": {
+            "platform_architecture": "arm64",
+            "memory_bytes": 17179869184,
+            "cpu": "Apple M3",
+        },
         "cost_accounting": {
             "provider_token_charge_inr": 0,
             "do_not_use_openai_budget_json": True,
