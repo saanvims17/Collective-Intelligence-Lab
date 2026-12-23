@@ -124,6 +124,14 @@ class LocalQwenClient:
         for key in ("prompt_eval_count", "eval_count"):
             if type(result.get(key)) is not int or result[key] < 0:
                 raise OllamaError(f"Ollama response missing valid {key}.")
+        # Journal the received response before any local validation can fail.
+        if journal is not None:
+            journal.append("request_response_received", {
+                "call_id": call_id, "call_label": call_label,
+                "prompt_eval_count": result["prompt_eval_count"],
+                "eval_count": result["eval_count"],
+                "done_reason": result.get("done_reason"),
+            })
         # Record the observed counts before enforcing caps so even an over-limit
         # response is represented accurately in the failed-run usage snapshot.
         if budget is not None:
@@ -138,13 +146,6 @@ class LocalQwenClient:
                 "Ollama-reported per-call token ceiling exceeded after dispatch; "
                 "stop the run and do not retry."
             )
-        if journal is not None:
-            journal.append("request_response_received", {
-                "call_id": call_id, "call_label": call_label,
-                "prompt_eval_count": result["prompt_eval_count"],
-                "eval_count": result["eval_count"],
-                "done_reason": result.get("done_reason"),
-            })
         return result
 
 
