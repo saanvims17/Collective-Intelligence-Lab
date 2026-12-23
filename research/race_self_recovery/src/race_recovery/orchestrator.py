@@ -12,6 +12,7 @@ import json
 import uuid
 
 from .budget import ResourceBudget
+from .journal import ExecutionJournal
 from .models import AgentEvent, EventStatus, ExecutionState, TaskRecord
 from .ollama import LocalQwenClient, OllamaError
 from .runner import run_qwen_agent
@@ -69,7 +70,7 @@ class MultiAgentResult:
     output_tokens: int
 
 
-def _aggregate(client: LocalQwenClient, task: TaskRecord, outputs: list[dict], run_id: str, budget: ResourceBudget | None = None) -> tuple[dict, AgentEvent, int, int]:
+def _aggregate(client: LocalQwenClient, task: TaskRecord, outputs: list[dict], run_id: str, budget: ResourceBudget | None = None, journal: ExecutionJournal | None = None) -> tuple[dict, AgentEvent, int, int]:
     schema = {
         "type": "object",
         "properties": {
@@ -88,7 +89,7 @@ def _aggregate(client: LocalQwenClient, task: TaskRecord, outputs: list[dict], r
     response = client.chat(
         [{"role": "system", "content": AGGREGATOR_SYSTEM},
          {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
-        schema=schema, budget=budget,
+        schema=schema, budget=budget, journal=journal, call_label="aggregator",
     )
     parsed = json.loads(response["message"]["content"])
     known_ids = tuple(str(item.get("source_id")) for item in task.evidence)
@@ -102,10 +103,12 @@ def _aggregate(client: LocalQwenClient, task: TaskRecord, outputs: list[dict], r
     return parsed, event, response["prompt_eval_count"], response["eval_count"]
 
 
-def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_count: int = 3, budget: ResourceBudget | None = None) -> MultiAgentResult:
+def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_count: int = 3, budget: ResourceBudget | None = None, journal: ExecutionJournal | None = None, run_id: str | None = None) -> MultiAgentResult:
     if agent_count < 1 or agent_count > 8:
         raise ValueError("agent_count must be between 1 and 8")
-    run_id = uuid.uuid4().hex
+    run_id = run_id or uuid.uuid4().hex
+    if journal is not None:
+        journal.append("task_execution_started", {"agent_count": agent_count})
     outputs: list[dict] = []
     events: list[AgentEvent] = []
     input_tokens = output_tokens = 0
@@ -115,7 +118,7 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
     for index in range(1, agent_count + 1):
         agent_id = f"agent_{index}"
         try:
-            parsed, event = run_qwen_agent(client, task, run_id=run_id, agent_id=agent_id, budget=budget)
+            parsed, event = run_qwen_agent(client, task, run_id=run_id, agent_id=agent_id, budget=budget, journal=journal)
             outputs.append({"agent_id": agent_id, **parsed})
             events.append(event)
             input_tokens += int(event.metadata["prompt_eval_count"])
@@ -124,6 +127,8 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
             # Preserve the completed prefix and the ambiguous failed call.
             failed_event = _failure_event(task, run_id, agent_id, "agent", exc)
             events.append(failed_event)
+            if journal is not None:
+                journal.append("execution_failed", {"stage": "agent", "agent_id": agent_id, "error_type": type(exc).__name__, "error": str(exc)[:500]})
             raise TaskExecutionFailure(
                 str(exc), run_id=run_id, task_id=task.task_id,
                 agent_outputs=outputs, events=events, failed_stage="agent",
@@ -142,13 +147,15 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
     final_output = None
     if outputs:
         try:
-            final_output, aggregate_event, in_tokens, out_tokens = _aggregate(client, task, outputs, run_id, budget=budget)
+            final_output, aggregate_event, in_tokens, out_tokens = _aggregate(client, task, outputs, run_id, budget=budget, journal=journal)
             events.append(aggregate_event)
             input_tokens += in_tokens
             output_tokens += out_tokens
         except OllamaError as exc:
             failed_event = _failure_event(task, run_id, "aggregator", "aggregation", exc)
             events.append(failed_event)
+            if journal is not None:
+                journal.append("execution_failed", {"stage": "aggregation", "agent_id": "aggregator", "error_type": type(exc).__name__, "error": str(exc)[:500]})
             raise TaskExecutionFailure(
                 str(exc), run_id=run_id, task_id=task.task_id,
                 agent_outputs=outputs, events=events, failed_stage="aggregation",
@@ -170,6 +177,8 @@ def run_multi_agent_task(client: LocalQwenClient, task: TaskRecord, *, agent_cou
         evidence_ids=tuple(str(item.get("source_id")) for item in task.evidence),
         events=tuple(events),
     )
+    if journal is not None:
+        journal.append("task_execution_completed", {"agent_outputs": len(outputs), "final_output_present": final_output is not None, "input_tokens": input_tokens, "output_tokens": output_tokens})
     return MultiAgentResult(
         run_id=run_id, agent_outputs=tuple(outputs), final_output=final_output,
         state=state, input_tokens=input_tokens, output_tokens=output_tokens,
