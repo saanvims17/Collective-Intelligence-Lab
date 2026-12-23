@@ -64,7 +64,7 @@ class LocalQwenClient:
 
     def chat(
         self,
-        messages: list[dict[str, str]],
+        messages: list[dict],
         schema: dict | None = None,
         *,
         budget: ResourceBudget | None = None,
