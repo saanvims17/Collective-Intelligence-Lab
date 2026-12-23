@@ -22,6 +22,7 @@ import hashlib
 import json
 import math
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -219,6 +220,8 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
         raise ValueError("Configured Ollama CLI/client version fields disagree.")
     if runtime.get("server_api_version") != config.get("ollama_server_version"):
         raise ValueError("Configured Ollama server version fields disagree.")
+    if config.get("ollama_server_version") != config.get("ollama_client_version"):
+        raise ValueError("Ollama CLI and server versions must match for this frozen runtime.")
     if discrepancy.get("recommended_cli_target") != "/Applications/Ollama.app/Contents/Resources/ollama":
         raise ValueError("Unexpected Ollama CLI target.")
 
@@ -358,6 +361,39 @@ def verify_local_runtime(config: dict[str, Any]) -> dict[str, Any]:
             f"Ollama server version mismatch: {server_version!r} != "
             f"{config['ollama_server_version']!r}."
         )
+    hardware_config = config.get("hardware_runtime")
+    if not isinstance(hardware_config, dict):
+        raise ValueError("Pinned hardware/runtime metadata is missing.")
+    if platform.system() != "Darwin":
+        raise RuntimeError("The approved pilot runtime is pinned to macOS.")
+    actual_architecture = platform.machine()
+    if actual_architecture != hardware_config.get("platform_architecture"):
+        raise RuntimeError(
+            f"Hardware architecture mismatch: {actual_architecture!r} != "
+            f"{hardware_config.get('platform_architecture')!r}."
+        )
+    try:
+        actual_memory_bytes = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (AttributeError, OSError, ValueError) as exc:
+        raise RuntimeError("Unable to verify physical memory size.") from exc
+    if actual_memory_bytes != hardware_config.get("memory_bytes"):
+        raise RuntimeError(
+            f"Physical memory mismatch: {actual_memory_bytes} != "
+            f"{hardware_config.get('memory_bytes')}."
+        )
+    cpu_query = subprocess.run(
+        ["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    actual_cpu = cpu_query.stdout.strip()
+    if cpu_query.returncode != 0 or actual_cpu != hardware_config.get("cpu"):
+        raise RuntimeError(
+            f"CPU model mismatch: {actual_cpu!r} != {hardware_config.get('cpu')!r}."
+        )
+
     tags_payload = _read_local_json(base_url + "/api/tags", timeout)
     models = tags_payload.get("models")
     if not isinstance(models, list):
@@ -377,6 +413,12 @@ def verify_local_runtime(config: dict[str, Any]) -> dict[str, Any]:
         "server_api_version": server_version,
         "model_tag": config["model_tag"],
         "model_digest": matches[0]["digest"],
+        "hardware": {
+            "os": platform.system(),
+            "architecture": actual_architecture,
+            "memory_bytes": actual_memory_bytes,
+            "cpu": actual_cpu,
+        },
         "verified_at": datetime.now(timezone.utc).isoformat(),
     }
 
