@@ -376,3 +376,19 @@ def test_checkpoint_save_does_not_replace_existing_file(
 
     assert path.read_bytes() == original_bytes
     assert verify_checkpoint(path) is True
+
+def test_checkpoint_write_failure_does_not_publish_partial_final_file(
+    tmp_path: Path,
+    sample_checkpoint: Checkpoint,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_fsync(_descriptor: int) -> None:
+        raise OSError("simulated fsync failure")
+
+    monkeypatch.setattr("checkpoint.manager.os.fsync", fail_fsync)
+
+    with pytest.raises(OSError, match="simulated fsync failure"):
+        save_checkpoint(sample_checkpoint, tmp_path)
+
+    assert not (tmp_path / f"{sample_checkpoint.checkpoint_id}.json").exists()
+    assert list(tmp_path.iterdir()) == []
