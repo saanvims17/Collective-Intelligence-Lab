@@ -89,6 +89,6 @@ def test_manifest_writer_publishes_valid_json_with_a_trailing_newline(tmp_path):
     )
 
     raw = destination.read_bytes()
-    assert raw.endswith(b"\\n")
+    assert raw.endswith(b"\n")
     assert json.loads(raw.decode("utf-8"))["seed"] == 20261223
     assert list(tmp_path.iterdir()) == [destination]
