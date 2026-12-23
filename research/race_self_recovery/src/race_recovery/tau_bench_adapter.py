@@ -206,6 +206,11 @@ def build_journaled_tau2_orchestrator_class():
     The native environment still executes every tool and creates every
     ToolMessage. This subclass only adds write-ahead and outcome records around
     that exact call boundary. It does not retry or replay a tool operation.
+
+    A tool error returned by τ-bench is recorded as a received response, not as
+    proof that no state mutation occurred. A Python exception escaping the
+    environment call is recorded as an unknown outcome. On process death after
+    dispatch, the unmatched dispatch remains unresolved in the write-ahead log.
     """
     try:
         from tau2.orchestrator.orchestrator import Orchestrator
