@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Union
 
@@ -29,14 +30,25 @@ def calculate_checkpoint_hash(checkpoint: Checkpoint) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def _fsync_directory(directory_path: Path) -> None:
+    """Persist the directory entry after an atomic checkpoint publication."""
+    descriptor = os.open(directory_path, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 def save_checkpoint(
     checkpoint: Checkpoint,
     directory: PathLike = "data/checkpoints",
 ) -> Path:
-    """Persist a checkpoint without overwriting an existing checkpoint.
+    """Atomically publish a checkpoint without overwriting an existing one.
 
-    The file is created with exclusive-create semantics. If the checkpoint ID
-    already exists, FileExistsError is raised rather than replacing it.
+    The complete payload is written and fsynced to a temporary file in the
+    destination directory. An atomic hard-link publishes it at the final path;
+    link creation fails if that path already exists. A crash before publication
+    can leave only a temporary file, never a partial final checkpoint.
     """
     directory_path = Path(directory)
     directory_path.mkdir(parents=True, exist_ok=True)
@@ -53,20 +65,29 @@ def save_checkpoint(
         ensure_ascii=False,
     ) + "\n"
 
-    # O_EXCL prevents an existing checkpoint from being overwritten.
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    file_descriptor = os.open(file_path, flags, 0o600)
+    temporary_path: Path | None = None
     try:
-        with os.fdopen(file_descriptor, "w", encoding="utf-8") as file:
-            file.write(serialized)
-            file.flush()
-            os.fsync(file.fileno())
-    except Exception:
-        # Remove a partial file if writing fails; never leave it looking valid.
-        try:
-            file_path.unlink(missing_ok=True)
-        finally:
-            raise
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=directory_path,
+            prefix=f".{checkpoint.checkpoint_id}.",
+            suffix=".tmp",
+            delete=False,
+        ) as temporary_file:
+            temporary_path = Path(temporary_file.name)
+            temporary_file.write(serialized)
+            temporary_file.flush()
+            os.fsync(temporary_file.fileno())
+
+        # Atomic and no-clobber: an existing final path is never replaced.
+        os.link(temporary_path, file_path)
+        temporary_path.unlink()
+        temporary_path = None
+        _fsync_directory(directory_path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
     return file_path
 
