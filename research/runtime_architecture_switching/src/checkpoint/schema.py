@@ -135,6 +135,13 @@ class RequestAttemptRecord(BaseModel):
             raise ValueError("Failed attempts must record an error type.")
         if self.status == "succeeded" and self.error_type is not None:
             raise ValueError("Successful attempts cannot have an error type.")
+        if self.phase == "preflight" and (
+            self.counted_input_tokens is not None
+            or self.counted_output_tokens is not None
+        ):
+            raise ValueError("Preflight records cannot contain generation token usage.")
+        if self.phase == "generation" and self.request_bytes is not None:
+            raise ValueError("Generation records cannot contain preflight request bytes.")
         return self
 
 
