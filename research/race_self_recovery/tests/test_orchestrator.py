@@ -66,7 +66,8 @@ def test_ambiguous_agent_failure_stops_all_later_dispatches():
     assert len(failure.events) == 2
     assert failure.events[-1].status.value == "unknown"
     assert failure.events[-1].metadata["outcome"] == "unknown_after_dispatch"
-
+    assert failure.state.evidence_ids == ("S1",)
+    assert failure.state.evidence_ids == ("S1",)
 
 
 def test_ambiguous_aggregator_failure_preserves_all_agent_outputs():
