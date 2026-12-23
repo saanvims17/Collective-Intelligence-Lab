@@ -42,7 +42,7 @@
     "manifest_creation_approved": false,
     "runtime_model_approved": true,
     "resource_limits_approved": true,
-    "cost_accounting_approved": false,
+    "cost_accounting_approved": true,
     "live_inference_approved": false
   },
   "runtime_observation": {
