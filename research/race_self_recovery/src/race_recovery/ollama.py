@@ -70,6 +70,7 @@ class LocalQwenClient:
         budget: ResourceBudget | None = None,
         journal: ExecutionJournal | None = None,
         call_label: str = "qwen_call",
+        tools: list[dict] | None = None,
     ) -> dict:
         self.verify_model()
         payload = {
@@ -83,6 +84,8 @@ class LocalQwenClient:
         }
         if schema is not None:
             payload["format"] = schema
+        if tools:
+            payload["tools"] = tools
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         byte_limit = self.config.get("max_request_bytes_per_call", 16384)
         if len(body) > byte_limit:
