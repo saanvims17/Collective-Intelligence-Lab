@@ -299,5 +299,5 @@ def test_manifest_rejects_extra_gold_or_agent_content_fields(tmp_path):
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     config["pilot"]["manifest_sha256"] = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
 
-    with pytest.raises(ValueError, match="frozen sampler metadata fields|only task_id"):
+    with pytest.raises(ValueError, match="frozen sampler metadata fields|only ID/line/hop metadata"):
         pilot.validate_manifest(manifest_path, config)
