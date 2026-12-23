@@ -212,6 +212,7 @@ class FourConditionRunner:
             "post_checkpoint_steps": self.post_checkpoint_steps,
             "model_requested": checkpoint.metadata.model_id,
             "model_version": checkpoint.metadata.model_version,
+            "model_digest": checkpoint.metadata.model_digest,
             "prompt_version": checkpoint.metadata.prompt_version,
             "runner": "FourConditionRunner",
         }
@@ -219,6 +220,27 @@ class FourConditionRunner:
             run_config.update(config)
 
         try:
+            # Actual local-Qwen experiment runs must carry explicit approvals.
+            # Direct mock/unit-test runner calls remain available through run().
+            if hasattr(original_executor, "model_digest"):
+                authorization = (config or {}).get("pilot_authorization")
+                required_approvals = (
+                    "protocol_approved",
+                    "sampling_seed_approved",
+                    "manifest_creation_approved",
+                    "runtime_model_approved",
+                    "resource_limits_approved",
+                    "cost_accounting_approved",
+                    "live_inference_approved",
+                )
+                if not isinstance(authorization, dict) or any(
+                    authorization.get(key) is not True for key in required_approvals
+                ):
+                    raise PermissionError(
+                        "Local-Qwen pilot execution is blocked until all explicit "
+                        "pilot_authorization approvals are true."
+                    )
+
             original_guard = getattr(original_executor, "budget_guard", None)
             aggregator_guard = getattr(self.aggregator, "budget_guard", None)
             if original_guard is not None or aggregator_guard is not None:
@@ -475,9 +497,14 @@ class FourConditionRunner:
                 ("D_aggregator", self.aggregator),
             ]
             expected_model = checkpoint.metadata.model_id
+            expected_digest = checkpoint.metadata.model_digest
             if not isinstance(expected_model, str) or not expected_model.strip():
                 raise ValueError(
                     "Local-Qwen experiments require a non-empty checkpoint model_id."
+                )
+            if not isinstance(expected_digest, str) or not expected_digest.strip():
+                raise ValueError(
+                    "Local-Qwen experiments require a checkpoint model_digest."
                 )
             mismatches = []
             for stage, executor in all_executors:
@@ -485,6 +512,11 @@ class FourConditionRunner:
                 if actual_model != expected_model:
                     mismatches.append(
                         f"{stage}={actual_model!r} (checkpoint={expected_model!r})"
+                    )
+                actual_digest = getattr(executor, "model_digest", None)
+                if actual_digest != expected_digest:
+                    mismatches.append(
+                        f"{stage} digest={actual_digest!r} (checkpoint={expected_digest!r})"
                     )
             if mismatches:
                 raise ValueError(
