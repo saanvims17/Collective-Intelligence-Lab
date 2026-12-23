@@ -978,3 +978,50 @@ def test_failed_run_reports_known_usage_and_unresolved_reservations(tmp_path):
     assert saved["unresolved_guard_reservations"] == 1
     assert saved["usage_reconciliation_status"] == "unresolved"
     assert saved["usage_complete"] is False
+
+def test_failed_run_persists_request_attempts_from_failing_original_executor(tmp_path):
+    from agent.request_metrics import RequestAttempt
+    from persistence.experiment_ledger import ExperimentLedger
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    ledger = ExperimentLedger(tmp_path / "failed-attempts.sqlite3")
+
+    class AttemptRecordingFailureExecutor(RecordingExecutor):
+        def __init__(self):
+            super().__init__("original", [])
+            self.request_attempts = []
+
+        def __call__(self, task, previous_state, step_number):
+            self.request_attempts.append(
+                RequestAttempt(
+                    phase="generation",
+                    status="failed",
+                    latency_ms=12.5,
+                    error_type="TimeoutError",
+                )
+            )
+            raise TimeoutError("synthetic A generation timeout")
+
+    original = AttemptRecordingFailureExecutor()
+    runner = FourConditionRunner(
+        executor_factory=lambda: RecordingExecutor("fresh", []),
+        aggregator=lambda checkpoint, states: AggregationResult(states[0], 0, 0),
+    )
+
+    with pytest.raises(TimeoutError, match="synthetic A generation timeout"):
+        runner.run_and_persist(
+            checkpoint=checkpoint,
+            original_executor=original,
+            ledger=ledger,
+            run_id="RUN_FAILED_REQUEST_ATTEMPT",
+        )
+
+    saved = ledger.get_run("RUN_FAILED_REQUEST_ATTEMPT")
+    attempts = saved["config"]["request_attempts_on_failure"]["A"]
+    assert len(attempts) == 1
+    assert attempts[0]["phase"] == "generation"
+    assert attempts[0]["status"] == "failed"
+    assert attempts[0]["error_type"] == "TimeoutError"
+    assert attempts[0]["latency_ms"] == 12.5
+    assert saved["status"] == "failed"
+
