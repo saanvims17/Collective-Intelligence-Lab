@@ -284,6 +284,9 @@ class FourConditionRunner:
                     name: budget.snapshot()
                     for name, budget in self._condition_budgets.items()
                 }
+            exploratory_snapshots = self._collect_exploratory_budget_snapshots()
+            if exploratory_snapshots:
+                run_config["exploratory_condition_budgets"] = exploratory_snapshots
             if self._required_budget_guard is not None:
                 run_config["budget_snapshot_after"] = (
                     self._required_budget_guard.snapshot()
@@ -301,6 +304,9 @@ class FourConditionRunner:
                     name: budget.snapshot()
                     for name, budget in self._condition_budgets.items()
                 }
+            exploratory_snapshots = self._collect_exploratory_budget_snapshots()
+            if exploratory_snapshots:
+                run_config["exploratory_condition_budgets_on_failure"] = exploratory_snapshots
             snapshot = getattr(self._required_budget_guard, "snapshot", None)
             if callable(snapshot):
                 run_config["budget_snapshot_on_failure"] = snapshot()
@@ -353,6 +359,27 @@ class FourConditionRunner:
             finished_at=finished_at,
         )
         return resolved_run_id, result
+
+    def _collect_exploratory_budget_snapshots(self) -> dict[str, dict[str, Any]]:
+        """Collect opt-in external condition budgets without changing legacy pools.
+
+        Exploratory adapters expose a shared mapping. Deduplicate by condition
+        label so D1/D2/D3 and the aggregator persist one common D snapshot.
+        """
+        snapshots: dict[str, dict[str, Any]] = {}
+        candidates = [self.aggregator]
+        candidates.extend(executor for _, executor in self._created_executors)
+        for candidate in candidates:
+            budgets = getattr(candidate, "exploratory_budgets", None)
+            if not isinstance(budgets, dict):
+                continue
+            for condition, budget in budgets.items():
+                if condition in snapshots:
+                    continue
+                snapshot = getattr(budget, "snapshot", None)
+                if callable(snapshot):
+                    snapshots[condition] = snapshot()
+        return snapshots
 
     def _record_condition_progress(self, branch: BranchResult) -> None:
         with self._snapshot_lock:
