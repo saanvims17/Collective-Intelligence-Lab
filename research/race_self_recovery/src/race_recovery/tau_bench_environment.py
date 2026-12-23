@@ -76,7 +76,8 @@ class TauBenchFreshEnvironmentFactory:
                 "Environment constructor reused an object; isolated replicates "
                 "require a genuinely fresh environment instance."
             )
-        # Keep a strong reference so Python cannot recycle an earlier object's id.\n        self._issued_environments[identity] = environment
+        # Keep a strong reference so Python cannot recycle an earlier object's id.
+        self._issued_environments[identity] = environment
 
         initial_state = getattr(task, "initial_state", None)
         initialization_data = getattr(initial_state, "initialization_data", None)
