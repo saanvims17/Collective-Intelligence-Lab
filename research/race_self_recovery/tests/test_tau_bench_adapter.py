@@ -1,5 +1,5 @@
-from types import ModuleType, SimpleNamespace
 import sys
+from types import ModuleType, SimpleNamespace
 
 from race_recovery.tau_bench_adapter import (
     build_tau2_agent_class,
@@ -85,10 +85,13 @@ def test_agent_factory_uses_local_client_and_maps_tool_calls(monkeypatch):
             self.__dict__.update(kwargs)
 
     tau2 = ModuleType("tau2")
+    tau2.__path__ = []
     agent_package = ModuleType("tau2.agent")
+    agent_package.__path__ = []
     base_agent = ModuleType("tau2.agent.base_agent")
     base_agent.HalfDuplexAgent = FakeHalfDuplexAgent
     data_model = ModuleType("tau2.data_model")
+    data_model.__path__ = []
     message_module = ModuleType("tau2.data_model.message")
     message_module.AssistantMessage = FakeMessage
     message_module.SystemMessage = FakeMessage
