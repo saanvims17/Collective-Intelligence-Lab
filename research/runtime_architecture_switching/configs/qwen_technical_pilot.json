@@ -32,6 +32,12 @@
       "input_token_limit": 12288,
       "output_token_limit": 2048,
       "generation_call_opportunities": 4
+    },
+    "eligible_records": 2417,
+    "stratum_population": {
+      "2": 1252,
+      "3": 760,
+      "4": 405
     }
   },
   "cost_accounting": {
