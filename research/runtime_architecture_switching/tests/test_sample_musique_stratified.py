@@ -141,3 +141,28 @@ def test_manifest_writer_publishes_valid_json_with_a_trailing_newline(tmp_path):
     assert raw.endswith(b"\n")
     assert json.loads(raw.decode("utf-8"))["seed"] == 20261223
     assert list(tmp_path.iterdir()) == [destination]
+
+def test_legacy_approved_config_cannot_authorize_manifest_creation():
+    legacy = approved_config()
+    legacy["pilot"].pop("protocol_version")
+    legacy["pilot"].pop("dataset_sha256")
+    legacy["pilot"].pop("manifest_sha256")
+    legacy["pilot"]["retry_policy"] = (
+        "SAP policy only; any retry must be logged and must not silently replace a task or execution"
+    )
+
+    with pytest.raises(PermissionError, match="Legacy or mismatched"):
+        validate_pilot_approval_config(legacy)
+
+
+def test_manifest_writer_rejects_gold_fields_even_with_approved_config(tmp_path):
+    manifest = _sample_manifest()
+    manifest["tasks"][0]["answer"] = "not allowed in the manifest"
+
+    with pytest.raises(ValueError, match="exactly the approved ID-only metadata"):
+        write_manifest(
+            manifest,
+            tmp_path / "manifest.json",
+            approval_config=approved_config(),
+        )
+    assert not (tmp_path / "manifest.json").exists()
