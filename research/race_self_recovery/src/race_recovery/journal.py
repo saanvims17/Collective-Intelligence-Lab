@@ -15,6 +15,12 @@ class ExecutionJournal:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         # Exclusive create prevents accidental overwrite or journal reuse.
         self._handle = self.path.open("x", encoding="utf-8")
+        # Persist the new directory entry as well as later journal contents.
+        directory_fd = os.open(str(self.path.parent), os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
         self._lock = threading.Lock()
         self.run_id = run_id
         self.task_id = task_id
@@ -59,6 +65,7 @@ class JournalCorruptionError(RuntimeError):
 def analyze_journal(path: str | Path) -> dict:
     """Read a journal without modifying it and identify unresolved dispatches."""
     records = []
+    expected_sequence = 1
     with Path(path).open("r", encoding="utf-8") as handle:
         for line_number, line in enumerate(handle, start=1):
             try:
@@ -69,6 +76,11 @@ def analyze_journal(path: str | Path) -> dict:
                 ) from exc
             if not isinstance(record, dict) or not isinstance(record.get("event_type"), str):
                 raise JournalCorruptionError(f"Invalid journal record at line {line_number}.")
+            if record.get("sequence") != expected_sequence:
+                raise JournalCorruptionError(
+                    f"Unexpected sequence at line {line_number}; preserve the original journal."
+                )
+            expected_sequence += 1
             records.append(record)
 
     calls: dict[str, dict] = {}
