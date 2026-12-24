@@ -154,9 +154,13 @@ shared environment/budget identity, and sink ownership. Sharing one observer
 instance is rejected because it would couple the independent baseline to RACE
 persistence.
 
-The trace sink is an offline persistence primitive only. It does not yet make
-the C3 native τ-bench runner independent; that requires a separate native
-orchestrator path and integration tests.
+The trace sink is an offline persistence primitive only. The local Qwen client,
+τ-bench agent adapter, and user-simulator adapter accept an append-capable event
+sink rather than requiring the RACE `ExecutionJournal` class, so C3 can record
+its model-call lifecycle in its own trace. This is sink-level compatibility,
+not proof of equivalent execution semantics. It does not yet make the C3 native
+τ-bench runner independent; that requires a separate native orchestrator path
+and integration tests.
 
 ## Deterministic paired-decision harness
 
