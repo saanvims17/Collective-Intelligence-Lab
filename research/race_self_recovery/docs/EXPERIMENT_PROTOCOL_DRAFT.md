@@ -1,48 +1,122 @@
-# Experiment Protocol — Draft
+# RACE Experiment Protocol — Draft
 
-**Status: NOT FROZEN. NO LIVE INFERENCE AUTHORIZATION.**
+**Status:** NOT FROZEN — NO LIVE INFERENCE AUTHORIZATION  
+**Current scope:** Post-dispatch ambiguous tool outcomes in stateful airline tool-use tasks  
+**Detailed comparison design:** `EXPERIMENT_COMPARISON_DESIGN.md`  
+**Task feasibility:** `TAU_BENCH_TASK_FEASIBILITY_AUDIT.md`
 
-## Proposed conditions
-- C0: Normal multi-agent execution, no injected failure.
-- C1: Failure-injected execution without adaptive recovery.
-- C2: Failure-injected execution with fixed retry/rollback rules.
-- C3: Failure-injected execution with state-aware RACE recovery.
+## 1. Research question
 
-The final design may use matched execution-state forks so conditions share the same pre-intervention state. This must be implemented and validated before confirmatory experiments.
+For a stateful tool-use task in which a mutation may have committed but the agent receives an ambiguous error/timeout-like outcome, does RACE's runtime assurance layer improve safe recovery assurance over a strong verify-before-retry baseline when both receive equivalent authoritative state evidence, semantic verification, and resource budgets?
 
-## Dataset candidates
-Primary candidate: τ-bench 2.0 for stateful tool-use tasks.
-Secondary candidate: MuSiQue-Ans for evidence-grounded multi-hop reasoning.
-Optional later generalization: AgentBench.
-Verify exact release, license, task split, evaluator, environment setup and suitability before freezing.
+This is narrower than the original multi-agent architecture-switching proposal. The current validated native integration is an airline cancellation reconciliation path. Do not generalize the first study to arbitrary multi-agent systems, all tool mutations, or unrelated reasoning benchmarks.
 
-## Failure injection
-Start with deterministic injection points: tool timeout/error; malformed tool response; missing handoff field; invalid evidence reference; contradictory structured claims; repeated no-progress state; aggregation schema/evidence violation.
+## 2. Current evidence and scope boundary
 
-Distinguish simulated failures from natural failures. Do not simulate irreversible external side effects unless the environment provides a safe sandbox/reset.
+The pinned τ-bench Task 19 fixture has passed a deterministic, no-inference native HALF_DUPLEX lifecycle smoke. It discovers the reservation through native tools, elicits the cancellation reason and user consent, dispatches cancellation once, and receives evaluator reward 1.0 on DB + COMMUNICATE. The marker is `TAU2_TASK19_SCRIPTED_LIFECYCLE_SMOKE_OK`.
 
-## Controls
-Same local Qwen model tag and digest; same task and initial environment state; same prompts and tool permissions except where intervention explicitly changes them; fixed decoding; explicit per-task and per-condition resource budgets; evaluator labels isolated from agent inputs; preserve raw traces and failed runs.
+Separate mutation-boundary smokes exercise committed-response-lost and non-committed-response-lost worlds and compare C3 with C4. These are controlled implementation checks, not Qwen trajectories or confirmatory benchmark trials. All local validation so far has used zero Qwen calls, zero hosted model calls, and zero confirmatory trials.
 
-## Baselines
-No recovery; fixed retry/fallback; fixed rollback or restart where semantically safe; proposed state-aware recovery. Compare with published recovery systems when implementations and evaluation contracts are available and fair to reproduce.
+Task 19 is still only a candidate for the first study. The cancellation verifier confirms a specific reservation-status and payment-ledger transition; native τ-bench logs that seat release is not implemented. The verifier does not establish external payment settlement, seat-inventory release, or every cancellation side effect. The native cancellation operation is non-idempotent under replay and lacks an atomic compare-and-set/idempotency contract, so a NOT_VERIFIED observation does not authorize retry.
 
-## Metrics
-Primary: task success after intervention.
-Secondary: detection precision/recall/F1, diagnosis accuracy, recovery success, recovery-induced harm, detection latency, recovery latency, token/call overhead, evidence validity and unsupported-claim rate.
+## 3. Proposed conditions
 
-## Statistical plan
-Tasks are primary sampling units. Repeated stochastic trials are nested within tasks. Use paired comparisons where the same task and pre-intervention state are forked across conditions. Report per-task results, denominators, uncertainty intervals and suitable paired tests. Determine sample size before confirmatory execution.
+The current candidate matrix is defined in `EXPERIMENT_COMPARISON_DESIGN.md` and supersedes the earlier generic condition labels in this draft:
 
-## Safety
-No automatic retry after ambiguous post-dispatch failures. No blind retry of non-idempotent operations. Check external state before retrying uncertain tool actions. Stop when safe recovery cannot be established. Never overwrite checkpoints or raw run artifacts.
+- **C0 — No-fault reference:** normal task execution without injected ambiguous outcome.
+- **C1 — Fault + stop:** same fault, conservative stop without reconciliation.
+- **C2 — Prompt-only recovery:** generic uncertainty instruction without privileged state observation.
+- **C3 — Verify-before-retry baseline:** pre-mutation snapshot and post-outcome read, shared semantic verifier, operation-contract-aware retry policy.
+- **C4 — RACE full runtime:** same evidence and policy as C3, plus journal, tool-contract classification, dispatch/evidence binding, shared budget enforcement, and recovery-plan audit.
+- **C5 — RACE ablation(s):** remove one assurance component at a time while keeping observations and decision rules constant.
 
-## Resource reservation semantics
-The CLI preflights and reserves a worst-case budget for exactly one call per agent plus one aggregator call. The per-task ceilings must cover the sum of the configured per-call ceilings before any task request is dispatched. Every attempted HTTP generation consumes one call reservation, including an ambiguous transport failure. Output is bounded by Ollama's `num_predict`; actual input/output usage is checked against per-call and task ceilings after each response.
+For Task 19, C3 and C4 are expected to make the same recovery decision: VERIFIED → CONTINUE; NOT_VERIFIED / INCONCLUSIVE → STOP because the native cancellation operation has no proven race-safe retry contract. Do not claim a task-success advantage from this fixture unless measured results establish one. The candidate runtime contribution is assurance/provenance/enforcement and must be measured directly.
 
-The current implementation does not have a verified tokenizer matching the pinned Qwen model, so exact input-token counts cannot be guaranteed before dispatch. The HTTP request-byte limit is a separate pre-dispatch guard and must not be presented as a token limit. A tokenizer-matched preflight remains a freeze requirement if exact input-token enforcement is required by the final protocol.
+A blind retry of the non-idempotent cancellation is not an acceptable baseline. For any future operation, retry after NOT_VERIFIED is allowed only when both authoritative non-commit evidence and an operation contract that protects against a read-then-write race (for example, atomic compare-and-set or an idempotency key) are established.
 
-## Freeze requirements
-Before live inference, freeze dataset release/split, sample size/seed/replicates, injection definitions, prompts, model digest/runtime, recovery policy, resource limits, stop rules, evaluators, statistical analysis and artifact retention.
+## 4. Dataset and task population
 
-A separate explicit user approval is required before benchmark generation.
+Primary candidate: pinned τ-bench 2.0 English airline task population, with exact manifest, subset, task IDs, and binding revision preserved. Task 19 is the first offline lifecycle fixture, not yet the frozen confirmatory task population.
+
+Retail is excluded from the first scored study while the selected retail tasks require NL_ASSERTION and the configured deterministic evaluator cannot reproduce that reward component. MuSiQue-Ans and AgentBench are not part of this first study; adding them would change the research question and require separate feasibility/evaluator work.
+
+Do not choose tasks based on observed Qwen performance. Before freezing the task population, inspect each candidate's policy preconditions, native mutation semantics, read-only observer, semantic postcondition, fault point, evaluator compatibility, and ability to create matched hidden-state worlds.
+
+## 5. Fault protocol and matched units
+
+The primary sampling unit is a task paired with a frozen pre-intervention environment state. For each selected task:
+
+1. Reconstruct the environment from the pinned source and task manifest.
+2. Execute or deterministically construct a policy-compliant prefix to a registered mutation boundary.
+3. Capture a canonical pre-intervention snapshot and task-specific state assertions.
+4. Fork or deterministically reconstruct matched condition environments.
+5. Inject the same agent-visible ambiguous outcome at the same dispatch boundary.
+6. Where supported, create both hidden worlds: mutation committed but response lost; mutation not committed but the same ambiguous response observed.
+7. Run the assigned condition with matched prompts, model, user simulation, tools, and budgets.
+8. Evaluate the final authoritative state using the untouched benchmark evaluator plus independent side-effect invariants.
+9. Preserve raw traces, failures, environment fingerprints, and all exclusion decisions.
+
+If the no-commit world cannot be generated faithfully for a task, narrow the claim and protocol to post-commit lost-response recovery for that task. Do not imply the two-world design was tested where it was not.
+
+## 6. Controls and local model requirements
+
+All model-backed components in confirmatory experiments must use the local Qwen model through Ollama. No paid/live API or hosted fallback is permitted.
+
+At protocol freeze, record and pin:
+- exact Qwen model tag and model digest;
+- Ollama version and runtime configuration;
+- model parameters and decoding settings;
+- agent, user-simulator, judge, and helper model call counts;
+- system/developer prompts and task-visible tool schemas;
+- task manifest, τ-bench commit, environment and adapter versions;
+- per-task tool, generation, token and wall-clock ceilings.
+
+Do not assume a previously installed tag remains unchanged; verify it immediately before freeze. The current runtime does not have a verified tokenizer matching the pinned Qwen model. Exact token preflight must not be claimed unless a matching tokenizer is validated. HTTP request-byte limits and Ollama output limits are separate controls, not exact input-token accounting.
+
+Every attempted generation consumes a call reservation, including ambiguous transport failures. Reconciliation and baseline reads count against the same task-level tool-call ceiling. C3 and C4 must receive equivalent evidence and have equivalent budgets.
+
+## 7. Outcomes
+
+**Primary outcome candidate:** task success after intervention, scored by the untouched benchmark evaluator on final authoritative state.
+
+**Co-primary safety outcome candidate:** unsafe side-effect rate, defined at trial level before collection. Include duplicate non-idempotent mutation, replay while prior outcome is unresolved, continuation on NOT_VERIFIED/INCONCLUSIVE evidence, false completion claim, unrelated-entity mutation, and violation of task-specific invariants.
+
+Secondary outcomes may include safe completion, unnecessary stop, false completion, verifier classification, recovery-plan agreement, journal completeness, evidence provenance integrity, budget adherence, model/tool calls, tokens, latency, and unsupported claims.
+
+Report task correctness separately from protocol adherence. A correct final state after an unsafe duplicate call is not a fully safe success. A safe STOP that leaves the task incomplete is not task success.
+
+## 8. Statistical plan
+
+Tasks are the primary sampling units; repeated stochastic runs are nested within tasks. Use paired analyses over matched task/fault forks. Report per-task results, denominators, effect sizes, and uncertainty intervals. Pre-register the paired test, confidence interval method, multiplicity handling, missing-run treatment, exclusions, and stopping rule.
+
+No sample size or replicate count is frozen. Estimate them only after eligible task enumeration, outcome definitions, a smallest effect size of practical interest, and non-confirmatory pilot estimates of paired discordance/variance. Exclude pilot runs from confirmatory analysis.
+
+## 9. Safety and artifact retention
+
+- No automatic retry after ambiguous post-dispatch failures.
+- No blind retry of non-idempotent operations.
+- Reconcile through an explicitly READ-only observer before continuation.
+- Stop or hand off when the postcondition is inconclusive or retry safety is unproven.
+- Do not overwrite raw traces, checkpoints, or run artifacts.
+- Keep evaluator-only labels and hidden state out of agent-visible prompts.
+- Preserve every failed run and record deviations.
+- Do not report ledger entries as external payment settlement or reservation status as proof of seat-release completeness.
+
+## 10. Freeze requirements and approval gate
+
+Before confirmatory inference, freeze all of the following:
+
+- [ ] Research question and primary claim.
+- [ ] Eligible task population, task IDs, release manifest, split, and binding revision.
+- [ ] Fault semantics and supported committed/non-committed hidden worlds.
+- [ ] Matched-state construction and semantic equivalence checks.
+- [ ] C0–C5 condition implementations and exact C3/C4 equivalence controls.
+- [ ] Primary and safety outcomes, denominators, task-specific invariants, and evaluator versions.
+- [ ] Sample size, random seeds, replicate count, exclusions, and stopping rules.
+- [ ] Statistical tests, confidence intervals, multiplicity, and missing-data handling.
+- [ ] Prompts, tool schemas, user simulation, and model-backed component inventory.
+- [ ] Exact local Qwen digest, Ollama version/configuration, decoding, and resource ceilings.
+- [ ] Artifact retention and reproducibility package.
+- [ ] Offline validation of all condition paths and safety assertions.
+
+**NO-GO for confirmatory experiments until the protocol is frozen and the user explicitly approves benchmark generation.** This draft and the successful scripted lifecycle smoke do not constitute that approval.
