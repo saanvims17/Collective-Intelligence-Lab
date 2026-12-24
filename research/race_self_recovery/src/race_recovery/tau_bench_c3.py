@@ -181,6 +181,13 @@ def build_independent_tau2_orchestrator_class():
                     status=status,
                 ),
             )
+            self.c3_trace.append("c3_recovery_decision_applied", {
+                "dispatch_id": dispatch_id,
+                "observation_id": observation_id,
+                "verification_status": status,
+                "actions": [action.value for action in decision.actions],
+                "rationale": decision.rationale,
+            })
             if RecoveryAction.STOP in decision.actions:
                 self.done = True
                 self.termination_reason = TerminationReason.AGENT_ERROR
