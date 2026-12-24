@@ -4,7 +4,7 @@ import pytest
 
 from agent.ollama_budget import chat_with_condition_budget
 from agent.ollama_config import OllamaConfig
-from budget.guard import BudgetExceededError, BudgetOverrunError
+from budget.guard import BudgetExceededError, BudgetOverrunError, ConditionTokenBudget
 
 
 class FakeClient:
@@ -178,3 +178,36 @@ def test_required_tokenizer_preflight_fails_closed_when_method_is_missing(monkey
 
 def test_protocol_1_0_default_keeps_tokenizer_preflight_disabled():
     assert OllamaConfig().require_tokenizer_preflight is False
+
+
+
+def test_tokenizer_generation_count_mismatch_reconciles_then_halts_condition(monkeypatch):
+    import agent.ollama_budget as module
+
+    monkeypatch.setattr(module, "serialized_request_size_bytes", lambda *a, **k: 100)
+    client = TokenizingFakeClient(token_count=2934, generation_token_count=2935)
+    budget = ConditionTokenBudget(
+        condition="D",
+        input_token_limit=10_000,
+        output_token_limit=2_000,
+    )
+    attempts = []
+
+    with pytest.raises(BudgetOverrunError, match="does not match"):
+        chat_with_condition_budget(
+            client,
+            messages=[{"role": "user", "content": "fixture"}],
+            output_schema={"type": "object"},
+            condition_budget=budget,
+            max_input_tokens=3072,
+            max_output_tokens=512,
+            max_request_bytes=16384,
+            max_preflight_request_bytes=16384,
+            request_attempts=attempts,
+        )
+
+    snapshot = budget.snapshot()
+    assert snapshot["input_tokens_used"] == 2935
+    assert snapshot["output_tokens_used"] == 135
+    assert snapshot["halted"] is True
+    assert snapshot["pending_calls"] == 0
