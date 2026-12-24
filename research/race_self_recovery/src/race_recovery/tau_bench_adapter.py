@@ -442,21 +442,27 @@ def build_journaled_tau2_orchestrator_class():
         def _execute_tool_calls(self, tool_calls: list[Any]) -> list[Any]:
             tool_results = []
             for tool_call in tool_calls:
-                try:
-                    tool_call_number = self.race_tool_budget.reserve_call(
-                        tool_name=tool_call.name,
-                        call_kind=(
-                            "user" if getattr(tool_call, "requestor", "assistant") == "user"
-                            else "agent"
-                        ),
-                    )
-                except BenchmarkToolBudgetError:
-                    self.race_journal.append("benchmark_tool_budget_exhausted", {
-                        "tool_call_id": tool_call.id,
-                        "tool_name": tool_call.name,
-                        "budget": self.race_tool_budget.snapshot(),
-                    })
-                    raise
+                needs_cancel_baseline = (
+                    tool_call.name == "cancel_reservation"
+                    and getattr(tool_call, "requestor", "assistant") == "assistant"
+                )
+                tool_call_number = None
+                if not needs_cancel_baseline:
+                    try:
+                        tool_call_number = self.race_tool_budget.reserve_call(
+                            tool_name=tool_call.name,
+                            call_kind=(
+                                "user" if getattr(tool_call, "requestor", "assistant") == "user"
+                                else "agent"
+                            ),
+                        )
+                    except BenchmarkToolBudgetError:
+                        self.race_journal.append("benchmark_tool_budget_exhausted", {
+                            "tool_call_id": tool_call.id,
+                            "tool_name": tool_call.name,
+                            "budget": self.race_tool_budget.snapshot(),
+                        })
+                        raise
                 # Capture both DB mutation and the toolkit's declared operation
                 # type. GENERIC is not synonymous with READ or retry-safe.
                 try:
@@ -495,6 +501,11 @@ def build_journaled_tau2_orchestrator_class():
                             reservation_id=reservation_id, dispatch_id=dispatch_id
                         )
                         self.race_cancel_baselines[dispatch_id] = baseline
+                        # The baseline read is the first dispatched call. Reserve
+                        # the mutation only after that evidence has been captured.
+                        tool_call_number = self.race_tool_budget.reserve_call(
+                            tool_name=tool_call.name, call_kind="agent"
+                        )
                     except Exception as exc:
                         self.race_journal.append("cancellation_dispatch_blocked_without_baseline", {
                             "dispatch_id": dispatch_id,
