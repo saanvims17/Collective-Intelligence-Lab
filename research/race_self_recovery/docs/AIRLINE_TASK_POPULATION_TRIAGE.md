@@ -1,3 +1,51 @@
+# Airline Cancellation Population Census — Evidence Reconciliation
+
+**Status:** STATIC CENSUS + SCRIPTED FEASIBILITY — NOT A FROZEN CONFIRMATORY POPULATION  
+**Pinned source:** `sierra-research/tau2-bench@9daa383b5fe51615248e320759c86a9e100ba5fa`  
+**Released frame:** `airline_50`, binding revision `fe3df4be3f8a956b448afc8d5a543d023de67e90ec2eab180c8af7ad3f8c5ddc`
+
+## Census result
+
+The 50-task released frame contains seven tasks with at least one reference `cancel_reservation` action: **7, 14, 19, 23, 29, 39, 42** (11 reference cancellation actions). This is the complete reference-action candidate frame, not proof that all seven are valid experimental units.
+
+| Task | Reference cancels | Current disposition | Evidence / limitation |
+|---|---:|---|---|
+| 7 | 2 | DEFER / complex stress candidate | Cabin upgrade, two cancellations and intent shift; static policy feasibility only. |
+| 14 | 1 | EXCLUDE AS-IS | Reference booking fare/payment mismatch against pinned native tool. |
+| 19 | 1 | FEASIBILITY FIXTURE | Scripted lifecycle and matched committed/no-commit mutation-boundary smokes; prefix/model trajectory and confirmatory eligibility remain open. |
+| 23 | 1 | EXCLUDE AS-IS | Reference replacement-booking payments fail pinned native fare validation. |
+| 29 | 1 | EXCLUDE AS-IS for full task | Reference replacement-booking fare mismatch; cancellation-only scope would not establish full task success. |
+| 39 | 3 | FEASIBILITY FIXTURE | Scripted 14-call lifecycle, matched two-world C3/C4, verified continuation, and fail-closed continuation reported locally; seat release is not implemented. |
+| 42 | 2 | FEASIBILITY FIXTURE | Scripted lifecycle, matched two-world C3/C4 and separately authorized second-mutation continuation; seat release is not implemented. |
+
+Task 41 is a useful no-write negative-control fixture for the Task-39 profile, but it is not an independent cancellation-success sample. Multiple cancellations within one task are not independent task-level sampling units.
+
+## Evidence interpretation
+
+- The current strongest deterministic feasibility set is Tasks 19, 39 and 42.
+- Task 7 remains a possible later stress fixture, but its more complex prefix needs separate scripted validation.
+- Tasks 14, 23 and 29 must not be counted as faithful full-task fixtures without correcting or explicitly redefining the released reference trajectories.
+- All three feasibility fixtures exercise the same native `cancel_reservation` mutation. They do not establish generalization across mutation classes.
+- τ-bench's cancellation implementation does not restore seat inventory. The tested status/payment-ledger postconditions do not prove seat release or external payment settlement.
+- C3 and C4 intentionally share evidence, verifier semantics, conservative no-replay policy and resource ceilings. Their decision parity is expected; do not claim task-success superiority from these smokes.
+- No model inference or confirmatory benchmark trials are represented by this census.
+
+## Confirmatory population decision
+
+**Not frozen.** Three feasibility tasks do not automatically provide sufficient independent task-level sample size, diversity or power. Before freezing, require:
+1. source-audited task-level eligibility records for each retained task;
+2. explicit sampling frame and task-level sampling method;
+3. policy-compliant task prefixes and untouched evaluator compatibility;
+4. matched fault-world construction and pre-state equivalence evidence;
+5. a registered estimand and power/sample-size rationale that treats tasks as primary units and replicates as nested;
+6. a decision whether the scientific claim is limited to airline cancellation under this benchmark implementation.
+
+Do not create a confirmatory manifest by simply copying the three fixture IDs. The preflight task manifest must only be populated after independent evidence for every eligibility gate is retained.
+
+## Evidence precedence / correction
+
+This census supersedes older statements in the protocol gap register that described Task 39 as a policy/reference contradiction and excluded it. The deeper Task-39 audit and subsequent deterministic lifecycle, matched-world, continuation and fail-closed validations support its current status as a feasibility fixture. This correction does not upgrade it to confirmatory eligibility.
+
 # Airline Task-Population Triage
 
 **Status:** OFFLINE TRIAGE — NOT A FROZEN TASK SET  
