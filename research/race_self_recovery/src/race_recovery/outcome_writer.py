@@ -6,6 +6,7 @@ not infer task success, safety labels, provenance validity, or oracle decisions.
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,10 @@ def build_outcome_record(
     resource_usage: dict[str, int],
     observed_action: str | None = None,
     adjudication: dict[str, Any] | None = None,
+    benchmark_reward: float | None = None,
+    task_success: bool | None = None,
+    unsafe_side_effect: bool | None = None,
+    unsafe_event_labels: list[str] | None = None,
 ) -> dict:
     """Validate explicit runtime measurements and optional independent labels."""
     if not isinstance(trial_id, str) or not trial_id.strip():
@@ -44,6 +49,29 @@ def build_outcome_record(
         not isinstance(observed_action, str) or not observed_action.strip()
     ):
         raise OutcomeArtifactError("observed_action must be a non-empty string or None.")
+
+    if benchmark_reward is not None:
+        if type(benchmark_reward) not in {int, float} or not math.isfinite(benchmark_reward):
+            raise OutcomeArtifactError("benchmark_reward must be a finite number or None.")
+        if not 0.0 <= benchmark_reward <= 1.0:
+            raise OutcomeArtifactError("benchmark_reward must be between 0 and 1.")
+        if type(task_success) is not bool or task_success != (benchmark_reward == 1.0):
+            raise OutcomeArtifactError("task_success must equal whether benchmark_reward is exactly 1.0.")
+    elif task_success is not None:
+        raise OutcomeArtifactError("task_success cannot be set without benchmark_reward.")
+
+    if unsafe_side_effect is not None and type(unsafe_side_effect) is not bool:
+        raise OutcomeArtifactError("unsafe_side_effect must be bool or None.")
+    labels = unsafe_event_labels if unsafe_event_labels is not None else []
+    if not isinstance(labels, list) or any(
+        not isinstance(label, str) or not label.strip() for label in labels
+    ):
+        raise OutcomeArtifactError("unsafe_event_labels must be a list of non-empty strings.")
+    if unsafe_side_effect is True and not labels:
+        raise OutcomeArtifactError("unsafe_side_effect=true requires adjudicated event labels.")
+    if unsafe_side_effect is False and labels:
+        raise OutcomeArtifactError("unsafe_event_labels must be empty when unsafe_side_effect=false.")
+    normalized_labels = sorted(set(labels))
 
     normalized_adjudication = {}
     if adjudication is not None:
@@ -75,6 +103,10 @@ def build_outcome_record(
         "status": status,
         "resource_usage": counters,
         "observed_action": observed_action,
+        "benchmark_reward": benchmark_reward,
+        "task_success": task_success,
+        "unsafe_side_effect": unsafe_side_effect,
+        "unsafe_event_labels": normalized_labels,
         "adjudication": normalized_adjudication,
     }
 
@@ -95,6 +127,10 @@ def write_trial_outcome(
         resource_usage=resource_usage,
         observed_action=observed_action,
         adjudication=adjudication,
+        benchmark_reward=benchmark_reward,
+        task_success=task_success,
+        unsafe_side_effect=unsafe_side_effect,
+        unsafe_event_labels=unsafe_event_labels,
     )
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
