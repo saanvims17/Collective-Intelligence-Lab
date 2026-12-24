@@ -72,7 +72,35 @@ class VerifyBeforeRetryBaseline:
         self.environment = environment
         self.budget = budget
 
-    def reconcile_cancel_reservation(self, *, reservation_id: str) -> BaselineDecision:
+    def capture_cancel_reservation_baseline(self, *, reservation_id: str) -> Any:
+        """Capture the pre-write snapshot under C3's independent tool budget."""
+        if not isinstance(reservation_id, str) or not reservation_id.strip():
+            raise ValueError("reservation_id must be a non-empty string.")
+        tool_name = "get_reservation_details"
+        tool_type = self.environment.tools.tool_type(tool_name)
+        tool_type = getattr(tool_type, "value", tool_type)
+        mutates = self.environment.tools.tool_mutates_state(tool_name)
+        if str(tool_type).lower() != "read" or mutates is not False:
+            raise RuntimeError("Baseline observer is not confirmed READ-only.")
+        self.budget.reserve(tool_name)
+        snapshot = self.environment.use_tool(tool_name, reservation_id=reservation_id)
+        from .tau_bench_reconciliation import _payment_history_signature, _read
+        observed_id = _read(snapshot, "reservation_id")
+        status_present = ("status" in snapshot if isinstance(snapshot, dict)
+                          else hasattr(snapshot, "status"))
+        status = _read(snapshot, "status")
+        status = getattr(status, "value", status)
+        history = _payment_history_signature(_read(snapshot, "payment_history"))
+        if (not isinstance(observed_id, str)
+                or observed_id.strip().casefold() != reservation_id.strip().casefold()
+                or not status_present or status is not None
+                or history is None or not history):
+            raise RuntimeError("C3 baseline does not prove an unmodified reservation.")
+        return snapshot
+
+    def reconcile_cancel_reservation(
+        self, *, reservation_id: str, pre_mutation_reservation: Any | None = None
+    ) -> BaselineDecision:
         if not isinstance(reservation_id, str) or not reservation_id.strip():
             verification = PostconditionVerification(
                 "cancel_reservation", PostconditionStatus.INCONCLUSIVE,
@@ -107,7 +135,8 @@ class VerifyBeforeRetryBaseline:
             return self._decision(verification, received=False, call_number=call_number)
 
         verification = verify_cancel_reservation_postcondition(
-            snapshot, expected_reservation_id=reservation_id
+            snapshot, expected_reservation_id=reservation_id,
+            pre_mutation_reservation=pre_mutation_reservation,
         )
         return self._decision(verification, received=True, call_number=call_number)
 
