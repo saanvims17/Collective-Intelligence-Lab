@@ -70,7 +70,7 @@ def task42_reservations() -> dict[str, dict]:
         "FDZ0T5": reservation(
             "FDZ0T5",
             flights=[
-                {"origin": "JFK", "destination": "ORD", "date": "2024-05-17"},
+                {"flight_number": "HAT079", "origin": "JFK", "destination": "ORD", "date": "2024-05-17"},
                 {"origin": "ORD", "destination": "PHL", "date": "2024-05-17"},
             ],
         ),
@@ -84,7 +84,7 @@ def task42_reservations() -> dict[str, dict]:
             cabin="economy",
             flights=[
                 {"origin": "EWR", "destination": "DFW", "date": "2024-05-10"},
-                {"origin": "DFW", "destination": "EWR", "date": "2024-05-17"},
+                {"flight_number": "HAT142", "origin": "DFW", "destination": "EWR", "date": "2024-05-17"},
             ],
         ),
     }
