@@ -148,3 +148,16 @@ Until those questions are answered, retail is **AUDIT NEXT**, not approved for t
 **NO-GO:** protocol freeze, Qwen pilot, confirmatory inference, or claims of RACE superiority.
 
 The task census is a sampling-frame description, not proof of power or sufficient sample size. The sample-size plan must follow the final eligibility decision and pre-registered estimand.
+
+
+### Full reference-trajectory audit: clean retail test fixtures
+
+Pinned full task definitions and database were inspected for the three test tasks without train-split order overlap:
+
+- **Task 38 — not an isolated cancellation trial.** The scenario asks the agent to explore several alternatives for a card-credit shortfall before cancelling a five-item pending order. The reference criteria include user lookup, a calculation, and cancellation. The cancellation order `#W9348897` is initially pending, but this trajectory is not a single-operation cancellation case. The reference calculation expression also does not equal the sum of the listed order item prices; preserve this as a benchmark/reference consistency issue rather than silently correcting it.
+- **Task 74 — not an isolated cancellation trial.** The reference criteria include cancellation of `#W3189752` and a separate laptop item modification on `#W5166363`. The cancellation order is initially pending, but the task couples two distinct write operations. It is unsuitable for the narrow single-mutation transfer harness without a separately justified multi-operation protocol.
+- **Task 90 — strongest isolated candidate, but conditional.** The reference criteria contain one `cancel_pending_order` action for `#W9284598`. The order is initially pending. Its digital camera is currently 5x; the product catalogue contains an available 10x variant priced at $3,066.23, above the user's $3,000 threshold. The scenario therefore supports the reference cancellation branch (10x is available, but costs more than $3,000). This is a single cancellation mutation, although the natural-language decision requires checking product variants and price before the cancellation.
+
+**Retail transfer conclusion:** Task 90 is one clean, non-overlapping test task for a narrowly scoped feasibility/fault-injection exercise. It is not a sufficient sample for a confirmatory cross-domain claim. Tasks 38 and 74 should not be pooled as equivalent single-cancellation units without expanding the protocol to cover their additional reference actions.
+
+The tool-level duplicate guard remains material: after a successful cancellation, the order status becomes `cancelled`, and a second invocation fails the `status == "pending"` precondition before refund logic. For gift-card-funded orders the first invocation immediately increments gift-card balance; for other methods it appends refund history. Any response-loss adjudication must independently compare order status, cancellation reason, payment-history refund entries, and relevant gift-card balance (where applicable). The tool's rejection on a second call is not itself proof of controller-level assurance, and this benchmark operation may already prevent duplicate state effects natively.
