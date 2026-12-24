@@ -507,7 +507,7 @@ class TauBenchReconciliationObserver:
             "expected_reservation_id_sha256": reservation_hash,
             "budget": self.tool_budget.snapshot(),
         })
-        return ReconciliationBaseline(observation_id, snapshot, digest, call_number)
+        return ReconciliationBaseline(observation_id, snapshot, digest, call_number, dispatch_id)
 
     def verify_cancel_reservation(
         self, *, reservation_id: str,
