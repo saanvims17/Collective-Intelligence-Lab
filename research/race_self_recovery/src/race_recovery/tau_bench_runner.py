@@ -239,8 +239,19 @@ def run_tau2_c3_simulation(**kwargs: Any) -> TauBenchRunResult:
     """
     from .tau_bench_c3 import build_independent_tau2_orchestrator_class
 
-    if not isinstance(kwargs.get("journal"), BaselineTrace):
+    trace = kwargs.get("journal")
+    if not isinstance(trace, BaselineTrace):
         raise TypeError("C3 runner requires an independent BaselineTrace sink.")
+    task = kwargs.get("agent_task")
+    task_id = _task_value(task, "id")
+    if task_id is None or trace.task_id != str(task_id):
+        raise ValueError("C3 BaselineTrace task_id must match the assigned τ-bench task.")
+    agent_budget = getattr(kwargs.get("agent"), "_race_budget", None)
+    user_budget = getattr(kwargs.get("user"), "_race_budget", None)
+    supplied_budget = kwargs.get("model_budget")
+    effective_budget = supplied_budget or agent_budget
+    if effective_budget is None or agent_budget is not effective_budget or user_budget is not effective_budget:
+        raise ValueError("C3 requires agent and user to share the exact task-level model ResourceBudget.")
     if "orchestrator_factory" in kwargs:
         raise ValueError("C3 selects its own orchestrator; do not override the factory.")
     return run_tau2_simulation(
