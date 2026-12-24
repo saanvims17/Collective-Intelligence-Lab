@@ -116,3 +116,11 @@ This file records design decisions and unresolved questions. A proposal is not a
 - User approved sampling A: proportional allocation across the prespecified MuSiQue-Ans hop-count strata, with equal task weights in the estimator and task-cluster bootstrap. Exact task count, stratum counts, sampling frame, and seed remain open.
 - User approved rescue/harm B: independent-draw task-level probabilities, with equal task weights and task-clustered uncertainty. Replicate indices are bookkeeping labels only and are not paired counterfactuals.
 - These decisions govern the methodological-pilot and confirmatory design. They do not authorize a methodological-pilot manifest, model inference, Protocol 1.2 Stage 2, or confirmatory execution.
+
+
+### 2026-12-24 — Methodological-pilot sampler implemented (manifest gate closed)
+- User approved the 24-task, 3-independent-executions-per-arm C/D design, proportional 12/8/4 allocation, and no-retry policy.
+- Added a dedicated sampler, tests, and a closed approval template. The three-task technical-pilot sampler was not modified.
+- The new sampler requires separately approved seeds, dataset checksum, detailed resource ceilings, and manifest-stage approvals; it explicitly requires live_inference_approved=false while creating a manifest.
+- Per-task C/D execution order is randomized from a distinct seed. Manifest task rows contain only task ID, source line, hop count, and condition order.
+- The 24×3 design approval does not authorize manifest generation or inference. No manifest was generated and no model calls were made.
