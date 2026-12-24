@@ -76,6 +76,24 @@ The persisted envelope includes the exact dry-run matrix, its SHA-256 digest, an
 
 This is an artifact-layout and manifest-persistence layer only. It is not an execution runner, does not reserve or create trace/journal files, and does not authorize Qwen inference.
 
+## Offline protocol preflight
+
+A metadata-only preflight checks the proposed freeze record, local Qwen settings,
+task-population eligibility manifest, condition set, outcomes, statistical
+plan, and runtime record. It does not contact Ollama or authorize inference:
+
+~~~bash
+race-recovery preflight \
+  --experiment-config configs/experiment_draft.json \
+  --config configs/qwen_local.json \
+  --task-manifest configs/task_population_manifest.json
+~~~
+
+The task manifest is not yet frozen or supplied. The current draft is expected
+to return `BLOCKED`. A clean result is only `READY_FOR_HUMAN_REVIEW`, with
+`inference_authorized: false`; explicit approval remains a separate gate.
+See `docs/PREFLIGHT_MANIFEST_SCHEMA.md` for the required manifest contract.
+
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.
