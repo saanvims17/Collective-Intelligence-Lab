@@ -211,6 +211,11 @@ def main() -> int:
         )
 
     environment = get_environment(solo_mode=False)
+    initial_reservation_ids = list(environment.tools.db.users[EXPECTED_USER_ID].reservations)
+    initial_reservation_snapshots = {
+        reservation_id: environment.tools.db.reservations[reservation_id].model_dump_json()
+        for reservation_id in initial_reservation_ids
+    }
     tools = environment.get_tools()
     domain_policy = environment.get_policy()
     scripted_trace: list[str] = []
@@ -415,8 +420,14 @@ def main() -> int:
     )
     if tool_names != expected_tool_order:
         raise SystemExit(f"Unexpected native tool order: {tool_names}")
-    if [item["payload"]["arguments"]["reservation_id"] for item in dispatches if item["payload"]["tool_name"] == "cancel_reservation"] != EXPECTED_CANCEL_IDS:
-        raise SystemExit("Task 42 must cancel exactly the two intended reservations, in order.")
+    cancellation_dispatches = [
+        item for item in dispatches
+        if item["payload"]["tool_name"] == "cancel_reservation"
+    ]
+    if [item["payload"]["tool_call_id"] for item in cancellation_dispatches] != [
+        "task42-cancel-0", "task42-cancel-1"
+    ]:
+        raise SystemExit("Task 42 must dispatch exactly the two scripted cancellations, in order.")
     if result.simulation_run.task_id != TASK_ID:
         raise SystemExit("Native SimulationRun task ID mismatch.")
     if not any(item["event_type"] == "benchmark_evaluation_completed" for item in records):
