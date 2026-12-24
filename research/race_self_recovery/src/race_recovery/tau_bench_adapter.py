@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .budget import ResourceBudget
+from .journal import ExecutionJournal
 from .ollama import LocalQwenClient
 from .tau_bench_safety import assess_tool_outcome
 from .tau_bench_reconciliation import (
