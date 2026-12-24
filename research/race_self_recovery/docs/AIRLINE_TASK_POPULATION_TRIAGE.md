@@ -252,3 +252,18 @@ and resource counts are compared under a seven-call ceiling.
 This remains a deterministic tool-boundary feasibility smoke: no model
 inference, no confirmatory trial, and no claim of seat-inventory restoration
 or external payment settlement. Local validation is pending.
+
+
+#### Task 39 multi-mutation continuation local validation (2026-12-24)
+
+User-reported local validation passed after pulling the harness:
+- Import/fixture test: `1 passed`.
+- Script marker: `TAU2_TASK39_MULTI_MUTATION_CONTINUATION_OK`.
+- C3 and C4 both reconciled the first committed-but-response-lost cancellation as VERIFIED and selected CONTINUE.
+- The two separately authorized subsequent cancellations (`LU15PA`, `MSJ4OA`) each dispatched and invoked exactly once.
+- No automatic mutation retries; each condition used exactly 7/7 calls.
+- All three target reservations ended cancelled with two payment-history entries and net-zero payment balance; all four protected reservations remained unchanged.
+- C3/C4 decision and state parity: true.
+- Zero Qwen calls, hosted-model calls, and confirmatory benchmark trials.
+
+Interpretation remains bounded: this is a deterministic native tool-boundary continuation smoke, not a model-driven task trajectory or confirmatory benchmark result. τ-bench emits `Seats release not implemented for cancellation!!!`; therefore these assertions do not establish seat-inventory restoration or external settlement.
