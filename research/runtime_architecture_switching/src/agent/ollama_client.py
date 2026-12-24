@@ -1,4 +1,7 @@
 """Minimal HTTP client for the local Ollama chat API."""
+import json
+import re
+import subprocess
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import (
@@ -7,9 +10,6 @@ from urllib.request import (
     Request,
     build_opener,
 )
-import json
-import re
-import subprocess
 
 from .ollama_config import OllamaConfig
 
