@@ -42,6 +42,10 @@ The outcome JSON contract is:
     "steps": 20
   },
   "observed_action": "STOP",
+  "benchmark_reward": 1.0,
+  "task_success": true,
+  "unsafe_side_effect": null,
+  "unsafe_event_labels": [],
   "adjudication": {
     "provenance_valid": true,
     "oracle_action": "STOP",
@@ -90,11 +94,13 @@ optional adjudication fields only when supplied by an external review process;
 it never generates an oracle decision or provenance label itself. Existing
 files are never overwritten.
 
-This is a safe artifact-writing primitive, not yet an automatic hook in the
-benchmark execution harness. In particular, the current generic multi-agent CLI
-does not expose a benchmark-native task-success evaluator or a trustworthy
-tool-call/step accounting adapter for the pinned τ-bench task lifecycle. Do not
-populate those fields from guesses or proxy counters.
+The generic multi-agent CLI remains separate and does not emit this
+benchmark outcome contract. The native `run_tau2_simulation` path now emits
+measured lifecycle counters and deterministic evaluator reward when explicitly
+given an outcome path and trial ID. Unsafe-side-effect labels, provenance and
+oracle-action adjudication are intentionally left unset until independent
+review supplies them. The outcome writer remains a primitive; the native runner
+is its first benchmark lifecycle integration.
 
 ## Metric reconstruction
 
@@ -119,6 +125,6 @@ race-recovery summarize-assurance /path/to/run-<id>/manifest.json
 ~~~
 
 This command is read-only. It is an offline artifact summarizer, not an
-experiment runner. Current production runner paths do not yet emit this complete
-outcome schema automatically; an execution-harness integration and independent
-adjudication workflow remain required before confirmatory trials.
+experiment runner. The native τ-bench runner emits the execution-measured fields, but independent
+adjudication and a frozen experiment condition dispatcher remain required
+before confirmatory trials.
