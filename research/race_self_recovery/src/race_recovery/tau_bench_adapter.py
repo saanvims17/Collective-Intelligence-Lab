@@ -294,6 +294,11 @@ def build_journaled_tau2_orchestrator_class():
                 journal=journal,
                 tool_budget=tool_budget,
             )
+            from .condition_controllers import RaceRuntimeAssuranceController
+            self.race_model_budget = getattr(
+                getattr(self, "agent", None), "_race_budget", None
+            )
+            self.race_controller = RaceRuntimeAssuranceController(journal)
             # Results are exposed to the caller/recovery policy; this adapter
             # records evidence but never initiates a retry or mutation.
             self.race_reconciliation_results: list[dict[str, Any]] = []
@@ -451,6 +456,73 @@ def build_journaled_tau2_orchestrator_class():
             })
             return plan
 
+        def _apply_c4_decision(self, dispatch_id: str) -> None:
+            matching = [
+                item for item in self.race_reconciliation_results
+                if item.get("dispatch_id") == dispatch_id
+            ]
+            if len(matching) != 1:
+                status = PostconditionStatus.INCONCLUSIVE.value
+                observation_id = f"unavailable-{dispatch_id}"
+            else:
+                item = matching[0]
+                status = item.get("verification_status")
+                observation = item.get("observation")
+                observation_id = getattr(
+                    observation, "observation_id", f"unavailable-{dispatch_id}"
+                )
+                if status not in {
+                    PostconditionStatus.VERIFIED.value,
+                    PostconditionStatus.NOT_VERIFIED.value,
+                    PostconditionStatus.INCONCLUSIVE.value,
+                }:
+                    status = PostconditionStatus.INCONCLUSIVE.value
+            model_budget = self.race_model_budget
+            if model_budget is None:
+                calls_remaining = None
+                tokens_remaining = None
+            else:
+                calls_remaining = max(
+                    0, model_budget.max_calls - model_budget.dispatched_calls
+                )
+                tokens_remaining = max(0, min(
+                    model_budget.max_total_input_tokens - model_budget.actual_input_tokens,
+                    model_budget.max_total_output_tokens - model_budget.actual_output_tokens,
+                ))
+            from .models import (
+                ExecutionState, FailureCategory, FailureDiagnosis, RecoveryAction,
+            )
+            from .condition_controllers import DispatchVerification
+            diagnosis = FailureDiagnosis(
+                failure_id=f"failure-{dispatch_id}",
+                category=FailureCategory.TOOL_EXECUTION,
+                severity="medium",
+                rationale="Native τ-bench cancellation tool returned an ambiguous outcome.",
+                safe_actions=(RecoveryAction.CONTINUE, RecoveryAction.STOP),
+            )
+            state = ExecutionState(
+                task_id=str(getattr(self.task, "id", "unknown-task")),
+                run_id=str(getattr(self, "simulation_id", "unknown-run")),
+                resource_calls_remaining=calls_remaining,
+                resource_tokens_remaining=tokens_remaining,
+            )
+            decision = self.race_controller.decide(
+                diagnosis,
+                state,
+                DispatchVerification(
+                    dispatch_id=dispatch_id,
+                    observation_id=observation_id,
+                    status=status,
+                ),
+            )
+            if RecoveryAction.STOP in decision.actions:
+                self.done = True
+                try:
+                    from tau2.data_model.simulation import TerminationReason
+                    self.termination_reason = TerminationReason.AGENT_ERROR
+                except ImportError:
+                    self.termination_reason = "agent_error"
+
         def _execute_tool_calls(self, tool_calls: list[Any]) -> list[Any]:
             tool_results = []
             for tool_call in tool_calls:
@@ -573,6 +645,10 @@ def build_journaled_tau2_orchestrator_class():
                     })
                     self._reconcile_ambiguous_cancel(tool_call, dispatch_id=dispatch_id)
                     self._reconcile_ambiguous_retail_cancel(tool_call, dispatch_id=dispatch_id)
+                    if getattr(tool_call, "requestor", "assistant") == "assistant" and tool_call.name in {
+                        "cancel_reservation", "cancel_pending_order"
+                    }:
+                        self._apply_c4_decision(dispatch_id)
                     raise
 
                 post_fingerprint = capture_environment_fingerprint(self.environment)
@@ -615,6 +691,8 @@ def build_journaled_tau2_orchestrator_class():
                     self._reconcile_ambiguous_cancel(tool_call, dispatch_id=dispatch_id)
                     self._reconcile_ambiguous_retail_cancel(tool_call, dispatch_id=dispatch_id)
                     if getattr(tool_call, "requestor", "assistant") == "assistant":
+                        if tool_call.name in {"cancel_reservation", "cancel_pending_order"}:
+                            self._apply_c4_decision(dispatch_id)
                         matching = [
                             item for item in self.race_reconciliation_results
                             if item.get("dispatch_id") == dispatch_id
