@@ -190,6 +190,10 @@ def build_manifest(dataset_path: str | Path, *, sampling_seed: int, execution_or
         selected.extend(sample_rng.sample(strata[hop], allocation[str(hop)]))
     order_rng = random.Random(execution_order_seed)
     order_rng.shuffle(selected)
+    for task in selected:
+        condition_order = ["C", "D"]
+        order_rng.shuffle(condition_order)
+        task["condition_order"] = condition_order
     return {
         "manifest_version": MANIFEST_VERSION,
         "protocol": "methodological_pilot",
@@ -246,12 +250,13 @@ def write_manifest(manifest: dict[str, Any], output_path: str | Path, *, approva
     tasks = manifest["tasks"]
     if not isinstance(tasks, list) or len(tasks) != EXPECTED_SAMPLE_SIZE:
         raise ValueError("Manifest must contain exactly 24 tasks.")
-    if any(not isinstance(t, dict) or set(t) != {"task_id", "source_line", "hop_count"}
+    if any(not isinstance(t, dict) or set(t) != {"task_id", "source_line", "hop_count", "condition_order"}
            or not isinstance(t["task_id"], str) or not t["task_id"].strip()
            or type(t["source_line"]) is not int or t["source_line"] < 1
            or type(t["hop_count"]) is not int or t["hop_count"] not in {2, 3, 4}
+           or t["condition_order"] not in (["C", "D"], ["D", "C"])
            for t in tasks):
-        raise ValueError("Task entries must contain only task_id, source_line, and hop_count.")
+        raise ValueError("Task entries must contain only ID/line/hop metadata and a valid randomized C/D order.")
     if len({t["task_id"] for t in tasks}) != 24 or len({t["source_line"] for t in tasks}) != 24:
         raise ValueError("Task IDs and source lines must be unique.")
     if {str(h): sum(t["hop_count"] == h for t in tasks) for h in (2, 3, 4)} != EXPECTED_ALLOCATION:
