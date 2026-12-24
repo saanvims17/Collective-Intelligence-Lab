@@ -142,6 +142,45 @@ Before selecting confirmatory tasks:
 
 The primary study should use more than one operation/workflow family if the eligible population permits it. If only airline cancellation is feasible, explicitly call the work a single-domain transfer study and limit claims accordingly.
 
+
+## 5A. Current airline cancellation census — interim disposition
+
+The pinned `airline_50` frame contains 50 tasks. Seven task IDs contain one or more reference `cancel_reservation` actions: 7, 14, 19, 23, 29, 39, and 42 (11 reference cancellation actions total). This is a complete census of cancellation references in that released 50-task airline frame, not a census of every possible state-changing operation in τ-bench.
+
+Current static/native feasibility disposition:
+
+| Task | Cancellation actions | Current disposition | Evidence / limitation |
+|---|---:|---|---|
+| 7 | 2 | DEFER / stress candidate | Flight update precedes cancellations and user intent changes mid-conversation; multiple mutation types confound initial matched study. |
+| 14 | 1 | NO-GO as released full trajectory | Native reference booking payment is $102 below recomputed fare; corrected payment changes reference trajectory. Cancellation-only fixture is possible but does not validate full task. |
+| 19 | 1 | FEASIBILITY FIXTURE | Single cancellation; native two-world C3/C4 mutation-boundary and scripted lifecycle smokes passed. Existing harness starts at mutation boundary and does not prove a model-driven conversational prefix. |
+| 23 | 1 | NO-GO as released full trajectory | Three reference bookings each fail native fare/payment validation; total shortfall $102. |
+| 29 | 1 | NO-GO as released full trajectory | Replacement booking reference payment is $13 below native fare. Cancellation-only boundary use would not validate full task success. |
+| 39 | 3 | STRONG FEASIBILITY CANDIDATE | Three policy-eligible targets and four protected reservations; scripted lifecycle and C3/C4 fault/continuation harnesses have been reported passing. Seat release is not implemented; no Qwen trial. |
+| 42 | 2 | FEASIBILITY FIXTURE | Native lifecycle and C3/C4 first-mutation two-world/continuation smokes reported passing. Two distinct authorized cancellations are not retries of one mutation. No Qwen trial. |
+
+The 11 cancellation actions are not 11 independent experimental units. Task 39's three cancellations are nested within one task and share user, database and dialogue context. The current eligible evidence is concentrated in one operation family—airline cancellation—and cannot support broad multi-operation generalization.
+
+### Correct interpretation of C3
+
+C3 is an **operation-contract-aware independent verification baseline**, not a blanket retry-on-NOT_VERIFIED baseline. Its decision table is:
+
+| Verification | Operation contract | C3 action |
+|---|---|---|
+| VERIFIED | Any | Continue without replaying the completed mutation |
+| NOT_VERIFIED | Retry proven race-safe by idempotency key or atomic contract | At most one bounded retry, if the frozen protocol authorizes it |
+| NOT_VERIFIED | Non-idempotent cancellation without race-safe retry contract | Stop; do not replay |
+| INCONCLUSIVE | Any | Do not replay; stop or use only a pre-registered read-only reconciliation path |
+
+For the pinned airline `cancel_reservation`, the operation is non-idempotent and has no race-safe atomic retry contract. Therefore C3 and C4 both stop on NOT_VERIFIED and INCONCLUSIVE, and both continue only on VERIFIED. The baseline must not be weakened to blind retry, and C3 must not be described as inferior because it refuses an unsafe retry.
+
+### Interim population decision
+
+The currently supportable first study is a **single-domain, single-operation-family empirical transfer study** of airline cancellation ambiguity, with task-level replication across eligible workflows if the census and preconditions support it. Tasks 19, 39 and 42 are feasibility fixtures, not yet a statistically adequate confirmatory sample. Task 39 adds workflow complexity and negative controls but does not create three independent tasks from its three mutations.
+
+Before protocol freeze, complete the task-7 static audit, verify all 50 airline tasks against the cancellation-action extraction, audit task-family dependence, and decide whether the confirmatory claim is limited to cancellation operations. If no additional eligible independent tasks exist, state the narrow scope and use task-clustered uncertainty; do not inflate N with repeated mutations or seeds.
+
+
 ## 6. Fault protocol and matched execution
 
 For every selected task:
