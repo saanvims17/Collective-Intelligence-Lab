@@ -115,9 +115,12 @@ race-recovery summarize-assurance /path/to/run-<id>/manifest.json
 ~~~
 
 The assignment manifest defines the denominator; missing/corrupt trial files
-remain counted as failures. See `docs/ASSURANCE_ARTIFACT_SCHEMA.md`. This is
-an offline summarizer only: the current execution runner does not yet emit the
-complete outcome schema automatically, and no inference is authorized.
+remain counted as failures. See `docs/ASSURANCE_ARTIFACT_SCHEMA.md`. The
+exclusive `race_recovery.outcome_writer.write_trial_outcome` primitive now
+writes schema-validated per-trial outcomes from explicit measured counters
+and optional independent adjudication. It is not yet wired to a benchmark
+execution harness; no proxy values should be substituted. No inference is
+authorized by this artifact tooling.
 
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
