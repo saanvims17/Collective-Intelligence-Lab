@@ -154,13 +154,13 @@ shared environment/budget identity, and sink ownership. Sharing one observer
 instance is rejected because it would couple the independent baseline to RACE
 persistence.
 
-The trace sink is an offline persistence primitive only. The local Qwen client,
-τ-bench agent adapter, and user-simulator adapter accept an append-capable event
-sink rather than requiring the RACE `ExecutionJournal` class, so C3 can record
-its model-call lifecycle in its own trace. This is sink-level compatibility,
-not proof of equivalent execution semantics. It does not yet make the C3 native
-τ-bench runner independent; that requires a separate native orchestrator path
-and integration tests.
+The local Qwen client, τ-bench agent adapter, and user-simulator adapter accept
+an append-capable event sink, allowing C3 model-call lifecycle events to remain
+in its independent trace. The C3 native adapter is implemented in
+`tau_bench_c3.py`: it subclasses the native half-duplex Orchestrator, uses its
+own BaselineTrace and a separate observer instance, and never imports or writes
+the RACE ExecutionJournal. The shared runner exposes this path through
+`run_tau2_c3_simulation`; C4 continues to use the journaled native adapter.
 
 ## Deterministic paired-decision harness
 
@@ -188,12 +188,17 @@ verification record shape and enforce identical safe outcomes: continue only
 when the mutation postcondition is verified and the task is non-critical with
 resources remaining; otherwise stop. Neither controller can retry a mutation.
 
-These are deterministic decision components only. They do not call the
-observer, execute τ-bench, dispatch tools, inject faults, create model clients,
-or authorize inference. They are not yet wired into native τ-bench lifecycle
-execution. The next gate is a fake-environment integration harness that proves
-the same dispatch and observation lifecycle reaches both controllers without
-sharing RACE-only journal internals with C3.
+The C3 independent controller and C4 RACE controller are now invoked at the
+native ambiguous `cancel_reservation` outcome boundary. Both receive the
+dispatch-bound verification result from one read-only post-outcome observation;
+both stop when the result is not verified, critical, or out of model budget.
+C3 records its decision to BaselineTrace; C4 records its decision to the RACE
+journal. Neither controller retries the cancellation mutation. Deterministic
+fake-environment tests cover verified continuation and unverified stop behavior.
+
+This integration is deliberately scoped to the study's airline cancellation
+operation. It is not yet a general recovery dispatcher for arbitrary tools or
+fault classes, and it does not authorize benchmark trials.
 
 ## C3/C4 adapter parity contract
 
@@ -214,14 +219,23 @@ execution is considered.
 
 The condition registry now resolves each C0-C4 assignment to a distinct executor key and an explicit capability contract. This is intentionally a **route-only** layer: it returns `execution_authorized: false` and never creates a Qwen client, environment, fault, or benchmark run. In particular, C3 routes to an independent verify-before-retry baseline while C4 routes to the RACE runtime-assurance implementation; their required observation/evidence capabilities are aligned, but only C4 requires the durable RACE journal.
 
-A complete live dispatcher is not enabled yet. The existing native τ-bench orchestrator currently embeds RACE reconciliation, so reusing it for C3 would contaminate the independent baseline. Separate condition-specific adapters and tests proving equivalent budgets, evidence, observation opportunities, and mutation behavior are required before the dispatcher may execute trials. The non-idempotent cancellation operation remains non-replayable in every condition.
+The native C3 and C4 orchestrator paths now exist for ambiguous airline
+cancellation outcomes, but the route-only condition registry is still not a
+live trial dispatcher. Remaining gates include auditing the pinned τ-bench
+version used by the experiment host, proving end-to-end C3/C4 parity under the
+actual fault-injection boundary, reconciling observer opportunities and resource
+accounting across complete runs, and completing the broader task-population
+census and protocol freeze. The non-idempotent cancellation operation remains
+non-replayable in every condition.
 
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.
 - baseline_trace.py: independent append-only JSONL persistence sink for C3; no RACE journal dependency.
-- tau_bench_adapter.py: optional, lazy-imported τ-bench half-duplex agent bridge and native orchestrator instrumentation.
+- tau_bench_adapter.py: optional, lazy-imported τ-bench half-duplex agent bridge and C4 native orchestrator instrumentation.
+- tau_bench_c3.py: independent C3 native orchestrator; BaselineTrace persistence and direct verify-then-continue/stop controller.
 - tau_bench_user.py: optional τ-bench UserSimulator subclass that preserves native scenario prompt/state handling while routing user turns through local Qwen, with user-tool support, a hard turn ceiling, and shared budget/journal injection.
+- tau_bench_runner.py: shared native lifecycle/evaluation runner with a separate C3 entry point.
 - tau_bench_evaluator.py: evaluator-only bridge to native deterministic τ-bench scoring. It uses substring communication scoring, rejects NL-assertion LLM judging, supports half-duplex only, and journals evaluation boundaries.
 - tau_bench_environment.py: fresh-instance environment factory, including a lazy native τ-bench English-airline constructor. Every replicate is initialized once from task initial state, with strict replay and agent/user database fingerprints; restore constructs a new instance and leaves the old one intact. It rejects initial user DB payloads when the selected environment has no user toolkit.
 - orchestrator.py: sequential fail-stop Qwen agent dispatch and Qwen aggregation. Sequential dispatch is intentional: after an ambiguous post-dispatch failure, no later agent or aggregator request is sent.
