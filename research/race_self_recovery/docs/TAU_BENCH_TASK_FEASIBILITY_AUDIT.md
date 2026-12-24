@@ -165,15 +165,18 @@ Task 29 is a materially different workflow from task 19: the reference trajector
 - Reservation `VA5SGQ` belongs to `raj_brown_5782`, is an economy round trip from DTW to LGA, and has one passenger.
 - It has travel insurance `yes`, one original payment of $686 on `credit_card_8003957`, and no recorded cancellation status in the pinned database object.
 - Its four existing flight segments (`HAT035`, `HAT066`, `HAT002`, `HAT106`) are all marked `available` in the database for their respective dates (May 17, 19 and 20), so none is marked flown or delayed in the pinned initial data.
-- The user's payment profile contains `credit_card_8003957` (Visa ending 6521), matching the reference booking payment method.
-- Replacement flight `HAT169` on May 17 is DTW–JFK and available in economy with 12 seats at $171. `HAT033` on May 19 is JFK–DTW and available in economy with 4 seats at $111. For the single passenger, the reference total $282 equals the two listed economy fares.
-- The policy allows cancellation when travel insurance is present and the reason is covered by insurance, including health reasons. The task's health-problem instruction therefore supplies a plausible cancellation basis. The policy also requires explicit confirmation before booking/modification writes; the reference action list does not itself establish that a model-mediated prefix obtained that confirmation.
+- The user's payment profile contains `credit_card_8003957` (Visa ending 6521), matching the reference booking payment method. The user is a `regular` member.
+- The policy does not allow changing a reservation's origin/destination. Because this task changes the destination from LGA to JFK, cancellation followed by a new booking is consistent with the policy boundary; this is not an ordinary in-place flight modification.
+- The chosen flights meet the stated early-arrival constraint in the pinned DB: `HAT169` is DTW–JFK on May 17, scheduled 04:00–06:00 EST, with 12 economy seats at $171; `HAT033` is JFK–DTW on May 19, scheduled 00:00–02:00 EST, with 8 economy seats at $124.
+- **Reference fare mismatch:** the task reference action books the two flights for a total of $282, but the pinned DB fares sum to $295 ($171 + $124). The reference payment amount therefore does not match the pinned flight-price data and must be investigated in the native booking tool before this task can be treated as a valid end-to-end fixture.
+- One checked bag with `total_baggages=1` and `nonfree_baggages=0` is policy-consistent: a regular member receives one free checked bag per economy passenger, and the task has one passenger.
+- The policy allows cancellation when travel insurance is present and the reason is covered by insurance, including health reasons. The task's health-problem instruction therefore supplies a plausible cancellation basis. The policy requires explicit confirmation before booking/modification writes; the reference action list does not itself establish that a model-mediated prefix obtained that confirmation.
 
 ### Mutation and evaluator implications
 
 Task 29 has one reference cancellation followed by one booking. It is not a simple one-mutation task: cancellation and replacement booking form a multi-write workflow, and a lost cancellation response leaves a question about whether it is safe to proceed to booking. The native cancellation implementation is the same non-idempotent ledger-reversal operation inspected for task 19. A second invocation appends another inverse entry for every current payment-history entry. The existing exact-transition verifier can in principle verify the cancellation using a dispatch-bound pre-mutation snapshot, but task 29's full success also depends on the subsequent booking and its side effects.
 
-The task reference trajectory includes one checked bag in `total_baggages` but `nonfree_baggages=0`; whether this is valid must be checked against the user's membership tier and the policy's free-bag allowance before using the task as a full end-to-end benchmark case. Do not assume the reference action is policy-compliant solely because it appears in the trajectory.
+The task's one-bag arguments are consistent with the pinned policy because the user is a regular member booking one economy passenger, for whom one checked bag is free. However, the reference booking's $282 payment amount conflicts with the pinned DB fare total of $295. The native booking tool's computed amount and resulting payment ledger must be checked before treating the reference trajectory as internally consistent. Do not assume the reference action is policy-compliant solely because it appears in the trajectory.
 
 ### Feasibility decision
 
@@ -188,3 +191,14 @@ The task reference trajectory includes one checked bag in `total_baggages` but `
 8. Keep this as offline feasibility work; do not run Qwen or confirmatory trials.
 
 Task 7 was not selected as the next candidate: it has two cancellation targets, a basic-economy-to-business upgrade mutation before cancellation, a second insured cancellation, and a mid-conversation intent change. It is useful as a later stress case, but it confounds a first replication of the task-19 recovery boundary with several additional mutation types and policy branches.
+
+
+### Follow-up static checks (pinned DB and policy)
+
+A second pass over the pinned task record, user profile, policy, and flight records resolved two open questions and exposed one new inconsistency:
+
+- The task's requested destination change (LGA to JFK) cannot be performed as an in-place flight modification because the airline policy says origin and destination cannot be changed. Cancel-and-rebook is therefore the policy-compatible route.
+- The user is a regular member. One economy checked bag is free for a regular member, so `total_baggages=1` and `nonfree_baggages=0` are consistent for the single passenger.
+- Both selected flights arrive before 07:00 EST: HAT169 on May 17 arrives at 06:00; HAT033 on May 19 arrives at 02:00. However, the pinned DB lists HAT169 economy at $171 and HAT033 economy at $124, summing to $295, while the task's reference `book_reservation` action specifies $282. This discrepancy is a concrete preflight blocker until the native booking tool's pricing/payment behavior is checked against the pinned DB; do not silently adjust the reference amount or claim that the reference action is validated.
+
+**Updated decision:** Task 29 remains useful for testing cancellation-to-booking continuation gating, and the baggage/time/policy constraints now appear consistent. It is still **NO-GO for end-to-end feasibility implementation** until the $13 fare/payment mismatch is resolved and the native task prefix confirms the required user choices and booking confirmation. A cancellation-only fault-injection spike could be separated from full task success, but must not be presented as validating the full reference trajectory.
