@@ -111,6 +111,20 @@ def normalize_condition_trace(path: str | Path) -> dict[str, Any]:
     normalized: list[dict[str, Any]] = []
     dispatches: dict[str, dict[str, Any]] = {}
     errors: list[str] = []
+
+    # Current C4 emitters write a proposed decision followed by an applied
+    # decision for the same dispatch/observation. Older and fixture traces may
+    # contain only the single applied event (without rationale). Determine
+    # stages from the complete trace so a lone event remains an applied
+    # decision, while paired events retain their proposed/applied distinction.
+    c4_decision_counts: dict[tuple[str | None, str | None], int] = {}
+    if condition == "C4":
+        for record in records:
+            if record["event_type"] == "c4_runtime_assurance_decision":
+                payload = record["payload"]
+                key = (payload.get("dispatch_id"), payload.get("observation_id"))
+                c4_decision_counts[key] = c4_decision_counts.get(key, 0) + 1
+
     for record in records:
         event = record["event_type"]
         payload = record["payload"]
@@ -122,14 +136,16 @@ def normalize_condition_trace(path: str | Path) -> dict[str, Any]:
         if condition == "C3" and event == "reconciliation_postcondition_verified":
             kind = "postcondition_evidence"
         elif condition == "C4" and event == "c4_runtime_assurance_decision":
-            # The current C4 emitter writes a preliminary decision record, then
-            # a second record with the controller rationale. Count only the
-            # rationale-bearing record as the applied controller decision.
-            kind = (
-                "recovery_decision"
-                if isinstance(payload.get("rationale"), str) and payload["rationale"].strip()
-                else "recovery_decision_proposed"
-            )
+            # When the emitter writes a pair, the rationale-bearing record is
+            # the applied decision and the preliminary record is proposed.
+            # A lone legacy/native event is itself the applied decision even
+            # when it has no rationale field.
+            decision_key = (payload.get("dispatch_id"), payload.get("observation_id"))
+            has_rationale = isinstance(payload.get("rationale"), str) and bool(payload["rationale"].strip())
+            if c4_decision_counts.get(decision_key, 0) == 1 or has_rationale:
+                kind = "recovery_decision"
+            else:
+                kind = "recovery_decision_proposed"
         else:
             kind = mapping.get(event, _SHARED_EVENTS.get(event, "other"))
         dispatch_id = payload.get("dispatch_id")
