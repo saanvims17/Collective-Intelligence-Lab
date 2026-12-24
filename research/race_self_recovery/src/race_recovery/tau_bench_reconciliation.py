@@ -13,6 +13,7 @@ from typing import Any
 import hashlib
 import json
 import uuid
+from copy import deepcopy
 
 
 class StateChange(str, Enum):
@@ -438,6 +439,9 @@ class TauBenchReconciliationObserver:
             })
             raise RuntimeError("Pre-mutation cancellation baseline could not be observed.") from exc
 
+        # Some native tool wrappers may return a live model object backed by
+        # mutable environment state. Detach the baseline before the write.
+        snapshot = deepcopy(snapshot)
         observed_id = _read(snapshot, "reservation_id")
         status_present = ("status" in snapshot if isinstance(snapshot, dict)
                           else hasattr(snapshot, "status"))
