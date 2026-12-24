@@ -20,6 +20,9 @@ establish task-success superiority over the C3 verify-before-retry baseline.
 | Wrong reservation identity | NOT_VERIFIED | `test_cancel_reservation_rejects_wrong_reservation_id` |
 | Read-only observer semantics unavailable | Block before observer call | `test_baseline_capture_blocks_when_read_only_semantics_are_not_confirmed` |
 | Baseline tool-call budget exhausted | Block before observer call | `test_baseline_capture_budget_exhaustion_blocks_before_read` |
+| Baseline consumes final available call | Block mutation before dispatch | `test_cancel_mutation_is_blocked_when_baseline_consumes_remaining_budget` |
+| Baseline supplied without dispatch identity | Reject before post-observation | `test_reconciliation_rejects_baseline_without_dispatch_identity_before_read` |
+| Duplicate/conflicting records for one dispatch | STOP rather than trust last record | `test_duplicate_dispatch_reconciliation_records_fail_closed` |
 | Observer outcome unknown | INCONCLUSIVE | `test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome` |
 | Baseline snapshot aliases mutable environment state | Baseline remains detached | `test_cancellation_baseline_is_detached_and_bound_to_dispatch` |
 | Missing or mismatched dispatch evidence | STOP; do not reuse another dispatch's evidence | Adapter/policy regression tests |
@@ -33,19 +36,17 @@ establish task-success superiority over the C3 verify-before-retry baseline.
 - Model calls: 0
 - Confirmatory benchmark trials: 0
 
-## Native smoke rerun still required
+## Native smoke validation
 
-A previous local run exposed an assertion-ordering defect in
-`run_tau2_task19_ambiguous_outcome_smoke.py`: journal record collections were
-referenced before assignment. The defect is fixed in the branch, but both
-native scripts must be rerun locally against the pinned τ-bench checkout before
-their smoke markers are treated as passed:
+The user reran both scripts locally against the pinned τ-bench checkout after
+the assertion-ordering fix. Both markers were observed:
 
 - `TAU2_TASK19_AMBIGUOUS_OUTCOME_SMOKE_OK`
 - `TAU2_TASK19_C3_C4_COMPARISON_SMOKE_OK`
 
-These remain deterministic scripted-fault implementation checks, not Qwen
-inference or benchmark results.
+The local run also reported 136 passing tests and `OFFLINE_VALIDATION_OK`.
+The native scripts remain deterministic scripted-fault implementation checks,
+not Qwen inference or confirmatory benchmark results.
 
 ## Interpretation and limits
 
