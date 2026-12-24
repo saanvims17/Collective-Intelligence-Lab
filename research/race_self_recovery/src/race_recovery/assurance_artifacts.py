@@ -110,6 +110,10 @@ def load_assurance_trials(manifest_path: str | Path) -> tuple[list[AssuranceTria
             raise AssuranceArtifactError(f"Trial path escapes run directory: {trial_id}.")
         outcome_path = trial_dir / "outcome.json"
         journal_path = trial_dir / "journal.jsonl"
+        if not outcome_path.resolve().is_relative_to(trial_dir):
+            raise AssuranceArtifactError(f"Outcome path escapes trial directory: {trial_id}.")
+        if not journal_path.resolve().is_relative_to(trial_dir):
+            raise AssuranceArtifactError(f"Journal path escapes trial directory: {trial_id}.")
 
         journal_valid: bool | None = None
         unresolved_dispatches: int | None = None
@@ -135,8 +139,12 @@ def load_assurance_trials(manifest_path: str | Path) -> tuple[list[AssuranceTria
         if outcome_path.is_file():
             try:
                 outcome = _read_json(outcome_path)
+                if outcome.get("schema_version") != 1:
+                    raise ValueError("unsupported or missing outcome schema_version.")
                 if outcome.get("trial_id") != trial_id:
                     raise ValueError("outcome trial_id does not match assigned trial_id.")
+                if outcome.get("status") not in {"completed", "crashed", "timed_out", "aborted"}:
+                    raise ValueError("outcome status is missing or unsupported.")
             except (OSError, json.JSONDecodeError, ValueError) as exc:
                 errors.append({"trial_id": trial_id, "artifact": "outcome", "error": str(exc)})
                 outcome = {}
