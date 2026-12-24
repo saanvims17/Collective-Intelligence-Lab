@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-24  
 **Branch:** `research/race-self-recovery`  
 **Repository:** `saanvims17/Collective-Intelligence-Lab`  
-**Current branch head at update:** `7b9cc1c09f3b7c909fa33ec07c0ad1acc52e71ee`  
+**Current branch head at update:** `7dbf7f681c0eb41d80d7655fa00e811ad2a7e18a`  
 **Overall stage:** PRE-EXPERIMENT — protocol not frozen; no Qwen pilot or confirmatory inference authorized.
 
 This is the working source of truth for research progress. Update this file when a milestone changes, a blocker is resolved, or a new decision is made. A green test suite is engineering evidence, not scientific evidence.
@@ -46,8 +46,8 @@ Status vocabulary: **DONE** = evidence reviewed and exit criteria met; **IN PROG
 | B2 | Native cancellation two-world fault harness | FEASIBILITY EVIDENCE | Commit-then-response-loss and no-commit-then-response-loss scripted tests reported; scope is cancellation status/payment-ledger semantics only. |
 | B3 | Native lifecycle smokes and decision parity | FEASIBILITY EVIDENCE | Scripted lifecycle evidence exists; not model-driven task performance. |
 | B4 | C3 and C4 explicit final decision events | DONE (CODED) | C3 `c3_recovery_decision_applied`; C4 `c4_runtime_assurance_decision`. |
-| B5 | Condition-neutral raw trace normalizer | DONE (CODED) | Reads C3 `trace.jsonl` and C4 `journal.jsonl`; preserves raw files and distinguishes persistence semantics. |
-| B6 | Integrate normalizer into assigned-trial assurance metrics | DONE (CODED; CI TESTED) | `load_assurance_trials` selects condition-native file and derives structural completeness, unresolved dispatches and terminal status through the normalizer. |
+| B5 | Condition-neutral raw trace normalizer | DONE (CODED; STRICT INVARIANTS ADDED) | Reads C3 `trace.jsonl` and C4 `journal.jsonl`; preserves raw files, distinguishes persistence semantics, and now validates ambiguous dispatch→verification→decision linkage and safe-action semantics. |
+| B6 | Integrate normalizer into assigned-trial assurance metrics | INTEGRATED; REGRESSION TEST FIX APPLIED | `load_assurance_trials` selects condition-native file and derives structural completeness, unresolved dispatches and terminal status through the normalizer. A new strict-invariant test initially exposed stale artifact-loader fixtures; those fixtures were updated to include matching observation/status/action fields. CI rerun pending. |
 | B7 | Validate normalized parser against real captured C3/C4 smoke artifacts | BLOCKED / NEXT | Synthetic fixtures are not enough; inspect actual artifacts and unknown/unmapped event types. GitHub repository contains smoke scripts but no captured smoke outputs; latest Actions artifact listing returned no artifacts. |
 | B8 | Audit model-facing C0–C4 runners, prompts, evaluator and hard budgets | IN PROGRESS | Need explicit parity assertions for each retained condition. |
 | B9 | Validate resource accounting and outcome artifacts across all assigned trials | IN PROGRESS | Keep missing/malformed trials in denominator; distinguish missingness from true task failure and assurance failure per frozen rule. |
@@ -111,14 +111,14 @@ Status vocabulary: **DONE** = evidence reviewed and exit criteria met; **IN PROG
 
 - Commit `550e2323c28ea5848fad9b6d50cb3c4d41d50c14`: CI run `51567451450` passed both `pytest -q` and `python scripts/validate_offline.py`.
 - Branch head when this tracker was created: `315534c6d3052361f63759e213b04df08d7d3f89`. The documentation-only update to this tracker will trigger a new CI run; verify its result before reporting the new head as CI-green.
-- The latest code-level integration and new ambiguous-dispatch invariants are covered by tests; CI run `51568199840` was in progress at the last check. Actual native smoke artifact validation remains open because no captured outputs are retained in the repository or Actions artifacts.
+- The first CI run for strict ambiguous-dispatch invariants (`51568199840`) found one stale integration-test fixture; the fixture was corrected in `7dbf7f681c0eb41d80d7655fa00e811ad2a7e18a`. CI rerun `51568354603` was queued at the last check. Actual native smoke artifact validation remains open because no captured outputs are retained in the repository or Actions artifacts.
 
 ## 7. Update log
 
 | Date | Update |
 |---|---|
 | 2026-12-24 | Created living tracker. Recorded condition-native normalized trace integration, explicit C3/C4 decision events, CI evidence, remaining real-trace/adjudication/statistics/runtime-freeze gates. |
-| 2026-12-24 | Tightened normalizer: ambiguous dispatches now require exactly one verification and decision, matching observation identity, and status-consistent safe action. Added adversarial tests. Commit: `7b9cc1c09f3b7c909fa33ec07c0ad1acc52e71ee`. CI run `51568199840` was in progress at update time. |
+| 2026-12-24 | Tightened normalizer: ambiguous dispatches now require exactly one verification and decision, matching observation identity, and status-consistent safe action. Added adversarial tests. Initial CI run `51568199840` exposed one stale artifact-loader fixture; corrected the fixture schema in commit `7dbf7f681c0eb41d80d7655fa00e811ad2a7e18a`. CI rerun `51568354603` pending. |
 | 2026-12-24 | Searched repository and GitHub Actions artifacts for retained native smoke outputs. Scripts are present, but no captured smoke output directories or downloadable Actions artifacts were found. Real-trace validation therefore remains blocked pending local artifact capture/upload or user-provided output path. |
 
 ## 8. Session handoff format
