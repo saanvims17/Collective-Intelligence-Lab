@@ -504,6 +504,42 @@ def test_ambiguous_cancel_error_triggers_one_read_only_reconciliation(monkeypatc
     assert journal.records[-1][0] == "cancel_reconciliation_attached_to_recovery_context"
 
 
+
+def test_cancel_mutation_is_blocked_when_pre_mutation_baseline_is_unavailable(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(
+        mutate_on_error=True, read_error=RuntimeError("baseline read unavailable"),
+        read_error_at=1,
+    )
+    journal = _make_fake_journal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    call = SimpleNamespace(
+        id="cancel-baseline-unavailable", name="cancel_reservation",
+        requestor="assistant", arguments={"reservation_id": "EHGLP3"},
+    )
+
+    try:
+        orchestrator._execute_tool_calls([call])
+    except RuntimeError as exc:
+        assert "valid pre-mutation baseline was unavailable" in str(exc)
+    else:
+        raise AssertionError("Cancellation must be blocked without a valid baseline.")
+
+    assert environment.calls == []
+    assert environment.read_calls == 1
+    assert environment.reservation["status"] == "booked"
+    assert budget.dispatched_calls == 2
+    assert not any(
+        event == "benchmark_tool_dispatching"
+        and payload.get("tool_name") == "cancel_reservation"
+        for event, payload in journal.records
+    )
+
 def test_ambiguous_cancel_with_unchanged_state_is_not_verified(monkeypatch):
     from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
 
