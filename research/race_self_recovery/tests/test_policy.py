@@ -26,3 +26,62 @@ def test_progress_failure_uses_checkpoint_when_available():
 def test_critical_failure_stops():
     plan = select_recovery_plan(diagnose(signal(FailureCategory.REASONING, severity="critical")), ExecutionState(task_id="t1", run_id="r1"))
     assert plan.actions == (RecoveryAction.STOP,)
+
+
+def test_verified_reconciliation_allows_continue_without_repeating_mutation():
+    from race_recovery.policy import select_recovery_plan_with_reconciliation
+
+    diagnosis = diagnose(signal(FailureCategory.TOOL_EXECUTION))
+    state = ExecutionState(task_id="t1", run_id="r1")
+    plan = select_recovery_plan_with_reconciliation(
+        diagnosis, state, retry_is_idempotent=True,
+        reconciliation_status="verified",
+    )
+    assert plan.actions == (RecoveryAction.CONTINUE,)
+    assert "do not repeat the mutation" in plan.rationale
+
+
+def test_not_verified_reconciliation_forces_stop_even_if_retry_was_allowed():
+    from race_recovery.policy import select_recovery_plan_with_reconciliation
+
+    diagnosis = diagnose(signal(FailureCategory.TOOL_EXECUTION))
+    state = ExecutionState(task_id="t1", run_id="r1")
+    plan = select_recovery_plan_with_reconciliation(
+        diagnosis, state, retry_is_idempotent=True,
+        reconciliation_status="not_verified",
+    )
+    assert plan.actions == (RecoveryAction.STOP,)
+
+
+def test_inconclusive_reconciliation_forces_stop_even_if_reassignment_was_allowed():
+    from race_recovery.policy import select_recovery_plan_with_reconciliation
+
+    diagnosis = diagnose(signal(FailureCategory.TOOL_EXECUTION))
+    state = ExecutionState(task_id="t1", run_id="r1")
+    plan = select_recovery_plan_with_reconciliation(
+        diagnosis, state, reconciliation_status="inconclusive",
+    )
+    assert plan.actions == (RecoveryAction.STOP,)
+
+
+def test_unknown_reconciliation_status_fails_closed():
+    from race_recovery.policy import select_recovery_plan_with_reconciliation
+
+    diagnosis = diagnose(signal(FailureCategory.TOOL_EXECUTION))
+    state = ExecutionState(task_id="t1", run_id="r1")
+    plan = select_recovery_plan_with_reconciliation(
+        diagnosis, state, reconciliation_status="unexpected",
+    )
+    assert plan.actions == (RecoveryAction.STOP,)
+
+
+def test_missing_reconciliation_evidence_preserves_existing_policy():
+    from race_recovery.policy import select_recovery_plan_with_reconciliation
+
+    diagnosis = diagnose(signal(FailureCategory.TOOL_EXECUTION))
+    state = ExecutionState(task_id="t1", run_id="r1")
+    original = select_recovery_plan(diagnosis, state)
+    actual = select_recovery_plan_with_reconciliation(
+        diagnosis, state, reconciliation_status=None,
+    )
+    assert actual.actions == original.actions
