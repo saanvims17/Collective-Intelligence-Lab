@@ -16,6 +16,8 @@ from .journal import ExecutionJournal
 from .ollama import LocalQwenClient
 from .tau_bench_safety import assess_tool_outcome
 from .tau_bench_reconciliation import (
+    BenchmarkToolBudget,
+    BenchmarkToolBudgetError,
     capture_environment_fingerprint,
     compare_environment_fingerprints,
 )
@@ -225,13 +227,28 @@ def build_journaled_tau2_orchestrator_class():
         ) from exc
 
     class JournaledTauBenchOrchestrator(Orchestrator):
-        def __init__(self, *args: Any, journal: ExecutionJournal, **kwargs: Any):
+        def __init__(
+            self, *args: Any, journal: ExecutionJournal,
+            tool_budget: BenchmarkToolBudget, **kwargs: Any
+        ):
             super().__init__(*args, **kwargs)
             self.race_journal = journal
+            self.race_tool_budget = tool_budget
 
         def _execute_tool_calls(self, tool_calls: list[Any]) -> list[Any]:
             tool_results = []
             for tool_call in tool_calls:
+                try:
+                    tool_call_number = self.race_tool_budget.reserve_call(
+                        tool_name=tool_call.name, call_kind="agent"
+                    )
+                except BenchmarkToolBudgetError:
+                    self.race_journal.append("benchmark_tool_budget_exhausted", {
+                        "tool_call_id": tool_call.id,
+                        "tool_name": tool_call.name,
+                        "budget": self.race_tool_budget.snapshot(),
+                    })
+                    raise
                 # Capture both DB mutation and the toolkit's declared operation
                 # type. GENERIC is not synonymous with READ or retry-safe.
                 try:
@@ -260,6 +277,7 @@ def build_journaled_tau2_orchestrator_class():
                 dispatch_id = uuid.uuid4().hex
                 self.race_journal.append("benchmark_tool_dispatching", {
                     "dispatch_id": dispatch_id,
+                    "tool_call_number": tool_call_number,
                     "tool_call_id": tool_call.id,
                     "tool_name": tool_call.name,
                     "requestor": tool_call.requestor,
