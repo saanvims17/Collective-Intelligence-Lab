@@ -20,11 +20,11 @@ class OllamaConfig:
     # Independent hard serialized-request byte ceiling.
     max_request_bytes_per_call: int = 16384
     max_output_tokens: int = 512
-    # Disabled by default to preserve frozen Protocol 1.0 behavior. Protocol 1.1 must opt in.
-    require_tokenizer_preflight: bool = False
     temperature: float = 0.0
     think: bool = False
     timeout_seconds: float = 120.0
+    # Disabled by default to preserve frozen Protocol 1.0 behavior. Protocol 1.1 must opt in.
+    require_tokenizer_preflight: bool = False
 
     def __post_init__(self) -> None:
         if not self.base_url.startswith(("http://", "https://")):
