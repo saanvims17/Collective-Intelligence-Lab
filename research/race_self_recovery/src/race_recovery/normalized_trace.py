@@ -33,7 +33,6 @@ _C4_EVENTS = {
     "c4_runtime_assurance_decision": "recovery_decision",
     "cancellation_dispatch_blocked_without_baseline": "dispatch_blocked",
     "benchmark_tool_budget_exhausted": "budget_exhausted",
-    "cancel_reconciliation_attached_to_recovery_context": "verification_completed",
     "cancel_reconciliation_unavailable": "verification_unavailable",
 }
 _SHARED_EVENTS = {
