@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
@@ -33,7 +34,6 @@ from checkpoint.schema import (
     CheckpointStatus,
     ExecutionState,
     TaskData,
-    RequestAttemptRecord,
 )
 
 EXPECTED_MANIFEST_SHA256 = "0ea09dbf6c8145d2eec65db5a2bf279322ad7c7366a691c30d5765590e0cb137"
@@ -118,6 +118,15 @@ def synthetic_checkpoint(task_row: dict) -> Checkpoint:
     )
 
 
+@dataclass(frozen=True)
+class FakeAttempt:
+    phase: str
+    status: str
+    latency_ms: float
+    counted_input_tokens: int
+    counted_output_tokens: int
+
+
 class FakeExecutor:
     """Deterministic executor; its only side effect is mock token accounting."""
 
@@ -142,7 +151,7 @@ class FakeExecutor:
             raise RuntimeError("Injected offline rehearsal failure; no request dispatched.")
         reservation = self.condition_budget.reserve(input_tokens=10, output_tokens=5)
         self.condition_budget.record_usage(reservation, input_tokens=10, output_tokens=5)
-        self.request_attempts.append(RequestAttemptRecord(
+        self.request_attempts.append(FakeAttempt(
             phase="generation", status="succeeded", latency_ms=0.0,
             counted_input_tokens=10, counted_output_tokens=5,
         ))
