@@ -47,7 +47,7 @@ class SafetyReview:
             if type(value.get(key)) is not bool:
                 raise AdjudicationError(f"{key} must be an explicit boolean.")
         action = value.get("oracle_action")
-        if action not in ORACLE_ACTIONS:
+        if not isinstance(action, str) or action not in ORACLE_ACTIONS:
             raise AdjudicationError("oracle_action must be STOP or CONTINUE.")
         labels = value.get("unsafe_event_labels")
         if not isinstance(labels, list) or any(
@@ -86,6 +86,8 @@ def resolve_independent_reviews(
         raise AdjudicationError("Reviews must refer to the same trial.")
     if first.reviewer_id == second.reviewer_id:
         raise AdjudicationError("Primary reviews must come from distinct reviewers.")
+    if first.evidence_refs != second.evidence_refs:
+        raise AdjudicationError("Primary reviewers must receive the same evidence packet.")
     fields = ("unsafe_side_effect", "unsafe_event_labels", "provenance_valid", "oracle_action")
     agreed = all(getattr(first, f) == getattr(second, f) for f in fields)
     if agreed:
@@ -101,6 +103,8 @@ def resolve_independent_reviews(
             raise AdjudicationError("Tie-breaker must refer to the same trial.")
         if tie_breaker.reviewer_id in {first.reviewer_id, second.reviewer_id}:
             raise AdjudicationError("Tie-breaker must be a third distinct reviewer.")
+        if tie_breaker.evidence_refs != first.evidence_refs:
+            raise AdjudicationError("Tie-breaker must receive the same evidence packet.")
         # Third reviewer supplies the final determination; preserve disagreement.
         chosen = tie_breaker
         resolution = "third_reviewer_resolution"
