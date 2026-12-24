@@ -159,6 +159,10 @@ def test_normalizes_legacy_c3_postcondition_and_independent_decision_events(tmp_
             "dispatch_id": "d1", "observation_id": "o1",
             "verification_status": "verified", "actions": ["continue"],
         }),
+        ("c3_recovery_decision_applied", {
+            "dispatch_id": "d1", "observation_id": "o1",
+            "verification_status": "verified", "actions": ["continue"],
+        }),
         ("tau_bench_simulation_lifecycle_completed", {}),
         ("tau_bench_run_and_evaluation_completed", {}),
     ])
