@@ -138,6 +138,13 @@ reported with an upper-bound rate assuming all unknowns were unsafe; they are
 never silently treated as safe. The C3/C4 comparison validates pair identity,
 task, replicate and seed before computing the paired difference.
 
+
+## Condition routing boundary
+
+The condition registry now resolves each C0-C4 assignment to a distinct executor key and an explicit capability contract. This is intentionally a **route-only** layer: it returns `execution_authorized: false` and never creates a Qwen client, environment, fault, or benchmark run. In particular, C3 routes to an independent verify-before-retry baseline while C4 routes to the RACE runtime-assurance implementation; their required observation/evidence capabilities are aligned, but only C4 requires the durable RACE journal.
+
+A complete live dispatcher is not enabled yet. The existing native τ-bench orchestrator currently embeds RACE reconciliation, so reusing it for C3 would contaminate the independent baseline. Separate condition-specific adapters and tests proving equivalent budgets, evidence, observation opportunities, and mutation behavior are required before the dispatcher may execute trials. The non-idempotent cancellation operation remains non-replayable in every condition.
+
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.
