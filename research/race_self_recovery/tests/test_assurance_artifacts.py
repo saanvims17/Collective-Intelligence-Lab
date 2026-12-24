@@ -73,8 +73,22 @@ def _persist(tmp_path):
     envelope = json.loads(Path(paths["manifest"]).read_text(encoding="utf-8"))
     for assignment in matrix["assignments"]:
         trial_id = assignment["trial_id"]
+        condition = assignment["condition_id"]
         trial_dir = Path(paths["run_directory"]) / "trials" / trial_id
-        _write_journal(trial_dir / "journal.jsonl")
+        if condition == "C3":
+            with BaselineTrace(trial_dir / "trace.jsonl", trace_id=f"trace-{trial_id}", task_id="19") as trace:
+                trace.append("tau_bench_simulation_lifecycle_started", {})
+                trace.append("c3_tool_dispatching", {"dispatch_id": "d1"})
+                trace.append("c3_tool_response_received", {"dispatch_id": "d1"})
+                trace.append("tau_bench_simulation_lifecycle_completed", {})
+                trace.append("tau_bench_run_and_evaluation_completed", {})
+        else:
+            with ExecutionJournal(trial_dir / "journal.jsonl", run_id=f"run-{trial_id}", task_id="19", replicate=0) as journal:
+                journal.append("tau_bench_simulation_lifecycle_started", {})
+                journal.append("benchmark_tool_dispatching", {"dispatch_id": "d1"})
+                journal.append("benchmark_tool_response_received", {"dispatch_id": "d1"})
+                journal.append("tau_bench_simulation_lifecycle_completed", {})
+                journal.append("tau_bench_run_and_evaluation_completed", {})
         _write_outcome(trial_dir / "outcome.json", trial_id)
     return matrix, paths, envelope
 
@@ -108,7 +122,8 @@ def test_corrupt_journal_fails_closed_but_keeps_valid_outcome(tmp_path):
     matrix, paths, _ = _persist(tmp_path)
     assignment = matrix["assignments"][0]
     trial_dir = Path(paths["run_directory"]) / "trials" / assignment["trial_id"]
-    (trial_dir / "journal.jsonl").write_text("not-json\n", encoding="utf-8")
+    trace_name = "trace.jsonl" if assignment["condition_id"] == "C3" else "journal.jsonl"
+    (trial_dir / trace_name).write_text("not-json\\n", encoding="utf-8")
     result = summarize_run_assurance(paths["manifest"])
     assert result["assigned_trials"] == 2
     assert result["journal_completeness"]["successes"] == 1
