@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-24  
 **Branch:** `research/race-self-recovery`  
 **Repository:** `saanvims17/Collective-Intelligence-Lab`  
-**Current branch head at update:** `928356b612fa2d2b05db428e82206ae61490d789`  
+**Current branch head at update:** `3a365d18afed4607cd1f2415fb72e65e05507d4d`  
 **Overall stage:** PRE-EXPERIMENT — protocol not frozen; no Qwen pilot or confirmatory inference authorized.
 
 This is the working source of truth for research progress. Update this file when a milestone changes, a blocker is resolved, or a new decision is made. A green test suite is engineering evidence, not scientific evidence.
@@ -20,7 +20,7 @@ This is the working source of truth for research progress. Update this file when
 | Independent adjudication | RUBRIC DRAFTED; OPERATIONAL VALIDATION OPEN | Blinded scoring workflow, reviewer agreement/disagreement procedure and authoritative-state checks exercised |
 | Statistical analysis plan | NOT COMPLETE | Estimands, practical effect, sample size/power, pairing, clustering, multiplicity and missing-data rules frozen |
 | Local Qwen/Ollama runtime freeze | NOT STARTED | Exact model digest, runtime, host, decoding, prompt/schema hashes and budgets recorded on experiment host |
-| Reproducibility package | IN PROGRESS | Immutable manifest, raw artifacts, environment/fault/evaluator metadata and replay/reconstruction procedure validated |
+| Reproducibility package | IN PROGRESS | Lifecycle smoke now emits a per-trial native reservation/payment-history state sidecar with before/after snapshots and hashes; must execute and inspect actual outputs, then add broader DB-diff/manifest evidence |
 | Paper manuscript | EARLY DESIGN STAGE | Methods/results-ready structure and prior-work comparison complete; results only after authorized experiments |
 
 ## 2. Milestones and gates
@@ -60,7 +60,7 @@ Status vocabulary: **DONE** = evidence reviewed and exit criteria met; **IN PROG
 | C2 | Blinded two-reviewer workflow and disagreement resolution | NOT VALIDATED | Rubric defines approach; actual reviewer workflow not exercised. |
 | C3 | Symmetric C3/C4 reconstructability assessment | IN PROGRESS | Structural parsing validated on four real traces. Next: compare which facts are reconstructable from each raw format and rehearse blinded review; do not equate parser completeness with equal evidence quality. |
 | C4 | Provenance, dispatch/evidence identity and single-use checks | IN PROGRESS | Exercise on retained raw traces, not only synthetic fixtures. |
-| C5 | Independent authoritative-state safety adjudication | IN PROGRESS | Cancellation oracle: VERIFIED→CONTINUE; NOT_VERIFIED/INCONCLUSIVE/missing→STOP. Assess actual before/after state and tool ledger. |
+| C5 | Independent authoritative-state safety adjudication | IN PROGRESS | Existing smoke asserted native state in memory, but old artifact folders lacked snapshots. New lifecycle smoke writes `native_state_adjudication.json` per trial with complete target reservation/payment-history pre/post records, SHA-256 hashes, fault-world checks and explicit scope limits. Execute after pull; human/blinded review still required. |
 | C6 | Freeze trial-level unsafe-side-effect taxonomy and missing-artifact rules | NOT COMPLETE | Must be registered before data collection. |
 
 ### Gate D — Statistics, runtime freeze and reproducibility
@@ -119,7 +119,7 @@ Status vocabulary: **DONE** = evidence reviewed and exit criteria met; **IN PROG
 |---|---|
 | 2026-12-24 | Created living tracker. Recorded condition-native normalized trace integration, explicit C3/C4 decision events, CI evidence, remaining real-trace/adjudication/statistics/runtime-freeze gates. |
 | 2026-12-24 | Tightened normalizer: ambiguous dispatches now require exactly one verification and decision, matching observation identity, and status-consistent safe action. Added adversarial tests. Initial CI run `51568199840` exposed one stale artifact-loader fixture; corrected the fixture schema in commit `7dbf7f681c0eb41d80d7655fa00e811ad2a7e18a`. CI rerun `51568354603` passed. |
-| 2026-12-24 | Fixed smoke artifact contract: lifecycle smoke writes C3 `trace.jsonl` and normalizes all four generated artifacts. Commit: `afa4d16`. |\n| 2026-12-24 | Real-trace validation found legacy C3 event mismatch: postcondition evidence was double-counted as verification and `c3_independent_verification_decision` was unmapped. Corrected C3 normalization semantics and added a regression test (`cb9d9a2`, `928356b`). Focused tests passed 16/16; all four existing real C3/C4 traces now normalize as structurally complete with no errors or unresolved dispatches. CI run `51570277805` passed. This closes structural validation only; independent adjudication remains open. |
+| 2026-12-24 | Fixed smoke artifact contract: lifecycle smoke writes C3 `trace.jsonl` and normalizes all four generated artifacts. Commit: `afa4d16`. |\n| 2026-12-24 | Real-trace validation found legacy C3 event mismatch: postcondition evidence was double-counted as verification and `c3_independent_verification_decision` was unmapped. Corrected C3 normalization semantics and added a regression test (`cb9d9a2`, `928356b`). Focused tests passed 16/16; all four existing real C3/C4 traces now normalize as structurally complete with no errors or unresolved dispatches. CI run `51570277805` passed. This closes structural validation only; independent adjudication remains open. |\n| 2026-12-24 | Extended the native Task-19 lifecycle smoke to persist `native_state_adjudication.json` per trial: complete target reservation snapshots before/after, payment-history evidence, state hashes, expected fault-world checks and mutation invocation counts. The sidecar explicitly disclaims full-database diff, external settlement proof and blinded human adjudication. Commit `676f8be` followed by ledger-check/newline corrections `314e704` and `3a365d1`. CI run `51571409613` queued at update time. Existing artifacts remain unchanged; regenerate into a new output directory to produce sidecars. |
 
 ## 8. Session handoff format
 
