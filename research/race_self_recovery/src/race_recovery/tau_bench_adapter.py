@@ -431,7 +431,7 @@ def build_journaled_tau2_orchestrator_class():
             # duplicated records are ambiguous evidence, not a last-write-wins
             # opportunity to promote an unsafe dispatch to VERIFIED.
             status = (
-                matching[0]["verification_status"]
+                matching[0].get("verification_status")
                 if len(matching) == 1
                 else None
             )
