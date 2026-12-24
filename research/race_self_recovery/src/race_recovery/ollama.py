@@ -67,7 +67,7 @@ class LocalQwenClient:
         schema: dict | None = None,
         *,
         budget: ResourceBudget | None = None,
-        journal: ExecutionJournal | None = None,
+        journal: Any | None = None,
         call_label: str = "qwen_call",
         tools: list[dict] | None = None,
     ) -> dict:
