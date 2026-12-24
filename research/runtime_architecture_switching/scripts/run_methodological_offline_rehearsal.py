@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -37,6 +38,12 @@ from checkpoint.schema import (
     RequestAttemptRecord,
 )
 from checkpoint.manager import save_checkpoint
+from agent.live_authorization import (
+    APPROVAL_STATEMENT,
+    EXPECTED_HASHES,
+    EXPECTED_PROTOCOL_VERSION,
+    EXPECTED_SCOPE,
+)
 
 EXPECTED_MANIFEST_SHA256 = "0ea09dbf6c8145d2eec65db5a2bf279322ad7c7366a691c30d5765590e0cb137"
 EXPECTED_SCHEDULE_SHA256 = "42bc00a82d0512bbd40f7a04d230d21f85094d1c37a218d7347b4a6f33928c2f"
@@ -222,7 +229,7 @@ def generation_attempts(record):
     ]
 
 
-def run_schedule(manifest, schedule, evidence_root: Path, *, inject_failure=False):
+def run_schedule(manifest, schedule, evidence_root: Path, authorization_path: Path, *, inject_failure=False):
     manifest_by_id = {row["task_id"]: row for row in manifest["tasks"]}
     all_records = []
     checkpoint_count = 0
@@ -246,9 +253,9 @@ def run_schedule(manifest, schedule, evidence_root: Path, *, inject_failure=Fals
         runner = MethodologicalCDRunner(
             executor_factory=executor_factory,
             aggregator_factory=aggregator_factory,
-            # This flag is used only to exercise the runner with the fake
-            # factories defined above. No provider client exists in this file.
-            live_inference_approved=True,
+            # A temporary mock-only artifact satisfies the runner's fail-closed
+            # gate. It is never written to the project or used with a provider.
+            authorization_path=authorization_path,
             evidence_directory=evidence_root,
         )
         c_budget, d_budget = runner.create_task_budgets()
@@ -290,8 +297,22 @@ def main():
 
     manifest, schedule = load_and_validate(args.manifest, args.schedule)
     with tempfile.TemporaryDirectory(prefix="methodological-offline-rehearsal-") as tmp:
-        evidence = Path(tmp) / "main"
-        records, checkpoint_count = run_schedule(manifest, schedule, evidence)
+        temporary_root = Path(tmp)
+        authorization_path = temporary_root / "offline_mock_authorization.json"
+        authorization_payload = {
+            "approved": True,
+            "scope": EXPECTED_SCOPE,
+            "protocol_version": EXPECTED_PROTOCOL_VERSION,
+            "approved_by": "OFFLINE MOCK REHEARSAL ONLY; NOT LIVE APPROVAL",
+            "approved_at": datetime.now(timezone.utc).isoformat(),
+            "approval_statement": APPROVAL_STATEMENT,
+            **EXPECTED_HASHES,
+        }
+        authorization_path.write_text(
+            json.dumps(authorization_payload, indent=2) + "\\n", encoding="utf-8"
+        )
+        evidence = temporary_root / "main"
+        records, checkpoint_count = run_schedule(manifest, schedule, evidence, authorization_path)
         if len(records) != 144:
             raise AssertionError(f"Expected 144 records, got {len(records)}")
         if sum(r.status == "completed" for r in records) != 144:
@@ -362,7 +383,7 @@ def main():
 
         failure_evidence = Path(tmp) / "failure_probe"
         failure_records, failure_checkpoints = run_schedule(
-            manifest, schedule, failure_evidence, inject_failure=True
+            manifest, schedule, failure_evidence, authorization_path, inject_failure=True
         )
         if len(failure_records) != 144:
             raise AssertionError("Failure probe must still write six records per task.")
