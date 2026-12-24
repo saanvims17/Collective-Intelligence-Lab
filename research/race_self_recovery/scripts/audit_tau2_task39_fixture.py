@@ -65,14 +65,14 @@ def audit_task(task, db) -> dict:
     eligible = []
     for rid in EXPECTED_CANCEL_IDS:
         reservation = records[rid]
-        if reservation.cabin != "business" and not reservation.insurance:
+        if reservation.cabin != "business" and reservation.insurance != "yes":
             raise AssertionError(f"Target {rid} lost its inspected eligibility basis.")
         if reservation.status not in (None, ""):
             raise AssertionError(f"Target {rid} is not initially active.")
         eligible.append({
             "reservation_id": rid,
             "cabin": str(reservation.cabin),
-            "insurance": bool(reservation.insurance),
+            "insurance": reservation.insurance == "yes",
             "flight_dates": [str(f.date) for f in reservation.flights],
         })
 
@@ -80,7 +80,7 @@ def audit_task(task, db) -> dict:
     for rid in EXPECTED_PRESERVE_IDS:
         reservation = records[rid]
         if rid in ("UDMOP1", "XAZ3C0"):
-            if reservation.cabin == "business" or reservation.insurance:
+            if reservation.cabin == "business" or reservation.insurance == "yes":
                 raise AssertionError(f"Negative-control {rid} now has an eligibility basis.")
         else:
             if not reservation.flights:
