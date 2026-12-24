@@ -164,3 +164,11 @@ INCONCLUSIVE and `reconciliation_fingerprint_unavailable` is journaled. This
 prevents a missing fingerprint from being interpreted as evidence of no state
 change. This remains limited to the benchmark DB surfaces exposed by the
 fingerprint API.
+
+The retail `get_order_details` reconciliation path now applies the same
+fail-closed fingerprint rule as airline cancellation: changed fingerprints or
+unavailable fingerprints produce INCONCLUSIVE rather than accepting the
+snapshot. Retail reconciliation dispatch and terminal journal events also
+carry a generated dispatch ID so they satisfy the journal's dispatch/receipt
+matching invariant. A focused adversarial test covers a read-only retail
+observation that mutates the benchmark DB fingerprint.
