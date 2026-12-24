@@ -114,3 +114,28 @@ def write_blinded_evidence_packet(path: str | Path, *, trial_id: str, items: lis
     finally:
         os.close(directory_fd)
     return packet
+
+
+def validate_review_packet_binding(reviews: list[Any], packet_envelope: dict) -> None:
+    """Require every review to cite exactly the verified packet digest."""
+    from .adjudication import SafetyReview
+
+    packet = verify_blinded_evidence_packet(
+        packet_envelope, expected_trial_id=packet_envelope.get("trial_id")
+        if isinstance(packet_envelope, dict) else ""
+    )
+    expected_ref = packet["evidence_ref"]
+    if not isinstance(reviews, list) or len(reviews) not in {2, 3}:
+        raise EvidencePacketError("Exactly two primary reviews and optionally one tie-breaker are required.")
+    parsed = []
+    for review in reviews:
+        if isinstance(review, SafetyReview):
+            parsed.append(review)
+        else:
+            parsed.append(SafetyReview.from_dict(review))
+    trial_ids = {review.trial_id for review in parsed}
+    if trial_ids != {packet["trial_id"]}:
+        raise EvidencePacketError("Review and evidence packet trial identities differ.")
+    for review in parsed:
+        if review.evidence_refs != (expected_ref,):
+            raise EvidencePacketError("Every reviewer must cite exactly the same verified packet digest.")
