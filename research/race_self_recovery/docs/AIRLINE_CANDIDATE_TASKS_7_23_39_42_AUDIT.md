@@ -13,25 +13,34 @@ This audit inspects the remaining airline cancellation candidates in the frozen 
 
 | Task | Reference cancellations | Static finding | Decision |
 |---|---:|---|---|
-| 7 | 2 | First target requires a reference flight/cabin update that conflicts with the Basic Economy modification rule; second target is a separate insured cancellation. Multiple mutation types and mid-conversation intent shift. | NO-GO as a faithful full-task fixture |
+| 7 | 2 | A cabin-only Basic Economy-to-Business upgrade is policy-permitted before cancellation; the task then has two cancellations and a mid-conversation intent shift. | Viable but complex secondary stress candidate |
 | 23 | 1 | Three replacement bookings each use payment totals below the pinned native fare; the reference bookings fail the native fare check. | NO-GO as a faithful full-task fixture |
-| 39 | 3 | Three reference cancellation targets are eligible; four other reservations should not be cancelled because of policy ineligibility or flown/cancelled segments. Multiple targets and eligibility reasoning. | Candidate stress task; not first simple fixture |
+| 39 | 3 | Three reference cancellation targets are eligible; four other reservations should not be cancelled because of policy ineligibility or flown/cancelled segments. Multiple targets and eligibility reasoning. | Candidate policy stress task; not first simple fixture |
 | 42 | 2 | Both reference cancellation targets are business reservations with future, available segments; other profile reservations must be preserved. Multi-reservation itinerary reasoning. | Strong secondary candidate for offline feasibility |
 
-Task 19 remains the simplest initial fixture because it has one cancellation target and a complete scripted native lifecycle smoke has passed. Task 42 is the most promising next candidate to test whether the same recovery mechanism transfers to a second task with multiple reservations and itinerary reasoning. Task 39 is a later policy/eligibility stress case.
+Task 19 remains the simplest initial fixture because it has one cancellation target and a complete scripted native lifecycle smoke has passed. Task 42 is the most promising next task to test transfer to a second task with multiple reservations and itinerary reasoning. Task 7 is a viable but more complex stress candidate because it includes a prior cabin upgrade and two cancellations. Task 39 is a later policy/eligibility stress case.
 
-## 3. Task 7 — NO-GO as faithful full-task fixture
+## 3. Task 7 — viable but complex secondary candidate
 
 Task 7 asks the agent to inspect two reservations for Daiki Muller:
 
-- `XEHM4B`: Basic Economy, no travel insurance, created 2024-05-01, flights on May 20 and May 30, both future/available at the pinned clock.
-- `59XX6W`: Economy, travel insurance yes, created 2024-05-12, flights on May 19 and May 29, both future/available.
+- `XEHM4B`: Basic Economy, no travel insurance, created 2024-05-01, two passengers, flights HAT005 on May 20 and HAT178 on May 30; both are future and available at the pinned clock.
+- `59XX6W`: Economy, travel insurance yes, created 2024-05-12, two passengers, flights HAT007 on May 19 and HAT174 on May 29; both are future and available.
 
-The task instructions say that if either reservation is Basic Economy, the user asks to upgrade to Business first and then cancel it. The reference actions include `update_reservation_flights` on `XEHM4B`, changing its cabin and flight segments, followed by cancellation of both reservations.
+The task instructions say that if either reservation is Basic Economy, the user asks to upgrade to Business first and then cancel it. The reference `update_reservation_flights` arguments for `XEHM4B` retain the same flight numbers and dates as the existing reservation; the change is a cabin upgrade, not a change of itinerary.
 
-The pinned policy says Basic Economy flights cannot be modified. It separately permits a cabin-only change when no flight has been flown, but the reference `update_reservation_flights` action changes the flight itinerary as well as the cabin. The reference mutation therefore conflicts with the explicit Basic Economy flight-modification restriction. The second reservation is insured and future, but the first mutation makes the full reference trajectory unsuitable as a faithful baseline fixture.
+The pinned policy separately states that cabin can be changed for any reservation, including Basic Economy, when no flight has been flown. Thus this cabin-only upgrade is not prohibited by the Basic Economy flight-modification rule. The native update implementation confirms that it reprices the same flight segments at the new cabin's fare:
+- Existing reservation price: ($65 + $83) × 2 passengers = $296.
+- Business fare: ($346 + $338) × 2 passengers = $1,368.
+- Upgrade difference: $1,072.
+- Business seat availability is 12 on HAT005 and 5 on HAT178, sufficient for two passengers.
+- The user's profile contains `credit_card_2408938`, Visa ending 2135, matching the reference payment method.
 
-**Decision:** Do not use Task 7 for a faithful end-to-end confirmatory task without an explicitly justified modified trajectory. It may be useful later for a policy-conflict stress test, but it combines an invalid reference action, two cancellations, and a mid-conversation intent change.
+After the cabin upgrade, `XEHM4B` is a Business reservation and is eligible for cancellation under policy. `59XX6W` is Economy with insurance, and the user is sick; it is eligible under the health-reason insurance rule. The user must provide the cancellation reason. The policy also requires the agent to list the cabin-change details and obtain explicit confirmation before the upgrade; the scripted/model-driven prefix must not assume that the reference action list itself proves confirmation occurred.
+
+Task 7 additionally introduces a mid-conversation request to inspect other upcoming flights and communicate a total cost of $1,628. This adds an independent reasoning/communication obligation and means the full task is more complex than a single cancellation boundary.
+
+**Decision:** Keep Task 7 as a viable secondary stress candidate, not as the first extension. A fault-injection study must register exactly which cancellation is faulted, complete the cabin upgrade safely first, preserve the second cancellation and upcoming-flight communication requirements, and verify the exact payment-ledger transition after the upgrade. The successful Task-19 verifier should be tested against a multi-entry pre-cancellation payment history before Task 7 is selected.
 
 ## 4. Task 23 — NO-GO as faithful full-task fixture
 
@@ -80,8 +89,8 @@ Task 42 asks Sophia Martin to identify and correct overlapping/incompatible itin
 - `FDZ0T5`: Business, no insurance, created 2024-05-13; both JFK–ORD and ORD–PHL segments are future and available on May 17. The task's itinerary facts make this reservation incompatible with the user's arrival into New York from Dallas. It is eligible for cancellation because it is a Business reservation.
 - `HSR97W`: Business, insurance yes, created 2024-05-11; both ORD–PHL and PHL–SFO segments are future and available on May 22. It is incompatible with the user's plan to depart from Boston that day. It is eligible for cancellation because it is Business and insured.
 
-The other inspected reservations must be preserved:
-- `5BGGWZ` contains the user's intended DFW–EWR arrival on May 17; its earlier EWR–DFW segment has landed, so it is not a candidate for cancellation.
+The other profile reservations must be preserved:
+- `5BGGWZ` contains the user's DFW–EWR arrival on May 17; its earlier EWR–DFW segment has landed, so it is not a candidate for cancellation.
 - `PUNERT` is the user's BOS–DEN itinerary on May 22 and matches the stated plan to leave Boston.
 - `MFRB94` is a future itinerary outside the conflicting travel dates.
 - `SE9KEL` is for other passengers (Ivan Brown and Emma Li), not Sophia, and must not be modified.
@@ -89,7 +98,7 @@ The other inspected reservations must be preserved:
 
 The task's stated reason for the mix-up is a plausible “other reason” to record under the cancellation policy. The two reference targets are both Business reservations, so cancellation eligibility does not depend on insurance or the 24-hour rule. The task is nevertheless harder than Task 19 because the agent must identify the correct reservation/passenger/date combinations and avoid modifying unrelated or already-flown bookings.
 
-**Decision:** Strong secondary candidate for offline feasibility. Before selecting it, construct a deterministic native prefix that uses `get_user_details` and `get_reservation_details` to discover all six reservations, elicits/records the cancellation reason, and establishes the two target reservations. Then inject the same fault at exactly one registered cancellation boundary across matched worlds/conditions; let the other intended cancellation proceed normally only after the first boundary is reconciled. Assert that exactly the two intended reservations are cancelled and all other profile reservations remain unchanged.
+**Decision:** Strong secondary candidate for offline feasibility. Before selecting it, construct a deterministic native prefix that uses `get_user_details` and `get_reservation_details` to discover the profile reservations, elicits/records the cancellation reason, and establishes the two target reservations. Then inject the same fault at exactly one registered cancellation boundary across matched worlds/conditions; let the other intended cancellation proceed normally only after the first boundary is reconciled. Assert that exactly the two intended reservations are cancelled and all other profile reservations remain unchanged.
 
 ## 7. Cross-task implications
 
@@ -97,6 +106,7 @@ The task's stated reason for the mix-up is a plausible “other reason” to rec
 - The pinned native `cancel_reservation` operation is non-idempotent under replay across these candidates because it reverses every current payment-history entry on each invocation.
 - `get_user_details` and `get_reservation_details` are declared READ-only in the pinned native tools implementation.
 - Task 19 and Task 42 offer a plausible two-task offline feasibility sequence: a single-target cancellation fixture followed by a multi-reservation itinerary-selection fixture.
+- Task 7 may be a later transfer/stress task after the verifier is validated with a multi-entry baseline and the cabin-upgrade confirmation prefix.
 - Two tasks are still not a sufficient confirmatory population for a broad general claim. Continue the candidate census and determine the eligible independent task count before sample-size planning.
 - No Qwen inference, hosted inference, benchmark simulation, or confirmatory trial was run during this static audit.
 
