@@ -474,3 +474,103 @@ class TauBenchReconciliationObserver:
         return ReconciliationObservation(
             observation_id, verification, observation_hash, tool_call_number
         )
+
+    def verify_cancel_pending_order(
+        self, *, order_id: str
+    ) -> ReconciliationObservation:
+        """Observe a retail order once and verify cancellation/refund ledger state."""
+        if not isinstance(order_id, str) or not order_id.strip():
+            raise ValueError("order_id must be a non-empty string.")
+
+        tool_name = "get_order_details"
+        try:
+            declared = self.environment.tools.tool_type(tool_name)
+            declared = getattr(declared, "value", declared)
+            declared = str(declared).lower()
+            mutates_state = bool(self.environment.tools.tool_mutates_state(tool_name))
+        except Exception as exc:
+            raise RuntimeError(
+                "Cannot establish that the order reconciliation tool is READ-only."
+            ) from exc
+        if declared != "read" or mutates_state:
+            raise RuntimeError(
+                "Reconciliation is blocked: get_order_details is not confirmed READ-only."
+            )
+
+        observation_id = uuid.uuid4().hex
+        try:
+            tool_call_number = self.tool_budget.reserve_call(
+                tool_name=tool_name, call_kind="reconciliation"
+            )
+        except BenchmarkToolBudgetError:
+            self.journal.append("reconciliation_observation_blocked", {
+                "observation_id": observation_id,
+                "tool_name": tool_name,
+                "reason": "benchmark_tool_budget_exhausted",
+                "expected_order_id_sha256": hashlib.sha256(order_id.encode("utf-8")).hexdigest(),
+                "budget": self.tool_budget.snapshot(),
+            })
+            raise
+
+        pre_fingerprint = capture_environment_fingerprint(self.environment)
+        self.journal.append("reconciliation_observation_dispatching", {
+            "observation_id": observation_id,
+            "tool_name": tool_name,
+            "tool_type": declared,
+            "mutates_state": mutates_state,
+            "call_kind": "reconciliation",
+            "tool_call_number": tool_call_number,
+            "expected_order_id_sha256": hashlib.sha256(order_id.encode("utf-8")).hexdigest(),
+            "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+            "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+        })
+
+        try:
+            snapshot = self.environment.use_tool(tool_name, order_id=order_id)
+        except Exception as exc:
+            post_fingerprint = capture_environment_fingerprint(self.environment)
+            self.journal.append("reconciliation_observation_outcome_unknown", {
+                "observation_id": observation_id,
+                "tool_name": tool_name,
+                "tool_call_number": tool_call_number,
+                "error_type": type(exc).__name__,
+                "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+                "post_agent_db_sha256": post_fingerprint.agent_db_hash,
+                "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+                "post_user_db_sha256": post_fingerprint.user_db_hash,
+                "budget": self.tool_budget.snapshot(),
+            })
+            verification = PostconditionVerification(
+                "cancel_pending_order", PostconditionStatus.INCONCLUSIVE,
+                "Read-only order observation returned an unknown outcome.",
+            )
+            return ReconciliationObservation(observation_id, verification, None, tool_call_number)
+
+        post_fingerprint = capture_environment_fingerprint(self.environment)
+        encoded = _canonical_observation_json(snapshot)
+        observation_hash = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        self.journal.append("reconciliation_observation_received", {
+            "observation_id": observation_id,
+            "tool_name": tool_name,
+            "tool_call_number": tool_call_number,
+            "observation_sha256": observation_hash,
+            "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+            "post_agent_db_sha256": post_fingerprint.agent_db_hash,
+            "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+            "post_user_db_sha256": post_fingerprint.user_db_hash,
+            "budget": self.tool_budget.snapshot(),
+        })
+        verification = verify_cancel_pending_order_postcondition(
+            snapshot, expected_order_id=order_id
+        )
+        self.journal.append("reconciliation_postcondition_verified", {
+            "observation_id": observation_id,
+            "tool_name": tool_name,
+            "status": verification.status.value,
+            "reason": verification.reason,
+            "observation_sha256": observation_hash,
+        })
+        return ReconciliationObservation(
+            observation_id, verification, observation_hash, tool_call_number
+        )
+
