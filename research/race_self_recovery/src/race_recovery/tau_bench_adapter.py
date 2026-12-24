@@ -527,6 +527,15 @@ def build_journaled_tau2_orchestrator_class():
         def _execute_tool_calls(self, tool_calls: list[Any]) -> list[Any]:
             tool_results = []
             for tool_call in tool_calls:
+                if self.done:
+                    tool_results.append(ToolMessage(
+                        id=getattr(tool_call, "id", uuid.uuid4().hex),
+                        role="tool",
+                        requestor=getattr(tool_call, "requestor", "assistant"),
+                        content="Rejected: an earlier recovery decision stopped execution.",
+                        error=True, execution_status="rejected",
+                    ))
+                    continue
                 needs_cancel_baseline = (
                     tool_call.name == "cancel_reservation"
                     and getattr(tool_call, "requestor", "assistant") == "assistant"
@@ -660,6 +669,7 @@ def build_journaled_tau2_orchestrator_class():
                             matching[-1].get("verification_status")
                             if matching else PostconditionStatus.INCONCLUSIVE.value
                         )
+                        self.num_errors += 1
                         ambiguous_result = ToolMessage(
                             id=getattr(tool_call, "id", dispatch_id),
                             role="tool",
