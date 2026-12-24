@@ -182,7 +182,10 @@ def test_mock_run_executes_six_scheduled_repetitions_with_shared_arm_pools(tmp_p
     assert d_snapshot["completed_calls"] == 12
     assert c_snapshot["input_tokens_used"] == d_snapshot["input_tokens_used"] == 120
     assert c_snapshot["output_tokens_used"] == d_snapshot["output_tokens_used"] == 60
-    assert len(list(tmp_path.rglob("*.json"))) == 6
+    evidence_files = sorted((tmp_path / "task_1").glob("*.json"))
+    assert [path.stem for path in evidence_files] == sorted(order)
+    assert checkpoint_path.is_file()
+    assert checkpoint_path not in evidence_files
 
 
 def test_methodological_config_uses_approved_equal_byte_limits_without_changing_other_defaults():
