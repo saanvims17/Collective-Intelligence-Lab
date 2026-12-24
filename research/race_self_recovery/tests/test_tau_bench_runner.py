@@ -311,14 +311,12 @@ def test_c3_runner_requires_baseline_trace_and_uses_independent_native_factory(
 
 
 def test_c3_runner_rejects_race_journal_sink():
-    from race_recovery.journal import ExecutionJournal
-
     task = TaskStub(id="task-c3", evaluation_criteria={"reward_basis": ["DB"]})
     try:
         runner.run_tau2_c3_simulation(
             domain="airline", agent=object(), user=object(),
             environment=FakeEnvironment(), agent_task=task.model_copy(),
-            evaluator_task=task, journal=ExecutionJournal(),
+            evaluator_task=task, journal=JournalStub(),
             tool_budget=BenchmarkToolBudget(max_calls=4),
         )
     except TypeError as exc:
