@@ -397,7 +397,7 @@ def _install_fake_tau_orchestrator(monkeypatch):
     monkeypatch.setitem(sys.modules, "tau2.data_model.message", message_module)
 
 
-def _make_cancel_test_environment(*, mutate_on_error, read_error=None, read_error_at=2, response_error=True):
+def _make_cancel_test_environment(*, mutate_on_error, read_error=None, read_error_at=2, response_error=True, raise_after_dispatch=False):
     class FakeTools:
         def tool_type(self, name):
             return "read" if name == "get_reservation_details" else "write"
@@ -438,6 +438,8 @@ def _make_cancel_test_environment(*, mutate_on_error, read_error=None, read_erro
                     ],
                 }
                 self.revision += 1
+            if raise_after_dispatch:
+                raise RuntimeError("transport failed after cancellation dispatch")
             if response_error:
                 return SimpleNamespace(
                     id=call.id, error=True, execution_status="error",
@@ -1100,5 +1102,43 @@ def test_c4_native_cancel_boundary_applies_runtime_controller_and_stops_unverifi
         event == "c4_runtime_assurance_decision"
         and payload["verification_status"] == "not_verified"
         and payload["actions"] == ["stop"]
+        for event, payload in journal.records
+    )
+
+
+def test_c4_exception_after_dispatch_becomes_tool_error_and_continues_only_if_verified(
+    monkeypatch,
+):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(
+        mutate_on_error=True, raise_after_dispatch=True
+    )
+    journal = _make_fake_journal()
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment,
+        journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=3),
+    )
+    call = SimpleNamespace(
+        id="c4-exception-verified",
+        name="cancel_reservation",
+        requestor="assistant",
+        arguments={"reservation_id": "EHGLP3"},
+    )
+
+    results = orchestrator._execute_tool_calls([call])
+
+    assert len(results) == 1
+    assert results[0].error is True
+    assert "transport failed after cancellation dispatch" in results[0].content
+    assert environment.calls == [call]
+    assert environment.read_calls == 2
+    assert orchestrator.done is False
+    assert any(
+        event == "c4_runtime_assurance_decision"
+        and payload["verification_status"] == "verified"
+        and payload["actions"] == ["continue"]
         for event, payload in journal.records
     )
