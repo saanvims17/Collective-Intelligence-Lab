@@ -78,6 +78,7 @@ def build_independent_tau2_orchestrator_class():
     writes to that same independent trace. No RACE recovery policy is invoked.
     """
     try:
+        from tau2.data_model.message import ToolMessage
         from tau2.data_model.simulation import TerminationReason
         from tau2.orchestrator.orchestrator import Orchestrator
     except ImportError as exc:
@@ -273,7 +274,7 @@ def build_independent_tau2_orchestrator_class():
                 })
                 try:
                     tool_result = self.environment.get_response(tool_call)
-                except BaseException as exc:
+                except Exception as exc:
                     post = capture_environment_fingerprint(self.environment)
                     outcome = assess_tool_outcome(
                         mutates_state=mutates_state,
@@ -294,6 +295,19 @@ def build_independent_tau2_orchestrator_class():
                     if is_agent_cancel:
                         status, observation_id = self._reconcile_cancel(tool_call, dispatch_id)
                         self._apply_decision(dispatch_id, observation_id, status)
+                        ambiguous_result = ToolMessage(
+                            id=_get(tool_call, "id", dispatch_id),
+                            role="tool",
+                            requestor=requestor,
+                            content=(
+                                "The environment raised after the cancellation dispatch; "
+                                f"the outcome was independently classified as {status}. "
+                                f"Exception: {type(exc).__name__}: {exc}"
+                            ),
+                            error=True,
+                        )
+                        results.append(_attach_context(ambiguous_result, status))
+                        continue
                     raise
 
                 post = capture_environment_fingerprint(self.environment)
