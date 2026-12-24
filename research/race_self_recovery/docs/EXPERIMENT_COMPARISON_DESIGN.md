@@ -30,6 +30,14 @@ The task-19 observer's explicit `status=null` plus unchanged one-entry payment h
 
 Consequently, on task 19 C3 and current C4/RACE are expected to make the same recovery decision. The experiment must test whether RACE's journal, dispatch/evidence binding, operation metadata and budget enforcement improve measurable assurance properties; it must not claim a task-success advantage from this smoke test. The existing task-19 scripts are controlled tool-boundary fault-injection smokes using the pinned task metadata and native environment; they do not execute a complete model-driven task trajectory or produce a benchmark task-success score.
 
+### Task-42 second-scenario feasibility smoke
+
+Task 42 provides a second independent airline cancellation scenario with two reference mutations. The current offline comparison script faults only the **first** target cancellation (`FDZ0T5`) in two fresh native environments: committed-then-response-lost and not-committed-then-response-lost. Both conditions receive the same agent-visible timeout, dispatch-bound pre-mutation snapshot, exact-transition verifier, and three-call ceiling (baseline read, mutation attempt, post-outcome read). C3 is instantiated independently from RACE; C4 uses the journaled native τ-bench adapter. The script checks matching initial reservation fingerprints, status/evidence/action parity, payment-history state, one attempted mutation, and zero automatic replays.
+
+This is a **tool-boundary feasibility smoke**, not a complete Task-42 trajectory, not an evaluation of the second cancellation after recovery, not a model-driven task-success trial, and not evidence of generalization beyond the tested cancellation operation. The existing Task-42 lifecycle smoke separately validates the full scripted reference trajectory and confirms that both intended reservations can be cancelled while the five other profile reservations remain unchanged. The two smokes must not be conflated. The native environment also logs that seat release is not implemented for cancellation; our checks cover reservation status and benchmark payment-ledger transition only, not complete airline-side effects or external settlement.
+
+C3 and C4 are expected to make the same decisions in both Task-42 hidden worlds. As with Task 19, any claimed RACE contribution must therefore be measured in journal completeness, dispatch/evidence provenance, budget enforcement, or a pre-registered ablation—not inferred from task-success superiority.
+
 ## 3. Proposed conditions
 
 All conditions below are proposed design candidates. Do not implement the full matrix until the task population and supported fault points are audited.
