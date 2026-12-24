@@ -327,6 +327,7 @@ def build_journaled_tau2_orchestrator_class():
                 observation = self.race_reconciliation_observer.verify_cancel_reservation(
                     reservation_id=reservation_id,
                     pre_mutation_reservation=baseline.snapshot,
+                    pre_mutation_observation_sha256=baseline.observation_sha256,
                     dispatch_id=dispatch_id,
                 )
                 result = {
