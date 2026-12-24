@@ -38,6 +38,17 @@ This is a **tool-boundary feasibility smoke**, not a complete Task-42 trajectory
 
 C3 and C4 are expected to make the same decisions in both Task-42 hidden worlds. As with Task 19, any claimed RACE contribution must therefore be measured in journal completeness, dispatch/evidence provenance, budget enforcement, or a pre-registered ablation—not inferred from task-success superiority.
 
+
+### Task-42 second-mutation continuation smoke
+
+A separate no-inference continuation smoke now exercises the multi-mutation workflow after a verified ambiguous first mutation. The first target cancellation (`FDZ0T5`) commits and its response is lost; C3 and C4 each reconcile the first dispatch as VERIFIED and select CONTINUE. The already-authorized second target cancellation (`HSR97W`) is then dispatched as a **new operation with a distinct reservation ID**, not as a replay of the first mutation, and must succeed exactly once.
+
+The matched C3/C4 sequence accounts for five benchmark tool calls: first cancellation baseline read, first mutation dispatch, first post-outcome reconciliation read, second cancellation baseline read, and second mutation dispatch. The smoke checks both target postconditions and exact one-invocation payment-ledger transitions, confirms the five unrelated profile reservations remain unchanged, and checks C4's journal has two distinct mutation dispatches, two baseline observations, one reconciliation observation, and one evidence-gated CONTINUE plan.
+
+This is a **scripted multi-mutation continuation feasibility smoke**, not a model-driven trajectory, not a Qwen experiment, and not a confirmatory benchmark trial. It demonstrates continuation from one verified mutation to a separately authorized next mutation under the deterministic Task-42 fixture. It does not establish correctness for arbitrary workflows, concurrent actors, or complete airline side effects; seat release remains unimplemented in the pinned τ-bench cancellation tool. The C3/C4 decision and state parity is expected and must not be presented as RACE task-success superiority.
+
+
+
 ## 3. Proposed conditions
 
 All conditions below are proposed design candidates. Do not implement the full matrix until the task population and supported fault points are audited.
