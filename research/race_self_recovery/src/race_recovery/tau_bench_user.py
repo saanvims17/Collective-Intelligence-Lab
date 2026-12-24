@@ -10,7 +10,6 @@ import uuid
 from typing import Any
 
 from .budget import ResourceBudget
-from .journal import ExecutionJournal
 from .ollama import LocalQwenClient
 
 
