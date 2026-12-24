@@ -11,6 +11,10 @@ import os
 from pathlib import Path
 import sys
 
+SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
 from run_tau2_task19_ambiguous_outcome_smoke import (
     PINNED_TAU2_COMMIT,
     RESERVATION_ID,
