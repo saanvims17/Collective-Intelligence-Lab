@@ -260,3 +260,13 @@ On 2026-12-24, the user approved a separate randomized execution schedule for ev
 - The manifest's existing per-task C/D block-order field remains part of the original manifest record; the newly generated six-item schedule is the authoritative order for actual execution.
 
 Schedule generation is an offline metadata operation. This approval does not authorize checkpoint generation, model inference, or pilot execution.
+
+
+### 12.6 Offline schedule builder implementation
+
+The approved schedule policy has a dedicated metadata-only implementation:
+- `scripts/build_methodological_execution_schedule.py`
+- `tests/test_build_methodological_execution_schedule.py`
+- Output: `data/schedules/musique_methodological_pilot_24x3_execution_schedule.json`
+
+The builder validates the exact ID-only manifest schema, 24 unique tasks, 12/8/4 allocation, Protocol 1.0, three repetitions per arm, and execution-order seed `20261225`. It creates a reproducible six-label permutation per task, records the source manifest SHA-256, and atomically publishes the schedule without overwriting an existing artifact. It makes no model calls. The generated schedule and its digest must be verified and retained locally before any execution-stage review.
