@@ -180,7 +180,7 @@ class FakeAggregator:
     def __call__(self, checkpoint, agent_states):
         reservation = self.condition_budget.reserve(input_tokens=10, output_tokens=5)
         self.condition_budget.record_usage(reservation, input_tokens=10, output_tokens=5)
-        self.request_attempts.append(RequestAttemptRecord(
+        self.request_attempts.append(FakeAttempt(
             phase="generation", status="succeeded", latency_ms=0.0,
             counted_input_tokens=10, counted_output_tokens=5,
         ))
