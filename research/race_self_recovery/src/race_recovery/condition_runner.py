@@ -202,3 +202,133 @@ def build_dry_run_manifest(
         },
         "conditions": [plan.to_manifest()["condition"] for plan in plans],
     }
+
+
+@dataclass(frozen=True)
+class ConditionRoute:
+    """Validated, side-effect-free routing decision for one condition.
+
+    This is deliberately a route plan, not an execution call. The independent
+    C3 baseline and RACE C4 controller are not interchangeable, and the
+    current native τ-bench adapter still embeds RACE reconciliation. Routing
+    therefore fails closed unless the caller later supplies a genuinely
+    condition-specific implementation.
+    """
+
+    condition_id: ConditionId
+    executor_key: str
+    required_capabilities: tuple[str, ...]
+    fault_injection: bool
+    mutation_retry_policy: str
+    journal_requirement: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "condition_id": self.condition_id.value,
+            "executor_key": self.executor_key,
+            "required_capabilities": list(self.required_capabilities),
+            "fault_injection": self.fault_injection,
+            "mutation_retry_policy": self.mutation_retry_policy,
+            "journal_requirement": self.journal_requirement,
+            "status": "ROUTE_ONLY",
+            "execution_authorized": False,
+        }
+
+
+_EXECUTOR_KEYS = {
+    ConditionId.C0: "native_reference",
+    ConditionId.C1: "conservative_stop",
+    ConditionId.C2: "prompt_only",
+    ConditionId.C3: "independent_verify_baseline",
+    ConditionId.C4: "race_runtime_assurance",
+}
+
+
+def resolve_condition_route(plan: ConditionPlan) -> ConditionRoute:
+    """Resolve a condition to its distinct executor contract without running it."""
+    if not isinstance(plan, ConditionPlan):
+        raise TypeError("plan must be a ConditionPlan.")
+    spec = plan.spec
+    if spec.condition_id not in _EXECUTOR_KEYS:
+        raise ValueError(f"No executor route exists for {spec.condition_id!r}.")
+
+    capabilities = ["native_tau2_lifecycle", "native_deterministic_evaluator"]
+    if spec.fault_injection:
+        capabilities.append("matched_post_dispatch_fault_injection")
+    if spec.reconciliation_observation:
+        capabilities.extend([
+            "read_only_postcondition_observer",
+            "independent_evidence_binding",
+        ])
+    if spec.privileged_evidence:
+        capabilities.append("privileged_evidence_channel")
+    if spec.journal_requirement == "durable_execution_journal":
+        capabilities.append("durable_execution_journal")
+    elif spec.journal_requirement == "baseline_trace":
+        capabilities.append("baseline_trace")
+
+    # This operation is non-idempotent in the pinned benchmark contract.
+    # No route is allowed to turn an ambiguous outcome into a replay.
+    if spec.mutation_retry_policy == "blind_retry":
+        raise ValueError("Blind mutation retry is forbidden for every condition.")
+    return ConditionRoute(
+        condition_id=spec.condition_id,
+        executor_key=_EXECUTOR_KEYS[spec.condition_id],
+        required_capabilities=tuple(capabilities),
+        fault_injection=spec.fault_injection,
+        mutation_retry_policy=spec.mutation_retry_policy,
+        journal_requirement=spec.journal_requirement,
+    )
+
+
+def resolve_trial_matrix_routes(matrix: dict[str, Any]) -> list[dict[str, Any]]:
+    """Validate a dry-run matrix and return one non-executable route per assignment."""
+    if not isinstance(matrix, dict) or matrix.get("status") != "DRY_RUN_ONLY":
+        raise ValueError("Condition routing accepts only a DRY_RUN_ONLY matrix.")
+    if matrix.get("inference_authorized") is not False:
+        raise ValueError("Condition routing requires inference_authorized=false.")
+    assignments = matrix.get("assignments")
+    if not isinstance(assignments, list) or not assignments:
+        raise ValueError("Trial matrix must contain assignments.")
+
+    routes = []
+    seen_trial_ids: set[str] = set()
+    for assignment in assignments:
+        if not isinstance(assignment, dict):
+            raise ValueError("Every assignment must be an object.")
+        trial_id = assignment.get("trial_id")
+        condition_value = assignment.get("condition_id")
+        if not isinstance(trial_id, str) or not trial_id or trial_id in seen_trial_ids:
+            raise ValueError("Trial IDs must be non-empty and unique.")
+        seen_trial_ids.add(trial_id)
+        plan_data = assignment.get("plan")
+        trial_data = plan_data.get("trial") if isinstance(plan_data, dict) else None
+        if not isinstance(trial_data, dict):
+            raise ValueError(f"Assignment {trial_id!r} has no trial configuration.")
+        resource_data = trial_data.get("resources")
+        if not isinstance(resource_data, dict):
+            raise ValueError(f"Assignment {trial_id!r} has no resource limits.")
+        try:
+            resources = ResourceLimits(**resource_data)
+            config = TrialConfig(
+                task_id=trial_data["task_id"],
+                benchmark=trial_data["benchmark"],
+                benchmark_revision=trial_data["benchmark_revision"],
+                model_tag=trial_data["model_tag"],
+                model_digest=trial_data["model_digest"],
+                prompt_bundle_sha256=trial_data["prompt_bundle_sha256"],
+                tool_schema_sha256=trial_data["tool_schema_sha256"],
+                seed=trial_data["seed"],
+                resources=resources,
+                fault_world=trial_data.get("fault_world"),
+            )
+            plan = build_condition_plan(condition_value, config)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid assignment {trial_id!r}: {exc}") from exc
+        route = resolve_condition_route(plan)
+        routes.append({
+            "trial_id": trial_id,
+            "pair_id": assignment.get("pair_id"),
+            **route.to_dict(),
+        })
+    return routes
