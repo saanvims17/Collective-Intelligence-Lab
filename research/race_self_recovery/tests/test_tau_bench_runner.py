@@ -142,3 +142,56 @@ def test_runner_rejects_mismatched_task_ids():
         assert "IDs must match" in str(exc)
     else:
         raise AssertionError("Expected mismatched task IDs to be rejected.")
+
+
+def test_runner_emits_native_evaluator_and_measured_resource_outcome(tmp_path, monkeypatch):
+    lifecycle = install_fake_native_orchestrator(monkeypatch)
+    evaluator_task = TaskStub(id="task-1", evaluation_criteria={"reward_basis": ["DB"]})
+    agent_task = TaskStub(id="task-1", evaluation_criteria={"reward_basis": ["DB"]})
+
+    class ModelBudget:
+        dispatched_calls = 3
+
+    shared_budget = ModelBudget()
+    agent = SimpleNamespace(_race_budget=shared_budget)
+    user = SimpleNamespace(_race_budget=shared_budget)
+    journal = JournalStub()
+    monkeypatch.setattr(
+        runner, "evaluate_tau2_simulation_deterministic",
+        lambda **kwargs: SimpleNamespace(reward=1.0),
+    )
+    from race_recovery.outcome_writer import write_trial_outcome as _writer
+    import json
+
+    outcome_path = tmp_path / "trials" / "trial-1" / "outcome.json"
+    result = runner.run_tau2_simulation(
+        domain="airline", agent=agent, user=user,
+        environment=FakeEnvironment(), agent_task=agent_task,
+        evaluator_task=evaluator_task, journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=5),
+        model_budget=shared_budget, outcome_path=str(outcome_path),
+        trial_id="trial-1",
+    )
+
+    record = json.loads(outcome_path.read_text(encoding="utf-8"))
+    assert record["benchmark_reward"] == 1.0
+    assert record["task_success"] is True
+    assert record["resource_usage"] == {"model_calls": 3, "tool_calls": 0, "steps": 4}
+    assert result.reward_info.reward == 1.0
+
+
+def test_runner_rejects_distinct_agent_and_user_model_budgets():
+    agent = SimpleNamespace(_race_budget=object())
+    user = SimpleNamespace(_race_budget=object())
+    task = TaskStub(id="task-1", evaluation_criteria={"reward_basis": ["DB"]})
+    try:
+        runner.run_tau2_simulation(
+            domain="airline", agent=agent, user=user,
+            environment=FakeEnvironment(), agent_task=task,
+            evaluator_task=task.model_copy(), journal=JournalStub(),
+            tool_budget=BenchmarkToolBudget(max_calls=5),
+        )
+    except ValueError as exc:
+        assert "same model ResourceBudget" in str(exc)
+    else:
+        raise AssertionError("Expected mismatched participant budgets to be rejected.")
