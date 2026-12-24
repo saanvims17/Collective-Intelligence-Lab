@@ -105,6 +105,12 @@ def run_tau2_simulation(
         raise ValueError("Supplied model_budget must be the exact participant ResourceBudget.")
     if outcome_path is not None and model_budget is None:
         raise ValueError("Outcome emission requires the shared measured model_budget.")
+    if outcome_path is not None and (
+        agent_budget is not model_budget or user_budget is not model_budget
+    ):
+        raise ValueError(
+            "Outcome emission requires both model-backed participants to expose the exact shared model_budget."
+        )
 
     journal.append("tau_bench_simulation_lifecycle_started", {
         "domain": domain,
