@@ -282,8 +282,6 @@ def build_independent_tau2_orchestrator_class():
                 try:
                     tool_result = self.environment.get_response(tool_call)
                 except Exception as exc:
-                    from tau2.data_model.message import ToolMessage
-
                     post = capture_environment_fingerprint(self.environment)
                     outcome = assess_tool_outcome(
                         mutates_state=mutates_state,
@@ -302,6 +300,8 @@ def build_independent_tau2_orchestrator_class():
                         "error_type": type(exc).__name__,
                     })
                     if is_agent_cancel:
+                        from tau2.data_model.message import ToolMessage
+
                         status, observation_id = self._reconcile_cancel(tool_call, dispatch_id)
                         self._apply_decision(dispatch_id, observation_id, status)
                         self.num_errors += 1
