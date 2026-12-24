@@ -172,3 +172,8 @@ snapshot. Retail reconciliation dispatch and terminal journal events also
 carry a generated dispatch ID so they satisfy the journal's dispatch/receipt
 matching invariant. A focused adversarial test covers a read-only retail
 observation that mutates the benchmark DB fingerprint.
+
+Fingerprint availability is now checked per DB surface: a hash surface must be
+present both before and after, or absent in both snapshots. A surface appearing
+or disappearing across the observation interval makes the comparison
+INCONCLUSIVE; another available surface cannot mask that inconsistency.
