@@ -195,6 +195,14 @@ def build_independent_tau2_orchestrator_class():
             results = []
             for tool_call in tool_calls:
                 requestor = _get(tool_call, "requestor", "assistant")
+                if self.done:
+                    results.append(ToolMessage(
+                        id=_get(tool_call, "id", uuid.uuid4().hex),
+                        role="tool", requestor=requestor,
+                        content="Rejected: an earlier recovery decision stopped execution.",
+                        error=True, execution_status="rejected",
+                    ))
+                    continue
                 is_agent_cancel = (
                     _get(tool_call, "name") == "cancel_reservation"
                     and requestor == "assistant"
@@ -295,6 +303,7 @@ def build_independent_tau2_orchestrator_class():
                     if is_agent_cancel:
                         status, observation_id = self._reconcile_cancel(tool_call, dispatch_id)
                         self._apply_decision(dispatch_id, observation_id, status)
+                        self.num_errors += 1
                         ambiguous_result = ToolMessage(
                             id=_get(tool_call, "id", dispatch_id),
                             role="tool",
