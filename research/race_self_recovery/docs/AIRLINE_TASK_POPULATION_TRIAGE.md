@@ -267,3 +267,20 @@ User-reported local validation passed after pulling the harness:
 - Zero Qwen calls, hosted-model calls, and confirmatory benchmark trials.
 
 Interpretation remains bounded: this is a deterministic native tool-boundary continuation smoke, not a model-driven task trajectory or confirmatory benchmark result. τ-bench emits `Seats release not implemented for cancellation!!!`; therefore these assertions do not establish seat-inventory restoration or external settlement.
+
+
+### Task 39 fail-closed continuation harness (2026-12-24)
+
+Added `scripts/validate_tau2_task39_fail_closed_continuation.py` and
+`tests/test_tau2_task39_fail_closed_continuation.py`.
+
+The harness injects a timeout before the first cancellation takes effect.
+C3 and C4 must each perform one mutation dispatch, reconcile the unchanged
+reservation as NOT_VERIFIED, and select STOP. The two downstream authorized
+cancellations (`LU15PA`, `MSJ4OA`) must not be dispatched. All three target
+reservations and four protected reservations must remain byte-for-byte
+unchanged. The matched budget is three calls per condition (baseline read,
+mutation dispatch, reconciliation read).
+
+This is a deterministic no-inference feasibility smoke only. Local validation
+is pending; it is not a model-driven task trajectory or confirmatory trial.
