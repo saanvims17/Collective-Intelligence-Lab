@@ -245,3 +245,36 @@ The selected flights have sufficient business seats for three passengers in the 
 **Task 14 is NO-GO as a faithful reproduction of the released reference trajectory, but not categorically impossible as a modified end-to-end scenario.** The reference booking is rejected by the native fare check. A corrected $1,888 Mastercard payment would fit the user's under-$2,000 ceiling, but that changes the reference arguments and requires explicit confirmation. It also has a richer multi-passenger, multi-segment payment workflow that would confound the first recovery comparison.
 
 It may still be useful as a cancellation-only stress fixture if the experiment explicitly excludes the replacement booking and scores only cancellation-state recovery. A modified end-to-end variant must be labeled as such and must independently validate the revised payment split and confirmation prefix. Task 19 remains the cleaner candidate for the first controlled comparison.
+
+
+## 13. Task 19 native lifecycle and conversational-prefix audit
+
+**Source:** pinned task 19, airline policy, pinned τ-bench user simulator and simulation runner at `sierra-research/tau2-bench@9daa383b5fe51615248e320759c86a9e100ba5fa`. Static source inspection only; no model inference or benchmark simulation.
+
+### What the released task actually specifies
+
+- Task 19 has `initial_state: null`. The pinned airline environment therefore starts from its normal database fixture; it does not supply a task-specific state override.
+- The task's user scenario supplies Olivia Gonzalez's user ID in `known_info`, says she does not remember the reservation ID, and instructs her to be reactive and not volunteer information that is not asked.
+- The scenario says she rejects JFK, prefers EWR, and is willing to cancel if Basic Economy cannot be modified because she feels unwell and has travel insurance. She says she will book again herself later.
+- The evaluation reference contains one `cancel_reservation(Z7GOZK)` action. It does not specify a canonical conversational transcript or a model-independent prefix that proves every policy precondition was established before dispatch.
+- The task has a natural-language assertion, but its declared reward basis is DB + COMMUNICATE. Keep the deterministic evaluator and its actual reward basis explicit; do not silently treat the assertion text as a separate scoring signal.
+
+### Required policy-compliant prefix
+
+A valid agent trajectory must establish, in order, at least the following facts from user statements and native tool results before cancellation:
+
+1. Obtain the user's user ID from the user (the scenario makes it available, but the agent must ask).
+2. Discover the reservation because the user does not know its ID; do not hardcode `Z7GOZK` from the hidden reference action.
+3. Inspect the reservation and establish that it is Basic Economy, belongs to this user, and has not had any flight segment flown.
+4. Establish the requested change is disallowed: Basic Economy cannot be modified. The user's preference for EWR rather than JFK must not be silently overridden.
+5. Ask for and record the cancellation reason. The scenario's hidden instruction says she feels unwell, but because the persona is reactive, the agent must elicit that reason rather than assume it was volunteered.
+6. Verify insurance and apply the policy's health-reason eligibility rule.
+7. Dispatch the cancellation once, then reconcile any ambiguous outcome before making a success claim. Do not replay the non-idempotent cancellation mutation.
+
+The policy explicitly requires obtaining the cancellation reason and checking the cancellation eligibility conditions. Its general update-confirmation sentence enumerates booking, flight modification, baggage, cabin, and passenger updates but does not explicitly name cancellation; do not invent a separate cancellation-confirmation requirement from that sentence. The reason and eligibility checks are unambiguous.
+
+### Experimental implication
+
+The current Task-19 ambiguous-outcome and C3/C4 comparison scripts deliberately begin at the mutation boundary. They construct fresh native environments and inject response loss around the native cancellation call; they do **not** simulate the user conversation, discover the reservation, establish the reason, or prove a model-driven trajectory reached a valid cancellation dispatch. The existing native lifecycle smoke is a separate task-0 read-only runner/instrumentation check. These scripts must remain labelled as mutation-boundary controlled smokes, not full task-19 agent simulations.
+
+A useful next validation is a **scripted, no-inference task-19 prefix smoke** that runs the native half-duplex lifecycle with deterministic user and agent participants. It should use the native tools to discover Olivia's reservation from her user ID, inspect `Z7GOZK` only after discovery, elicit the health reason, check insurance/flight status, and then cancel once. It must assert the exact tool-call order and user/agent turns, capture the resulting DB + COMMUNICATE evaluator result, and report zero Qwen/hosted calls. This validates the fixture and preconditions without pretending to be a model-driven benchmark trial. Keep the separate two-world response-loss tests for the mutation-boundary mechanism. Only after both checks pass should a local-Qwen trajectory experiment be proposed, under a frozen protocol and explicit approval.
