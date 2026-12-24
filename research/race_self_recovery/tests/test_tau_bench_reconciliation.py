@@ -177,7 +177,11 @@ def test_cancel_reservation_rejects_wrong_reservation_id():
         "payment_history": [],
     }
     result = verify_cancel_reservation_postcondition(
-        reservation, expected_reservation_id="EHGLP3"
+        reservation, expected_reservation_id="EHGLP3",
+        pre_mutation_reservation={
+            "reservation_id": "EHGLP3", "status": None,
+            "payment_history": [{"payment_id": "card-1", "amount": 125}],
+        },
     )
     assert result.status is PostconditionStatus.NOT_VERIFIED
 
