@@ -33,28 +33,41 @@ establish task-success superiority over the C3 verify-before-retry baseline.
 ## Current automated validation
 
 - Branch: `research/race-self-recovery`
-- Validated implementation commit: `eea2884865da14393a06668eb5617e3a7aaff609`
-- GitHub Actions run: https://github.com/saanvims17/Collective-Intelligence-Lab/actions/runs/51535585900
-- Offline suite: **141 passed**
+- Latest local validation commit: `b4c0535cbffb9fef968779693a906880eac4284f`
+- Offline suite: **143 passed** (user-reported local run, 2026-12-24)
 - Offline validation marker: `OFFLINE_VALIDATION_OK`
-- Offline validator now explicitly asserts that a tool-execution timeout without dispatch-matched reconciliation evidence yields `STOP` (not generic `REASSIGN / CONTINUE`).
+- Offline validator explicitly asserts that a tool-execution timeout without dispatch-matched reconciliation evidence yields `STOP` (not generic `REASSIGN / CONTINUE`).
 - Model calls: 0
 - Confirmatory benchmark trials: 0
 
+GitHub Actions run `51537424257` completed successfully for the lifecycle-smoke implementation commit. The 143-test count above is the subsequent local run reported by the user; it is not being attributed to that earlier CI run.
+
 ## Native smoke validation
 
-Both native scripts were previously rerun locally against the pinned τ-bench
-checkout and produced:
+The user reran the complete Task-19 scripted native lifecycle against the pinned
+τ-bench checkout and reported:
+
+- `TAU2_TASK19_SCRIPTED_LIFECYCLE_SMOKE_OK`
+- `evaluator_reward: 1.0` on reward basis `DB + COMMUNICATE`
+- native tool order: `get_user_details`, `get_reservation_details`,
+  `cancel_reservation`
+- exactly one cancellation dispatch and one pre-mutation baseline dispatch
+- tool budget: 4 dispatched calls / 6 maximum / 2 remaining
+- zero Qwen calls, zero hosted model calls, and zero confirmatory trials
+
+The separate mutation-boundary scripts previously produced:
 
 - `TAU2_TASK19_AMBIGUOUS_OUTCOME_SMOKE_OK`
 - `TAU2_TASK19_C3_C4_COMPARISON_SMOKE_OK`
 
-The user reran both scripts after pulling the baseline-digest integrity guard.
-Both markers passed on that updated branch, alongside 140 passing tests and
-`OFFLINE_VALIDATION_OK`. These scripts remain deterministic scripted-fault
-implementation checks, not Qwen inference or confirmatory benchmark results.
-The newest malformed-evidence guard added after that run still requires the
-updated offline CI suite.
+All of these are deterministic scripted implementation/feasibility checks.
+They are not Qwen inference, stochastic agent evaluations, or confirmatory
+benchmark trials. The full lifecycle smoke validates a scripted policy-compliant
+prefix; it does not establish that a model-driven agent will elicit the same
+facts or reach the cancellation boundary reliably.
+
+Detailed lifecycle evidence and limitations are recorded in
+`TASK19_SCRIPTED_LIFECYCLE_VALIDATION.md`.
 
 ## Interpretation and limits
 
@@ -73,6 +86,10 @@ cannot eliminate the read-then-write race or make the native mutation
 idempotent. A VERIFIED result is scoped to the observed τ-bench reservation
 state and its payment-history representation; it is not proof of external
 payment-network settlement.
+
+The native τ-bench cancellation log also states that seat release is not
+implemented. The lifecycle smoke therefore does not establish seat-inventory
+release or completeness of all cancellation side effects.
 
 No confirmatory model experiments should begin until the protocol is frozen
 and explicitly approved. All planned confirmatory model runs remain constrained
