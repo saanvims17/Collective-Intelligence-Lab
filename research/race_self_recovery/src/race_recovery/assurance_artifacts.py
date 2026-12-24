@@ -110,28 +110,46 @@ def load_assurance_trials(manifest_path: str | Path) -> tuple[list[AssuranceTria
         if not trial_dir.is_relative_to(manifest_path.parent):
             raise AssuranceArtifactError(f"Trial path escapes run directory: {trial_id}.")
         outcome_path = trial_dir / "outcome.json"
-        journal_path = trial_dir / "journal.jsonl"
+        trace_filename = "trace.jsonl" if condition_id == "C3" else "journal.jsonl"
+        trace_path = trial_dir / trace_filename
         if not outcome_path.resolve().is_relative_to(trial_dir):
             raise AssuranceArtifactError(f"Outcome path escapes trial directory: {trial_id}.")
-        if not journal_path.resolve().is_relative_to(trial_dir):
-            raise AssuranceArtifactError(f"Journal path escapes trial directory: {trial_id}.")
+        if not trace_path.resolve().is_relative_to(trial_dir):
+            raise AssuranceArtifactError(f"Trace path escapes trial directory: {trial_id}.")
 
         journal_valid: bool | None = None
         unresolved_dispatches: int | None = None
         task_terminal: bool | None = None
-        if journal_path.is_file():
+        if condition_id not in {"C3", "C4"}:
+            errors.append({
+                "trial_id": trial_id, "artifact": trace_filename,
+                "error": f"unsupported condition for normalized trace metrics: {condition_id}",
+            })
+            journal_valid = False
+            unresolved_dispatches = None
+            task_terminal = False
+        elif trace_path.is_file():
             try:
-                journal_summary = analyze_journal(journal_path)
-                journal_valid = True
-                unresolved_dispatches = len(journal_summary["unresolved_dispatches"])
-                task_terminal = journal_summary["task_terminal"] is True
-            except (OSError, JournalCorruptionError, ValueError) as exc:
-                errors.append({"trial_id": trial_id, "artifact": "journal", "error": str(exc)})
+                trace_summary = normalize_condition_trace(trace_path)
+                if trace_summary["condition"] != condition_id:
+                    raise TraceNormalizationError(
+                        f"Manifest condition {condition_id} does not match trace envelope {trace_summary['condition']}."
+                    )
+                journal_valid = trace_summary["structurally_complete"] is True
+                unresolved_dispatches = len(trace_summary["unresolved_dispatch_ids"])
+                task_terminal = trace_summary["task_terminal"] is True
+                if not journal_valid:
+                    errors.append({
+                        "trial_id": trial_id, "artifact": trace_filename,
+                        "error": "; ".join(trace_summary["errors"]) or "trace is incomplete",
+                    })
+            except (OSError, TraceNormalizationError, ValueError) as exc:
+                errors.append({"trial_id": trial_id, "artifact": trace_filename, "error": str(exc)})
                 journal_valid = False
                 unresolved_dispatches = None
                 task_terminal = False
         else:
-            errors.append({"trial_id": trial_id, "artifact": "journal", "error": "missing journal"})
+            errors.append({"trial_id": trial_id, "artifact": trace_filename, "error": "missing trace"})
             journal_valid = False
             unresolved_dispatches = None
             task_terminal = False
