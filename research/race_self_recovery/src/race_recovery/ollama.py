@@ -9,7 +9,6 @@ from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from .budget import ResourceBudget, ResourceBudgetError
-from .journal import ExecutionJournal
 
 
 class OllamaError(RuntimeError):
