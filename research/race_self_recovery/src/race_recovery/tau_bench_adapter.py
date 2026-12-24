@@ -239,7 +239,7 @@ def _attach_reconciliation_context(tool_result: Any, status: str) -> Any:
     content = (
         f"{'' if original_content is None else str(original_content)}"
         "\n\n[RACE controller context; not a tool result]\n"
-        f"reconciliation_status: {normalized}\\n{instruction}"
+        f"reconciliation_status: {normalized}\n{instruction}"
     )
 
     model_copy = getattr(tool_result, "model_copy", None)
