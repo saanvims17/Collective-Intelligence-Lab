@@ -493,6 +493,7 @@ def main() -> int:
     expected_tool_order = (
         ["get_user_details"]
         + ["get_reservation_details"] * EXPECTED_PROFILE_RESERVATION_COUNT
+        + ["search_direct_flight", "search_direct_flight"]
         + ["cancel_reservation", "cancel_reservation"]
     )
     if tool_names != expected_tool_order:
