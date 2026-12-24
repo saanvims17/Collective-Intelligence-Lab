@@ -21,6 +21,7 @@ _C3_EVENTS = {
     "c3_tool_outcome_unknown": "tool_outcome_unknown",
     "c3_dispatch_verification_completed": "verification_completed",
     "c3_recovery_decision_applied": "recovery_decision",
+    "c3_independent_verification_decision": "recovery_decision",
     "c3_native_execution_stopped": "execution_stopped",
     "c3_cancellation_dispatch_blocked": "dispatch_blocked",
     "c3_tool_budget_exhausted": "budget_exhausted",
@@ -113,7 +114,15 @@ def normalize_condition_trace(path: str | Path) -> dict[str, Any]:
     for record in records:
         event = record["event_type"]
         payload = record["payload"]
-        kind = mapping.get(event, _SHARED_EVENTS.get(event, "other"))
+        # C3 emits both a postcondition evidence record and a separate
+        # controller-verification record for the same observation. Only the
+        # latter is the C3 verification decision input; treating both as
+        # verification_completed would double-count one observation. C4 uses
+        # reconciliation_postcondition_verified as its verification record.
+        if condition == "C3" and event == "reconciliation_postcondition_verified":
+            kind = "postcondition_evidence"
+        else:
+            kind = mapping.get(event, _SHARED_EVENTS.get(event, "other"))
         dispatch_id = payload.get("dispatch_id")
         if kind == "mutation_or_tool_dispatch":
             if not isinstance(dispatch_id, str) or not dispatch_id.strip():
