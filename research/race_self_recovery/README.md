@@ -229,7 +229,9 @@ mutation, one pre-mutation read, one post-outcome read, equivalent verification
 and CONTINUE/STOP decisions, and matching benchmark tool-call consumption.
 
 This is still a mutation-boundary smoke, not a full task-19 agent/user dialogue
-or confirmatory trial. It uses no Qwen or hosted model calls. Run it only in the
+or confirmatory trial. It uses no Qwen or hosted model calls. Its minimal
+`NoInferenceParticipant` satisfies the pinned native orchestrator's constructor
+interface and deliberately raises if message generation is ever attempted. Run it only in the
 separate τ-bench checkout at the exact pinned commit, with the research package
 installed in the active environment:
 
