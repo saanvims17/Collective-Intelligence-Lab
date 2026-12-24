@@ -20,6 +20,8 @@ class OllamaConfig:
     # Independent hard serialized-request byte ceiling.
     max_request_bytes_per_call: int = 16384
     max_output_tokens: int = 512
+    # Disabled by default to preserve frozen Protocol 1.0 behavior. Protocol 1.1 must opt in.
+    require_tokenizer_preflight: bool = False
     temperature: float = 0.0
     think: bool = False
     timeout_seconds: float = 120.0
@@ -43,6 +45,8 @@ class OllamaConfig:
             raise ValueError("Preflight byte threshold cannot exceed the hard request-byte ceiling.")
         if self.max_request_bytes_per_call < 1:
             raise ValueError("max_request_bytes_per_call must be positive.")
+        if type(self.require_tokenizer_preflight) is not bool:
+            raise ValueError("require_tokenizer_preflight must be a boolean.")
         if self.max_output_tokens < 1:
             raise ValueError("max_output_tokens must be positive.")
         if self.max_input_tokens_per_call + self.max_output_tokens > self.num_ctx:
