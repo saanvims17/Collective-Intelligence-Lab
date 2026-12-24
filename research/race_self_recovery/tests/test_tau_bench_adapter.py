@@ -922,3 +922,88 @@ def test_recovery_plan_does_not_reuse_verified_evidence_from_another_dispatch(mo
             "plan_id": plan.plan_id,
         },
     )
+
+
+def test_cancel_mutation_is_blocked_when_baseline_consumes_remaining_budget(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(mutate_on_error=True)
+    journal = _make_fake_journal()
+    budget = BenchmarkToolBudget(max_calls=1)
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    call = SimpleNamespace(
+        id="cancel-budget-exhausted", name="cancel_reservation",
+        requestor="assistant", arguments={"reservation_id": "EHGLP3"},
+    )
+
+    try:
+        orchestrator._execute_tool_calls([call])
+    except RuntimeError as exc:
+        assert "valid pre-mutation baseline was unavailable" in str(exc)
+    else:
+        raise AssertionError("Mutation must be blocked when no budget remains after baseline.")
+
+    assert environment.read_calls == 1
+    assert environment.calls == []
+    assert environment.reservation["status"] == "booked"
+    assert budget.snapshot() == {
+        "max_calls": 1, "dispatched_calls": 1, "remaining_calls": 0
+    }
+    assert not any(
+        event == "benchmark_tool_dispatching"
+        and payload.get("tool_name") == "cancel_reservation"
+        for event, payload in journal.records
+    )
+
+
+def test_duplicate_dispatch_reconciliation_records_fail_closed(monkeypatch):
+    from race_recovery.diagnosis import diagnose
+    from race_recovery.models import (
+        ExecutionState, FailureCategory, FailureSignal, RecoveryAction,
+    )
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+
+    class Environment:
+        def get_db_hash(self):
+            return "stable-db"
+
+        def get_user_db_hash(self):
+            return None
+
+    journal = _make_fake_journal()
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=Environment(), journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=3),
+    )
+    for status in ("inconclusive", "verified"):
+        orchestrator.race_reconciliation_results.append({
+            "dispatch_id": "dispatch-duplicate",
+            "verification_status": status,
+            "reason": "Conflicting duplicate record.",
+            "observation": None,
+        })
+    diagnosis = diagnose(FailureSignal(
+        failure_id="failure-duplicate",
+        task_id="task-1",
+        run_id="run-1",
+        category=FailureCategory.TOOL_EXECUTION,
+        event_id="event-duplicate",
+        confirmed=True,
+        severity="high",
+        detector="test",
+        description="Conflicting evidence records share one dispatch identity.",
+    ))
+
+    plan = orchestrator.build_recovery_plan(
+        diagnosis,
+        ExecutionState(task_id="task-1", run_id="run-1"),
+        dispatch_id="dispatch-duplicate",
+    )
+
+    assert plan.actions == (RecoveryAction.STOP,)
+    assert journal.records[-1][1]["reconciliation_status"] is None
