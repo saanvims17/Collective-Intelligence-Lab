@@ -14,6 +14,8 @@ from checkpoint.schema import (
     RequestMetricsRecord, RequestAttemptRecord,
 )
 from checkpoint.manager import save_checkpoint
+from agent.live_authorization import APPROVAL_STATEMENT, EXPECTED_HASHES, EXPECTED_SCOPE, EXPECTED_PROTOCOL_VERSION
+import json
 
 
 def checkpoint():
@@ -153,10 +155,21 @@ def test_mock_run_executes_six_scheduled_repetitions_with_shared_arm_pools(tmp_p
         created_aggregators.append(instance)
         return instance
 
+    authorization_path = tmp_path / "authorization.json"
+    authorization_payload = {
+        "approved": True,
+        "scope": EXPECTED_SCOPE,
+        "protocol_version": EXPECTED_PROTOCOL_VERSION,
+        "approved_by": "synthetic-test-only",
+        "approved_at": "2026-12-24T12:00:00+05:30",
+        "approval_statement": APPROVAL_STATEMENT,
+        **EXPECTED_HASHES,
+    }
+    authorization_path.write_text(json.dumps(authorization_payload), encoding="utf-8")
     runner = MethodologicalCDRunner(
         executor_factory=executor_factory,
         aggregator_factory=aggregator_factory,
-        live_inference_approved=True,
+        authorization_path=authorization_path,
         evidence_directory=tmp_path,
     )
     c_budget, d_budget = runner.create_task_budgets()
