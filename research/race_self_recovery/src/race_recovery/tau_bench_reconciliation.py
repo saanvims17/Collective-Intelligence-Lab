@@ -664,15 +664,38 @@ class TauBenchReconciliationObserver:
             "budget": self.tool_budget.snapshot(),
         })
 
-        fingerprint_changed = (
+        fingerprints_comparable = (
             pre_fingerprint.error_type is None
             and post_fingerprint.error_type is None
             and (
-                pre_fingerprint.agent_db_hash != post_fingerprint.agent_db_hash
-                or pre_fingerprint.user_db_hash != post_fingerprint.user_db_hash
+                pre_fingerprint.agent_db_hash is not None
+                or pre_fingerprint.user_db_hash is not None
+            )
+            and (
+                post_fingerprint.agent_db_hash is not None
+                or post_fingerprint.user_db_hash is not None
             )
         )
-        if fingerprint_changed:
+        fingerprint_changed = fingerprints_comparable and (
+            pre_fingerprint.agent_db_hash != post_fingerprint.agent_db_hash
+            or pre_fingerprint.user_db_hash != post_fingerprint.user_db_hash
+        )
+        if not fingerprints_comparable:
+            verification = PostconditionVerification(
+                "cancel_reservation",
+                PostconditionStatus.INCONCLUSIVE,
+                "Benchmark DB fingerprints are unavailable; read-only side effects "
+                "cannot be ruled out.",
+            )
+            self.journal.append("reconciliation_fingerprint_unavailable", {
+                "dispatch_id": dispatch_id,
+                "observation_id": observation_id,
+                "tool_name": tool_name,
+                "pre_fingerprint_error_type": pre_fingerprint.error_type,
+                "post_fingerprint_error_type": post_fingerprint.error_type,
+                "observation_sha256": observation_hash,
+            })
+        elif fingerprint_changed:
             verification = PostconditionVerification(
                 "cancel_reservation",
                 PostconditionStatus.INCONCLUSIVE,
