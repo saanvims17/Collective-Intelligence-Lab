@@ -19,6 +19,57 @@ def _config():
     )
 
 
+def test_run_provenance_records_git_revision_config_digest_and_effective_limits(tmp_path, monkeypatch):
+    config = _config()
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["rev-parse", "HEAD"]:
+            return SimpleNamespace(returncode=0, stdout="a" * 40 + "\\n", stderr="")
+        if args[1:3] == ["status", "--porcelain"]:
+            return SimpleNamespace(
+                returncode=0,
+                stdout=" M research/runtime_architecture_switching/configs/qwen_technical_pilot.json\\n",
+                stderr="",
+            )
+        raise AssertionError(f"Unexpected git command: {args}")
+
+    monkeypatch.setattr(pilot.subprocess, "run", fake_run)
+    provenance = pilot.collect_run_provenance(tmp_path, config_path, config)
+
+    assert provenance["source_revision"]["git_commit"] == "a" * 40
+    assert provenance["source_revision"]["tracked_worktree_dirty"] is True
+    assert provenance["source_revision"]["tracked_modified_paths"] == [
+        "research/runtime_architecture_switching/configs/qwen_technical_pilot.json"
+    ]
+    assert provenance["config_sha256"] == hashlib.sha256(config_path.read_bytes()).hexdigest()
+    assert provenance["protocol_version"] == "1.2"
+    limits = provenance["effective_resource_limits"]
+    assert limits["max_input_tokens_per_call"] == 3072
+    assert limits["max_preflight_request_bytes_per_call"] == 15000
+    assert limits["max_request_bytes_per_call"] == 16384
+    assert limits["max_output_tokens_per_call"] == 512
+    assert limits["condition_c_budget"] == config["pilot"]["condition_c_budget"]
+    assert provenance["approval_state"]["status"] == config["status"]
+    assert len(calls) == 2
+
+
+def test_run_provenance_fails_closed_when_git_revision_is_unavailable(tmp_path, monkeypatch):
+    config = _config()
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+
+    def fake_run(args, **kwargs):
+        return SimpleNamespace(returncode=128, stdout="", stderr="not a git repository")
+
+    monkeypatch.setattr(pilot.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError, match="exact Git source revision"):
+        pilot.collect_run_provenance(tmp_path, config_path, config)
+
+
 def _attempts(count):
     records = []
     for _ in range(count):
