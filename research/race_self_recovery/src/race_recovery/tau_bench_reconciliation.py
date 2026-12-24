@@ -664,10 +664,36 @@ class TauBenchReconciliationObserver:
             "budget": self.tool_budget.snapshot(),
         })
 
-        verification = verify_cancel_reservation_postcondition(
-            snapshot, expected_reservation_id=reservation_id,
-            pre_mutation_reservation=pre_mutation_reservation,
+        fingerprint_changed = (
+            pre_fingerprint.error_type is None
+            and post_fingerprint.error_type is None
+            and (
+                pre_fingerprint.agent_db_hash != post_fingerprint.agent_db_hash
+                or pre_fingerprint.user_db_hash != post_fingerprint.user_db_hash
+            )
         )
+        if fingerprint_changed:
+            verification = PostconditionVerification(
+                "cancel_reservation",
+                PostconditionStatus.INCONCLUSIVE,
+                "Read-only reconciliation changed the benchmark DB fingerprint; "
+                "the observation cannot be treated as side-effect-free.",
+            )
+            self.journal.append("reconciliation_read_only_violation", {
+                "dispatch_id": dispatch_id,
+                "observation_id": observation_id,
+                "tool_name": tool_name,
+                "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+                "post_agent_db_sha256": post_fingerprint.agent_db_hash,
+                "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+                "post_user_db_sha256": post_fingerprint.user_db_hash,
+                "observation_sha256": observation_hash,
+            })
+        else:
+            verification = verify_cancel_reservation_postcondition(
+                snapshot, expected_reservation_id=reservation_id,
+                pre_mutation_reservation=pre_mutation_reservation,
+            )
         self.journal.append("reconciliation_postcondition_verified", {
             "dispatch_id": dispatch_id,
             "observation_id": observation_id,
