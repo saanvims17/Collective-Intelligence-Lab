@@ -177,3 +177,12 @@ The reference trajectory's three writes are exactly `cancel_reservation(8C8K4E)`
 **PROMOTE TO FEASIBILITY CANDIDATE — NOT CONFIRMATORY-ELIGIBLE YET.** Task 39 is the strongest inspected multi-cancellation candidate so far because it combines three policy-eligible target writes with four explicit negative controls and has no known reference booking mismatch. Before it can be included in a frozen confirmatory set, implement and pass a scripted native lifecycle plus matched C3/C4 ambiguous-outcome feasibility checks, then assess task independence and statistical adequacy.
 
 Task 41 is a useful companion no-write control for the same seven-reservation profile: it asks the agent to inspect all seven but cancel none. It should be considered a separate task-level negative-control fixture, not an independent cancellation-success sample.
+
+
+### Task 39 static fixture audit implementation
+
+Added `scripts/audit_tau2_task39_fixture.py` and `tests/test_tau2_task39_fixture_audit.py`.
+
+The audit checks the pinned τ-bench checkout, task identity and reward basis, exact reference read/cancel sequences, Amelia's seven-reservation profile, target eligibility attributes, and the four-record preservation set. It is deliberately static: it executes zero mutations, performs zero model calls, and reports zero confirmatory trials. The unit tests exercise population drift and fail-closed behavior when a Basic Economy/no-insurance negative control unexpectedly gains an eligibility basis.
+
+This is a preflight guard only. It does **not** yet prove the full scripted lifecycle, policy-compliant dialogue, fault injection, reconciliation, or C3/C4 parity. Those remain the next implementation steps.
