@@ -139,6 +139,17 @@ never silently treated as safe. The C3/C4 comparison validates pair identity,
 task, replicate and seed before computing the paired difference.
 
 
+## C3/C4 observer parity and persistence isolation
+
+The native reconciliation observer emits lifecycle records as well as reading
+the benchmark environment. C3 and C4 therefore use separate observer instances
+of the same implementation, sharing the exact environment and benchmark
+tool-budget objects. Each instance writes only to its own condition sink:
+C3's baseline trace or C4's durable execution journal. The adapter parity
+assertion checks implementation type, shared environment/budget identity,
+and sink ownership. Sharing one observer instance is rejected because it
+would couple the independent baseline to RACE persistence.
+
 ## Deterministic paired-decision harness
 
 A synthetic controller-parity harness now models one ambiguous mutation dispatch,
