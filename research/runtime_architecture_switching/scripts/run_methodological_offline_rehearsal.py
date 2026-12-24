@@ -286,32 +286,46 @@ def main():
         if any((record.input_tokens, record.output_tokens) != (40, 20) for record in records):
             raise AssertionError("Each completed execution must account for 40 input / 20 output tokens.")
 
-        cumulative_calls = {"C": 0, "D": 0}
-        last_budget = {}
+        # Token pools are task-scoped, so reset cumulative expectations for
+        # each checkpoint/task rather than accumulating across all 24 tasks.
+        records_by_task = {}
         for record in records:
-            cumulative_calls[record.condition] += 4
-            snapshot = record.condition_budget
-            if snapshot["completed_calls"] != cumulative_calls[record.condition]:
-                raise AssertionError(
-                    f"{record.execution_label}: cumulative {record.condition} call "
-                    f"accounting mismatch: {snapshot}"
-                )
-            if snapshot["pending_calls"] != 0 or snapshot["halted"]:
-                raise AssertionError(f"{record.execution_label}: unexpected budget state {snapshot}")
-            if snapshot["input_tokens_used"] != cumulative_calls[record.condition] * 10:
-                raise AssertionError(f"{record.execution_label}: input pool accounting mismatch.")
-            if snapshot["output_tokens_used"] != cumulative_calls[record.condition] * 5:
-                raise AssertionError(f"{record.execution_label}: output pool accounting mismatch.")
-            last_budget[record.condition] = snapshot
-        for condition in ("C", "D"):
-            snapshot = last_budget[condition]
-            if (
-                snapshot["completed_calls"] != 12
-                or snapshot["input_tokens_used"] != 120
-                or snapshot["output_tokens_used"] != 60
-                or snapshot["pending_calls"] != 0
-            ):
-                raise AssertionError(f"Final {condition} pool totals incorrect: {snapshot}")
+            records_by_task.setdefault(record.task_id, []).append(record)
+        for task_id, task_records in records_by_task.items():
+            cumulative_calls = {"C": 0, "D": 0}
+            last_budget = {}
+            for record in task_records:
+                cumulative_calls[record.condition] += 4
+                snapshot = record.condition_budget
+                if snapshot["completed_calls"] != cumulative_calls[record.condition]:
+                    raise AssertionError(
+                        f"{task_id}/{record.execution_label}: cumulative {record.condition} "
+                        f"call accounting mismatch: {snapshot}"
+                    )
+                if snapshot["pending_calls"] != 0 or snapshot["halted"]:
+                    raise AssertionError(
+                        f"{task_id}/{record.execution_label}: unexpected budget state {snapshot}"
+                    )
+                if snapshot["input_tokens_used"] != cumulative_calls[record.condition] * 10:
+                    raise AssertionError(
+                        f"{task_id}/{record.execution_label}: input pool accounting mismatch."
+                    )
+                if snapshot["output_tokens_used"] != cumulative_calls[record.condition] * 5:
+                    raise AssertionError(
+                        f"{task_id}/{record.execution_label}: output pool accounting mismatch."
+                    )
+                last_budget[record.condition] = snapshot
+            for condition in ("C", "D"):
+                snapshot = last_budget[condition]
+                if (
+                    snapshot["completed_calls"] != 12
+                    or snapshot["input_tokens_used"] != 120
+                    or snapshot["output_tokens_used"] != 60
+                    or snapshot["pending_calls"] != 0
+                ):
+                    raise AssertionError(
+                        f"{task_id}: final {condition} pool totals incorrect: {snapshot}"
+                    )
 
         labels = Counter(r.execution_label for r in records)
         if any(labels[label] != 24 for label in EXPECTED_EXECUTIONS):
