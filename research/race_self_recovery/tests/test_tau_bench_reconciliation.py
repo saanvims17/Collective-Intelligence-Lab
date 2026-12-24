@@ -613,6 +613,56 @@ def test_reconciliation_rejects_baseline_without_dispatch_identity_before_read()
 
 
 
+def test_budget_block_does_not_consume_baseline_observation():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, BenchmarkToolBudgetError,
+        PostconditionStatus, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment({
+        "reservation_id": "EHGLP3",
+        "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=2)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    baseline = observer.capture_cancel_reservation_baseline(
+        reservation_id="EHGLP3", dispatch_id="mutation-dispatch-budget"
+    )
+    budget.reserve_call(tool_name="cancel_reservation", call_kind="agent")
+
+    kwargs = {
+        "reservation_id": "EHGLP3",
+        "pre_mutation_reservation": baseline.snapshot,
+        "pre_mutation_observation_sha256": baseline.observation_sha256,
+        "pre_mutation_observation_id": baseline.observation_id,
+        "pre_mutation_dispatch_id": baseline.dispatch_id,
+        "dispatch_id": baseline.dispatch_id,
+    }
+    try:
+        observer.verify_cancel_reservation(**kwargs)
+    except BenchmarkToolBudgetError:
+        pass
+    else:
+        raise AssertionError("Expected exhausted budget to block reconciliation")
+
+    assert len(environment.calls) == 1
+    assert baseline.observation_id not in observer._consumed_baseline_observation_ids
+
+    budget.max_calls = 3
+    result = observer.verify_cancel_reservation(**kwargs)
+    assert result.verification.status in {
+        PostconditionStatus.VERIFIED,
+        PostconditionStatus.NOT_VERIFIED,
+        PostconditionStatus.INCONCLUSIVE,
+    }
+    assert len(environment.calls) == 2
+    assert baseline.observation_id in observer._consumed_baseline_observation_ids
+
+
 def test_reconciliation_rejects_reuse_of_same_baseline_observation():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, TauBenchReconciliationObserver,
