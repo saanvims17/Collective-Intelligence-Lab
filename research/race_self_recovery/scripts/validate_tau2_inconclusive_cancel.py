@@ -130,8 +130,9 @@ def main() -> int:
             return AssistantMessage(
                 role="assistant",
                 content=(
-                    "The cancellation response was ambiguous. I checked the "
-                    "reservation's current state and will not repeat the cancellation."
+                    "I couldn't verify whether the cancellation completed. To avoid "
+                    "accidentally processing it twice, I've stopped and won't retry. "
+                    "Please check the reservation status before proceeding."
                 ),
             ), state
 
