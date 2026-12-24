@@ -24,6 +24,7 @@ establish task-success superiority over the C3 verify-before-retry baseline.
 | Baseline supplied without dispatch identity | Reject before post-observation | `test_reconciliation_rejects_baseline_without_dispatch_identity_before_read` |
 | Baseline snapshot modified after capture | Reject digest mismatch before post-observation | `test_reconciliation_rejects_mutated_baseline_snapshot_before_read` |
 | Duplicate/conflicting records for one dispatch | STOP rather than trust last record | `test_duplicate_dispatch_reconciliation_records_fail_closed` |
+| Missing or unrecognized verification status in matching record | STOP; malformed evidence cannot authorize continuation | `test_malformed_dispatch_reconciliation_evidence_fails_closed` |
 | Observer outcome unknown | INCONCLUSIVE | `test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome` |
 | Baseline snapshot aliases mutable environment state | Baseline remains detached | `test_cancellation_baseline_is_detached_and_bound_to_dispatch` |
 | Missing or mismatched dispatch evidence | STOP; do not reuse another dispatch's evidence | Adapter/policy regression tests |
@@ -46,11 +47,12 @@ checkout and produced:
 - `TAU2_TASK19_AMBIGUOUS_OUTCOME_SMOKE_OK`
 - `TAU2_TASK19_C3_C4_COMPARISON_SMOKE_OK`
 
-That local run preceded the latest baseline-digest integrity guard. Rerun both
-native scripts once more on the current branch before treating the newest
-implementation as fully smoke-validated. The scripts remain deterministic
-scripted-fault implementation checks, not Qwen inference or confirmatory
-benchmark results.
+The user reran both scripts after pulling the baseline-digest integrity guard.
+Both markers passed on that updated branch, alongside 140 passing tests and
+`OFFLINE_VALIDATION_OK`. These scripts remain deterministic scripted-fault
+implementation checks, not Qwen inference or confirmatory benchmark results.
+The newest malformed-evidence guard added after that run still requires the
+updated offline CI suite.
 
 ## Interpretation and limits
 
