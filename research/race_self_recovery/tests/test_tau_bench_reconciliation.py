@@ -836,6 +836,41 @@ def test_reconciliation_unavailable_fingerprints_force_inconclusive():
     assert any(event == "reconciliation_fingerprint_unavailable" for event, _ in journal.records)
 
 
+def test_retail_reconciliation_fails_closed_on_read_only_fingerprint_change():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
+    )
+
+    class MutatingRetailReadEnvironment(FakeReservationEnvironment):
+        def use_tool(self, name, **kwargs):
+            self.calls.append((name, kwargs))
+            self.agent_hash = "unexpected-retail-read-mutation"
+            return {
+                "order_id": "ORDER-1",
+                "status": "cancelled",
+                "payment_history": [
+                    {"transaction_type": "payment", "payment_method_id": "card-1", "amount": "50.00"},
+                    {"transaction_type": "refund", "payment_method_id": "card-1", "amount": "50.00"},
+                ],
+            }
+
+    environment = MutatingRetailReadEnvironment(_cancelled_reservation())
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=2)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    result = observer.verify_cancel_pending_order(order_id="ORDER-1")
+
+    assert result.verification.status is PostconditionStatus.INCONCLUSIVE
+    assert "changed the benchmark DB fingerprint" in result.verification.reason
+    assert len(environment.calls) == 1
+    assert budget.dispatched_calls == 1
+    assert any(event == "reconciliation_read_only_violation" for event, _ in journal.records)
+    assert journal.records[0][1]["dispatch_id"]
+
+
 def test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
