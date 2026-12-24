@@ -86,3 +86,16 @@ call or budget reservation. An offline adversarial test supplies a valid
 baseline from dispatch A while asking to reconcile dispatch B.
 
 **Validation status:** implementation committed; local test execution pending.
+
+
+### Single-use reconciliation evidence (2026-12-24)
+
+The cancellation reconciliation observer now requires the baseline observation ID
+in addition to its digest and originating mutation dispatch ID. Each baseline
+observation ID can be consumed only once per observer instance. Reuse is
+journaled as `reconciliation_baseline_reuse_rejected` and rejected before
+another read-only tool call or budget reservation. The adversarial test verifies
+that a second verification attempt using the same baseline performs no new
+environment call and consumes no additional budget.
+
+**Validation status:** implementation committed; local test execution pending.
