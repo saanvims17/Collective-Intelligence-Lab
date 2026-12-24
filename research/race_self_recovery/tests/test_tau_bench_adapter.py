@@ -386,9 +386,15 @@ def _install_fake_tau_orchestrator(monkeypatch):
     package.__path__ = []
     module = ModuleType("tau2.orchestrator.orchestrator")
     module.Orchestrator = FakeOrchestrator
+    data_model = ModuleType("tau2.data_model")
+    data_model.__path__ = []
+    message_module = ModuleType("tau2.data_model.message")
+    message_module.ToolMessage = lambda **kwargs: SimpleNamespace(**kwargs)
     monkeypatch.setitem(sys.modules, "tau2", tau2)
     monkeypatch.setitem(sys.modules, "tau2.orchestrator", package)
     monkeypatch.setitem(sys.modules, "tau2.orchestrator.orchestrator", module)
+    monkeypatch.setitem(sys.modules, "tau2.data_model", data_model)
+    monkeypatch.setitem(sys.modules, "tau2.data_model.message", message_module)
 
 
 def _make_cancel_test_environment(*, mutate_on_error, read_error=None, read_error_at=2, response_error=True):
