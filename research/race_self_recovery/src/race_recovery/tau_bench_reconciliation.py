@@ -516,6 +516,7 @@ class TauBenchReconciliationObserver:
         self, *, reservation_id: str,
         pre_mutation_reservation: Any | None = None,
         pre_mutation_observation_sha256: str | None = None,
+        pre_mutation_observation_id: str | None = None,
         pre_mutation_dispatch_id: str | None = None,
         dispatch_id: str | None = None,
     ) -> ReconciliationObservation:
@@ -545,10 +546,14 @@ class TauBenchReconciliationObserver:
                 raise ValueError(
                     "A dispatch-bound pre-mutation baseline requires its SHA-256 digest."
                 )
-            if not isinstance(getattr(pre_mutation_reservation, "observation_id", None), str):
-                # Baseline snapshots are normally plain native objects; their
-                # provenance is carried separately by the baseline object ID.
-                pass
+            if not isinstance(pre_mutation_observation_id, str) or not pre_mutation_observation_id.strip():
+                raise ValueError("A dispatch-bound pre-mutation baseline requires its observation_id.")
+            if pre_mutation_observation_id in self._consumed_baseline_observation_ids:
+                self.journal.append("reconciliation_baseline_reuse_rejected", {
+                    "dispatch_id": dispatch_id,
+                    "observation_id": pre_mutation_observation_id,
+                })
+                raise ValueError("Pre-mutation baseline observation has already been consumed.")
             baseline_digest = hashlib.sha256(
                 _canonical_observation_json(pre_mutation_reservation).encode("utf-8")
             ).hexdigest()
@@ -561,6 +566,7 @@ class TauBenchReconciliationObserver:
                 raise ValueError(
                     "Pre-mutation baseline no longer matches its captured observation digest."
                 )
+            self._consumed_baseline_observation_ids.add(pre_mutation_observation_id)
 
         tool_name = "get_reservation_details"
         try:
