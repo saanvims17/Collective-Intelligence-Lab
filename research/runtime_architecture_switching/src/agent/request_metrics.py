@@ -141,6 +141,13 @@ def ollama_request_metrics(
     if type(preflight_attempt.request_bytes) is not int or preflight_attempt.request_bytes < 1:
         raise RuntimeError("Successful Ollama preflight must record accounted request bytes.")
     if (
+        preflight_attempt.counted_input_tokens is not None
+        and preflight_attempt.counted_input_tokens != prompt_tokens
+    ):
+        raise RuntimeError(
+            "Preflight tokenizer count does not match Ollama generation prompt usage."
+        )
+    if (
         generation_attempt.counted_input_tokens != prompt_tokens
         or generation_attempt.counted_output_tokens != output_tokens
     ):
