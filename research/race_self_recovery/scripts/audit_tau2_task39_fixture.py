@@ -88,7 +88,7 @@ def audit_task(task, db) -> dict:
         preserved.append({
             "reservation_id": rid,
             "cabin": str(reservation.cabin),
-            "insurance": bool(reservation.insurance),
+            "insurance": reservation.insurance == "yes",
             "flight_dates": [str(f.date) for f in reservation.flights],
         })
 
