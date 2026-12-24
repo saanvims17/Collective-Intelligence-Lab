@@ -526,7 +526,7 @@ def build_journaled_tau2_orchestrator_class():
         def _execute_tool_calls(self, tool_calls: list[Any]) -> list[Any]:
             tool_results = []
             for tool_call in tool_calls:
-                if self.done:
+                if getattr(self, "done", False):
                     tool_results.append(ToolMessage(
                         id=getattr(tool_call, "id", uuid.uuid4().hex),
                         role="tool",
