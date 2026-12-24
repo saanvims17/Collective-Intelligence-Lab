@@ -28,10 +28,11 @@ def chat_with_condition_budget(
 ) -> dict:
     """Guard serialized request size and reconcile actual model token usage.
 
-    The preflight estimator is a UTF-8 byte count, not a tokenizer. It is used
-    only as a request-size safety ceiling. The full per-call input-token
-    allowance is reserved before dispatch, then reconciled against Ollama's
-    actual prompt_eval_count. Output capacity is reserved at its hard cap.
+    UTF-8 request bytes are checked independently from model tokens. When
+    required by configuration, Ollama's debug-render endpoint and active
+    runner tokenizer count the exact prompt before generation dispatch. The
+    full per-call allowance is reserved before dispatch and reconciled against
+    Ollama's actual prompt_eval_count. Output capacity is reserved at its cap.
     Any ambiguous post-dispatch failure retains the reservation and halts the
     condition rather than releasing potentially consumed capacity.
     """
