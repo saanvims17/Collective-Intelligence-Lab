@@ -94,7 +94,7 @@ def test_journal_detects_crash_after_response_before_task_terminal(tmp_path):
 
 def _write_records(path, records):
     path.write_text(
-        "".join(json.dumps(record, sort_keys=True) + "\\n" for record in records),
+        "".join(json.dumps(record, sort_keys=True) + "\n" for record in records),
         encoding="utf-8",
     )
 
