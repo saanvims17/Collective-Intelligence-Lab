@@ -29,3 +29,9 @@ def test_native_c3_c4_comparison_script_imports_without_tau2():
     assert namespace["PINNED_TAU2_COMMIT"] == "9daa383b5fe51615248e320759c86a9e100ba5fa"
     assert namespace["TASK_ID"] == "19"
     assert callable(namespace["run_condition"])
+    participant = namespace["NoInferenceParticipant"]()
+    assert callable(participant.generate_next_message)
+    assert participant._race_budget is None
+    with pytest.raises(AssertionError, match="must not invoke participant generation"):
+        import asyncio
+        asyncio.run(participant.generate_next_message())
