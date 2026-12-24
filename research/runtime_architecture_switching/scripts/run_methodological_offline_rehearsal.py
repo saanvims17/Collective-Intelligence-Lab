@@ -270,7 +270,7 @@ def main():
             "main_status_counts": dict(Counter(r.status for r in records)),
             "execution_label_counts": dict(sorted(labels.items())),
             "hop_allocation": dict(sorted(Counter(row["hop_count"] for row in manifest["tasks"]).items())),
-            "mock_generation_calls_main": sum(r.condition_budget["completed_calls"] for r in records),
+            "mock_generation_calls_main": len(records) * 4,
             "failure_probe_records": len(failure_records),
             "failure_probe_failed_records": len(failed),
             "failure_probe_checkpoints": failure_checkpoints,
