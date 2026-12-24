@@ -90,3 +90,65 @@ def test_journal_detects_crash_after_response_before_task_terminal(tmp_path):
     assert summary["task_terminal"] is False
     assert summary["task_interrupted"] is True
     assert summary["crash_interrupted"] is True
+
+
+def _write_records(path, records):
+    path.write_text(
+        "".join(json.dumps(record, sort_keys=True) + "\\n" for record in records),
+        encoding="utf-8",
+    )
+
+
+def _valid_journal_records(tmp_path):
+    path = tmp_path / "valid-source.journal.jsonl"
+    with ExecutionJournal(path, run_id="run-a", task_id="task-a", replicate=0) as journal:
+        journal.append("request_dispatching", {"call_id": "call-1", "call_label": "mutation"})
+        journal.append("request_outcome_unknown", {"call_id": "call-1", "call_label": "mutation"})
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_journal_rejects_terminal_event_without_dispatch(tmp_path):
+    path = tmp_path / "orphan-terminal.journal.jsonl"
+    records = _valid_journal_records(tmp_path)
+    records[1]["payload"]["call_id"] = "unknown-call"
+    _write_records(path, records)
+    with pytest.raises(JournalCorruptionError, match="no unique prior dispatch"):
+        analyze_journal(path)
+
+
+def test_journal_rejects_duplicate_terminal_event(tmp_path):
+    path = tmp_path / "duplicate-terminal.journal.jsonl"
+    records = _valid_journal_records(tmp_path)
+    duplicate = dict(records[2])
+    duplicate["sequence"] = 4
+    records.append(duplicate)
+    _write_records(path, records)
+    with pytest.raises(JournalCorruptionError, match="no unique prior dispatch"):
+        analyze_journal(path)
+
+
+def test_journal_rejects_cross_run_or_task_record_mixing(tmp_path):
+    path = tmp_path / "mixed-identity.journal.jsonl"
+    records = _valid_journal_records(tmp_path)
+    records[2]["task_id"] = "different-task"
+    _write_records(path, records)
+    with pytest.raises(JournalCorruptionError, match="identity changed"):
+        analyze_journal(path)
+
+
+def test_journal_rejects_boolean_sequence_number(tmp_path):
+    path = tmp_path / "boolean-sequence.journal.jsonl"
+    records = _valid_journal_records(tmp_path)
+    records[1]["sequence"] = True
+    _write_records(path, records)
+    with pytest.raises(JournalCorruptionError, match="sequence"):
+        analyze_journal(path)
+
+
+def test_journal_rejects_non_object_payload(tmp_path):
+    path = tmp_path / "invalid-payload.journal.jsonl"
+    records = _valid_journal_records(tmp_path)
+    records[1]["payload"] = ["not", "an", "object"]
+    _write_records(path, records)
+    with pytest.raises(JournalCorruptionError, match="payload must be an object"):
+        analyze_journal(path)
