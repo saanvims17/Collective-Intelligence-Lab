@@ -75,10 +75,22 @@ def test_unknown_reconciliation_status_fails_closed():
     assert plan.actions == (RecoveryAction.STOP,)
 
 
-def test_missing_reconciliation_evidence_preserves_existing_policy():
+def test_missing_reconciliation_evidence_stops_tool_execution_recovery():
     from race_recovery.policy import select_recovery_plan_with_reconciliation
 
     diagnosis = diagnose(signal(FailureCategory.TOOL_EXECUTION))
+    state = ExecutionState(task_id="t1", run_id="r1")
+    actual = select_recovery_plan_with_reconciliation(
+        diagnosis, state, reconciliation_status=None,
+    )
+    assert actual.actions == (RecoveryAction.STOP,)
+    assert "No dispatch-matched reconciliation evidence" in actual.rationale
+
+
+def test_missing_reconciliation_evidence_does_not_change_non_tool_recovery():
+    from race_recovery.policy import select_recovery_plan_with_reconciliation
+
+    diagnosis = diagnose(signal(FailureCategory.SCHEMA))
     state = ExecutionState(task_id="t1", run_id="r1")
     original = select_recovery_plan(diagnosis, state)
     actual = select_recovery_plan_with_reconciliation(
