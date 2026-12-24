@@ -175,6 +175,7 @@ def run_tau2_simulation(
             env_kwargs=env_kwargs,
             journal=journal,
             strict_replay=strict_replay,
+            native_environment=environment,
         )
         journal.append("tau_bench_run_and_evaluation_completed", {
             "task_id": str(evaluator_task_id),
