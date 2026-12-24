@@ -101,6 +101,19 @@ A separate static screen was performed against every pinned domain `tasks.json` 
 
 Retail is the most defensible next domain to audit in depth. Its typed database model exposes order status, order items and payment/refund transactions, and its environment constructs a fresh `RetailTools` instance over a deep-copied database. This gives a concrete route to independent state adjudication without relying only on agent-produced traces.
 
+### Retail cancellation implementation: source-level finding
+
+The pinned `src/tau2/domains/retail/tools.py` implementation of `cancel_pending_order(order_id, reason)`:
+- accepts only an order whose current status is exactly `pending`;
+- validates the cancellation reason;
+- appends refund entries to the order's payment history;
+- immediately increments a gift-card balance for gift-card-funded payments (other payment methods are represented by refund history, with a stated 5–7 business-day processing period);
+- changes the order status to `cancelled` and stores the cancellation reason.
+
+A second call after a successful first call is rejected by the status precondition before refund processing. Thus, the native operation already has a state-based duplicate guard. This is not evidence that the whole controller is safe: a response-loss test must still verify the order status, refund history, and relevant gift-card balance independently, and compare C3 and C4 without crediting either for merely observing the tool's error response. The key question is whether RACE improves auditable provenance/reconstruction and safe reconciliation beyond this native guard.
+
+The released retail task definitions contain 25 task IDs with `cancel_pending_order` actions (the action is sometimes repeated within a task); these are task candidates, not 25 independently eligible trials. The retail source-level screen has not yet checked all candidate task preconditions, initial states, or whether the exact reference trajectories complete under the pinned native implementation.
+
 The first retail audit should focus on one operation family—preferably `cancel_pending_order` or `return_delivered_order_items`—and answer:
 1. Is the operation genuinely non-idempotent or otherwise vulnerable to duplicate execution?
 2. Does the native tool mutate a single authoritative record or several coupled records?
