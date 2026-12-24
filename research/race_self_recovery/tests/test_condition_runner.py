@@ -9,7 +9,10 @@ from race_recovery.condition_runner import (
     assert_shared_model_budget,
     build_condition_plan,
     build_dry_run_manifest,
+    resolve_condition_route,
+    resolve_trial_matrix_routes,
 )
+from race_recovery.trial_matrix import TrialUnit, build_trial_matrix
 
 
 def make_config(**updates):
@@ -94,3 +97,45 @@ def test_shared_model_budget_requires_object_identity():
     assert_shared_model_budget([Participant(budget), Participant(budget)], budget)
     with pytest.raises(ValueError, match="does not share"):
         assert_shared_model_budget([Participant(object())], budget)
+
+
+def test_routes_are_distinct_and_never_authorize_execution():
+    c3 = resolve_condition_route(build_condition_plan("C3", make_config()))
+    c4 = resolve_condition_route(build_condition_plan("C4", make_config()))
+    assert c3.executor_key == "independent_verify_baseline"
+    assert c4.executor_key == "race_runtime_assurance"
+    assert c3.executor_key != c4.executor_key
+    assert c3.required_capabilities == c4.required_capabilities
+    assert c3.to_dict()["execution_authorized"] is False
+    assert "durable_execution_journal" not in c3.required_capabilities
+    assert "durable_execution_journal" in c4.required_capabilities
+
+
+def test_matrix_routing_preserves_assignments_and_is_route_only():
+    config = make_config()
+    matrix = build_trial_matrix(
+        [TrialUnit(config=config, replicate=0)],
+        conditions=("C3", "C4"),
+    )
+    routes = resolve_trial_matrix_routes(matrix)
+    assert len(routes) == 2
+    assert {route["condition_id"] for route in routes} == {"C3", "C4"}
+    assert {route["executor_key"] for route in routes} == {
+        "independent_verify_baseline", "race_runtime_assurance"
+    }
+    assert all(route["status"] == "ROUTE_ONLY" for route in routes)
+    assert all(route["execution_authorized"] is False for route in routes)
+
+
+def test_matrix_router_rejects_inference_authorized_or_duplicate_assignments():
+    matrix = build_trial_matrix(
+        [TrialUnit(config=make_config(), replicate=0)],
+        conditions=("C3", "C4"),
+    )
+    authorized = dict(matrix, inference_authorized=True)
+    with pytest.raises(ValueError, match="inference_authorized=false"):
+        resolve_trial_matrix_routes(authorized)
+
+    duplicate = dict(matrix, assignments=matrix["assignments"] + [matrix["assignments"][0]])
+    with pytest.raises(ValueError, match="unique"):
+        resolve_trial_matrix_routes(duplicate)
