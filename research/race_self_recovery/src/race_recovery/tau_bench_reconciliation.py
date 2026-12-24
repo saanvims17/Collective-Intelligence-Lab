@@ -486,6 +486,49 @@ class TauBenchReconciliationObserver:
             })
             raise RuntimeError("Pre-mutation cancellation baseline could not be observed.") from exc
 
+        post_fingerprint = capture_environment_fingerprint(self.environment)
+        fingerprints_comparable = (
+            pre_fingerprint.error_type is None
+            and post_fingerprint.error_type is None
+            and (
+                (pre_fingerprint.agent_db_hash is not None)
+                == (post_fingerprint.agent_db_hash is not None)
+            )
+            and (
+                (pre_fingerprint.user_db_hash is not None)
+                == (post_fingerprint.user_db_hash is not None)
+            )
+            and (
+                pre_fingerprint.agent_db_hash is not None
+                or pre_fingerprint.user_db_hash is not None
+            )
+        )
+        fingerprint_changed = fingerprints_comparable and (
+            pre_fingerprint.agent_db_hash != post_fingerprint.agent_db_hash
+            or pre_fingerprint.user_db_hash != post_fingerprint.user_db_hash
+        )
+        if not fingerprints_comparable or fingerprint_changed:
+            reason = (
+                "baseline_read_only_fingerprint_unavailable"
+                if not fingerprints_comparable
+                else "baseline_read_only_state_changed"
+            )
+            self.journal.append("cancellation_baseline_rejected", {
+                "dispatch_id": dispatch_id, "observation_id": observation_id,
+                "reason": reason, "tool_call_number": call_number,
+                "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+                "post_agent_db_sha256": post_fingerprint.agent_db_hash,
+                "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+                "post_user_db_sha256": post_fingerprint.user_db_hash,
+            })
+            if not fingerprints_comparable:
+                raise RuntimeError(
+                    "Pre-mutation baseline rejected: read-only fingerprints are unavailable or inconsistent."
+                )
+            raise RuntimeError(
+                "Pre-mutation baseline rejected: read-only observation changed the environment state."
+            )
+
         # Some native tool wrappers may return a live model object backed by
         # mutable environment state. Detach the baseline before the write.
         snapshot = deepcopy(snapshot)
