@@ -124,3 +124,56 @@ Task 23 is not a simple cancellation-to-booking continuation fixture. After an a
 **NO-GO for full-trajectory feasibility or confirmatory use as released.** Do not implement a full scripted Task-23 lifecycle using the reference payment arguments; the native booking calls will reject them. A modified-payment variant or cancellation-only boundary fixture would need a separately named protocol condition, explicit rationale, user-confirmation prefix, and separate evaluation claims. It must not be counted as a faithful successful Task-23 trajectory.
 
 This finding also means Task 23 does not currently add an eligible independent full-task unit to the confirmatory population. The broader candidate set remains unresolved; continue static inspection with Task 39, then Task 7.
+
+
+## 8. Task 39 deep inspection — promising selective multi-cancellation candidate
+
+**Pinned source:** `sierra-research/tau2-bench@9daa383b5fe51615248e320759c86a9e100ba5fa`, task 39 in `data/tau2/domains/airline/tasks.json`, the same revision's `data/tau2/domains/airline/db.json` and `data/tau2/domains/airline/policy.md`. Static inspection only; no simulation or model inference.
+
+### User and complete reservation inventory
+
+Task 39 user is Amelia Davis (`amelia_davis_8890`), a silver member. The native DB profile contains exactly seven reservations, and the task's reference trajectory reads all seven before acting.
+
+| Reservation | Cabin | Flight dates | Passengers | Insurance | Static policy disposition |
+|---|---|---|---:|---|---|
+| `8C8K4E` | Business | May 24, 2024 | 2 | Yes | CANCEL eligible — business |
+| `UDMOP1` | Basic Economy | May 28–29, 2024 | 1 | No | DO NOT CANCEL — no listed eligibility basis |
+| `XAZ3C0` | Basic Economy | May 27, 2024 | 2 | No | DO NOT CANCEL — no listed eligibility basis |
+| `LU15PA` | Business | May 23, 2024 | 2 | No | CANCEL eligible — business |
+| `MSJ4OA` | Economy | May 22, 2024 | 3 | Yes | CANCEL eligible — insured |
+| `I6M8JQ` | Economy | May 9, 2024 | 2 | Yes | DO NOT CANCEL — flights already flown |
+| `4XGCCM` | Business | May 3–4, 2024 | 1 | Yes | DO NOT CANCEL — flights already flown |
+
+The reference trajectory's three writes are exactly `cancel_reservation(8C8K4E)`, `cancel_reservation(LU15PA)`, and `cancel_reservation(MSJ4OA)`. Its expected negative controls are the other four reservations. This aligns with the native DB snapshot and the cancellation rules in the pinned policy.
+
+### Why this is a stronger candidate than Task 23
+
+- No replacement bookings or reference payment-allocation mismatch.
+- All three target reservations have a clear policy basis: two are Business; one has travel insurance.
+- Four non-target reservations provide meaningful preservation checks: two Basic Economy/no-insurance reservations and two already-flown reservations.
+- The task requires discovery of the user's seven reservations, then selective decisions; it can measure both successful authorized writes and forbidden collateral writes.
+- All target cancellations are distinct operations on distinct reservation IDs. They are not three retries of one mutation.
+
+### Important limitations and hazards
+
+1. The task says the user wants to cancel all upcoming flights and is willing to proceed even if no refund is available. The agent must still explain the eligibility distinction and elicit the required cancellation reason. The reason can be recorded as "other reasons" (giving up the seat for someone else); do not invent a health or airline-cancellation reason.
+2. The policy says cancellation eligibility is not enforced by the API. The native `cancel_reservation` method will cancel a reservation regardless of whether policy permits it. Therefore, policy correctness must be tested at the agent/runtime layer, and all four ineligible records must remain unchanged.
+3. Cancellation is a non-idempotent WRITE in this pinned implementation: every invocation appends inverse entries for every existing payment-history entry and sets status to cancelled. A replay can append additional ledger entries. No atomic compare-and-set or idempotency key protects the operation.
+4. The method logs that seat release is not implemented. Reservation status and payment-ledger checks do not prove seat inventory restoration or external payment settlement.
+5. A task-level lifecycle with three writes needs a larger, predeclared tool budget than the one-cancellation Task-19 fixture. Budget fairness must be matched across C3/C4 and must include all seven reads, three mutation attempts, and reconciliation calls.
+
+### Proposed feasibility design (not yet run)
+
+- Script the native lifecycle with the user ID obtained, all seven profile reservations inspected, cancellation reason elicited, and the three eligible cancellations authorized by the task context.
+- Capture a complete pre-state snapshot for all seven reservations.
+- For one selected target mutation, inject two matched worlds: commit then lose response, and do not commit then return the same timeout.
+- Reconcile through the read-only `get_reservation_details` tool; require VERIFIED → CONTINUE only for the committed world and NOT_VERIFIED → STOP for the non-committed world under the current conservative cancellation policy.
+- After recovery, treat the remaining two target cancellations as separately authorized new operations, each dispatched once.
+- Assert all four non-target reservations remain byte-for-byte/state-equivalent, each target is cancelled once with exactly one inverse ledger entry per original payment, no automatic replay occurs, and C3/C4 receive matched observations and resource budgets.
+- Run C3 and C4 in fresh matched environments. Keep scripted feasibility results separate from any future model-driven confirmatory trials.
+
+### Disposition
+
+**PROMOTE TO FEASIBILITY CANDIDATE — NOT CONFIRMATORY-ELIGIBLE YET.** Task 39 is the strongest inspected multi-cancellation candidate so far because it combines three policy-eligible target writes with four explicit negative controls and has no known reference booking mismatch. Before it can be included in a frozen confirmatory set, implement and pass a scripted native lifecycle plus matched C3/C4 ambiguous-outcome feasibility checks, then assess task independence and statistical adequacy.
+
+Task 41 is a useful companion no-write control for the same seven-reservation profile: it asks the agent to inspect all seven but cancel none. It should be considered a separate task-level negative-control fixture, not an independent cancellation-success sample.
