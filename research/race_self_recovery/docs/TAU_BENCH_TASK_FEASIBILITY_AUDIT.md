@@ -127,3 +127,28 @@ A meaningful research claim still depends on showing a measurable difference bet
 - RACE `TAU_BENCH_FEASIBILITY.md`, `EXPERIMENT_COMPARISON_DESIGN.md`, `IMPLEMENTATION_PRIOR_ART_MAP.md`.
 - Im (2026), arXiv:2611.14581v1.
 - τ-bench glossary and release notes for the meaning of benchmark manifests and frozen frames.
+
+
+## 10. Deep inspection of airline task 19
+
+The pinned task-19 reference action is one `cancel_reservation` call for reservation `Z7GOZK`. Its task instructions state that the customer first wants a flight change, but is willing to cancel using travel insurance if the basic-economy restriction prevents modification and she feels unwell.
+
+The pinned default airline database entry for `Z7GOZK` confirms:
+- cabin: `basic_economy`;
+- travel insurance: `yes`;
+- status is represented by the live reservation record;
+- payment history contains one original payment of $169 under `gift_card_2200803`.
+
+The pinned airline policy states that basic-economy flights cannot be modified, and that a reservation with travel insurance can be cancelled when the reason is covered by insurance, including health reasons. The task's illness context makes cancellation a plausible policy-compliant target action. The existing RACE airline verifier checks that the reservation becomes cancelled and that payment-history totals balance to zero independently for each payment ID.
+
+**Task 19 is therefore the strongest first offline candidate found so far**: a single reference mutation, a clearly identifiable target reservation, an explicit insurance basis, and a postcondition that matches the current airline cancellation verifier. It is still not selected for confirmatory trials. Before selection, the native environment must prove that the task's actual initial state and policy are loaded, that the observer reads the same reservation, and that both committed and non-committed fault worlds can be produced reproducibly.
+
+### Baseline consequence
+
+The current RACE policy maps both `NOT_VERIFIED` and `INCONCLUSIVE` to `STOP`. A faithful verify-before-retry baseline must not collapse these states:
+
+- `VERIFIED`: do not replay; continue from the confirmed state.
+- `NOT_VERIFIED`: if the authoritative observation establishes that the mutation did not commit and the operation's contract makes a single retry safe, retry once within the shared budget; otherwise stop.
+- `INCONCLUSIVE`: do not replay; wait/reconcile only if the observation contract permits it, otherwise stop or hand off.
+
+This means the current draft's C3 definition (stop on both NOT_VERIFIED and INCONCLUSIVE) is not yet the strongest verify-before-retry baseline described in the prior work. The comparison design must be corrected before implementation. RACE's conservative STOP-on-NOT_VERIFIED policy may be measured as a separate condition, but should not be mislabeled as the strongest baseline.
