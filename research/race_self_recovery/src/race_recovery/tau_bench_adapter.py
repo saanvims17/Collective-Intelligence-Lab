@@ -328,6 +328,7 @@ def build_journaled_tau2_orchestrator_class():
                     reservation_id=reservation_id,
                     pre_mutation_reservation=baseline.snapshot,
                     pre_mutation_observation_sha256=baseline.observation_sha256,
+                    pre_mutation_dispatch_id=baseline.dispatch_id,
                     dispatch_id=dispatch_id,
                 )
                 result = {
