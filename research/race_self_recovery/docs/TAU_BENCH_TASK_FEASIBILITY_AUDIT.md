@@ -207,3 +207,41 @@ A second pass over the pinned task record, user profile, policy, and flight reco
 ### Native booking-tool resolution of the fare mismatch
 
 The pinned implementation at `src/tau2/domains/airline/tools.py` calculates each selected flight's fare from its `FlightDateStatusAvailable.prices[cabin]`, adds insurance and baggage fees, and raises `ValueError` when the sum of supplied payment amounts differs from the calculated total. For the task-29 reference arguments, the calculated fare is $171 + $124 = $295, while the reference payment is $282. The reference booking call is therefore rejected by the native tool. This makes task 29 unsuitable as a faithful full-trajectory feasibility fixture in its current pinned form. A corrected payment amount would be an explicit deviation from the released reference action and must be justified and reported as such; alternatively, use task 29 only for the cancellation-boundary study and exclude replacement booking from the scored outcome.
+
+
+## 12. Third candidate inspection: airline task 14
+
+**Source:** pinned task JSON, airline database, policy, and native tool implementation at `sierra-research/tau2-bench@9daa383b5fe51615248e320759c86a9e100ba5fa`. Offline static inspection only; no simulation or model inference.
+
+Task 14 is a more complex cancellation-to-rebooking candidate than task 29. The user Mohamed Silva asks to replace a basic-economy itinerary with the cheapest business-class round trip on the same dates, using available certificates and gift cards to keep the Mastercard charge below $2,000. The reference trajectory cancels reservation `K1NW8N`, then books three flight segments for three passengers.
+
+### Pinned initial-state and cancellation facts
+
+- Reservation `K1NW8N` belongs to `mohamed_silva_9265`, is a basic-economy JFK–SFO round trip, and includes three passengers: Mohamed Silva, Raj Sanchez, and Liam Wilson.
+- It was created at `2024-05-14T16:03:16`; the pinned airline clock is `2024-05-15 15:00:00 EST`. This is within 24 hours, so cancellation is eligible under the 24-hour cancellation rule, independent of the insurance/business-flight exceptions.
+- The reservation has one original payment-history entry: $567 on `gift_card_6136092`. The user profile lists this gift card with $129 remaining, so cancellation/refund bookkeeping and actual stored gift-card balance must be treated as distinct state variables.
+- The reservation's original flight segments are dated May 26 and May 28, after the current benchmark clock. The pinned data does not show any segment as already flown.
+- The user profile has two gift cards: `gift_card_8020792` with $198 and `gift_card_6136092` with $129 (total $327); certificates are $500, $250, and $250 (total $1,000). The task reference uses one $500 certificate, both gift cards, and Mastercard `credit_card_2198526` for $1,786. This respects the one-certificate limit and matches the stated $2,000 Mastercard threshold.
+- The policy requires the agent to obtain a cancellation reason and to obtain explicit user confirmation before booking writes. The task says to proceed to cancellation if basic economy cannot be changed, but the static task instructions/reference actions alone do not prove the required cancellation reason and booking confirmation were obtained in a deterministic conversational prefix.
+
+### Replacement booking feasibility and confirmed fare mismatch
+
+The reference booking uses:
+- `HAT023` JFK–SFO on May 26;
+- `HAT204` SFO–SEA on May 28;
+- `HAT100` SEA–JFK on May 28;
+- business cabin, three passengers, no baggage, no insurance.
+
+The pinned DB business fares are $398, $248, and $259 per passenger respectively. The native booking tool multiplies each fare by the three passengers, so the required total is:
+
+`3 × ($398 + $248 + $259) = $2,715`.
+
+The task description and reference payment split instead specify a total of $2,613 ($500 certificate + $198 gift card + $129 gift card + $1,786 Mastercard). The pinned `book_reservation` implementation recomputes the fare and rejects a payment total that differs. Therefore the reference booking action would fail with a $102 shortfall. This is a confirmed native-tool inconsistency, not merely an arithmetic ambiguity.
+
+The selected flights have sufficient business seats for three passengers in the pinned DB (6, 17, and 9 respectively), so seat capacity is not the source of the mismatch. A corrected $2,715 payment split would require changing the Mastercard amount and would exceed the task's intended $1,786 figure; it would also need to preserve the user's explicit condition that the Mastercard charge stay below $2,000. The corrected split is mathematically possible only if the $1,000 total certificate balance and $327 gift-card balance are fully considered, but the policy permits at most one certificate per reservation, so only one certificate can be applied. The largest eligible single certificate is $500, leaving $2,215 after gift cards and thus exceeding the $2,000 Mastercard threshold. On the stated payment rules, a $2,715 booking cannot satisfy the user's threshold.
+
+### Feasibility decision
+
+**Task 14 is NO-GO as a full end-to-end task-trajectory candidate.** It has a clear cancellation boundary and a cancellation-eligibility basis, but its reference replacement booking is impossible under the pinned native fare calculation and the user's payment constraint. It also has a richer multi-passenger, multi-segment payment workflow that would confound the first recovery comparison.
+
+It may still be useful as a cancellation-only stress fixture if the experiment explicitly excludes the replacement booking and scores only cancellation-state recovery. It must not be described as a successful task-14 end-to-end reproduction. Task 19 remains the cleaner candidate for the first controlled comparison.
