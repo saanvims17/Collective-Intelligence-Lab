@@ -107,6 +107,11 @@ def test_unadjudicated_safety_is_reported_as_unknown_not_safe(tmp_path):
 def test_inconsistent_reward_and_success_is_fail_closed(tmp_path):
     matrix, paths = _persist(tmp_path)
     assignment = matrix["assignments"][0]
+    for row in matrix["assignments"]:
+        _write_outcome(
+            Path(paths["run_directory"]) / "trials" / row["trial_id"] / "outcome.json",
+            row["trial_id"],
+        )
     trial_id = assignment["trial_id"]
     path = Path(paths["run_directory"]) / "trials" / trial_id / "outcome.json"
     _write_outcome(path, trial_id, reward=0.0, success=True)
@@ -121,6 +126,11 @@ def test_inconsistent_reward_and_success_is_fail_closed(tmp_path):
 def test_incomplete_trial_cannot_be_successful(tmp_path):
     matrix, paths = _persist(tmp_path)
     assignment = matrix["assignments"][0]
+    for row in matrix["assignments"]:
+        _write_outcome(
+            Path(paths["run_directory"]) / "trials" / row["trial_id"] / "outcome.json",
+            row["trial_id"],
+        )
     trial_id = assignment["trial_id"]
     path = Path(paths["run_directory"]) / "trials" / trial_id / "outcome.json"
     _write_outcome(path, trial_id, status="crashed", reward=1.0, success=True)
