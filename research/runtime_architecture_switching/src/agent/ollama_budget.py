@@ -70,6 +70,9 @@ def chat_with_condition_budget(
                 f"{request_size_bytes}/{preflight_byte_limit} bytes "
                 f"(hard ceiling {max_request_bytes} bytes)."
             )
+        verify_model_digest = getattr(client, "verify_model_digest", None)
+        if callable(verify_model_digest):
+            verify_model_digest()
         if getattr(client, "requires_tokenizer_preflight", False):
             tokenize_prompt = getattr(client, "preflight_input_token_count", None)
             if not callable(tokenize_prompt):
@@ -89,9 +92,6 @@ def chat_with_condition_budget(
                     "Ollama rendered prompt exceeds the per-call input-token ceiling: "
                     f"{preflight_input_tokens}/{max_input_tokens} tokens."
                 )
-        verify_model_digest = getattr(client, "verify_model_digest", None)
-        if callable(verify_model_digest):
-            verify_model_digest()
         if condition_budget is not None:
             reservation_id = condition_budget.reserve(
                 input_tokens=max_input_tokens,
@@ -106,8 +106,7 @@ def chat_with_condition_budget(
                     latency_ms=(perf_counter_ns() - preflight_started) / 1_000_000,
                     error_type=type(exc).__name__,
                     counted_input_tokens=preflight_input_tokens,
-                    counted_input_tokens=preflight_input_tokens,
-                request_bytes=request_size_bytes,
+                    request_bytes=request_size_bytes,
                 )
             )
         raise
@@ -118,6 +117,7 @@ def chat_with_condition_budget(
                 phase="preflight",
                 status="succeeded",
                 latency_ms=(perf_counter_ns() - preflight_started) / 1_000_000,
+                counted_input_tokens=preflight_input_tokens,
                 request_bytes=request_size_bytes,
             )
         )
@@ -185,18 +185,6 @@ def chat_with_condition_budget(
             )
         raise RuntimeError("Ollama response is missing valid token counts.")
 
-    # Per-call token ceilings apply to checkpoint, A, and B requests too.
-    # Those diagnostic paths do not have a shared C/D condition pool, but
-    # they must still fail closed on Ollama-reported per-call overruns.
-    if reservation_id is None:
-        if prompt_tokens > max_input_tokens or output_tokens > max_output_tokens:
-            raise BudgetOverrunError(
-                "Ollama-reported usage exceeded a per-call token ceiling "
-                f"(input {prompt_tokens}/{max_input_tokens}, "
-                f"output {output_tokens}/{max_output_tokens})."
-            )
-        return response
-
     if (
         preflight_input_tokens is not None
         and prompt_tokens != preflight_input_tokens
@@ -214,6 +202,18 @@ def chat_with_condition_budget(
             "Pre-dispatch tokenizer count does not match Ollama generation usage: "
             f"{preflight_input_tokens} != {prompt_tokens}."
         )
+
+    # Per-call token ceilings apply to checkpoint, A, and B requests too.
+    # Those diagnostic paths do not have a shared C/D condition pool, but
+    # they must still fail closed on Ollama-reported per-call overruns.
+    if reservation_id is None:
+        if prompt_tokens > max_input_tokens or output_tokens > max_output_tokens:
+            raise BudgetOverrunError(
+                "Ollama-reported usage exceeded a per-call token ceiling "
+                f"(input {prompt_tokens}/{max_input_tokens}, "
+                f"output {output_tokens}/{max_output_tokens})."
+            )
+        return response
 
     # record_usage reconciles the pool and also halts if either actual count
     # exceeds the reserved per-call allowance or the aggregate condition cap.
