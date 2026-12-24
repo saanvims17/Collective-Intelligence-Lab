@@ -784,6 +784,33 @@ def test_reconciliation_rejects_baseline_from_different_mutation_dispatch():
     assert journal.records[-1][0] == "reconciliation_baseline_dispatch_rejected"
 
 
+def test_reconciliation_read_only_tool_state_change_forces_inconclusive():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
+    )
+
+    class MutatingReadEnvironment(FakeReservationEnvironment):
+        def use_tool(self, name, **kwargs):
+            result = super().use_tool(name, **kwargs)
+            self.agent_hash = "unexpected-mutated-state"
+            return result
+
+    environment = MutatingReadEnvironment(_cancelled_reservation())
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=2)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    result = observer.verify_cancel_reservation(reservation_id="EHGLP3")
+
+    assert result.verification.status is PostconditionStatus.INCONCLUSIVE
+    assert "changed the benchmark DB fingerprint" in result.verification.reason
+    assert len(environment.calls) == 1
+    assert budget.dispatched_calls == 1
+    assert any(event == "reconciliation_read_only_violation" for event, _ in journal.records)
+
+
 def test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
