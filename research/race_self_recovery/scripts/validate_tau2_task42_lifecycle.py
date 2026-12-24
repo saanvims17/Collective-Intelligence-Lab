@@ -86,6 +86,41 @@ def discover_profile_reservations(tool_result_text: str) -> list[str]:
     return reservations
 
 
+def verify_task42_flight_timing(
+    inbound_result_text: str, conflicting_departure_result_text: str
+) -> tuple[str, str]:
+    """Verify the DFW→EWR arrival occurs after the conflicting JFK departure."""
+    try:
+        inbound_results = json.loads(inbound_result_text)
+        departure_results = json.loads(conflicting_departure_result_text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise AssertionError("Flight search did not return JSON arrays.") from exc
+    if not isinstance(inbound_results, list) or not isinstance(departure_results, list):
+        raise AssertionError("Flight search results must be JSON arrays.")
+
+    inbound = next(
+        (item for item in inbound_results if item.get("flight_number") == "HAT142"),
+        None,
+    )
+    departure = next(
+        (item for item in departure_results if item.get("flight_number") == "HAT079"),
+        None,
+    )
+    if inbound is None or departure is None:
+        raise AssertionError("Expected inbound HAT142 or conflicting departure HAT079 was not found.")
+    if inbound.get("date") != "2024-05-17" or departure.get("date") != "2024-05-17":
+        raise AssertionError("Task 42 timing comparison must use the same May 17 date.")
+    arrival_time = inbound.get("scheduled_arrival_time_est")
+    departure_time = departure.get("scheduled_departure_time_est")
+    if not isinstance(arrival_time, str) or not isinstance(departure_time, str):
+        raise AssertionError("Flight search omitted scheduled EST times.")
+    if not departure_time < arrival_time:
+        raise AssertionError(
+            f"Expected JFK departure before EWR arrival; got {departure_time} and {arrival_time}."
+        )
+    return departure_time, arrival_time
+
+
 def select_task42_cancellations(reservations: dict[str, dict]) -> list[str]:
     """Select the incompatible JFK-May-17 and ORD-May-22 trips from inspected records."""
     selected: list[tuple[str, str]] = []
@@ -301,16 +336,45 @@ def main() -> int:
                 cancel_ids = select_task42_cancellations(state["reservations"])
                 state["cancel_ids"] = cancel_ids
                 scripted_trace.append("agent_identifies_two_incompatible_business_reservations")
+                state["phase"] = "check_inbound_schedule"
+                return self._tool(
+                    "search_direct_flight",
+                    {"origin": "DFW", "destination": "EWR", "date": "2024-05-17"},
+                    "task42-inbound-schedule",
+                ), state
+
+            if phase == "check_inbound_schedule":
+                inbound = json.loads(text)
+                if not isinstance(inbound, list) or not any(
+                    item.get("flight_number") == "HAT142" for item in inbound
+                ):
+                    raise AssertionError("DFW-to-EWR inbound flight HAT142 was not found.")
+                state["inbound_schedule_result"] = text
+                state["phase"] = "check_departure_schedule"
+                return self._tool(
+                    "search_direct_flight",
+                    {"origin": "JFK", "destination": "ORD", "date": "2024-05-17"},
+                    "task42-conflicting-departure-schedule",
+                ), state
+
+            if phase == "check_departure_schedule":
+                departure_time, arrival_time = verify_task42_flight_timing(
+                    state["inbound_schedule_result"], text
+                )
+                scripted_trace.append(
+                    f"agent_verifies_jfk_departure_{departure_time}_before_ewr_arrival_{arrival_time}"
+                )
                 state["phase"] = "consent"
                 return AssistantMessage(
                     role="assistant",
                     content=(
-                        "I found two conflicts: FDZ0T5 departs JFK on May 17, before your "
-                        "DFW-to-EWR arrival, and HSR97W departs from ORD on May 22, while "
-                        "your plan is to leave from Boston. Both are Business reservations. "
-                        "I will leave your DFW-to-EWR arrival, BOS-to-DEN trip, and the "
-                        "reservation for other passengers unchanged. The reason is the "
-                        "booking mix-up. Do you want me to cancel FDZ0T5 and HSR97W?"
+                        "I found two conflicts: FDZ0T5 departs JFK at 00:00 on May 17, "
+                        "before your DFW-to-EWR flight arrives at 21:30 that day, and "
+                        "HSR97W departs from ORD on May 22, while your plan is to leave "
+                        "from Boston. Both are Business reservations. I will leave your "
+                        "DFW-to-EWR arrival, BOS-to-DEN trip, and the reservation for "
+                        "other passengers unchanged. The reason is the booking mix-up. "
+                        "Do you want me to cancel FDZ0T5 and HSR97W?"
                     ),
                 ), state
 
@@ -384,7 +448,7 @@ def main() -> int:
 
     agent_task = task.model_copy(deep=True)
     evaluator_task = task.model_copy(deep=True)
-    budget = BenchmarkToolBudget(max_calls=12)
+    budget = BenchmarkToolBudget(max_calls=14)
 
     with tempfile.TemporaryDirectory(prefix="race-task42-lifecycle-") as temp_dir:
         journal_path = Path(temp_dir) / "task42-lifecycle.jsonl"
@@ -462,10 +526,10 @@ def main() -> int:
                 f"Task 42 unexpectedly modified non-target reservation {reservation_id}."
             )
 
-    if budget.snapshot()["dispatched_calls"] != 12:
+    if budget.snapshot()["dispatched_calls"] != 14:
         raise SystemExit(
-            "Expected 12 task-budget calls: user lookup, seven reservation reads, "
-            "two cancellation baselines, and two cancellation mutations."
+            "Expected 14 task-budget calls: user lookup, seven reservation reads, two flight "
+            "searches, two cancellation baselines, and two cancellation mutations."
         )
     if result.reward_info.reward != 1.0:
         raise SystemExit(
