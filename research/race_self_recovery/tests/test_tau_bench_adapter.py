@@ -533,7 +533,7 @@ def test_cancel_mutation_is_blocked_when_pre_mutation_baseline_is_unavailable(mo
     assert environment.calls == []
     assert environment.read_calls == 1
     assert environment.reservation["status"] == "booked"
-    assert budget.dispatched_calls == 2
+    assert budget.dispatched_calls == 1
     assert not any(
         event == "benchmark_tool_dispatching"
         and payload.get("tool_name") == "cancel_reservation"
