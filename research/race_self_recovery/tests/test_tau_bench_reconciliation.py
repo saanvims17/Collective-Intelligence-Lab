@@ -288,7 +288,13 @@ def test_reconciliation_observer_journals_read_and_verification_with_shared_budg
         environment=environment, journal=journal, tool_budget=budget
     )
 
-    result = observer.verify_cancel_reservation(reservation_id="EHGLP3")
+    result = observer.verify_cancel_reservation(
+        reservation_id="EHGLP3",
+        pre_mutation_reservation={
+            "reservation_id": "EHGLP3", "status": None,
+            "payment_history": [{"payment_id": "card-1", "amount": 125}],
+        },
+    )
 
     assert result.verification.status is PostconditionStatus.VERIFIED
     assert result.observation_sha256
