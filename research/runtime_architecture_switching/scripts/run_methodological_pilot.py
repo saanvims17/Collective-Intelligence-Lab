@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from dataclasses import asdict
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -170,19 +171,24 @@ def _write_json_exclusive(path: Path, payload: dict) -> None:
         os.fsync(handle.fileno())
 
 
-def _build_checkpoint(task_id: str, task, *, config, checkpoint_dir: Path):
+def _build_checkpoint(task_id: str, task, *, config, checkpoint_dir: Path, attempt_log: dict):
     executor = OllamaC1StepExecutor(config=config)
     executor.budget_stage = "CHECKPOINT"
-    return C1Agent(checkpoint_directory=checkpoint_dir).run_to_checkpoint(
-        checkpoint_id=f"cp_{task_id}",
-        task_id=task_id,
-        task=task,
-        step_executor=executor,
-        checkpoint_after_steps=1,
-        model_id=config.model,
-        model_digest=config.expected_model_digest,
-        prompt_version=PROMPT_VERSION,
-    )
+    try:
+        return C1Agent(checkpoint_directory=checkpoint_dir).run_to_checkpoint(
+            checkpoint_id=f"cp_{task_id}",
+            task_id=task_id,
+            task=task,
+            step_executor=executor,
+            checkpoint_after_steps=1,
+            model_id=config.model,
+            model_digest=config.expected_model_digest,
+            prompt_version=PROMPT_VERSION,
+        )
+    finally:
+        # Preserve successful and failed attempts even if output validation
+        # prevents a checkpoint from being published.
+        attempt_log[task_id] = [asdict(item) for item in executor.request_attempts]
 
 
 def main() -> int:
@@ -250,6 +256,7 @@ def main() -> int:
         evidence_directory=evidence_dir,
     )
     completed_checkpoints = 0
+    checkpoint_attempt_log = {}
     execution_records = []
     run_error = None
     try:
@@ -258,7 +265,8 @@ def main() -> int:
             task_id = scheduled["task_id"]
             task = agent_tasks[task_id]
             checkpoint, checkpoint_path = _build_checkpoint(
-                task_id, task, config=config, checkpoint_dir=checkpoint_dir
+                task_id, task, config=config, checkpoint_dir=checkpoint_dir,
+                attempt_log=checkpoint_attempt_log,
             )
             completed_checkpoints += 1
             # Re-open and verify the persisted object before sharing it.
@@ -284,8 +292,18 @@ def main() -> int:
         summary = {
             **preflight,
             "run_id": run_id,
-            "generation_started": completed_checkpoints > 0,
+            "generation_started": any(
+                item.get("phase") == "generation"
+                for attempts in checkpoint_attempt_log.values()
+                for item in attempts
+            ) or bool(execution_records),
             "completed_checkpoints": completed_checkpoints,
+            "checkpoint_request_attempts": checkpoint_attempt_log,
+            "checkpoint_generation_attempts_confirmed": sum(
+                1 for attempts in checkpoint_attempt_log.values()
+                for item in attempts
+                if item.get("phase") == "generation" and item.get("status") == "succeeded"
+            ),
             "execution_records": len(execution_records),
             "execution_status_counts": dict(Counter(item.status for item in execution_records)),
             "completed_generation_calls": sum(
@@ -296,6 +314,19 @@ def main() -> int:
                     and attempt.get("status") == "succeeded"
                 )
                 for record in execution_records
+            ),
+            "total_confirmed_generation_calls": (
+                sum(
+                    1 for attempts in checkpoint_attempt_log.values()
+                    for item in attempts
+                    if item.get("phase") == "generation" and item.get("status") == "succeeded"
+                )
+                + sum(
+                    1 for record in execution_records
+                    for attempts in record.request_attempts.values()
+                    for attempt in attempts
+                    if attempt.get("phase") == "generation" and attempt.get("status") == "succeeded"
+                )
             ),
             "checkpoint_hashes": {
                 path.stem: calculate_checkpoint_hash(__import__(
