@@ -33,6 +33,10 @@ EXPECTED_OUTPUT_POOL = 2048
 EXPECTED_CALL_INPUT = 3072
 EXPECTED_CALL_OUTPUT = 512
 EXPECTED_POST_CHECKPOINT_CALLS = 4
+EXPECTED_MODEL_ID = "qwen3.5:9b"
+EXPECTED_MODEL_DIGEST = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
+EXPECTED_CHECKPOINT_STEPS = 1
+EXPECTED_MAX_REQUEST_BYTES = 16384
 
 
 @dataclass(frozen=True)
@@ -98,12 +102,16 @@ class MethodologicalCDRunner:
 
     @staticmethod
     def _validate_checkpoint(checkpoint: Checkpoint) -> None:
-        if not checkpoint.metadata.model_id.strip():
-            raise ValueError("Checkpoint must identify the pinned model.")
-        if not checkpoint.metadata.model_digest:
-            raise ValueError("Checkpoint must include the pinned model digest.")
+        if checkpoint.metadata.model_id != EXPECTED_MODEL_ID:
+            raise ValueError("Checkpoint model does not match the approved Qwen model.")
+        if checkpoint.metadata.model_digest != EXPECTED_MODEL_DIGEST:
+            raise ValueError("Checkpoint digest does not match the pinned Qwen model.")
         if checkpoint.execution_state is None:
             raise ValueError("Checkpoint is missing observable execution state.")
+        if len(checkpoint.execution_state.completed_steps) != EXPECTED_CHECKPOINT_STEPS:
+            raise ValueError(
+                "Methodological checkpoints must contain exactly one initial C1 step."
+            )
 
     @staticmethod
     def _validate_participant(participant: Any, checkpoint: Checkpoint, label: str) -> None:
@@ -117,6 +125,10 @@ class MethodologicalCDRunner:
             raise ValueError(f"{label} per-call output ceiling must be {EXPECTED_CALL_OUTPUT}.")
         if not getattr(participant, "supports_condition_token_budget", False):
             raise ValueError(f"{label} does not support the shared condition token budget.")
+        if getattr(participant, "max_request_bytes_per_call", None) != EXPECTED_MAX_REQUEST_BYTES:
+            raise ValueError(
+                f"{label} hard serialized-request ceiling must be {EXPECTED_MAX_REQUEST_BYTES} bytes."
+            )
 
     @staticmethod
     def _metrics(executor: Any) -> list[dict[str, Any]]:
@@ -272,6 +284,24 @@ class MethodologicalCDRunner:
                 error = {"exception_type": type(exc).__name__, "message": str(exc)}
                 for key, executor in executors.items():
                     attempts[key] = self._attempts(executor)
+                # Preserve all confirmed usage even when a later step/agent
+                # fails. Never report zero merely because the branch did not
+                # return a complete BranchResult.
+                confirmed_attempts = [
+                    attempt
+                    for items in attempts.values()
+                    for attempt in items
+                    if attempt.get("phase") == "generation"
+                    and attempt.get("status") == "succeeded"
+                ]
+                input_tokens = sum(
+                    item.get("counted_input_tokens") or 0
+                    for item in confirmed_attempts
+                )
+                output_tokens = sum(
+                    item.get("counted_output_tokens") or 0
+                    for item in confirmed_attempts
+                )
             finished_at = datetime.now(timezone.utc).isoformat()
             record = MethodologicalExecutionRecord(
                 task_id=checkpoint.task_id,
