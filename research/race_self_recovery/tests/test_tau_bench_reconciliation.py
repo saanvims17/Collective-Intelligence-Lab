@@ -385,6 +385,7 @@ def test_reconciliation_observer_journals_read_and_verification_with_shared_budg
         reservation_id="EHGLP3",
         pre_mutation_reservation=baseline.snapshot,
         pre_mutation_observation_sha256=baseline.observation_sha256,
+        pre_mutation_dispatch_id=baseline.dispatch_id,
         dispatch_id="dispatch-observer-test",
     )
 
@@ -471,6 +472,7 @@ def test_reconciliation_rejects_mutated_baseline_snapshot_before_read():
             reservation_id="EHGLP3",
             pre_mutation_reservation=baseline.snapshot,
             pre_mutation_observation_sha256=baseline.observation_sha256,
+            pre_mutation_dispatch_id=baseline.dispatch_id,
             dispatch_id="dispatch-integrity",
         )
     except ValueError as exc:
@@ -606,6 +608,39 @@ def test_reconciliation_rejects_baseline_without_dispatch_identity_before_read()
     assert environment.calls == []
     assert budget.dispatched_calls == 0
     assert journal.records == []
+
+
+def test_reconciliation_rejects_baseline_from_different_mutation_dispatch():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment(_cancelled_reservation())
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=4)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    baseline = observer.capture_cancel_reservation_baseline(
+        reservation_id="EHGLP3", dispatch_id="mutation-dispatch-A"
+    )
+    try:
+        observer.verify_cancel_reservation(
+            reservation_id="EHGLP3",
+            pre_mutation_reservation=baseline.snapshot,
+            pre_mutation_observation_sha256=baseline.observation_sha256,
+            pre_mutation_dispatch_id=baseline.dispatch_id,
+            dispatch_id="mutation-dispatch-B",
+        )
+    except ValueError as exc:
+        assert "different mutation dispatch" in str(exc)
+    else:
+        raise AssertionError("Cross-dispatch baseline evidence must be rejected")
+
+    assert len(environment.calls) == 1  # only the baseline READ occurred
+    assert budget.dispatched_calls == 1
+    assert journal.records[-1][0] == "reconciliation_baseline_dispatch_rejected"
+
 
 def test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome():
     from race_recovery.tau_bench_reconciliation import (
