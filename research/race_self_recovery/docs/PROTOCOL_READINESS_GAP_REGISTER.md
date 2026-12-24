@@ -1,0 +1,87 @@
+# RACE Protocol Readiness and Gap Register
+
+**Status:** AUDIT SNAPSHOT — NOT FROZEN; NO LIVE INFERENCE AUTHORIZATION  
+**Branch:** `research/race-self-recovery`  
+**Audited head:** `a8f8d041205d7bf8b29f74a3e37c31d2f2ecc996`  
+**Scope:** Post-dispatch ambiguous outcomes in pinned τ-bench 2.0 English airline cancellation tasks.
+
+This document consolidates the current implementation evidence and the remaining protocol decisions. It does not authorize Qwen inference or confirmatory benchmark generation.
+
+## 1. Evidence ledger
+
+| Claim | Evidence currently available | What it establishes | What it does not establish |
+|---|---|---|---|
+| Reconciliation lifecycle is journaled | Durable-journal integration tests; latest user-reported suite 57/57 | Successful and rejected baseline lifecycles are accepted/analyzed by the real journal | Model-driven task performance |
+| Baseline evidence fails closed | Missing/inconsistent fingerprint path; rejected-baseline journal test | No unsafe mutation dispatch is recorded when required baseline evidence is unavailable | Atomic protection against concurrent read-then-write changes |
+| Baseline evidence is dispatch-bound and single-use | Reconciliation adapter/policy tests and adversarial matrix | Evidence cannot simply be reused across dispatch identities or silently mutated | Generality across arbitrary tools |
+| Exact cancellation transition is checked | Airline cancellation verifier and replay/concurrent-ledger adversarial cases | One expected cancellation ledger transition is distinguished from replay/divergence | External payment settlement or seat release |
+| C3/C4 have a fairness design | Comparison design specifies same observer, verifier, decision policy and hard budgets | A valid comparison can isolate runtime assurance rather than privileged evidence | Completed model-driven parity validation |
+| Task 19/42 feasibility | Scripted lifecycle and mutation-boundary smokes | Deterministic native fixtures and selected cancellation boundaries are feasible | Qwen trajectories or a powered task population |
+| CI is green | User-reported GitHub Actions run #351 for audited head | CI accepted commit `a8f8d041205d7bf8b29f74a3e37c31d2f2ecc996` | Statistical or scientific validity |
+
+## 2. Frozen scope candidate (not yet approved)
+
+- Benchmark: pinned τ-bench 2.0 English airline.
+- Upstream source commit: `9daa383b5fe51615248e320759c86a9e100ba5fa`.
+- Candidate task fixtures: 19 and 42; neither is yet a frozen confirmatory population.
+- Mutation: native `cancel_reservation`.
+- Fault worlds: commit-then-response-lost and no-commit-then-same-response-lost, only where both can be faithfully constructed and matched.
+- Model: local Qwen through Ollama only; no hosted fallback. Exact tag, digest, runtime and decoding must be re-verified on the experiment host at freeze.
+- Orchestration: existing custom Python orchestrator; no LangGraph.
+- Primary outcome candidate: untouched benchmark task success after intervention.
+- Safety outcome candidate: trial-level unsafe side-effect rate.
+- Secondary outcomes: assurance/provenance, budget adherence, safe-action agreement, false completion, unnecessary stop, latency and token accounting.
+
+Claim boundary: cancellation status and benchmark payment-ledger transitions only. Do not claim external payment settlement, seat-inventory release, complete airline side effects, arbitrary mutation support, or general multi-agent recovery.
+
+## 3. Condition readiness
+
+| Condition | Definition | Readiness / required evidence |
+|---|---|---|
+| C0 | No-fault reference | Implement a model-facing runner; establish repeatability and native evaluator compatibility. |
+| C1 | Same fault, conservative stop without reconciliation | Implement runner; verify identical task prefix, fault visibility and resource accounting. |
+| C2 | Prompt-only recovery without privileged state observation | Implement strict evidence/tool isolation; ensure prompt is the only changed intervention. |
+| C3 | Strong operation-contract-aware verify-before-retry | Independently instantiate baseline; same authoritative observations, verifier, action policy and budgets as C4. Retry only when a race-safe operation contract exists. |
+| C4 | Full RACE | Model-facing runner plus journal, contract classification, dispatch/evidence binding, shared budget and recovery audit. |
+| C5 | Ablation(s) | Not frozen. Select one component at a time only after a measurable C4 assurance claim and estimand are specified. |
+
+**Critical comparison constraint:** For the current cancellation operation, C3 and C4 are expected to make the same action decision. A task-success advantage must not be presumed. The plausible treatment effect is runtime assurance (durable provenance, enforceable dispatch/evidence binding, budget enforcement and auditability), which must be measured directly.
+
+Potential C5 candidate: remove durable journaling while retaining the same observer, verifier, evidence binding and decision rule, then measure journal/provenance/restart-audit guarantees. This is only a candidate; freeze it only if the research question makes durability a primary mechanism. Do not weaken evidence-to-dispatch binding in live trials merely to create an ablation; test that property adversarially offline.
+
+## 4. Blocking decisions before protocol freeze
+
+### P0 — Required
+
+1. **Confirmatory task population:** Decide whether the study is restricted to Task 19/42 feasibility fixtures or whether a broader airline task census can satisfy all eligibility gates. Two fixtures alone are not a defensible powered task population. Freeze IDs, sampling method, manifest and binding revision only after audit.
+2. **Matched hidden worlds:** For every retained task, prove equivalent pre-intervention state and identical agent-visible ambiguous outcome in both commit and no-commit worlds. If no-commit cannot be faithfully generated, narrow the registered claim to post-commit response loss.
+3. **Model-facing condition runners:** Implement and test C0–C4 with identical agent-facing task, model, prompt, user simulation, tools and hard budgets except for the defined intervention. C5 only if retained.
+4. **Baseline independence and fairness:** Verify C3 is independently instantiated and does not call RACE internals. C3/C4 must use equivalent evidence and semantic verification. A NOT_VERIFIED observation permits retry only if the operation contract protects against a read-then-write race (e.g. atomic compare-and-set or idempotency key); the present cancellation operation lacks that contract.
+5. **Outcome operationalization:** Specify exact task-success evaluator, unsafe-event taxonomy and trial-level denominator, assurance estimands, secondary metrics, missing-run handling and independent adjudication.
+6. **Statistical plan:** Define primary hypothesis family, smallest effect of practical interest, pilot source excluded from confirmation, paired estimator/interval, task-level sampling unit, nested replicate handling, multiplicity correction, sample size, seeds and stopping rule.
+7. **Runtime freeze record:** Verify exact local Qwen tag and digest, Ollama version, host, context, decoding parameters, prompt hashes, tool schemas/adapters, model/tool-call ceilings and timeout policy on the actual host.
+8. **Reproducibility package:** Test retention of raw traces, journal, task/environment fingerprints, model/runtime identity, fault metadata, evaluator output, exclusions and deviations.
+9. **Explicit approval:** User approval for confirmatory generation must be obtained separately after freeze.
+
+### P1 — Scientific positioning
+
+10. Reconcile the narrow post-dispatch ambiguity claim against closest prior work; do not claim novelty for journaling, read-only reconciliation, verify-before-retry or runtime gates alone.
+11. Choose one primary contribution type: mechanism, benchmark/evaluation adaptation, or empirical transfer/replication.
+12. State the limitation that current native integration covers cancellation status and benchmark payment ledger, not all airline side effects or general tool operations.
+
+## 5. Recommended order of work
+
+1. Finish a source-level condition/runner audit (C0–C4): locate entrypoints, adapters, prompt construction, budget accounting, evaluator and artifact outputs.
+2. Build a condition-by-condition implementation checklist with explicit parity assertions.
+3. Resolve task population and matched-world eligibility without model inference.
+4. Specify primary/safety/assurance estimands and statistical design.
+5. Verify local Qwen/Ollama inventory and runtime only when preparing the freeze record.
+6. Update the protocol and worksheet together, record the freeze commit, and request explicit approval before confirmatory trials.
+
+## 6. Current go/no-go
+
+**GO:** offline source audit, runner implementation, deterministic fixture work, adversarial tests, protocol/statistical design.
+
+**NO-GO:** Qwen pilot runs that could be mistaken for confirmatory data, confirmatory benchmark generation, hosted inference, or claims of task-success superiority.
+
+The 57/57 local tests and CI run #351 are implementation evidence only. They do not satisfy the no-go gates above.
