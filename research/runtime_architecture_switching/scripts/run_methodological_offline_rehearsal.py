@@ -277,8 +277,12 @@ def run_schedule(manifest, schedule, evidence_root: Path, authorization_path: Pa
         if inject_failure and task_id == schedule["tasks"][0]["task_id"]:
             if records[0].status != "failed" or records[0].error["exception_type"] != "RuntimeError":
                 raise AssertionError("Injected failure was not recorded.")
-            if any(record.status != "completed" for record in records[1:]):
-                raise AssertionError("Runner did not continue after the injected failure.")
+            failed_condition = records[0].condition
+            for record in records[1:]:
+                if record.condition == failed_condition and record.status != "halted":
+                    raise AssertionError("Runner did not halt the affected arm after failure.")
+                if record.condition != failed_condition and record.status != "completed":
+                    raise AssertionError("Failure in one arm incorrectly stopped the independent arm.")
         elif any(record.status != "completed" for record in records):
             raise AssertionError(
                 f"{task_id}: mock execution failure(s): "
