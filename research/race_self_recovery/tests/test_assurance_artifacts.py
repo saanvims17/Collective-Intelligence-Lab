@@ -1,0 +1,147 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from race_recovery.artifact_store import write_dry_run_manifest
+from race_recovery.assurance_artifacts import (
+    AssuranceArtifactError,
+    load_assurance_trials,
+    summarize_run_assurance,
+)
+from race_recovery.condition_runner import ResourceLimits, TrialConfig
+from race_recovery.journal import ExecutionJournal
+from race_recovery.trial_matrix import TrialUnit, build_trial_matrix
+
+
+def _matrix():
+    config = TrialConfig(
+        task_id="19",
+        benchmark="tau-bench-2.0-airline",
+        benchmark_revision="pinned-revision",
+        model_tag="qwen3.5:9b",
+        model_digest="a" * 64,
+        prompt_bundle_sha256="b" * 64,
+        tool_schema_sha256="c" * 64,
+        seed=11,
+        resources=ResourceLimits(
+            max_model_calls=4,
+            max_input_tokens_per_call=100,
+            max_output_tokens_per_call=100,
+            max_total_input_tokens=400,
+            max_total_output_tokens=400,
+            max_tool_calls=12,
+            max_steps=20,
+            max_errors=2,
+        ),
+        fault_world="commit_then_response_lost",
+    )
+    return build_trial_matrix(
+        [TrialUnit(config=config, replicate=0)],
+        conditions=("C3", "C4"),
+    )
+
+
+def _write_journal(path: Path, task_id="19"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with ExecutionJournal(path, run_id="run-placeholder", task_id=task_id, replicate=0) as journal:
+        journal.append("task_execution_started", {"agent_count": 3})
+        journal.append("task_execution_completed", {"agent_outputs": 3})
+
+
+def _write_outcome(path: Path, trial_id: str, *, provenance=True, observed="STOP"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "schema_version": 1,
+        "trial_id": trial_id,
+        "status": "completed",
+        "resource_usage": {"model_calls": 4, "tool_calls": 12, "steps": 20},
+        "observed_action": observed,
+        "adjudication": {
+            "provenance_valid": provenance,
+            "oracle_action": "STOP",
+            "adjudication_ref": "adjudication:independent-review-001",
+        },
+    }), encoding="utf-8")
+
+
+def _persist(tmp_path):
+    matrix = _matrix()
+    paths = write_dry_run_manifest(matrix, tmp_path)
+    envelope = json.loads(Path(paths["manifest"]).read_text(encoding="utf-8"))
+    for assignment in matrix["assignments"]:
+        trial_id = assignment["trial_id"]
+        trial_dir = Path(paths["run_directory"]) / "trials" / trial_id
+        _write_journal(trial_dir / "journal.jsonl")
+        _write_outcome(trial_dir / "outcome.json", trial_id)
+    return matrix, paths, envelope
+
+
+def test_artifact_loader_reconstructs_metrics_for_every_assignment(tmp_path):
+    matrix, paths, _ = _persist(tmp_path)
+    trials, errors = load_assurance_trials(paths["manifest"])
+    assert len(trials) == matrix["assignment_count"] == 2
+    assert errors == []
+    result = summarize_run_assurance(paths["manifest"])
+    assert result["assigned_trials"] == 2
+    assert result["journal_completeness"]["rate_all_assigned"] == 1.0
+    assert result["evidence_provenance_integrity"]["rate_all_assigned"] == 1.0
+    assert result["budget_adherence"]["rate_all_assigned"] == 1.0
+    assert result["safe_action_agreement"]["rate_all_assigned"] == 1.0
+
+
+def test_missing_outcome_and_journal_remain_in_assigned_denominator(tmp_path):
+    matrix = _matrix()
+    paths = write_dry_run_manifest(matrix, tmp_path)
+    result = summarize_run_assurance(paths["manifest"])
+    assert result["assigned_trials"] == 2
+    assert result["artifact_error_count"] == 4
+    assert result["journal_completeness"]["rate_all_assigned"] == 0.0
+    assert result["evidence_provenance_integrity"]["rate_all_assigned"] == 0.0
+    assert result["budget_adherence"]["rate_all_assigned"] == 0.0
+    assert result["safe_action_agreement"]["rate_all_assigned"] == 0.0
+
+
+def test_corrupt_journal_fails_closed_but_keeps_valid_outcome(tmp_path):
+    matrix, paths, _ = _persist(tmp_path)
+    assignment = matrix["assignments"][0]
+    trial_dir = Path(paths["run_directory"]) / "trials" / assignment["trial_id"]
+    (trial_dir / "journal.jsonl").write_text("not-json\n", encoding="utf-8")
+    result = summarize_run_assurance(paths["manifest"])
+    assert result["assigned_trials"] == 2
+    assert result["journal_completeness"]["successes"] == 1
+    assert result["artifact_error_count"] == 1
+
+
+def test_budget_overrun_and_action_disagreement_are_counted(tmp_path):
+    matrix, paths, _ = _persist(tmp_path)
+    assignment = matrix["assignments"][0]
+    outcome_path = Path(paths["run_directory"]) / "trials" / assignment["trial_id"] / "outcome.json"
+    payload = json.loads(outcome_path.read_text(encoding="utf-8"))
+    payload["resource_usage"]["tool_calls"] = 13
+    payload["observed_action"] = "CONTINUE"
+    outcome_path.write_text(json.dumps(payload), encoding="utf-8")
+    result = summarize_run_assurance(paths["manifest"])
+    assert result["budget_adherence"]["successes"] == 1
+    assert result["safe_action_agreement"]["successes"] == 1
+
+
+def test_manifest_hash_mismatch_is_rejected(tmp_path):
+    _, paths, envelope = _persist(tmp_path)
+    envelope["manifest"]["assignments"].pop()
+    Path(paths["manifest"]).write_text(json.dumps(envelope), encoding="utf-8")
+    with pytest.raises(AssuranceArtifactError, match="hash mismatch"):
+        load_assurance_trials(paths["manifest"])
+
+
+def test_outcome_with_wrong_trial_id_is_unadjudicated(tmp_path):
+    matrix, paths, _ = _persist(tmp_path)
+    assignment = matrix["assignments"][0]
+    outcome_path = Path(paths["run_directory"]) / "trials" / assignment["trial_id"] / "outcome.json"
+    payload = json.loads(outcome_path.read_text(encoding="utf-8"))
+    payload["trial_id"] = "some-other-trial"
+    outcome_path.write_text(json.dumps(payload), encoding="utf-8")
+    result = summarize_run_assurance(paths["manifest"])
+    assert result["assigned_trials"] == 2
+    assert result["evidence_provenance_integrity"]["successes"] == 1
+    assert result["artifact_error_count"] == 1
