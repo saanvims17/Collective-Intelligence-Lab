@@ -308,7 +308,11 @@ def build_journaled_tau2_orchestrator_class():
             for tool_call in tool_calls:
                 try:
                     tool_call_number = self.race_tool_budget.reserve_call(
-                        tool_name=tool_call.name, call_kind="agent"
+                        tool_name=tool_call.name,
+                        call_kind=(
+                            "user" if getattr(tool_call, "requestor", "assistant") == "user"
+                            else "agent"
+                        ),
                     )
                 except BenchmarkToolBudgetError:
                     self.race_journal.append("benchmark_tool_budget_exhausted", {
