@@ -369,3 +369,218 @@ def test_generic_tool_metadata_is_journaled_and_not_treated_as_read_retry(monkey
     assert unknown["retry_disposition"] == "reconcile_before_retry"
     assert unknown["state_change"] == "unavailable"
     assert unknown["postcondition_verification_required"] is True
+
+
+def _install_fake_tau_orchestrator(monkeypatch):
+    from types import ModuleType
+    import sys
+
+    class FakeOrchestrator:
+        def __init__(self, *args, **kwargs):
+            self.environment = kwargs["environment"]
+            self.num_errors = 0
+
+    tau2 = ModuleType("tau2")
+    tau2.__path__ = []
+    package = ModuleType("tau2.orchestrator")
+    package.__path__ = []
+    module = ModuleType("tau2.orchestrator.orchestrator")
+    module.Orchestrator = FakeOrchestrator
+    monkeypatch.setitem(sys.modules, "tau2", tau2)
+    monkeypatch.setitem(sys.modules, "tau2.orchestrator", package)
+    monkeypatch.setitem(sys.modules, "tau2.orchestrator.orchestrator", module)
+
+
+def _make_cancel_test_environment(*, mutate_on_error, read_error=None, response_error=True):
+    class FakeTools:
+        def tool_type(self, name):
+            return "read" if name == "get_reservation_details" else "write"
+
+        def tool_mutates_state(self, name):
+            return name != "get_reservation_details"
+
+    class Environment:
+        def __init__(self):
+            self.tools = FakeTools()
+            self.reservation = {
+                "reservation_id": "EHGLP3",
+                "status": "booked",
+                "payment_history": [{"payment_id": "card-1", "amount": 125}],
+            }
+            self.calls = []
+            self.read_calls = 0
+            self.revision = 0
+
+        def get_db_hash(self):
+            return f"db-{self.revision}"
+
+        def get_user_db_hash(self):
+            return None
+
+        def _is_mutating_tool(self, name):
+            return self.tools.tool_mutates_state(name)
+
+        def get_response(self, call):
+            self.calls.append(call)
+            if mutate_on_error:
+                self.reservation = {
+                    "reservation_id": "EHGLP3",
+                    "status": "cancelled",
+                    "payment_history": [
+                        {"payment_id": "card-1", "amount": 125},
+                        {"payment_id": "card-1", "amount": -125},
+                    ],
+                }
+                self.revision += 1
+            if response_error:
+                return SimpleNamespace(
+                    id=call.id, error=True, execution_status="error",
+                    content="tool returned an error after dispatch",
+                )
+            return SimpleNamespace(
+                id=call.id, error=False, execution_status="executed",
+                content='{"status":"cancelled"}',
+            )
+
+        def use_tool(self, name, **kwargs):
+            assert name == "get_reservation_details"
+            self.read_calls += 1
+            if read_error:
+                raise read_error
+            return self.reservation
+
+    return Environment()
+
+
+def _make_fake_journal():
+    class Journal:
+        def __init__(self):
+            self.records = []
+
+        def append(self, event_type, payload):
+            self.records.append((event_type, payload))
+
+    return Journal()
+
+
+def test_ambiguous_cancel_error_triggers_one_read_only_reconciliation(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(mutate_on_error=True)
+    journal = _make_fake_journal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    call = SimpleNamespace(
+        id="cancel-call-1", name="cancel_reservation", requestor="assistant",
+        arguments={"reservation_id": "EHGLP3"},
+    )
+
+    results = orchestrator._execute_tool_calls([call])
+
+    assert results[0].error is True
+    assert environment.calls == [call]  # no cancellation replay
+    assert environment.read_calls == 1
+    assert orchestrator.race_reconciliation_results[0]["verification_status"] == "verified"
+    assert budget.snapshot() == {
+        "max_calls": 3, "dispatched_calls": 2, "remaining_calls": 1
+    }
+    assert [name for name, _ in journal.records].count(
+        "reconciliation_observation_dispatching"
+    ) == 1
+    assert journal.records[-1][0] == "cancel_reconciliation_attached_to_recovery_context"
+
+
+def test_ambiguous_cancel_with_unchanged_state_is_not_verified(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(mutate_on_error=False)
+    journal = _make_fake_journal()
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=3),
+    )
+    call = SimpleNamespace(
+        id="cancel-call-2", name="cancel_reservation", requestor="assistant",
+        arguments={"reservation_id": "EHGLP3"},
+    )
+
+    orchestrator._execute_tool_calls([call])
+
+    assert environment.read_calls == 1
+    assert orchestrator.race_reconciliation_results[0]["verification_status"] == "not_verified"
+    assert environment.calls == [call]
+
+
+def test_successful_cancel_does_not_trigger_reconciliation(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(
+        mutate_on_error=True, response_error=False
+    )
+    journal = _make_fake_journal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    call = SimpleNamespace(
+        id="cancel-call-3", name="cancel_reservation", requestor="assistant",
+        arguments={"reservation_id": "EHGLP3"},
+    )
+
+    orchestrator._execute_tool_calls([call])
+
+    assert environment.read_calls == 0
+    assert orchestrator.race_reconciliation_results == []
+    assert budget.dispatched_calls == 1
+
+
+def test_unknown_reconciliation_read_is_inconclusive_and_not_retried(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(
+        mutate_on_error=True, read_error=RuntimeError("read outcome unknown")
+    )
+    journal = _make_fake_journal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    call = SimpleNamespace(
+        id="cancel-call-4", name="cancel_reservation", requestor="assistant",
+        arguments={"reservation_id": "EHGLP3"},
+    )
+
+    orchestrator._execute_tool_calls([call])
+
+    assert environment.read_calls == 1
+    assert environment.calls == [call]
+    assert orchestrator.race_reconciliation_results[0]["verification_status"] == "inconclusive"
+    assert budget.dispatched_calls == 2
+
+
+def test_user_issued_cancel_is_budgeted_but_not_reconciled_by_agent_policy(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(mutate_on_error=False)
+    journal = _make_fake_journal()
+    budget = BenchmarkToolBudget(max_calls=2)
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    call = SimpleNamespace(
+        id="user-cancel-1", name="cancel_reservation", requestor="user",
+        arguments={"reservation_id": "EHGLP3"},
+    )
+
+    orchestrator._execute_tool_calls([call])
+
+    assert budget.dispatched_calls == 1
+    assert environment.read_calls == 0
+    assert orchestrator.race_reconciliation_results == []
