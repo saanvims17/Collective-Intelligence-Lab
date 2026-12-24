@@ -66,9 +66,10 @@ def test_task_budgets_are_separate_and_match_approved_ceilings():
 
 class FakeExecutor:
     model = "qwen3.5:9b"
-    model_digest = "d" * 64
+    model_digest = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
     max_input_tokens_per_call = 3072
     max_output_tokens = 512
+    max_preflight_request_bytes_per_call = 16384
     max_request_bytes_per_call = 16384
     supports_condition_token_budget = True
 
@@ -93,6 +94,8 @@ class FakeAggregator:
     model_digest = "d" * 64
     max_input_tokens_per_call = 3072
     max_output_tokens = 512
+    max_preflight_request_bytes_per_call = 16384
+    max_request_bytes_per_call = 16384
     supports_condition_token_budget = True
 
     def __init__(self):
