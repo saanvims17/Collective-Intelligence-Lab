@@ -157,3 +157,10 @@ idempotency contract to resolve safely.
 
 **Validation status:** implementation and adversarial test committed; local
 pytest validation pending.
+
+The read-only side-effect guard also fails closed when pre/post DB fingerprints
+cannot be obtained or contain no comparable hash: the observation is marked
+INCONCLUSIVE and `reconciliation_fingerprint_unavailable` is journaled. This
+prevents a missing fingerprint from being interpreted as evidence of no state
+change. This remains limited to the benchmark DB surfaces exposed by the
+fingerprint API.
