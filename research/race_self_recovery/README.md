@@ -145,10 +145,18 @@ The native reconciliation observer emits lifecycle records as well as reading
 the benchmark environment. C3 and C4 therefore use separate observer instances
 of the same implementation, sharing the exact environment and benchmark
 tool-budget objects. Each instance writes only to its own condition sink:
-C3's baseline trace or C4's durable execution journal. The adapter parity
-assertion checks implementation type, shared environment/budget identity,
-and sink ownership. Sharing one observer instance is rejected because it
-would couple the independent baseline to RACE persistence.
+C3's independent `BaselineTrace` or C4's durable execution journal. The
+`BaselineTrace` uses a separate JSONL record shape and has no import dependency
+on `ExecutionJournal`, RACE policy, or RACE journal analysis. It is append-only
+and exclusive-create, but deliberately does not claim write-ahead or fsync-backed
+crash durability. The adapter parity assertion checks implementation type,
+shared environment/budget identity, and sink ownership. Sharing one observer
+instance is rejected because it would couple the independent baseline to RACE
+persistence.
+
+The trace sink is an offline persistence primitive only. It does not yet make
+the C3 native τ-bench runner independent; that requires a separate native
+orchestrator path and integration tests.
 
 ## Deterministic paired-decision harness
 
@@ -207,6 +215,7 @@ A complete live dispatcher is not enabled yet. The existing native τ-bench orch
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.
+- baseline_trace.py: independent append-only JSONL persistence sink for C3; no RACE journal dependency.
 - tau_bench_adapter.py: optional, lazy-imported τ-bench half-duplex agent bridge and native orchestrator instrumentation.
 - tau_bench_user.py: optional τ-bench UserSimulator subclass that preserves native scenario prompt/state handling while routing user turns through local Qwen, with user-tool support, a hard turn ceiling, and shared budget/journal injection.
 - tau_bench_evaluator.py: evaluator-only bridge to native deterministic τ-bench scoring. It uses substring communication scoring, rejects NL-assertion LLM judging, supports half-duplex only, and journals evaluation boundaries.
