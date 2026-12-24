@@ -140,3 +140,9 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Generate one checkpoint per task after that fixed initial step; the same immutable, hash-verified checkpoint is the starting state for all three C and all three D executions for that task.
 - This approval freezes the checkpoint step count only. It does not approve checkpoint generation, model inference, pilot execution, additional request-size limits, or any other unresolved execution policy.
 - No checkpoint generation or Qwen inference was performed.
+
+
+### 2026-12-24 — Methodological-pilot aggregate resource-pool interpretation approved
+- User approved interpreting the 12,288 input-token and 2,048 output-token aggregate ceilings as applying across all three repetitions combined, separately within each arm, for each task/checkpoint.
+- Thus, for each task, the three C repetitions share one aggregate C pool and the three D repetitions share an equal aggregate D pool. Each individual generation call remains subject to the 3,072 input-token and 512 output-token ceilings, with four generation-call opportunities per execution and a 120-second timeout.
+- This clarifies the accounting scope; it does not authorize inference or checkpoint generation. The runner must reserve/reconcile usage across all repetitions within the task-arm pool and fail closed on exhaustion. No retries.
