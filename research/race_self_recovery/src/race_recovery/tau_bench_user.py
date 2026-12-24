@@ -65,7 +65,7 @@ def build_local_qwen_tau2_user_class(
     client: LocalQwenClient,
     *,
     budget: ResourceBudget,
-    journal: ExecutionJournal,
+    journal: Any,
     max_user_turns: int,
 ):
     """Build a native τ-bench UserSimulator subclass backed only by local Qwen.
