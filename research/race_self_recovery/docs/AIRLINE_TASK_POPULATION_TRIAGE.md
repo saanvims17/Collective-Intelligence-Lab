@@ -207,3 +207,27 @@ dispatch-bound cancellation baselines, three mutations).
 This is a feasibility smoke only. It is not a Qwen-driven trajectory, a
 confirmatory trial, or evidence of population-level performance. Local test
 and native lifecycle execution are pending.
+
+
+### Task 39 native lifecycle result and C3/C4 fault-injection harness (2026-12-24)
+
+The user-reported native scripted lifecycle smoke completed successfully:
+`TAU2_TASK39_SCRIPTED_LIFECYCLE_SMOKE_OK`, evaluator reward 1.0, 14/14
+budgeted calls, three cancellations, three dispatch-bound baseline receipts,
+and four protected reservations unchanged. It used zero Qwen/hosted calls and
+zero confirmatory trials.
+
+The native log explicitly warns `Seats release not implemented for cancellation`.
+Therefore the observed postconditions are limited to reservation status and
+payment-ledger state; they do not establish seat-inventory restoration or
+external settlement.
+
+A matched C3/C4 two-world tool-boundary harness has now been added:
+`scripts/compare_tau2_task39_c3_c4_smoke.py`, with an import test in
+`tests/test_tau2_task39_c3_c4_comparison_smoke.py`. It faults the first target
+(8C8K4E) in fresh native environments: commit-then-response-loss versus
+no-commit-then-the-same-timeout. It checks the other two target reservations
+and all four protected reservations remain unchanged, compares C3 and C4
+decisions/state/evidence budgets, and requires zero automatic mutation retries.
+This remains a deterministic feasibility smoke, not a Qwen run or confirmatory
+trial. Local validation is pending.
