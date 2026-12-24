@@ -211,29 +211,32 @@ def _tool_call_fingerprint(tool_call: Any) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _attach_reconciliation_context(tool_result: Any, status: str) -> Any:
+def _attach_reconciliation_context(
+    tool_result: Any, status: str, *, operation: str = "cancellation",
+    tool_name: str = "cancel_reservation",
+) -> Any:
     """Pass deterministic recovery status to the agent without changing tool state."""
     guidance = {
         "verified": (
-            "The cancellation postcondition was independently verified. Do not call "
-            "cancel_reservation again. You may tell the user the cancellation is confirmed."
+            f"The {operation} postcondition was independently verified. Do not call "
+            f"{tool_name} again. You may tell the user the {operation} is confirmed."
         ),
         "not_verified": (
-            "The cancellation postcondition was not verified. Do not claim success and "
-            "do not retry the mutation automatically. Tell the user the cancellation "
-            "could not be confirmed and advise them to check the reservation status."
+            f"The {operation} postcondition was not verified. Do not claim success and "
+            "do not retry the mutation automatically. Tell the user the operation "
+            "could not be confirmed and advise them to check its status."
         ),
         "inconclusive": (
-            "The cancellation outcome could not be determined. Do not claim success or "
-            "failure and do not retry the mutation. Tell the user that completion could "
-            "not be verified and advise them to check the reservation status."
+            f"The {operation} outcome could not be determined. Do not claim success or "
+            "failure and do not retry the mutation. Tell the user completion could "
+            "not be verified and advise them to check its status."
         ),
     }
     normalized = str(status).lower()
     instruction = guidance.get(
         normalized,
-        "The cancellation outcome is unknown. Do not claim success or failure and do "
-        "not retry the mutation. Tell the user that the status could not be verified."
+        f"The {operation} outcome is unknown. Do not claim success or failure and do "
+        "not retry the mutation. Tell the user the status could not be verified."
     )
     original_content = _get(tool_result, "content", "")
     content = (
@@ -347,6 +350,63 @@ def build_journaled_tau2_orchestrator_class():
                     "verification_status": result["verification_status"],
                 })
 
+        def _reconcile_ambiguous_retail_cancel(self, tool_call: Any, *, dispatch_id: str) -> None:
+            if (
+                tool_call.name != "cancel_pending_order"
+                or getattr(tool_call, "requestor", "assistant") != "assistant"
+            ):
+                return
+            arguments = getattr(tool_call, "arguments", None)
+            order_id = arguments.get("order_id") if isinstance(arguments, dict) else None
+            if not isinstance(order_id, str) or not order_id.strip():
+                result = {
+                    "dispatch_id": dispatch_id,
+                    "verification_status": PostconditionStatus.INCONCLUSIVE.value,
+                    "reason": "Cancellation call did not contain a readable order_id.",
+                    "observation": None,
+                    "operation": "retail_order_cancellation_refund",
+                }
+                self.race_reconciliation_results.append(result)
+                self.race_journal.append("retail_cancel_reconciliation_unavailable", {
+                    "dispatch_id": dispatch_id,
+                    "reason": "missing_order_id",
+                    "verification_status": result["verification_status"],
+                })
+                return
+            try:
+                observation = self.race_reconciliation_observer.verify_cancel_pending_order(
+                    order_id=order_id
+                )
+                result = {
+                    "dispatch_id": dispatch_id,
+                    "verification_status": observation.verification.status.value,
+                    "reason": observation.verification.reason,
+                    "observation": observation,
+                    "operation": "retail_order_cancellation_refund",
+                }
+                self.race_reconciliation_results.append(result)
+                self.race_journal.append("retail_cancel_reconciliation_attached_to_recovery_context", {
+                    "dispatch_id": dispatch_id,
+                    "observation_id": observation.observation_id,
+                    "verification_status": observation.verification.status.value,
+                    "observation_sha256": observation.observation_sha256,
+                    "tool_call_number": observation.tool_call_number,
+                })
+            except Exception as exc:
+                result = {
+                    "dispatch_id": dispatch_id,
+                    "verification_status": PostconditionStatus.INCONCLUSIVE.value,
+                    "reason": type(exc).__name__,
+                    "observation": None,
+                    "operation": "retail_order_cancellation_refund",
+                }
+                self.race_reconciliation_results.append(result)
+                self.race_journal.append("retail_cancel_reconciliation_unavailable", {
+                    "dispatch_id": dispatch_id,
+                    "error_type": type(exc).__name__,
+                    "verification_status": result["verification_status"],
+                })
+
         def build_recovery_plan(self, diagnosis: Any, state: Any, *, dispatch_id: str):
             """Build a policy plan constrained by this run's cancellation evidence."""
             from .policy import select_recovery_plan_with_reconciliation
@@ -454,6 +514,7 @@ def build_journaled_tau2_orchestrator_class():
                         "error": str(exc),
                     })
                     self._reconcile_ambiguous_cancel(tool_call, dispatch_id=dispatch_id)
+                    self._reconcile_ambiguous_retail_cancel(tool_call, dispatch_id=dispatch_id)
                     raise
 
                 post_fingerprint = capture_environment_fingerprint(self.environment)
@@ -491,18 +552,25 @@ def build_journaled_tau2_orchestrator_class():
                 })
                 if tool_result.error:
                     self._reconcile_ambiguous_cancel(tool_call, dispatch_id=dispatch_id)
-                    if (
-                        tool_call.name == "cancel_reservation"
-                        and getattr(tool_call, "requestor", "assistant") == "assistant"
-                    ):
+                    self._reconcile_ambiguous_retail_cancel(tool_call, dispatch_id=dispatch_id)
+                    if getattr(tool_call, "requestor", "assistant") == "assistant":
                         matching = [
                             item for item in self.race_reconciliation_results
                             if item.get("dispatch_id") == dispatch_id
                         ]
                         if matching:
-                            tool_result = _attach_reconciliation_context(
-                                tool_result, matching[-1]["verification_status"]
-                            )
+                            latest = matching[-1]
+                            if latest.get("operation") == "retail_order_cancellation_refund":
+                                tool_result = _attach_reconciliation_context(
+                                    tool_result,
+                                    latest["verification_status"],
+                                    operation="order cancellation and refund",
+                                    tool_name="cancel_pending_order",
+                                )
+                            elif tool_call.name == "cancel_reservation":
+                                tool_result = _attach_reconciliation_context(
+                                    tool_result, latest["verification_status"]
+                                )
                 tool_results.append(tool_result)
             return tool_results
 
