@@ -253,13 +253,19 @@ non-committed world must stop after verification and receive the native
 premature-termination reward. This is a lifecycle plumbing smoke only:
 scripted participant behavior is not benchmark agent performance.
 
-The faulted trajectory's tool result intentionally differs from clean replay,
-so this smoke sets `strict_replay=False` for the native evaluator. The
-non-committed world terminates before environment replay; the committed world
-is replayed to reconstruct the committed state. This setting is specific to
-the injected smoke and must not be carried into confirmatory trials without a
-protocol-level replay design. Artifacts are retained in a temporary directory
-printed by the script, or in a caller-supplied new directory:
+The faulted trajectory's tool result intentionally differs from a clean
+reference trajectory. For Task 19, the evaluator now uses a task-specific
+no-replay snapshot path: it compares the live post-intervention environment
+against an isolated gold environment constructed from the task's evaluator
+criteria, without replaying the mutating trajectory against either the live
+trial environment or a reconstructed predicted environment. The lifecycle
+smoke asserts the evaluator metadata (`task19_live_snapshot_no_replay`),
+isolated gold-environment identity, and `trajectory_replayed=false`. Other
+tasks retain the existing deterministic evaluator path. This narrow Task-19
+adapter is not yet a general solution for replay-sensitive tasks; each
+additional task requires its own evaluator-compatibility audit. Artifacts are
+retained in a temporary directory printed by the script, or in a caller-supplied
+new directory:
 
 ```bash
 TAU2_SOURCE_DIR="$HOME/Desktop/tau2-bench-source" \
