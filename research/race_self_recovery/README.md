@@ -27,7 +27,7 @@ These commands run tests and synthetic checks only; they do not contact Ollama.
 
 ## Optional real τ-bench airline environment smoke test
 
-This check installs τ-bench from a pinned upstream source revision in a separate environment. It constructs two real airline environments and compares their initial database hashes. It does not create an agent, user simulator, tool call, or model request.
+This check installs τ-bench 2.0.0 from upstream commit `9daa383b5fe51615248e320759c86a9e100ba5fa` (see `requirements-tau2-smoke.txt`) in a separate environment. The C3/C4 native adapters target this exact source revision. It constructs two real airline environments and compares their initial database hashes. It does not create an agent, user simulator, tool call, or model request.
 
 ~~~bash
 python3.12 -m venv .venv-tau2-smoke
@@ -193,8 +193,7 @@ native ambiguous `cancel_reservation` outcome boundary. Both receive the
 dispatch-bound verification result from one read-only post-outcome observation;
 both stop when the result is not verified, critical, or out of model budget.
 C3 records its decision to BaselineTrace; C4 records its decision to the RACE
-journal. Neither controller retries the cancellation mutation. Deterministic
-fake-environment tests cover verified continuation and unverified stop behavior.
+journal. Neither controller retries the cancellation mutation. If the environment raises after dispatch, the adapter converts the ambiguous outcome into a native error ToolMessage after reconciliation: verified outcomes may continue the dialogue, while unverified/inconclusive outcomes stop and reject any remaining bundled calls without dispatch. Deterministic fake-environment tests cover returned-error and raised-exception paths.
 
 This integration is deliberately scoped to the study's airline cancellation
 operation. It is not yet a general recovery dispatcher for arbitrary tools or
