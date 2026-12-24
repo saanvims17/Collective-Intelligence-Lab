@@ -2,6 +2,7 @@
 
 **Status:** WORKSHEET — NOT FROZEN; NO LIVE INFERENCE AUTHORIZATION  
 **Branch:** `research/race-self-recovery`  
+**Task-population triage:** `AIRLINE_TASK_POPULATION_TRIAGE.md`  
 **Companion documents:** `EXPERIMENT_PROTOCOL_DRAFT.md`, `EXPERIMENT_COMPARISON_DESIGN.md`, `TAU_BENCH_TASK_FEASIBILITY_AUDIT.md`
 
 This worksheet separates decisions already supported by implementation evidence from decisions that still require audit, pilot data, or explicit approval. A checked feasibility item is not permission to generate confirmatory benchmark trials.
