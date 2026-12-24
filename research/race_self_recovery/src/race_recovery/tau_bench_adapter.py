@@ -275,7 +275,6 @@ def build_journaled_tau2_orchestrator_class():
     dispatch, the unmatched dispatch remains unresolved in the write-ahead log.
     """
     try:
-        from tau2.data_model.message import ToolMessage
         from tau2.orchestrator.orchestrator import Orchestrator
     except ImportError as exc:
         raise RuntimeError(
@@ -628,6 +627,8 @@ def build_journaled_tau2_orchestrator_class():
                 try:
                     tool_result = self.environment.get_response(tool_call)
                 except Exception as exc:
+                    from tau2.data_model.message import ToolMessage
+
                     post_fingerprint = capture_environment_fingerprint(self.environment)
                     reconciliation = compare_environment_fingerprints(
                         pre_fingerprint, post_fingerprint, tool_type=tool_type
