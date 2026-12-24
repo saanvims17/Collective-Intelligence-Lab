@@ -1,8 +1,10 @@
 from race_recovery.tau_bench_reconciliation import (
     EnvironmentFingerprint,
+    PostconditionStatus,
     StateChange,
     capture_environment_fingerprint,
     compare_environment_fingerprints,
+    verify_cancel_reservation_postcondition,
 )
 
 
@@ -74,3 +76,65 @@ def test_unrecognized_tool_type_is_conservative():
         fingerprint, fingerprint, tool_type="unregistered"
     )
     assert evidence.postcondition_verification_required is True
+
+
+def test_cancel_reservation_verifies_cancelled_status_and_balanced_payments():
+    reservation = {
+        "reservation_id": "EHGLP3",
+        "status": "cancelled",
+        "payment_history": [
+            {"payment_id": "card-1", "amount": 250},
+            {"payment_id": "card-1", "amount": -250},
+            {"payment_id": "gift-2", "amount": 40},
+            {"payment_id": "gift-2", "amount": -40},
+        ],
+    }
+    result = verify_cancel_reservation_postcondition(
+        reservation, expected_reservation_id="ehglp3"
+    )
+    assert result.tool_name == "cancel_reservation"
+    assert result.status is PostconditionStatus.VERIFIED
+
+
+def test_cancel_reservation_rejects_non_cancelled_status():
+    reservation = {
+        "reservation_id": "EHGLP3",
+        "status": "booked",
+        "payment_history": [],
+    }
+    result = verify_cancel_reservation_postcondition(
+        reservation, expected_reservation_id="EHGLP3"
+    )
+    assert result.status is PostconditionStatus.NOT_VERIFIED
+
+
+def test_cancel_reservation_rejects_unbalanced_payment_history():
+    reservation = {
+        "reservation_id": "EHGLP3",
+        "status": "cancelled",
+        "payment_history": [{"payment_id": "card-1", "amount": 250}],
+    }
+    result = verify_cancel_reservation_postcondition(
+        reservation, expected_reservation_id="EHGLP3"
+    )
+    assert result.status is PostconditionStatus.NOT_VERIFIED
+
+
+def test_cancel_reservation_rejects_wrong_reservation_id():
+    reservation = {
+        "reservation_id": "OTHER1",
+        "status": "cancelled",
+        "payment_history": [],
+    }
+    result = verify_cancel_reservation_postcondition(
+        reservation, expected_reservation_id="EHGLP3"
+    )
+    assert result.status is PostconditionStatus.NOT_VERIFIED
+
+
+def test_cancel_reservation_returns_inconclusive_for_missing_payment_history():
+    reservation = {"reservation_id": "EHGLP3", "status": "cancelled"}
+    result = verify_cancel_reservation_postcondition(
+        reservation, expected_reservation_id="EHGLP3"
+    )
+    assert result.status is PostconditionStatus.INCONCLUSIVE
