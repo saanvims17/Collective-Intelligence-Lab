@@ -139,7 +139,7 @@ def build_tau2_agent_class(
     client: LocalQwenClient,
     *,
     budget: ResourceBudget,
-    journal: ExecutionJournal,
+    journal: Any,
 ):
     """Create a τ-bench HalfDuplexAgent class without importing τ-bench eagerly.
 
