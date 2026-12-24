@@ -238,3 +238,34 @@ def test_c3_duplicate_applied_decisions_still_fail_closed(tmp_path):
         "expected exactly one recovery decision, found 2" in error
         for error in result["errors"]
     )
+
+
+def test_c4_preliminary_and_rationale_bearing_decisions_are_distinct(tmp_path):
+    path = tmp_path / "c4-decision-stages.jsonl"
+    _write(path, "run_id", "run-c4-stages", [
+        ("tau_bench_simulation_lifecycle_started", {}),
+        ("benchmark_tool_dispatching", {"dispatch_id": "d1"}),
+        ("benchmark_tool_outcome_unknown", {"dispatch_id": "d1"}),
+        ("reconciliation_postcondition_verified", {
+            "dispatch_id": "d1", "observation_id": "o1", "status": "verified",
+        }),
+        ("c4_runtime_assurance_decision", {
+            "dispatch_id": "d1", "observation_id": "o1",
+            "verification_status": "verified", "actions": ["continue"],
+        }),
+        ("c4_runtime_assurance_decision", {
+            "dispatch_id": "d1", "observation_id": "o1",
+            "verification_status": "verified", "actions": ["continue"],
+            "rationale": "Reconciliation verified the requested postcondition; do not repeat the mutation.",
+        }),
+        ("tau_bench_simulation_lifecycle_completed", {}),
+        ("tau_bench_run_and_evaluation_completed", {}),
+    ])
+
+    result = normalize_condition_trace(path)
+
+    assert result["structurally_complete"] is True
+    assert result["errors"] == []
+    events = result["normalized_events"]
+    assert sum(row["kind"] == "recovery_decision_proposed" for row in events) == 1
+    assert sum(row["kind"] == "recovery_decision" for row in events) == 1
