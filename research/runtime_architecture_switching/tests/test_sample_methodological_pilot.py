@@ -139,7 +139,7 @@ def test_writer_rejects_gold_fields(tmp_path, monkeypatch):
     manifest = _manifest()
     manifest["tasks"][0]["answer"] = "gold"
     destination = tmp_path / cfg["methodological_pilot"]["manifest_destination"]
-    with pytest.raises(ValueError, match="only task_id"):
+    with pytest.raises(ValueError, match="Task entries"):
         sampler.write_manifest(manifest, destination, approval_config=cfg)
     assert not destination.exists()
 
