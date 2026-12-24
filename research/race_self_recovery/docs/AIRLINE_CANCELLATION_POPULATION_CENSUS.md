@@ -1,0 +1,90 @@
+# Airline Cancellation Population Census
+
+**Status:** INTERIM STATIC CENSUS — NOT A CONFIRMATORY SAMPLE  
+**Benchmark:** τ-bench 2.0, pinned source commit `9daa383b5fe51615248e320759c86a9e100ba5fa`  
+**Released task frame:** `airline_50` (50 tasks)  
+**Scope:** Reference `cancel_reservation` actions in the released airline task frame  
+**Inference:** None. This census uses pinned task, database, policy and tool source inspection plus previously reported deterministic feasibility smokes.
+
+## 1. Census result
+
+The 50-task released airline frame contains 7 tasks with one or more reference `cancel_reservation` actions, for 11 reference cancellation actions total:
+
+| Task ID | Reference cancellations | Workflow shape | Disposition |
+|---|---:|---|---|
+| 7 | 2 | Flight update, then two cancellations; mid-dialogue intent change | Defer as stress case |
+| 14 | 1 | Cancellation followed by multi-passenger replacement booking | Exclude as released full trajectory; native fare/payment mismatch |
+| 19 | 1 | Single cancellation | Feasibility fixture |
+| 23 | 1 | Cancellation followed by three replacement bookings | Exclude as released full trajectory; native fare/payment mismatches |
+| 29 | 1 | Cancellation followed by replacement booking | Exclude as released full trajectory; native fare/payment mismatch |
+| 39 | 3 | Seven reservations inspected; three eligible targets and four protected records | Strong feasibility candidate |
+| 42 | 2 | Multi-reservation reasoning and two distinct cancellations | Feasibility fixture |
+
+This is a census of cancellation references in the released 50-task airline frame. It is not a census of all state-changing operations across every τ-bench domain or split.
+
+## 2. Evidence behind dispositions
+
+### Task 7 — defer
+
+The workflow includes a flight update before two cancellations and a mid-conversation change in user intent. It introduces multiple mutation types and policy branches, so it is a poor first replication fixture. Retain as a later stress case.
+
+### Task 14 — exclude as released full trajectory
+
+The pinned native booking implementation recomputes fare from flight prices. The reference payment total is $2,613 while the native fare is $2,715, a $102 shortfall. The reference booking call is rejected. A corrected payment amount would be a modified task trajectory. Cancellation-only use would not establish full task success.
+
+### Task 19 — feasibility fixture
+
+One reference cancellation, reservation `Z7GOZK`, with an insurance/health eligibility basis. Previously reported native C3/C4 two-world mutation-boundary and scripted lifecycle smokes passed. The harnesses begin at or script the mutation boundary; they do not establish a Qwen-driven conversational prefix or confirmatory performance.
+
+### Task 23 — exclude as released full trajectory
+
+Three reference bookings each supply $871 against a native fare of $905, producing a total $102 shortfall. The native booking tool rejects those reference calls. Do not silently repair reference payments.
+
+### Task 29 — exclude as released full trajectory
+
+The replacement itinerary's native fare is $295 while the reference payment is $282, a $13 shortfall. The native booking tool rejects the reference call. Cancellation-only use is possible as a boundary fixture but does not validate full-task success.
+
+### Task 39 — strong feasibility candidate
+
+The task has seven reservations, three policy-eligible cancellation targets (`8C8K4E`, `LU15PA`, `MSJ4OA`) and four protected negative controls. A deterministic native lifecycle was reported passing with all three authorized cancellations once and all four protected reservations unchanged. Matched C3/C4 two-world fault-injection and multi-mutation continuation harnesses were added; local multi-mutation continuation was reported passing. Native cancellation does not implement seat release, so reservation/payment checks do not establish seat inventory restoration or external settlement. No Qwen or confirmatory run has occurred.
+
+### Task 42 — feasibility fixture
+
+Previously reported native lifecycle and C3/C4 first-mutation two-world/continuation smokes passed. The two cancellations are separate authorized mutations on different reservations, not a retry of the first mutation. The task remains one task-level unit and no Qwen or confirmatory run has occurred.
+
+## 3. Counting and independence
+
+- Task frame size: 50.
+- Tasks with reference cancellation actions: 7.
+- Reference cancellation actions across those tasks: 11.
+- Feasibility-supported task fixtures: 19, 39 and 42.
+- Stronger multi-target workflow candidate: 39.
+- No task is yet declared confirmatory-eligible.
+
+Do **not** count the 11 reference actions as 11 independent tasks. Do not count Task 39's three cancellations as three independent task units. Repeated seeds are repeated measurements within a task, not new task diversity. Task 19, 39 and 42 share the same operation family and benchmark domain; any aggregate claim must be explicitly limited to this domain/operation family.
+
+## 4. C3 baseline contract
+
+C3 is an independent, operation-contract-aware verification baseline:
+
+- VERIFIED: continue without replaying the completed mutation.
+- NOT_VERIFIED: retry at most once only if the operation has a proven race-safe idempotency/atomicity contract and the protocol explicitly permits it; otherwise stop.
+- INCONCLUSIVE: do not replay; stop or perform only a pre-registered read-only reconciliation.
+
+The pinned airline `cancel_reservation` operation is non-idempotent and has no race-safe atomic retry contract. Thus C3 and C4 both stop on NOT_VERIFIED and INCONCLUSIVE, and continue only on VERIFIED. The study must not compare RACE against a straw-man blind retry baseline.
+
+## 5. Remaining census work
+
+1. Complete a static audit of Task 7's exact state-changing prefix, policy preconditions and target reservations.
+2. Re-run or independently verify the extraction of all 50 task IDs against the pinned `airline_50` manifest and `tasks.json`, retaining the machine-readable candidate list and exclusion reasons.
+3. Review whether any non-cancellation state-changing operation family can be evaluated with an authoritative native oracle and faithful matched hidden-world fault injection. Do not add a family solely to inflate sample size.
+4. Assess task-family dependence and the number of genuinely independent eligible task units.
+5. If only Tasks 19, 39 and 42 remain eligible, explicitly scope the study as a bounded single-domain/single-operation-family transfer evaluation. Do not claim broad multi-agent or multi-domain generalization.
+
+## 6. Go / no-go
+
+**GO:** offline static census, deterministic validation and documentation.
+
+**NO-GO:** protocol freeze, Qwen pilot, confirmatory inference, or claims of RACE superiority.
+
+The task census is a sampling-frame description, not proof of power or sufficient sample size. The sample-size plan must follow the final eligibility decision and pre-registered estimand.
