@@ -37,9 +37,19 @@ def verify_checkout(source_dir: Path) -> None:
         )
 
 
-def run_condition(*, condition: str, commit_before_response_loss: bool, task, get_environment):
-    from types import SimpleNamespace
+class NoInferenceParticipant:
+    """Satisfy τ-bench constructor validation without generating messages."""
 
+    def __init__(self):
+        self._race_budget = None
+
+    async def generate_next_message(self, *args, **kwargs):
+        raise AssertionError(
+            "The native boundary smoke must not invoke participant generation."
+        )
+
+
+def run_condition(*, condition: str, commit_before_response_loss: bool, task, get_environment):
     from tau2.data_model.message import ToolCall
 
     from race_recovery.baseline_trace import BaselineTrace
@@ -111,8 +121,8 @@ def run_condition(*, condition: str, commit_before_response_loss: bool, task, ge
         with sink:
             orchestrator = orchestrator_factory(
                 domain="airline",
-                agent=SimpleNamespace(_race_budget=None),
-                user=SimpleNamespace(_race_budget=None),
+                agent=NoInferenceParticipant(),
+                user=NoInferenceParticipant(),
                 environment=environment,
                 task=task,
                 simulation_id=f"task19-{condition}-{world}",
