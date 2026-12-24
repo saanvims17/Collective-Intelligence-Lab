@@ -681,7 +681,7 @@ def test_reconciliation_rejects_mutated_stale_baseline_before_read():
     baseline = observer.capture_cancel_reservation_baseline(
         reservation_id="EHGLP3", dispatch_id="mutation-dispatch-stale"
     )
-    stale_copy = deepcopy(baseline.snapshot)
+    stale_copy = baseline.snapshot
     stale_copy["payment_history"].append(
         {"payment_id": "tampered", "amount": -125}
     )
