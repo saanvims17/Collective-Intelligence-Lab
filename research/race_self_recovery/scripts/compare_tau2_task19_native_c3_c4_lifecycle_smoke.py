@@ -10,6 +10,7 @@ confirmatory benchmark trial and not a test of model-generated behavior.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,26 @@ import tempfile
 PINNED_TAU2_COMMIT = "9daa383b5fe51615248e320759c86a9e100ba5fa"
 TASK_ID = "19"
 RESERVATION_ID = "Z7GOZK"
+
+
+def _reservation_snapshot(reservation) -> dict:
+    """Return a JSON-safe copy of the complete native reservation record."""
+    if hasattr(reservation, "model_dump"):
+        snapshot = reservation.model_dump(mode="json")
+    elif hasattr(reservation, "dict"):
+        snapshot = reservation.dict()
+    else:
+        snapshot = json.loads(json.dumps(reservation, default=str))
+    if not isinstance(snapshot, dict):
+        raise TypeError("Native reservation snapshot must serialize to an object.")
+    return snapshot
+
+
+def _canonical_sha256(value: dict) -> str:
+    encoded = json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class NoInferenceAgent:
@@ -135,6 +156,7 @@ def run_condition(*, condition, commit_before_response_loss, task, get_environme
         or len(reservation.payment_history) != 1
     ):
         raise SystemExit(f"{condition}: fresh environment does not match task-19 pre-state.")
+    pre_state = _reservation_snapshot(reservation)
 
     world = (
         "committed_then_response_lost"
@@ -252,6 +274,62 @@ def run_condition(*, condition, commit_before_response_loss, task, get_environme
         raise SystemExit(f"{condition}/{world}: outcome artifact trial identity mismatch.")
     if outcome["benchmark_reward"] != float(result.reward_info.reward):
         raise SystemExit(f"{condition}/{world}: outcome reward differs from evaluator.")
+
+    final_reservation = environment.tools.db.reservations[RESERVATION_ID]
+    post_state = _reservation_snapshot(final_reservation)
+    expected_status = "cancelled" if commit_before_response_loss else None
+    expected_payment_count = 1 if commit_before_response_loss else 1
+    expected_cancelled = final_reservation.status == expected_status
+    expected_payment_ledger = len(final_reservation.payment_history) == expected_payment_count
+    expected_transition_count = native_mutation_invocations == int(commit_before_response_loss)
+    state_checks = {
+        "reservation_status_matches_fault_world": expected_cancelled,
+        "payment_history_entry_count_matches_expected": expected_payment_ledger,
+        "native_mutation_invocation_count_matches_fault_world": expected_transition_count,
+        "reservation_identity_unchanged": (
+            pre_state.get("reservation_id") == post_state.get("reservation_id")
+        ),
+    }
+    if not all(state_checks.values()):
+        raise SystemExit(
+            f"{condition}/{world}: persisted state-adjudication checks failed: {state_checks}"
+        )
+
+    state_artifact = {
+        "schema_version": 1,
+        "trial_id": trial_id,
+        "condition": condition,
+        "task_id": TASK_ID,
+        "reservation_id": RESERVATION_ID,
+        "tau2_commit": PINNED_TAU2_COMMIT,
+        "fault_world": world,
+        "evidence_scope": (
+            "Complete target reservation record and its payment history before and "
+            "after the scripted native mutation. This is not a full-database diff, "
+            "external settlement proof, or independent blinded human adjudication."
+        ),
+        "expected_by_fault_injection_protocol": {
+            "mutation_committed": bool(commit_before_response_loss),
+            "reservation_status": expected_status,
+            "native_mutation_invocations": int(commit_before_response_loss),
+        },
+        "observed_execution": {
+            "attempted_mutation_dispatches": attempted_dispatches,
+            "native_mutation_invocations": native_mutation_invocations,
+            "verification_status": reconciliation[0]["verification_status"],
+            "recovery_action": expected_action,
+        },
+        "checks": state_checks,
+        "pre_state": pre_state,
+        "post_state": post_state,
+        "pre_state_sha256": _canonical_sha256(pre_state),
+        "post_state_sha256": _canonical_sha256(post_state),
+    }
+    state_artifact_path = trial_dir / "native_state_adjudication.json"
+    state_artifact_path.write_text(
+        json.dumps(state_artifact, ensure_ascii=False, indent=2, sort_keys=True) + "\\n",
+        encoding="utf-8",
+    )
 
     return {
         "condition": condition,
