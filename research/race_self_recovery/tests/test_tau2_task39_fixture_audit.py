@@ -91,5 +91,5 @@ def test_task39_audit_fails_if_ineligible_negative_control_gains_eligibility():
         users={module.EXPECTED_USER_ID: SimpleNamespace(reservations=module.EXPECTED_PROFILE_IDS)},
         reservations=records,
     )
-    with pytest.raises(AssertionError, match="negative-control UDMOP1"):
+    with pytest.raises(AssertionError, match="(?i)negative-control UDMOP1"):
         module.audit_task(task, db)
