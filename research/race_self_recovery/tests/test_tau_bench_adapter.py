@@ -1062,3 +1062,37 @@ def test_malformed_dispatch_reconciliation_evidence_fails_closed(monkeypatch):
 
         assert plan.actions == (RecoveryAction.STOP,)
         assert journal.records[-1][0] == "recovery_plan_selected_with_reconciliation"
+
+
+def test_c4_native_cancel_boundary_applies_runtime_controller_and_stops_unverified(
+    monkeypatch,
+):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(mutate_on_error=False)
+    journal = _make_fake_journal()
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment,
+        journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=3),
+    )
+    call = SimpleNamespace(
+        id="c4-stop-1",
+        name="cancel_reservation",
+        requestor="assistant",
+        arguments={"reservation_id": "EHGLP3"},
+    )
+
+    result = orchestrator._execute_tool_calls([call])
+
+    assert len(result) == 1
+    assert environment.calls == [call]
+    assert environment.read_calls == 2
+    assert orchestrator.done is True
+    assert any(
+        event == "c4_runtime_assurance_decision"
+        and payload["verification_status"] == "not_verified"
+        and payload["actions"] == ["stop"]
+        for event, payload in journal.records
+    )
