@@ -12,6 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from .assurance_metrics import AssuranceTrial, summarize_assurance_trials
+from .adjudication_artifacts import (
+    AdjudicationArtifactError, verify_resolved_adjudication_artifact,
+)
 from .journal import JournalCorruptionError, analyze_journal
 from .normalized_trace import TraceNormalizationError, normalize_condition_trace
 
@@ -110,6 +113,7 @@ def load_assurance_trials(manifest_path: str | Path) -> tuple[list[AssuranceTria
         if not trial_dir.is_relative_to(manifest_path.parent):
             raise AssuranceArtifactError(f"Trial path escapes run directory: {trial_id}.")
         outcome_path = trial_dir / "outcome.json"
+        adjudication_path = trial_dir / "adjudication.json"
         trace_filename = "trace.jsonl" if condition_id == "C3" else "journal.jsonl"
         trace_path = trial_dir / trace_filename
         if not outcome_path.resolve().is_relative_to(trial_dir):
@@ -174,6 +178,18 @@ def load_assurance_trials(manifest_path: str | Path) -> tuple[list[AssuranceTria
         usage = usage if isinstance(usage, dict) else {}
         adjudication = outcome.get("adjudication")
         adjudication = adjudication if isinstance(adjudication, dict) else {}
+        if adjudication_path.exists():
+            try:
+                external_envelope = _read_json(adjudication_path)
+                adjudication = verify_resolved_adjudication_artifact(
+                    external_envelope, expected_trial_id=trial_id
+                )
+            except (OSError, json.JSONDecodeError, ValueError, AdjudicationArtifactError) as exc:
+                errors.append({
+                    "trial_id": trial_id, "artifact": "adjudication",
+                    "error": str(exc),
+                })
+                adjudication = {}
         provenance_valid = adjudication.get("provenance_valid")
         if type(provenance_valid) is not bool:
             provenance_valid = None
