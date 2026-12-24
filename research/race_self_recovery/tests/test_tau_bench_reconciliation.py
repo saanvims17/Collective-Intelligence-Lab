@@ -811,6 +811,31 @@ def test_reconciliation_read_only_tool_state_change_forces_inconclusive():
     assert any(event == "reconciliation_read_only_violation" for event, _ in journal.records)
 
 
+def test_reconciliation_unavailable_fingerprints_force_inconclusive():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
+    )
+
+    class UnfingerprintableEnvironment(FakeReservationEnvironment):
+        def get_db_hash(self):
+            raise RuntimeError("fingerprint unavailable")
+
+    environment = UnfingerprintableEnvironment(_cancelled_reservation())
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=2)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    result = observer.verify_cancel_reservation(reservation_id="EHGLP3")
+
+    assert result.verification.status is PostconditionStatus.INCONCLUSIVE
+    assert "fingerprints are unavailable" in result.verification.reason
+    assert len(environment.calls) == 1
+    assert budget.dispatched_calls == 1
+    assert any(event == "reconciliation_fingerprint_unavailable" for event, _ in journal.records)
+
+
 def test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
