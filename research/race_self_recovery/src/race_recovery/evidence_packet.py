@@ -102,7 +102,7 @@ def write_blinded_evidence_packet(path: str | Path, *, trial_id: str, items: lis
     packet = build_blinded_evidence_packet(trial_id=trial_id, items=items)
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    payload = _canonical_json(packet) + b"\\n"
+    payload = _canonical_json(packet) + b"\n"
     descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "wb") as stream:
         stream.write(payload)
