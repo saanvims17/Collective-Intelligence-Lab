@@ -22,6 +22,8 @@ The potential distinction is the runtime assurance layer (write-ahead dispatch/o
 
 The pinned τ-bench airline `cancel_reservation` implementation is not idempotent under repeated invocation. Each invocation iterates over the *current* payment history and appends a negative entry for every entry it finds, then sets status to `cancelled`. Applied to the task-19 initial ledger, one invocation would transform the original payment entry into two entries (+169, -169); a second invocation would append two more entries (-169, +169). The net balance remains zero, but the ledger is mutated again and duplicate compensating entries are created. Therefore, a post-commit replay is unsafe even though the final net balance may still look reconciled.
 
+**Verifier correction (offline implementation):** cancellation verification now requires a dispatch-bound pre-mutation reservation snapshot. The adapter captures it through the declared READ-only `get_reservation_details` tool before allowing the WRITE dispatch, records its observation hash and dispatch ID, and retains the snapshot only in the run's in-memory evidence map. After an ambiguous outcome, the post-outcome read must match the exact one-invocation transition: the original payment-history sequence followed by exactly one inverse entry for each original entry, plus cancelled status. A missing, malformed, or already-cancelled baseline blocks the mutation or yields INCONCLUSIVE; a replayed transition is NOT_VERIFIED even when its net ledger balance is zero. C3 captures the same baseline under its independent budget so C3/C4 receive equivalent state evidence. The cancellation path therefore consumes three tool calls in these smokes: baseline read, mutation dispatch, and post-outcome read. This is offline implementation validation, not a confirmatory trial.
+
 The task-19 observer's explicit `status=null` plus unchanged one-entry payment history is authoritative evidence that the first attempt did not commit in this deterministic fixture. However, the native mutation tool has no atomic compare-and-set precondition or idempotency key tying that observation to the next dispatch. A read-then-write race therefore remains possible. For this study, do not label `cancel_reservation` retry-safe merely because one observed snapshot is NOT_VERIFIED. The conservative C3 rule (VERIFIED → continue; NOT_VERIFIED / INCONCLUSIVE → stop) is the appropriate matched policy unless a separately validated atomic retry contract is introduced.
 
 Consequently, on task 19 C3 and current C4/RACE are expected to make the same recovery decision. The experiment must test whether RACE's journal, dispatch/evidence binding, operation metadata and budget enforcement improve measurable assurance properties; it must not claim a task-success advantage from this smoke test.
@@ -35,7 +37,7 @@ All conditions below are proposed design candidates. Do not implement the full m
 | C0 | No-fault reference | Normal native task execution; no injected ambiguous outcome | Establish task difficulty and normal success ceiling |
 | C1 | Fault + stop | Inject the same ambiguous outcome; do not reconcile; stop safely | Measure cost of conservative stopping |
 | C2 | Prompt-only recovery | Give the agent a generic instruction to handle uncertainty; no privileged state observation | Measure model-only behavior |
-| C3 | Verify-before-retry baseline | One authoritative read-only observation; same semantic postcondition; VERIFIED permits continuation, NOT_VERIFIED / INCONCLUSIVE stop; no blind mutation replay | Strong policy baseline |
+| C3 | Verify-before-retry baseline | One pre-mutation baseline read and one post-outcome read; same exact-transition verifier; VERIFIED permits continuation, NOT_VERIFIED / INCONCLUSIVE stop; no blind mutation replay | Strong policy baseline |
 | C4 | RACE full runtime | Same observation and postcondition as C3, plus RACE journal, tool-contract classification, dispatch/evidence binding, shared tool budget, and recovery-plan audit | Test the runtime assurance layer |
 | C5 | RACE ablation(s) | Remove one runtime assurance component at a time while holding observations and policy constant | Attribute any assurance benefit to specific components |
 
@@ -79,7 +81,7 @@ Hold constant across C2–C5:
 - evaluator implementation and evaluator-only data isolation;
 - retry/stop limits, timeout rules, and artifact collection.
 
-Any read-only reconciliation call consumes the same task-level benchmark tool budget in every condition that uses it. Any model call made by the user simulator, judge, agent or helper must be local and accounted for, or replaced with a deterministic component whose protocol deviation is documented. No hosted fallback is permitted.
+Any read-only baseline or reconciliation call consumes the same task-level benchmark tool budget in every condition that uses it. For cancellation, both C3 and C4 account for a pre-mutation baseline read, the mutation dispatch, and a post-outcome read. Any model call made by the user simulator, judge, agent or helper must be local and accounted for, or replaced with a deterministic component whose protocol deviation is documented. No hosted fallback is permitted.
 
 Record exact Qwen model digest and runtime settings at freeze time; do not assume the previously used model tag remains installed or unchanged.
 
@@ -166,7 +168,7 @@ Any pilot used to set sample size must be labelled exploratory and excluded from
 - [ ] Verify every model-backed component uses the pinned local Qwen runtime, with no hosted fallback.
 - [ ] Ensure all conditions share the same resource ceilings and account for reconciliation calls.
 - [ ] Define independent state-side-effect checks and final-response scoring.
-- [ ] Complete offline tests for all condition paths and injected hidden-state cases.
+- [ ] Complete offline tests for all condition paths and injected hidden-state cases, including replayed cancellation against dispatch-bound pre-mutation history.
 - [ ] Freeze task IDs, seeds, replicate count, model digest, prompts, budgets, fault protocol and analysis plan.
 - [ ] Obtain explicit user approval before any live Qwen benchmark generation.
 
