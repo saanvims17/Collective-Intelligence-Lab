@@ -1,0 +1,143 @@
+from types import ModuleType, SimpleNamespace
+import sys
+
+from pydantic import BaseModel
+
+import race_recovery.tau_bench_runner as runner
+from race_recovery.tau_bench_reconciliation import BenchmarkToolBudget
+
+
+class TaskStub(BaseModel):
+    id: str
+    evaluation_criteria: dict | None = None
+
+
+class JournalStub:
+    def __init__(self):
+        self.records = []
+
+    def append(self, event_type, payload):
+        self.records.append((event_type, payload))
+
+
+class FakeEnvironment:
+    def get_db_hash(self):
+        return "agent-db"
+
+    def get_user_db_hash(self):
+        return "user-db"
+
+
+def install_fake_native_orchestrator(monkeypatch):
+    lifecycle = []
+
+    class NativeOrchestratorStub:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+            self.race_reconciliation_results = []
+
+        def run(self):
+            lifecycle.append("initialize")
+            lifecycle.append("step")
+            lifecycle.append("termination_check")
+            lifecycle.append("finalize")
+            return SimpleNamespace(
+                task_id=self.task.id,
+                id="sim-1",
+                termination_reason="user_stop",
+                messages=[],
+            )
+
+    tau2 = ModuleType("tau2")
+    orchestrator_pkg = ModuleType("tau2.orchestrator")
+    orchestrator_mod = ModuleType("tau2.orchestrator.orchestrator")
+    orchestrator_mod.Orchestrator = NativeOrchestratorStub
+    monkeypatch.setitem(sys.modules, "tau2", tau2)
+    monkeypatch.setitem(sys.modules, "tau2.orchestrator", orchestrator_pkg)
+    monkeypatch.setitem(sys.modules, "tau2.orchestrator.orchestrator", orchestrator_mod)
+    return lifecycle
+
+
+def test_runner_invokes_native_run_and_evaluates_only_after_completion(monkeypatch):
+    lifecycle = install_fake_native_orchestrator(monkeypatch)
+    evaluator_task = TaskStub(
+        id="task-1",
+        evaluation_criteria={"reward_basis": ["DB"]},
+    )
+    agent_task = TaskStub(
+        id="task-1",
+        evaluation_criteria={"reward_basis": ["DB"], "secret": "gold-label"},
+    )
+    journal = JournalStub()
+    observed = {}
+
+    def fake_evaluate(**kwargs):
+        observed["simulation"] = kwargs["simulation"]
+        observed["evaluator_task"] = kwargs["evaluator_task"]
+        observed["agent_task_criteria"] = agent_task.evaluation_criteria
+        return SimpleNamespace(reward=1.0)
+
+    monkeypatch.setattr(runner, "evaluate_tau2_simulation_deterministic", fake_evaluate)
+
+    result = runner.run_tau2_simulation(
+        domain="airline",
+        agent=object(),
+        user=object(),
+        environment=FakeEnvironment(),
+        agent_task=agent_task,
+        evaluator_task=evaluator_task,
+        journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=2),
+    )
+
+    assert lifecycle == ["initialize", "step", "termination_check", "finalize"]
+    assert result.simulation_run.task_id == "task-1"
+    assert observed["evaluator_task"] is evaluator_task
+    assert observed["simulation"] is result.simulation_run
+    assert observed["agent_task_criteria"]["secret"] == "gold-label"
+    assert result.orchestrator.task.evaluation_criteria is None
+    assert result.reward_info.reward == 1.0
+    assert ("tau_bench_simulation_lifecycle_completed", journal.records[1][1])[0] == journal.records[1][0]
+    assert journal.records[1][1]["evaluation_criteria_visible_to_agents"] is False
+
+
+def test_runner_rejects_same_task_object_for_agent_and_evaluator():
+    task = TaskStub(id="task-1", evaluation_criteria={"reward_basis": ["DB"]})
+    try:
+        runner.run_tau2_simulation(
+            domain="airline",
+            agent=object(),
+            user=object(),
+            environment=FakeEnvironment(),
+            agent_task=task,
+            evaluator_task=task,
+            journal=JournalStub(),
+            tool_budget=BenchmarkToolBudget(max_calls=1),
+        )
+    except ValueError as exc:
+        assert "must be distinct" in str(exc)
+    else:
+        raise AssertionError("Expected task-object separation to be enforced.")
+
+
+def test_runner_rejects_mismatched_task_ids():
+    agent_task = TaskStub(id="task-1")
+    evaluator_task = TaskStub(
+        id="task-2",
+        evaluation_criteria={"reward_basis": ["DB"]},
+    )
+    try:
+        runner.run_tau2_simulation(
+            domain="airline",
+            agent=object(),
+            user=object(),
+            environment=FakeEnvironment(),
+            agent_task=agent_task,
+            evaluator_task=evaluator_task,
+            journal=JournalStub(),
+            tool_budget=BenchmarkToolBudget(max_calls=1),
+        )
+    except ValueError as exc:
+        assert "IDs must match" in str(exc)
+    else:
+        raise AssertionError("Expected mismatched task IDs to be rejected.")
