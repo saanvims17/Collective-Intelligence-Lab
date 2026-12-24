@@ -1,8 +1,6 @@
 """Offline tests for Ollama-native render + runner-tokenizer preflight."""
 
 import json
-from io import BytesIO
-
 import pytest
 
 from agent.ollama_client import OllamaAPIError, OllamaChatClient
