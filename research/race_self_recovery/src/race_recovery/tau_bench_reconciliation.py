@@ -141,12 +141,31 @@ def verify_cancel_reservation_postcondition(
             "Observed reservation ID does not match the requested reservation.",
         )
 
+    # In the pinned airline schema, Reservation.status is an explicit
+    # Optional[Literal["cancelled"]] field. A present null value therefore
+    # means the reservation is not cancelled; it is not missing evidence.
+    # A snapshot that omits the field entirely remains inconclusive.
+    has_status = (
+        "status" in reservation
+        if isinstance(reservation, dict)
+        else hasattr(reservation, "status")
+    )
+    if not has_status:
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Reservation snapshot omits the status field.",
+        )
     status = _read(reservation, "status")
     status = getattr(status, "value", status)
+    if status is None:
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.NOT_VERIFIED,
+            "Reservation status is explicitly unset; cancellation is not confirmed.",
+        )
     if not isinstance(status, str):
         return PostconditionVerification(
             tool_name, PostconditionStatus.INCONCLUSIVE,
-            "Reservation snapshot has no readable status.",
+            "Reservation snapshot has an unreadable status.",
         )
     if status.casefold() != "cancelled":
         return PostconditionVerification(
