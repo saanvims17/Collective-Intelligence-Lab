@@ -194,7 +194,7 @@ def build_independent_tau2_orchestrator_class():
             results = []
             for tool_call in tool_calls:
                 requestor = _get(tool_call, "requestor", "assistant")
-                if self.done:
+                if getattr(self, "done", False):
                     results.append(ToolMessage(
                         id=_get(tool_call, "id", uuid.uuid4().hex),
                         role="tool", requestor=requestor,
