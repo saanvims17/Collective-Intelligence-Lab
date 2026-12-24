@@ -115,3 +115,10 @@ Neither `ToolType.WRITE` nor `mutates_state=True` proves non-idempotency, and ne
 ## State-fingerprint reconciliation evidence
 
 The journaled orchestrator now captures τ-bench agent/user DB hashes immediately before and after each tool dispatch. This adds state-transition evidence without issuing extra benchmark tool calls or copying DB contents into the journal. Outcomes are `changed`, `unchanged`, or `unavailable`. The evidence is intentionally limited: an aggregate hash delta does not prove the requested operation's semantic postcondition, and an unchanged DB hash does not exclude non-DB effects (notably generic handoffs). Therefore every WRITE and GENERIC outcome continues to require tool-specific postcondition verification, even when the DB hash is unchanged. If hashes cannot be captured, the state result is `unavailable`; the system does not infer that state is unchanged. No retry or recovery action is triggered by fingerprint comparison.
+
+
+## First semantic postcondition verifier: airline cancellation
+
+The first tool-specific verifier is implemented for `cancel_reservation`. It consumes a reservation snapshot obtained from a read-only observation and checks three conditions: the returned reservation ID matches the requested ID (case-insensitively), the reservation status is `cancelled`, and payment-history amounts sum to zero independently for every payment ID. This reflects the pinned airline tool implementation, which marks the reservation cancelled and appends a negative payment entry for each existing payment-history entry.
+
+The verifier returns one of `verified`, `not_verified`, or `inconclusive`; missing or malformed observation fields never count as success. It is a pure function and does not call the environment, issue a tool call, trigger a model call, or authorize a retry. A production reconciliation observer must separately journal and account for its read-only `get_reservation_details` call before this verifier is wired into ambiguous-outcome handling. Until that observer and its resource accounting are implemented, this is verifier logic only—not automatic recovery or end-to-end reconciliation.
