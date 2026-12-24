@@ -42,6 +42,7 @@ from agent.ollama_executor import (
     OLLAMA_C1_JSON_SCHEMA,
     OllamaC1StepExecutor,
 )
+from agent.request_size_audit import audit_initial_checkpoint_requests
 from benchmark.musique import parse_musique_record
 from checkpoint.manager import calculate_checkpoint_hash
 from checkpoint.schema import Checkpoint
@@ -233,6 +234,9 @@ def main() -> int:
     if sha256(manifest_path) != EXPECTED_MANIFEST_SHA256 or sha256(schedule_path) != EXPECTED_SCHEDULE_SHA256:
         raise PermissionError("Frozen manifest or schedule SHA-256 mismatch.")
     agent_tasks = _load_selected_agent_tasks(dataset_path, manifest)
+    request_size_audit = audit_initial_checkpoint_requests(
+        agent_tasks, max_request_bytes=16384
+    )
 
     authorization = LiveInferenceAuthorization.load(args.authorization.resolve())
     config = methodological_pilot_ollama_config()
@@ -250,6 +254,7 @@ def main() -> int:
         "dataset_sha256": sha256(dataset_path),
         "task_count": len(agent_tasks),
         "prompt_fingerprint_sha256": PROMPT_FINGERPRINT,
+        "request_size_audit": request_size_audit,
         "execution_label_counts": dict(sorted(Counter(
             label for item in schedule["tasks"] for label in item["executions"]
         ).items())),
@@ -259,9 +264,17 @@ def main() -> int:
         "authorization_approved_at": authorization.approved_at,
         "generation_started": False,
     }
-    if args.preflight_only:
+    if args.preflight_only or request_size_audit["oversized_count"]:
         print(json.dumps(preflight, indent=2, sort_keys=True))
-        return 0
+        if request_size_audit["oversized_count"]:
+            print(
+                "BLOCKED: one or more initial checkpoint requests exceed the "
+                "frozen 16,384-byte limit; no model generation was started.",
+                file=sys.stderr,
+            )
+            return 2
+        if args.preflight_only:
+            return 0
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ") + "_" + uuid.uuid4().hex[:8]
     run_root = args.output_parent.resolve() / run_id
