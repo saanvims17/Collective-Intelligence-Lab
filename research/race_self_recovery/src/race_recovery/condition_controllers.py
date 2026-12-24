@@ -16,7 +16,6 @@ from .models import (
     FailureDiagnosis,
     RecoveryAction,
 )
-from .policy import select_recovery_plan_with_reconciliation
 
 
 @dataclass(frozen=True)
@@ -143,6 +142,9 @@ class RaceRuntimeAssuranceController:
                 "or resources were exhausted."
             )
         else:
+            # Keep the independent C3 import path free of RACE policy loading.
+            from .policy import select_recovery_plan_with_reconciliation
+
             plan = select_recovery_plan_with_reconciliation(
                 diagnosis, state, reconciliation_status=status
             )
