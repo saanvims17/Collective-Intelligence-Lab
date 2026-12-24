@@ -28,14 +28,16 @@ establish task-success superiority over the C3 verify-before-retry baseline.
 | Observer outcome unknown | INCONCLUSIVE | `test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome` |
 | Baseline snapshot aliases mutable environment state | Baseline remains detached | `test_cancellation_baseline_is_detached_and_bound_to_dispatch` |
 | Missing or mismatched dispatch evidence | STOP; do not reuse another dispatch's evidence | Adapter/policy regression tests |
+| Missing status or unknown status in matching dispatch record | STOP; malformed evidence cannot authorize continuation | `test_malformed_dispatch_reconciliation_evidence_fails_closed` |
 
 ## Current automated validation
 
 - Branch: `research/race-self-recovery`
-- Validated implementation commit: `40af90b51527af5daea7982965d2f68633528a80`
-- GitHub Actions run: https://github.com/saanvims17/Collective-Intelligence-Lab/actions/runs/51534824105
-- Offline suite: **140 passed**
+- Validated implementation commit: `eea2884865da14393a06668eb5617e3a7aaff609`
+- GitHub Actions run: https://github.com/saanvims17/Collective-Intelligence-Lab/actions/runs/51535585900
+- Offline suite: **141 passed**
 - Offline validation marker: `OFFLINE_VALIDATION_OK`
+- Offline validator now explicitly asserts that a tool-execution timeout without dispatch-matched reconciliation evidence yields `STOP` (not generic `REASSIGN / CONTINUE`).
 - Model calls: 0
 - Confirmatory benchmark trials: 0
 
