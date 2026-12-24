@@ -7,7 +7,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agent.methodological_runner import MethodologicalCDRunner, EXPECTED_EXECUTIONS
+from agent.methodological_runner import (MethodologicalCDRunner, EXPECTED_EXECUTIONS, methodological_pilot_ollama_config)
 from budget.guard import ConditionTokenBudget
 from checkpoint.schema import (
     Checkpoint, CheckpointMetadata, CheckpointStatus, ExecutionState, TaskData,
@@ -156,3 +156,11 @@ def test_mock_run_executes_six_scheduled_repetitions_with_shared_arm_pools(tmp_p
     assert c_snapshot["input_tokens_used"] == d_snapshot["input_tokens_used"] == 120
     assert c_snapshot["output_tokens_used"] == d_snapshot["output_tokens_used"] == 60
     assert len(list(tmp_path.rglob("*.json"))) == 6
+
+
+def test_methodological_config_uses_approved_equal_byte_limits_without_changing_other_defaults():
+    from agent.ollama_config import OllamaConfig
+    pilot = methodological_pilot_ollama_config()
+    assert pilot.max_preflight_request_bytes_per_call == 16384
+    assert pilot.max_request_bytes_per_call == 16384
+    assert OllamaConfig().max_preflight_request_bytes_per_call == 15000
