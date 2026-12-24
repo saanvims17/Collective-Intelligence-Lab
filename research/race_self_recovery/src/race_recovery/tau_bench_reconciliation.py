@@ -432,6 +432,9 @@ class TauBenchReconciliationObserver:
         self.environment = environment
         self.journal = journal
         self.tool_budget = tool_budget
+        # A captured baseline is single-use: replaying it could make stale
+        # evidence appear current for a later observation of the same dispatch.
+        self._consumed_baseline_observation_ids: set[str] = set()
 
     def capture_cancel_reservation_baseline(
         self, *, reservation_id: str, dispatch_id: str
