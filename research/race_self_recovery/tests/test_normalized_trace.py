@@ -140,3 +140,35 @@ def test_normalizer_rejects_unsafe_or_unbound_ambiguous_decision(tmp_path, event
     result = normalize_condition_trace(path)
     assert result["structurally_complete"] is False
     assert any("ambiguous dispatch" in error for error in result["errors"])
+
+
+def test_normalizes_legacy_c3_postcondition_and_independent_decision_events(tmp_path):
+    path = tmp_path / "legacy-c3.jsonl"
+    _write(path, "trace_id", "trace-legacy-c3", [
+        ("tau_bench_simulation_lifecycle_started", {}),
+        ("c3_tool_dispatching", {"dispatch_id": "d1"}),
+        ("c3_tool_outcome_unknown", {"dispatch_id": "d1"}),
+        ("reconciliation_postcondition_verified", {
+            "dispatch_id": "d1", "observation_id": "o1", "status": "verified",
+        }),
+        ("c3_dispatch_verification_completed", {
+            "dispatch_id": "d1", "observation_id": "o1",
+            "verification_status": "verified",
+        }),
+        ("c3_independent_verification_decision", {
+            "dispatch_id": "d1", "observation_id": "o1",
+            "verification_status": "verified", "actions": ["continue"],
+        }),
+        ("tau_bench_simulation_lifecycle_completed", {}),
+        ("tau_bench_run_and_evaluation_completed", {}),
+    ])
+
+    result = normalize_condition_trace(path)
+
+    assert result["structurally_complete"] is True
+    assert result["errors"] == []
+    events = result["normalized_events"]
+    assert sum(row["kind"] == "verification_completed" for row in events) == 1
+    assert sum(row["kind"] == "recovery_decision" for row in events) == 1
+    assert any(row["kind"] == "postcondition_evidence" for row in events)
+
