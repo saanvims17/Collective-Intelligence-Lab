@@ -38,6 +38,7 @@ def chat_with_condition_budget(
     preflight_started = perf_counter_ns()
     reservation_id = None
     request_size_bytes: int | None = None
+    preflight_input_tokens: int | None = None
     preflight_byte_limit = (
         max_request_bytes
         if max_preflight_request_bytes is None
@@ -69,6 +70,25 @@ def chat_with_condition_budget(
                 f"{request_size_bytes}/{preflight_byte_limit} bytes "
                 f"(hard ceiling {max_request_bytes} bytes)."
             )
+        if getattr(client, "requires_tokenizer_preflight", False):
+            tokenize_prompt = getattr(client, "preflight_input_token_count", None)
+            if not callable(tokenize_prompt):
+                raise BudgetExceededError(
+                    "Exact tokenizer preflight is required but unavailable; generation blocked."
+                )
+            preflight_input_tokens = tokenize_prompt(
+                messages=messages,
+                output_schema=output_schema,
+            )
+            if type(preflight_input_tokens) is not int or preflight_input_tokens < 0:
+                raise BudgetExceededError(
+                    "Exact tokenizer preflight returned an invalid token count; generation blocked."
+                )
+            if preflight_input_tokens > max_input_tokens:
+                raise BudgetExceededError(
+                    "Ollama rendered prompt exceeds the per-call input-token ceiling: "
+                    f"{preflight_input_tokens}/{max_input_tokens} tokens."
+                )
         verify_model_digest = getattr(client, "verify_model_digest", None)
         if callable(verify_model_digest):
             verify_model_digest()
@@ -85,7 +105,9 @@ def chat_with_condition_budget(
                     status="failed",
                     latency_ms=(perf_counter_ns() - preflight_started) / 1_000_000,
                     error_type=type(exc).__name__,
-                    request_bytes=request_size_bytes,
+                    counted_input_tokens=preflight_input_tokens,
+                    counted_input_tokens=preflight_input_tokens,
+                request_bytes=request_size_bytes,
                 )
             )
         raise
@@ -174,6 +196,24 @@ def chat_with_condition_budget(
                 f"output {output_tokens}/{max_output_tokens})."
             )
         return response
+
+    if (
+        preflight_input_tokens is not None
+        and prompt_tokens != preflight_input_tokens
+    ):
+        if reservation_id is not None:
+            condition_budget.record_usage(
+                reservation_id,
+                input_tokens=prompt_tokens,
+                output_tokens=output_tokens,
+            )
+            condition_budget.halt(
+                "pre-dispatch tokenizer count did not match Ollama prompt_eval_count"
+            )
+        raise BudgetOverrunError(
+            "Pre-dispatch tokenizer count does not match Ollama generation usage: "
+            f"{preflight_input_tokens} != {prompt_tokens}."
+        )
 
     # record_usage reconciles the pool and also halts if either actual count
     # exceeds the reserved per-call allowance or the aggregate condition cap.
