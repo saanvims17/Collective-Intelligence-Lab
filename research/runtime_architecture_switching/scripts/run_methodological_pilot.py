@@ -31,9 +31,17 @@ from agent.methodological_runner import (
     MethodologicalCDRunner,
     methodological_pilot_ollama_config,
 )
-from agent.ollama_aggregator import OllamaCentralAggregator
+from agent.ollama_aggregator import (
+    OLLAMA_AGGREGATOR_INSTRUCTIONS,
+    OLLAMA_AGGREGATION_SCHEMA,
+    OllamaCentralAggregator,
+)
 from agent.ollama_client import OllamaChatClient, open_local_url
-from agent.ollama_executor import OllamaC1StepExecutor
+from agent.ollama_executor import (
+    OLLAMA_C1_INSTRUCTIONS,
+    OLLAMA_C1_JSON_SCHEMA,
+    OllamaC1StepExecutor,
+)
 from benchmark.musique import parse_musique_record
 from checkpoint.manager import calculate_checkpoint_hash
 from checkpoint.schema import Checkpoint
@@ -51,7 +59,20 @@ EXPECTED_DATASET_DEFAULT = Path(
     "/Users/matadasaanvi/Desktop/CIL/datasets/musique-official/data/musique_ans_v1.0_dev.jsonl"
 )
 EXPECTED_AUTH_DEFAULT = PROJECT_ROOT / "configs" / "methodological_pilot_approval.json"
-PROMPT_VERSION = "methodological-pilot-protocol-1.0-qwen-c1-aggregator-v1"
+PROMPT_FINGERPRINT = hashlib.sha256(
+    json.dumps(
+        {
+            "c1_instructions": OLLAMA_C1_INSTRUCTIONS,
+            "c1_schema": OLLAMA_C1_JSON_SCHEMA,
+            "aggregator_instructions": OLLAMA_AGGREGATOR_INSTRUCTIONS,
+            "aggregator_schema": OLLAMA_AGGREGATION_SCHEMA,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+).hexdigest()
+PROMPT_VERSION = f"sha256:{PROMPT_FINGERPRINT}"
 
 
 def _read_server_version(config) -> str:
@@ -228,6 +249,7 @@ def main() -> int:
         "schedule_sha256": sha256(schedule_path),
         "dataset_sha256": sha256(dataset_path),
         "task_count": len(agent_tasks),
+        "prompt_fingerprint_sha256": PROMPT_FINGERPRINT,
         "execution_label_counts": dict(sorted(Counter(
             label for item in schedule["tasks"] for label in item["executions"]
         ).items())),
