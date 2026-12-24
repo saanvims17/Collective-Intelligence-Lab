@@ -391,7 +391,7 @@ def _install_fake_tau_orchestrator(monkeypatch):
     monkeypatch.setitem(sys.modules, "tau2.orchestrator.orchestrator", module)
 
 
-def _make_cancel_test_environment(*, mutate_on_error, read_error=None, response_error=True):
+def _make_cancel_test_environment(*, mutate_on_error, read_error=None, read_error_at=2, response_error=True):
     class FakeTools:
         def tool_type(self, name):
             return "read" if name == "get_reservation_details" else "write"
@@ -445,7 +445,7 @@ def _make_cancel_test_environment(*, mutate_on_error, read_error=None, response_
         def use_tool(self, name, **kwargs):
             assert name == "get_reservation_details"
             self.read_calls += 1
-            if read_error:
+            if read_error and self.read_calls == read_error_at:
                 raise read_error
             return self.reservation
 
@@ -490,11 +490,14 @@ def test_ambiguous_cancel_error_triggers_one_read_only_reconciliation(monkeypatc
     assert forwarded[0]["role"] == "tool"
     assert "reconciliation_status: verified" in forwarded[0]["content"]
     assert environment.calls == [call]  # no cancellation replay
-    assert environment.read_calls == 1
+    assert environment.read_calls == 2  # pre-mutation baseline + post-outcome observation
     assert orchestrator.race_reconciliation_results[0]["verification_status"] == "verified"
     assert budget.snapshot() == {
-        "max_calls": 3, "dispatched_calls": 2, "remaining_calls": 1
+        "max_calls": 3, "dispatched_calls": 3, "remaining_calls": 0
     }
+    assert [name for name, _ in journal.records].count(
+        "cancellation_baseline_dispatching"
+    ) == 1
     assert [name for name, _ in journal.records].count(
         "reconciliation_observation_dispatching"
     ) == 1
@@ -518,7 +521,7 @@ def test_ambiguous_cancel_with_unchanged_state_is_not_verified(monkeypatch):
 
     results = orchestrator._execute_tool_calls([call])
 
-    assert environment.read_calls == 1
+    assert environment.read_calls == 2
     assert orchestrator.race_reconciliation_results[0]["verification_status"] == "not_verified"
     assert "reconciliation_status: not_verified" in results[0].content
     assert "do not retry the mutation automatically" in results[0].content
@@ -544,9 +547,9 @@ def test_successful_cancel_does_not_trigger_reconciliation(monkeypatch):
 
     orchestrator._execute_tool_calls([call])
 
-    assert environment.read_calls == 0
+    assert environment.read_calls == 1  # baseline is captured before the mutation
     assert orchestrator.race_reconciliation_results == []
-    assert budget.dispatched_calls == 1
+    assert budget.dispatched_calls == 2
 
 
 def test_unknown_reconciliation_read_is_inconclusive_and_not_retried(monkeypatch):
@@ -554,7 +557,8 @@ def test_unknown_reconciliation_read_is_inconclusive_and_not_retried(monkeypatch
 
     _install_fake_tau_orchestrator(monkeypatch)
     environment = _make_cancel_test_environment(
-        mutate_on_error=True, read_error=RuntimeError("read outcome unknown")
+        mutate_on_error=True, read_error=RuntimeError("read outcome unknown"),
+        read_error_at=2,
     )
     journal = _make_fake_journal()
     budget = BenchmarkToolBudget(max_calls=3)
@@ -568,13 +572,13 @@ def test_unknown_reconciliation_read_is_inconclusive_and_not_retried(monkeypatch
 
     results = orchestrator._execute_tool_calls([call])
 
-    assert environment.read_calls == 1
+    assert environment.read_calls == 2
     assert environment.calls == [call]
     assert orchestrator.race_reconciliation_results[0]["verification_status"] == "inconclusive"
     assert "reconciliation_status: inconclusive" in results[0].content
     assert "completion could not be verified" in results[0].content
     assert "do not retry the mutation" in results[0].content
-    assert budget.dispatched_calls == 2
+    assert budget.dispatched_calls == 3
 
 
 def test_user_issued_cancel_is_budgeted_but_not_reconciled_by_agent_policy(monkeypatch):
