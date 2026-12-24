@@ -113,6 +113,7 @@ def build_trial_matrix(
             item[0].replicate,
             item[0].config.seed,
             item[0].config.fault_world or "",
+            json.dumps(item[1], sort_keys=True, separators=(",", ":")),
         ),
     ):
         pair_id = _stable_id("pair", key)
