@@ -139,6 +139,22 @@ never silently treated as safe. The C3/C4 comparison validates pair identity,
 task, replicate and seed before computing the paired difference.
 
 
+## Deterministic paired-decision harness
+
+A synthetic controller-parity harness now models one ambiguous mutation dispatch,
+one read-only observation, and the resulting C3/C4 decisions. It sends the
+same immutable dispatch-bound verification evidence to both controllers and
+asserts identical safe-action decisions. Tests verify exactly one synthetic
+dispatch and one observation, including verified, not-verified, and
+inconclusive outcomes. The harness cannot create model clients and reports
+`inference_authorized=false`.
+
+This harness is deliberately limited to comparing controller decisions on
+shared synthetic evidence. It is not two independent benchmark trials, does
+not exercise native τ-bench lifecycle, does not prove observer/tool-budget
+parity across real condition runs, and does not emit trial outcome artifacts.
+Those integrations remain separate gates.
+
 ## C3/C4 deterministic recovery controllers
 
 The condition-specific controller layer now has two separate implementations:
