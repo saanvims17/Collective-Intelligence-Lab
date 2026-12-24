@@ -190,7 +190,11 @@ def run_condition(*, condition, commit_before_response_loss, task, get_environme
             journal=sink,
             tool_budget=tool_budget,
             max_steps=8,
-            max_errors=1,
+            # The injected response-loss is one expected tool error. Permit
+            # one additional error so the native lifecycle can continue after
+            # independent verification rather than stopping at the generic
+            # orchestrator error ceiling before C3/C4 policy is observable.
+            max_errors=2,
             solo_mode=False,
             simulation_id=trial_id,
             validate_communication=True,
