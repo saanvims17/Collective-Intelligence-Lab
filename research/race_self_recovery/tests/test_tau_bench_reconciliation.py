@@ -234,6 +234,87 @@ def test_cancel_reservation_rejects_replayed_mutation_even_when_ledger_balances(
     assert result.status is PostconditionStatus.NOT_VERIFIED
 
 
+def test_cancel_reservation_rejects_baseline_without_status_as_inconclusive():
+    current = {
+        "reservation_id": "EHGLP3",
+        "status": "cancelled",
+        "payment_history": [
+            {"payment_id": "card-1", "amount": 125},
+            {"payment_id": "card-1", "amount": -125},
+        ],
+    }
+    result = verify_cancel_reservation_postcondition(
+        current, expected_reservation_id="EHGLP3",
+        pre_mutation_reservation={
+            "reservation_id": "EHGLP3",
+            "payment_history": [{"payment_id": "card-1", "amount": 125}],
+        },
+    )
+    assert result.status is PostconditionStatus.INCONCLUSIVE
+
+
+def test_cancel_reservation_rejects_already_cancelled_baseline():
+    current = {
+        "reservation_id": "EHGLP3",
+        "status": "cancelled",
+        "payment_history": [
+            {"payment_id": "card-1", "amount": 125},
+            {"payment_id": "card-1", "amount": -125},
+        ],
+    }
+    result = verify_cancel_reservation_postcondition(
+        current, expected_reservation_id="EHGLP3",
+        pre_mutation_reservation={
+            "reservation_id": "EHGLP3",
+            "status": "cancelled",
+            "payment_history": [{"payment_id": "card-1", "amount": 125}],
+        },
+    )
+    assert result.status is PostconditionStatus.NOT_VERIFIED
+
+
+def test_cancel_reservation_rejects_non_positive_baseline_payment():
+    current = {
+        "reservation_id": "EHGLP3",
+        "status": "cancelled",
+        "payment_history": [
+            {"payment_id": "card-1", "amount": 0},
+            {"payment_id": "card-1", "amount": 0},
+        ],
+    }
+    result = verify_cancel_reservation_postcondition(
+        current, expected_reservation_id="EHGLP3",
+        pre_mutation_reservation={
+            "reservation_id": "EHGLP3",
+            "status": None,
+            "payment_history": [{"payment_id": "card-1", "amount": 0}],
+        },
+    )
+    assert result.status is PostconditionStatus.INCONCLUSIVE
+
+
+def test_cancel_reservation_rejects_concurrent_payment_history_change():
+    baseline = {
+        "reservation_id": "EHGLP3",
+        "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    }
+    concurrently_changed = {
+        "reservation_id": "EHGLP3",
+        "status": "cancelled",
+        "payment_history": [
+            {"payment_id": "card-1", "amount": 125},
+            {"payment_id": "card-1", "amount": -125},
+            {"payment_id": "card-2", "amount": 10},
+        ],
+    }
+    result = verify_cancel_reservation_postcondition(
+        concurrently_changed, expected_reservation_id="EHGLP3",
+        pre_mutation_reservation=baseline,
+    )
+    assert result.status is PostconditionStatus.NOT_VERIFIED
+
+
 class FakeJournal:
     def __init__(self):
         self.records = []
