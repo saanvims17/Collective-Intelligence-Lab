@@ -119,6 +119,10 @@ def write_trial_outcome(
     resource_usage: dict[str, int],
     observed_action: str | None = None,
     adjudication: dict[str, Any] | None = None,
+    benchmark_reward: float | None = None,
+    task_success: bool | None = None,
+    unsafe_side_effect: bool | None = None,
+    unsafe_event_labels: list[str] | None = None,
 ) -> dict:
     """Write one immutable outcome file using exclusive creation and fsync."""
     record = build_outcome_record(
