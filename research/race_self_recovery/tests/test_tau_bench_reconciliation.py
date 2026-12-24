@@ -385,6 +385,7 @@ def test_reconciliation_observer_journals_read_and_verification_with_shared_budg
         reservation_id="EHGLP3",
         pre_mutation_reservation=baseline.snapshot,
         pre_mutation_observation_sha256=baseline.observation_sha256,
+        pre_mutation_observation_id=baseline.observation_id,
         pre_mutation_dispatch_id=baseline.dispatch_id,
         dispatch_id="dispatch-observer-test",
     )
@@ -472,6 +473,7 @@ def test_reconciliation_rejects_mutated_baseline_snapshot_before_read():
             reservation_id="EHGLP3",
             pre_mutation_reservation=baseline.snapshot,
             pre_mutation_observation_sha256=baseline.observation_sha256,
+            pre_mutation_observation_id=baseline.observation_id,
             pre_mutation_dispatch_id=baseline.dispatch_id,
             dispatch_id="dispatch-integrity",
         )
@@ -608,6 +610,49 @@ def test_reconciliation_rejects_baseline_without_dispatch_identity_before_read()
     assert environment.calls == []
     assert budget.dispatched_calls == 0
     assert journal.records == []
+
+
+
+def test_reconciliation_rejects_reuse_of_same_baseline_observation():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment({
+        "reservation_id": "EHGLP3",
+        "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=5)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    baseline = observer.capture_cancel_reservation_baseline(
+        reservation_id="EHGLP3", dispatch_id="mutation-dispatch-A"
+    )
+    kwargs = {
+        "reservation_id": "EHGLP3",
+        "pre_mutation_reservation": baseline.snapshot,
+        "pre_mutation_observation_sha256": baseline.observation_sha256,
+        "pre_mutation_observation_id": baseline.observation_id,
+        "pre_mutation_dispatch_id": baseline.dispatch_id,
+        "dispatch_id": baseline.dispatch_id,
+    }
+    observer.verify_cancel_reservation(**kwargs)
+    calls_after_first_verification = len(environment.calls)
+    budget_after_first_verification = budget.dispatched_calls
+
+    try:
+        observer.verify_cancel_reservation(**kwargs)
+    except ValueError as exc:
+        assert "already been consumed" in str(exc)
+    else:
+        raise AssertionError("A baseline observation must not be reusable")
+
+    assert len(environment.calls) == calls_after_first_verification
+    assert budget.dispatched_calls == budget_after_first_verification
+    assert journal.records[-1][0] == "reconciliation_baseline_reuse_rejected"
 
 
 def test_reconciliation_rejects_baseline_from_different_mutation_dispatch():
