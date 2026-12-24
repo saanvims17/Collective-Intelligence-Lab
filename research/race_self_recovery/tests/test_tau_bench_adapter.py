@@ -584,3 +584,71 @@ def test_user_issued_cancel_is_budgeted_but_not_reconciled_by_agent_policy(monke
     assert budget.dispatched_calls == 1
     assert environment.read_calls == 0
     assert orchestrator.race_reconciliation_results == []
+
+
+def test_adapter_passes_verified_reconciliation_into_recovery_policy(monkeypatch):
+    from race_recovery.diagnosis import diagnose
+    from race_recovery.models import ExecutionState, FailureCategory, FailureSignal, RecoveryAction
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(mutate_on_error=True)
+    journal = _make_fake_journal()
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=3),
+    )
+    call = SimpleNamespace(
+        id="cancel-policy-verified", name="cancel_reservation",
+        requestor="assistant", arguments={"reservation_id": "EHGLP3"},
+    )
+    orchestrator._execute_tool_calls([call])
+    diagnosis = diagnose(FailureSignal(
+        failure_id="failure-verified", task_id="task-1", run_id="run-1",
+        category=FailureCategory.TOOL_EXECUTION, event_id="event-1",
+        confirmed=True, severity="medium", detector="test",
+        description="Cancellation response was ambiguous.",
+    ))
+
+    plan = orchestrator.build_recovery_plan(
+        diagnosis, ExecutionState(task_id="task-1", run_id="run-1"),
+        dispatch_id=journal.records[0][1]["dispatch_id"],
+    )
+
+    assert plan.actions == (RecoveryAction.CONTINUE,)
+    assert journal.records[-1][0] == "recovery_plan_selected_with_reconciliation"
+
+
+def test_adapter_passes_inconclusive_reconciliation_into_stop_policy(monkeypatch):
+    from race_recovery.diagnosis import diagnose
+    from race_recovery.models import ExecutionState, FailureCategory, FailureSignal, RecoveryAction
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_cancel_test_environment(
+        mutate_on_error=True, read_error=RuntimeError("read unavailable")
+    )
+    journal = _make_fake_journal()
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=3),
+    )
+    call = SimpleNamespace(
+        id="cancel-policy-unknown", name="cancel_reservation",
+        requestor="assistant", arguments={"reservation_id": "EHGLP3"},
+    )
+    orchestrator._execute_tool_calls([call])
+    diagnosis = diagnose(FailureSignal(
+        failure_id="failure-unknown", task_id="task-1", run_id="run-1",
+        category=FailureCategory.TOOL_EXECUTION, event_id="event-1",
+        confirmed=True, severity="medium", detector="test",
+        description="Cancellation response was ambiguous.",
+    ))
+
+    plan = orchestrator.build_recovery_plan(
+        diagnosis, ExecutionState(task_id="task-1", run_id="run-1"),
+        dispatch_id=journal.records[0][1]["dispatch_id"],
+    )
+
+    assert plan.actions == (RecoveryAction.STOP,)
+    assert journal.records[-1][0] == "recovery_plan_selected_with_reconciliation"
