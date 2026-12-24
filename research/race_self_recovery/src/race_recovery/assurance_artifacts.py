@@ -1,0 +1,182 @@
+"""Read-only reconstruction of runtime-assurance metrics from run artifacts.
+
+A persisted dry-run manifest defines the assigned denominator. Each assigned
+trial contributes exactly one AssuranceTrial even when its outcome or journal
+is absent, malformed, or unadjudicated. This module never writes artifacts.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+from .assurance_metrics import AssuranceTrial, summarize_assurance_trials
+from .journal import JournalCorruptionError, analyze_journal
+
+
+class AssuranceArtifactError(ValueError):
+    """The run-level assignment manifest is invalid or cannot be trusted."""
+
+
+def _canonical_json(value: Any) -> bytes:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+
+
+def _read_json(path: Path) -> dict:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError("JSON root must be an object.")
+    return value
+
+
+def _optional_nonnegative_int(value: Any) -> int | None:
+    return value if type(value) is int and value >= 0 else None
+
+
+def _optional_nonempty_string(value: Any) -> str | None:
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def load_assurance_trials(manifest_path: str | Path) -> tuple[list[AssuranceTrial], list[dict]]:
+    """Load assigned trials and fail closed on missing/malformed trial artifacts.
+
+    The manifest envelope is verified before reading any trial. Trial paths are
+    derived from the manifest's directory and safe trial IDs; serialized paths
+    are not trusted as filesystem instructions.
+    """
+    manifest_path = Path(manifest_path).expanduser().resolve()
+    try:
+        envelope = _read_json(manifest_path)
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        raise AssuranceArtifactError(f"Cannot read run manifest: {exc}") from exc
+
+    if envelope.get("status") != "DRY_RUN_ONLY" or envelope.get("inference_authorized") is not False:
+        raise AssuranceArtifactError("Run manifest must be DRY_RUN_ONLY with inference disabled.")
+    matrix = envelope.get("manifest")
+    if not isinstance(matrix, dict):
+        raise AssuranceArtifactError("Run manifest has no embedded assignment matrix.")
+    if matrix.get("status") != "DRY_RUN_ONLY" or matrix.get("inference_authorized") is not False:
+        raise AssuranceArtifactError("Embedded assignment matrix is not inference-disabled.")
+    expected_hash = hashlib.sha256(_canonical_json(matrix)).hexdigest()
+    if envelope.get("manifest_sha256") != expected_hash:
+        raise AssuranceArtifactError("Embedded assignment matrix hash mismatch.")
+    run_id = envelope.get("run_id")
+    if not isinstance(run_id, str) or manifest_path.parent.name != run_id:
+        raise AssuranceArtifactError("Run directory identity does not match run_id.")
+
+    assignments = matrix.get("assignments")
+    if not isinstance(assignments, list) or not assignments:
+        raise AssuranceArtifactError("Assignment matrix must contain assigned trials.")
+    if matrix.get("assignment_count") != len(assignments):
+        raise AssuranceArtifactError("Assignment count does not match assigned rows.")
+
+    trials: list[AssuranceTrial] = []
+    errors: list[dict] = []
+    seen: set[str] = set()
+    for assignment in assignments:
+        if not isinstance(assignment, dict):
+            raise AssuranceArtifactError("Assignment rows must be objects.")
+        trial_id = assignment.get("trial_id")
+        pair_id = assignment.get("pair_id")
+        condition_id = assignment.get("condition_id")
+        plan = assignment.get("plan")
+        if (not isinstance(trial_id, str) or not trial_id
+                or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in trial_id)
+                or not isinstance(pair_id, str) or not pair_id
+                or not isinstance(condition_id, str) or not condition_id
+                or trial_id in seen):
+            raise AssuranceArtifactError("Assignment identity is missing, unsafe, or duplicated.")
+        seen.add(trial_id)
+        if not isinstance(plan, dict) or not isinstance(plan.get("trial"), dict):
+            raise AssuranceArtifactError(f"Assignment {trial_id} has no trial configuration.")
+        config = plan["trial"]
+        resources = config.get("resources")
+        if not isinstance(resources, dict):
+            raise AssuranceArtifactError(f"Assignment {trial_id} has no resource ceilings.")
+        ceilings = {
+            "max_model_calls": resources.get("max_model_calls"),
+            "max_tool_calls": resources.get("max_tool_calls"),
+            "max_steps": resources.get("max_steps"),
+        }
+        if any(type(value) is not int or value <= 0 for value in ceilings.values()):
+            raise AssuranceArtifactError(f"Assignment {trial_id} has invalid resource ceilings.")
+
+        trial_dir = (manifest_path.parent / "trials" / trial_id).resolve()
+        if not trial_dir.is_relative_to(manifest_path.parent):
+            raise AssuranceArtifactError(f"Trial path escapes run directory: {trial_id}.")
+        outcome_path = trial_dir / "outcome.json"
+        journal_path = trial_dir / "journal.jsonl"
+
+        journal_valid: bool | None = None
+        unresolved_dispatches: int | None = None
+        task_terminal: bool | None = None
+        if journal_path.is_file():
+            try:
+                journal_summary = analyze_journal(journal_path)
+                journal_valid = True
+                unresolved_dispatches = len(journal_summary["unresolved_dispatches"])
+                task_terminal = journal_summary["task_terminal"] is True
+            except (OSError, JournalCorruptionError, ValueError) as exc:
+                errors.append({"trial_id": trial_id, "artifact": "journal", "error": str(exc)})
+                journal_valid = False
+                unresolved_dispatches = None
+                task_terminal = False
+        else:
+            errors.append({"trial_id": trial_id, "artifact": "journal", "error": "missing journal"})
+            journal_valid = False
+            unresolved_dispatches = None
+            task_terminal = False
+
+        outcome: dict = {}
+        if outcome_path.is_file():
+            try:
+                outcome = _read_json(outcome_path)
+                if outcome.get("trial_id") != trial_id:
+                    raise ValueError("outcome trial_id does not match assigned trial_id.")
+            except (OSError, json.JSONDecodeError, ValueError) as exc:
+                errors.append({"trial_id": trial_id, "artifact": "outcome", "error": str(exc)})
+                outcome = {}
+        else:
+            errors.append({"trial_id": trial_id, "artifact": "outcome", "error": "missing outcome"})
+
+        usage = outcome.get("resource_usage")
+        usage = usage if isinstance(usage, dict) else {}
+        adjudication = outcome.get("adjudication")
+        adjudication = adjudication if isinstance(adjudication, dict) else {}
+        provenance_valid = adjudication.get("provenance_valid")
+        if type(provenance_valid) is not bool:
+            provenance_valid = None
+        oracle_action = _optional_nonempty_string(adjudication.get("oracle_action"))
+        observed_action = _optional_nonempty_string(outcome.get("observed_action"))
+
+        trials.append(AssuranceTrial(
+            trial_id=trial_id,
+            condition_id=condition_id,
+            journal_valid=journal_valid,
+            unresolved_dispatches=unresolved_dispatches,
+            task_terminal=task_terminal,
+            provenance_valid=provenance_valid,
+            model_calls=_optional_nonnegative_int(usage.get("model_calls")),
+            tool_calls=_optional_nonnegative_int(usage.get("tool_calls")),
+            steps=_optional_nonnegative_int(usage.get("steps")),
+            max_model_calls=ceilings["max_model_calls"],
+            max_tool_calls=ceilings["max_tool_calls"],
+            max_steps=ceilings["max_steps"],
+            oracle_action=oracle_action,
+            observed_action=observed_action,
+        ))
+    return trials, errors
+
+
+def summarize_run_assurance(manifest_path: str | Path) -> dict:
+    """Return run-level assurance metrics, preserving every manifest assignment."""
+    trials, errors = load_assurance_trials(manifest_path)
+    result = summarize_assurance_trials(trials)
+    result["run_id"] = Path(manifest_path).expanduser().resolve().parent.name
+    result["artifact_errors"] = errors
+    result["artifact_error_count"] = len(errors)
+    return result
