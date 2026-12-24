@@ -7,6 +7,7 @@ VERIFIED -> CONTINUE; otherwise STOP. It never automatically replays a write.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -84,6 +85,7 @@ class VerifyBeforeRetryBaseline:
             raise RuntimeError("Baseline observer is not confirmed READ-only.")
         self.budget.reserve(tool_name)
         snapshot = self.environment.use_tool(tool_name, reservation_id=reservation_id)
+        snapshot = deepcopy(snapshot)
         from .tau_bench_reconciliation import _payment_history_signature, _read
         observed_id = _read(snapshot, "reservation_id")
         status_present = ("status" in snapshot if isinstance(snapshot, dict)
