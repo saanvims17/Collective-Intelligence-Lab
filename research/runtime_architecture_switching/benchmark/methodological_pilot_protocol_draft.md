@@ -234,3 +234,17 @@ On 2026-12-24, the user explicitly approved the methodological-pilot checkpoint 
 - The initial checkpoint-generation step is not counted among the four post-checkpoint generation-call opportunities in each C or D execution.
 
 This decision freezes the intervention step count only. It does not authorize checkpoint generation or any live Qwen/Ollama inference. It does not resolve the remaining execution-order schedule, per-execution resource accounting, request-byte admission policy, runtime/concurrency policy, or the separate methodological-pilot live-inference approval gate. Those items must be specified, tested offline, and separately approved before execution.
+
+
+### 12.4 Aggregate resource-pool scope — approved
+
+On 2026-12-24, the user approved the following interpretation of the frozen aggregate ceilings:
+
+- **Pool scope:** per task/checkpoint, separately for each arm, across all three repetitions combined.
+- **C pool:** all three independent C executions for one task share a maximum of 12,288 aggregate input tokens and 2,048 aggregate output tokens.
+- **D pool:** all three independent D executions for the same task share an identical maximum of 12,288 aggregate input tokens and 2,048 aggregate output tokens.
+- **Per-call ceilings:** each generation call remains limited to 3,072 input tokens and 512 output tokens.
+- **Call opportunities:** four generation calls per execution (C: four sequential calls; D: three agent calls plus one aggregator call). No retries.
+- **Timeout:** 120 seconds per generation call.
+
+The runner must maintain separate task-arm reservations and reconciled usage across repetitions. A reservation is retained for an ambiguous post-dispatch outcome; it must never be released merely because the client did not receive a definitive response. Any pool exhaustion or accounting uncertainty stops that task-arm sequence and is recorded as a terminal resource/technical failure under the prespecified rules. This approval clarifies accounting scope only; it does not authorize checkpoint generation, model inference, or pilot execution.
