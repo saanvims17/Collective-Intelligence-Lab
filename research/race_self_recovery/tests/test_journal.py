@@ -145,6 +145,44 @@ def test_journal_rejects_boolean_sequence_number(tmp_path):
         analyze_journal(path)
 
 
+
+def test_journal_rejects_orphan_reconciliation_receipt(tmp_path):
+    path = tmp_path / "orphan-reconciliation.journal.jsonl"
+    records = _valid_journal_records(tmp_path)
+    records[2]["event_type"] = "reconciliation_observation_received"
+    records[2]["payload"] = {"observation_id": "obs-1", "dispatch_id": "dispatch-1"}
+    _write_records(path, records)
+    with pytest.raises(JournalCorruptionError, match="no unique matching prior dispatch"):
+        analyze_journal(path)
+
+
+def test_journal_rejects_reconciliation_receipt_for_wrong_dispatch(tmp_path):
+    path = tmp_path / "wrong-reconciliation-dispatch.journal.jsonl"
+    records = _valid_journal_records(tmp_path)
+    records[1]["event_type"] = "reconciliation_observation_dispatching"
+    records[1]["payload"] = {"observation_id": "obs-1", "dispatch_id": "dispatch-1"}
+    records[2]["event_type"] = "reconciliation_observation_received"
+    records[2]["payload"] = {"observation_id": "obs-1", "dispatch_id": "dispatch-2"}
+    _write_records(path, records)
+    with pytest.raises(JournalCorruptionError, match="no unique matching prior dispatch"):
+        analyze_journal(path)
+
+
+def test_journal_rejects_duplicate_reconciliation_receipt(tmp_path):
+    path = tmp_path / "duplicate-reconciliation-receipt.journal.jsonl"
+    records = _valid_journal_records(tmp_path)
+    records[1]["event_type"] = "reconciliation_observation_dispatching"
+    records[1]["payload"] = {"observation_id": "obs-1", "dispatch_id": "dispatch-1"}
+    records[2]["event_type"] = "reconciliation_observation_received"
+    records[2]["payload"] = {"observation_id": "obs-1", "dispatch_id": "dispatch-1"}
+    duplicate = dict(records[2])
+    duplicate["sequence"] = 4
+    records.append(duplicate)
+    _write_records(path, records)
+    with pytest.raises(JournalCorruptionError, match="no unique matching prior dispatch"):
+        analyze_journal(path)
+
+
 def test_journal_rejects_non_object_payload(tmp_path):
     path = tmp_path / "invalid-payload.journal.jsonl"
     records = _valid_journal_records(tmp_path)
