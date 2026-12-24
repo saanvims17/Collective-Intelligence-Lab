@@ -26,6 +26,10 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--config", default="configs/qwen_local.json")
     inspect = sub.add_parser("inspect-journal", help="Read-only analysis of an execution journal.")
     inspect.add_argument("path")
+    preflight = sub.add_parser("preflight", help="Offline protocol completeness check; never runs inference.")
+    preflight.add_argument("--experiment-config", default="configs/experiment_draft.json")
+    preflight.add_argument("--config", default="configs/qwen_local.json")
+    preflight.add_argument("--task-manifest", required=True)
     run = sub.add_parser("run", help="Run Qwen multi-agent execution and produce recovery recommendations.")
     run.add_argument("--config", default="configs/qwen_local.json")
     run.add_argument("--experiment-config", default="configs/experiment_draft.json")
@@ -53,6 +57,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "inspect-journal":
             print(json.dumps(analyze_journal(args.path), indent=2))
             return 0
+        if args.command == "preflight":
+            from .preflight import validate_preflight_files
+            result = validate_preflight_files(
+                args.experiment_config, args.config, args.task_manifest
+            )
+            print(json.dumps(result, indent=2))
+            return 0 if result["status"] == "READY_FOR_HUMAN_REVIEW" else 2
         client = LocalQwenClient.from_file(args.config)
         if args.command == "check-model":
             print(json.dumps(client.verify_model(), indent=2))
