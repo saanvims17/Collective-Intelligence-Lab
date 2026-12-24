@@ -105,7 +105,15 @@ The optional native τ-bench integration includes controlled fault-injection smo
 - Airline `cancel_reservation`: verify cancelled status and zero net payment-history balance per payment ID.
 - Retail `cancel_pending_order`: verify cancelled status and exactly one refund-ledger entry matching each original payment entry. This verifies the benchmark ledger only; it does not establish external card-network settlement.
 
-Run both after installing the pinned τ-bench smoke dependencies and setting `TAU2_SOURCE_DIR` / `TAU2_DATA_DIR`:
+Run the retail smoke only after the retail benchmark data is present. The source checkout does not include the dataset files. Download the fixed MIT-licensed data snapshot used by this smoke (revision 3686004f833de0920a5675ca3126e78e0632ee62):
+
+~~~bash
+python -m pip install -U huggingface_hub
+hf download HuggingFaceH4/tau2-bench-data --repo-type dataset --revision 3686004f833de0920a5675ca3126e78e0632ee62 --local-dir "$TAU2_SOURCE_DIR/data/tau2"
+export TAU2_DATA_DIR="$TAU2_SOURCE_DIR/data"
+~~~
+
+Then run the controls:
 
 ~~~bash
 python scripts/validate_tau2_ambiguous_cancel.py
