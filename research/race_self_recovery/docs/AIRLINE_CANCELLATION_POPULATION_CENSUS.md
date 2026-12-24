@@ -161,3 +161,16 @@ Pinned full task definitions and database were inspected for the three test task
 **Retail transfer conclusion:** Task 90 is one clean, non-overlapping test task for a narrowly scoped feasibility/fault-injection exercise. It is not a sufficient sample for a confirmatory cross-domain claim. Tasks 38 and 74 should not be pooled as equivalent single-cancellation units without expanding the protocol to cover their additional reference actions.
 
 The tool-level duplicate guard remains material: after a successful cancellation, the order status becomes `cancelled`, and a second invocation fails the `status == "pending"` precondition before refund logic. For gift-card-funded orders the first invocation immediately increments gift-card balance; for other methods it appends refund history. Any response-loss adjudication must independently compare order status, cancellation reason, payment-history refund entries, and relevant gift-card balance (where applicable). The tool's rejection on a second call is not itself proof of controller-level assurance, and this benchmark operation may already prevent duplicate state effects natively.
+
+
+### Retail write-surface suitability check
+
+A source-level scan of the other retail write tools does not reveal a stronger non-idempotent transfer operation in the pinned implementation:
+
+- `modify_pending_order_payment` appends a new payment and refund record and may debit/credit gift-card balances, but requires exactly one existing payment entry. After a successful call, the payment history has three entries, so a second call is rejected before another balance update.
+- `modify_pending_order_items` appends a payment/refund entry, may change gift-card balance, changes item variants, and sets status to `pending (item modified)`; a second call fails the pending-status precondition.
+- `return_delivered_order_items` changes status to `return requested`; a second call fails the delivered-status precondition.
+- `exchange_delivered_order_items` changes status to `exchange requested`; a second call fails the delivered-status precondition.
+- `modify_pending_order_address` has no visible one-time guard, but assigning the same address again is a state-idempotent overwrite rather than a repeated financial or external side effect.
+
+This makes retail useful for studying auditability and reconciliation around native guarded operations, but weak as evidence that RACE prevents duplicate non-idempotent effects beyond the benchmark tool's own preconditions. The current retail test population does not justify a confirmatory transfer claim. Do not expand the trial set by treating duplicated task/order fixtures as independent.
