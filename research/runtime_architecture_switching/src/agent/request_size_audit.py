@@ -48,6 +48,57 @@ def audit_initial_checkpoint_requests(
             schema=OLLAMA_C1_JSON_SCHEMA,
             overhead_bytes=512,
         )
+
+        # Diagnostic-only decomposition. Values are byte counts, not content;
+        # the task, evidence, prompt, schema, and request remain unchanged.
+        task_payload = task.model_dump(mode="json")
+        evidence_sizes = []
+        for evidence in task.evidence:
+            content = evidence.content
+            title, separator, passage = content.partition("\\nPassage: ")
+            evidence_sizes.append(
+                {
+                    "source_id": evidence.source_id,
+                    "serialized_evidence_bytes": len(
+                        json.dumps(
+                            {"source_id": evidence.source_id, "content": content},
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        ).encode("utf-8")
+                    ),
+                    "content_bytes": len(content.encode("utf-8")),
+                    "title_bytes": len(title.removeprefix("Title: ").encode("utf-8")),
+                    "passage_bytes": len(
+                        (passage if separator else content).encode("utf-8")
+                    ),
+                }
+            )
+        evidence_sizes.sort(
+            key=lambda item: item["serialized_evidence_bytes"], reverse=True
+        )
+        task_components = {
+            "question_bytes": len(task.question.encode("utf-8")),
+            "success_criteria_bytes": len(
+                json.dumps(
+                    list(task.success_criteria),
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+            ),
+            "evidence_count": len(task.evidence),
+            "evidence_content_bytes": sum(
+                item["content_bytes"] for item in evidence_sizes
+            ),
+            "evidence_serialized_bytes": sum(
+                item["serialized_evidence_bytes"] for item in evidence_sizes
+            ),
+            "largest_evidence_items": evidence_sizes[:5],
+            "serialized_task_object_bytes": len(
+                json.dumps(
+                    task_payload, ensure_ascii=False, separators=(",", ":")
+                ).encode("utf-8")
+            ),
+        }
         results.append(
             {
                 "task_id": task_id,
@@ -55,6 +106,7 @@ def audit_initial_checkpoint_requests(
                 "limit_bytes": max_request_bytes,
                 "within_limit": request_bytes <= max_request_bytes,
                 "headroom_bytes": max_request_bytes - request_bytes,
+                "task_components": task_components,
             }
         )
 
