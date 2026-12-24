@@ -295,6 +295,8 @@ def build_journaled_tau2_orchestrator_class():
             # Results are exposed to the caller/recovery policy; this adapter
             # records evidence but never initiates a retry or mutation.
             self.race_reconciliation_results: list[dict[str, Any]] = []
+            # Baselines are held in memory and bound to exactly one dispatch.
+            self.race_cancel_baselines: dict[str, Any] = {}
 
         def _reconcile_ambiguous_cancel(self, tool_call: Any, *, dispatch_id: str) -> None:
             if (
@@ -319,14 +321,21 @@ def build_journaled_tau2_orchestrator_class():
                 })
                 return
             try:
+                baseline = self.race_cancel_baselines.pop(dispatch_id, None)
+                if baseline is None:
+                    raise RuntimeError("Dispatch-bound pre-mutation baseline is unavailable.")
                 observation = self.race_reconciliation_observer.verify_cancel_reservation(
-                    reservation_id=reservation_id
+                    reservation_id=reservation_id,
+                    pre_mutation_reservation=baseline.snapshot,
+                    dispatch_id=dispatch_id,
                 )
                 result = {
                     "dispatch_id": dispatch_id,
                     "verification_status": observation.verification.status.value,
                     "reason": observation.verification.reason,
                     "observation": observation,
+                    "baseline_observation_id": baseline.observation_id,
+                    "baseline_observation_sha256": baseline.observation_sha256,
                 }
                 self.race_reconciliation_results.append(result)
                 self.race_journal.append("cancel_reconciliation_attached_to_recovery_context", {
@@ -472,8 +481,32 @@ def build_journaled_tau2_orchestrator_class():
                         # Unknown tool semantics are treated as potentially mutating.
                         mutates_state = True
 
-                pre_fingerprint = capture_environment_fingerprint(self.environment)
                 dispatch_id = uuid.uuid4().hex
+                if (
+                    tool_call.name == "cancel_reservation"
+                    and getattr(tool_call, "requestor", "assistant") == "assistant"
+                ):
+                    arguments = _get(tool_call, "arguments", {})
+                    reservation_id = arguments.get("reservation_id") if isinstance(arguments, dict) else None
+                    try:
+                        if tool_type != "write" or not mutates_state:
+                            raise RuntimeError("Cancellation mutation is not confirmed WRITE/mutating.")
+                        baseline = self.race_reconciliation_observer.capture_cancel_reservation_baseline(
+                            reservation_id=reservation_id, dispatch_id=dispatch_id
+                        )
+                        self.race_cancel_baselines[dispatch_id] = baseline
+                    except Exception as exc:
+                        self.race_journal.append("cancellation_dispatch_blocked_without_baseline", {
+                            "dispatch_id": dispatch_id,
+                            "tool_name": tool_call.name,
+                            "error_type": type(exc).__name__,
+                            "budget": self.race_tool_budget.snapshot(),
+                        })
+                        raise RuntimeError(
+                            "cancel_reservation blocked because a valid pre-mutation baseline was unavailable."
+                        ) from exc
+
+                pre_fingerprint = capture_environment_fingerprint(self.environment)
                 self.race_journal.append("benchmark_tool_dispatching", {
                     "dispatch_id": dispatch_id,
                     "tool_call_number": tool_call_number,
@@ -523,6 +556,7 @@ def build_journaled_tau2_orchestrator_class():
                 reconciliation = compare_environment_fingerprints(
                     pre_fingerprint, post_fingerprint, tool_type=tool_type
                 )
+                self.race_cancel_baselines.pop(dispatch_id, None)
                 if tool_result.error:
                     self.num_errors += 1
                 assessment = assess_tool_outcome(
