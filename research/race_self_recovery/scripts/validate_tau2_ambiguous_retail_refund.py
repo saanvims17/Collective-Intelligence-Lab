@@ -67,6 +67,11 @@ def main() -> int:
         raise SystemExit("Expected task 16 to use the packaged initial retail database.")
 
     environment = get_environment(solo_mode=False)
+    initial_order = environment.tools.db.orders.get("#W5199551")
+    if initial_order is None or str(getattr(
+        initial_order.status, "value", initial_order.status
+    )).lower() != "pending":
+        raise SystemExit("Expected #W5199551 to exist with pending status in the pinned retail DB.")
     tools = environment.get_tools()
     domain_policy = environment.get_policy()
 
