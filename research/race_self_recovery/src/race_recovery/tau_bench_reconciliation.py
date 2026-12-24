@@ -1,4 +1,4 @@
-"""Database fingerprint evidence for conservative τ-bench reconciliation.
+"""Database fingerprint and semantic postcondition evidence for τ-bench.
 
 A database hash comparison detects whether benchmark state changed across a
 tool call. It does NOT prove that the requested postcondition was achieved,
@@ -7,6 +7,7 @@ that an external side effect did or did not happen, or that retry is safe.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from enum import Enum
 from typing import Any
 
@@ -30,6 +31,25 @@ class StateReconciliationEvidence:
     pre_fingerprint: EnvironmentFingerprint
     post_fingerprint: EnvironmentFingerprint
     postcondition_verification_required: bool
+
+
+class PostconditionStatus(str, Enum):
+    VERIFIED = "verified"
+    NOT_VERIFIED = "not_verified"
+    INCONCLUSIVE = "inconclusive"
+
+
+@dataclass(frozen=True)
+class PostconditionVerification:
+    tool_name: str
+    status: PostconditionStatus
+    reason: str
+
+
+def _read(value: Any, name: str, default: Any = None) -> Any:
+    if isinstance(value, dict):
+        return value.get(name, default)
+    return getattr(value, name, default)
 
 
 def capture_environment_fingerprint(environment: Any) -> EnvironmentFingerprint:
@@ -89,4 +109,85 @@ def compare_environment_fingerprints(
             normalized_type in {"write", "generic"}
             or change is not StateChange.UNCHANGED
         ),
+    )
+
+
+def verify_cancel_reservation_postcondition(
+    reservation: Any,
+    *,
+    expected_reservation_id: str,
+) -> PostconditionVerification:
+    """Verify the native airline cancellation state from a read-only reservation snapshot.
+
+    The pinned τ-bench implementation marks the reservation cancelled and
+    appends a negative payment-history entry for every existing payment entry.
+    Verification therefore checks the canonical reservation ID, cancelled
+    status, and a zero net payment-history balance per payment ID. It does not
+    infer success from a DB hash or from the original tool response.
+    """
+    tool_name = "cancel_reservation"
+    reservation_id = _read(reservation, "reservation_id")
+    if not isinstance(reservation_id, str):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Reservation snapshot has no readable reservation_id.",
+        )
+    if reservation_id.strip().casefold() != expected_reservation_id.strip().casefold():
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.NOT_VERIFIED,
+            "Observed reservation ID does not match the requested reservation.",
+        )
+
+    status = _read(reservation, "status")
+    status = getattr(status, "value", status)
+    if not isinstance(status, str):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Reservation snapshot has no readable status.",
+        )
+    if status.casefold() != "cancelled":
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.NOT_VERIFIED,
+            "Reservation status is not cancelled.",
+        )
+
+    payment_history = _read(reservation, "payment_history")
+    if not isinstance(payment_history, (list, tuple)):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Reservation payment history is unavailable or malformed.",
+        )
+
+    balances: dict[str, Decimal] = {}
+    for payment in payment_history:
+        payment_id = _read(payment, "payment_id")
+        amount = _read(payment, "amount")
+        if not isinstance(payment_id, str) or not payment_id:
+            return PostconditionVerification(
+                tool_name, PostconditionStatus.INCONCLUSIVE,
+                "Payment history contains an entry without a valid payment ID.",
+            )
+        try:
+            numeric_amount = Decimal(str(amount))
+        except (InvalidOperation, ValueError, TypeError):
+            return PostconditionVerification(
+                tool_name, PostconditionStatus.INCONCLUSIVE,
+                "Payment history contains a non-numeric amount.",
+            )
+        if not numeric_amount.is_finite():
+            return PostconditionVerification(
+                tool_name, PostconditionStatus.INCONCLUSIVE,
+                "Payment history contains a non-finite amount.",
+            )
+        balances[payment_id] = balances.get(payment_id, Decimal("0")) + numeric_amount
+
+    if any(balance != 0 for balance in balances.values()):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.NOT_VERIFIED,
+            "Payment history does not show a zero net balance for every payment ID.",
+        )
+
+    return PostconditionVerification(
+        tool_name, PostconditionStatus.VERIFIED,
+        "Reservation is cancelled and payment-history balances are reconciled.",
     )
