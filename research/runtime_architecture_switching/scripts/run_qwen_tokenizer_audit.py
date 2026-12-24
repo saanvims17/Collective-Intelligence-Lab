@@ -23,7 +23,6 @@ from agent.ollama_config import OllamaConfig
 from agent.ollama_client import OllamaChatClient, open_local_url
 from agent.ollama_executor import OLLAMA_C1_INSTRUCTIONS
 from agent.request_size_audit import audit_initial_checkpoint_requests
-from benchmark.musique import parse_musique_record
 from checkpoint.schema import CheckpointStatus, ExecutionState
 from run_methodological_offline_rehearsal import (
     EXPECTED_DATASET_SHA256,
