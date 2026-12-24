@@ -222,3 +222,15 @@ The manifest records task ID, source line, hop count, and randomized condition o
 ### 12.2 Authorization boundary
 
 Manifest creation is complete. This approval does **not** authorize checkpoint generation, Ollama/Qwen calls, or execution of the methodological pilot. The next execution stage requires a separate, explicit approval after the remaining execution-readiness checks are documented. Do not infer live-inference approval from the manifest approval.
+
+
+### 12.3 Checkpoint intervention point — approved
+
+On 2026-12-24, the user explicitly approved the methodological-pilot checkpoint trigger:
+
+- For each of the 24 sampled tasks, run the fixed initial C1 procedure for **exactly one step** and then capture one checkpoint.
+- Validate and hash the checkpoint before branching.
+- All three independent C executions and all three independent D executions for that task must start from that same immutable checkpoint content. Each execution must use a fresh isolated branch/runtime; no execution may inherit another repetition's post-checkpoint history or state.
+- The initial checkpoint-generation step is not counted among the four post-checkpoint generation-call opportunities in each C or D execution.
+
+This decision freezes the intervention step count only. It does not authorize checkpoint generation or any live Qwen/Ollama inference. It does not resolve the remaining execution-order schedule, per-execution resource accounting, request-byte admission policy, runtime/concurrency policy, or the separate methodological-pilot live-inference approval gate. Those items must be specified, tested offline, and separately approved before execution.
