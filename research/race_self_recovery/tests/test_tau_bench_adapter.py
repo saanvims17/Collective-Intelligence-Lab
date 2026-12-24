@@ -214,7 +214,10 @@ def test_journaled_tau_orchestrator_records_tool_dispatch_and_result(monkeypatch
     environment = FakeEnvironment()
     journal = FakeJournal()
     orchestrator_type = build_journaled_tau2_orchestrator_class()
-    orchestrator = orchestrator_type(\n        environment=environment, journal=journal,\n        tool_budget=BenchmarkToolBudget(max_calls=5),\n    )
+    orchestrator = orchestrator_type(
+        environment=environment, journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=5),
+    )
     call = SimpleNamespace(
         id="tool-call-9", name="cancel_booking", requestor="assistant",
         arguments={"booking_id": "SECRET-123"},
@@ -278,7 +281,8 @@ def test_journaled_tau_orchestrator_records_unknown_tool_outcome(monkeypatch):
     journal = FakeJournal()
     orchestrator_type = build_journaled_tau2_orchestrator_class()
     orchestrator = orchestrator_type(
-        environment=BrokenEnvironment(), journal=journal
+        environment=BrokenEnvironment(), journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=5),
     )
     call = SimpleNamespace(
         id="tool-call-10", name="update_booking", requestor="assistant",
@@ -340,7 +344,8 @@ def test_generic_tool_metadata_is_journaled_and_not_treated_as_read_retry(monkey
     journal = FakeJournal()
     orchestrator_type = build_journaled_tau2_orchestrator_class()
     orchestrator = orchestrator_type(
-        environment=GenericEnvironment(), journal=journal
+        environment=GenericEnvironment(), journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=5),
     )
     call = SimpleNamespace(
         id="handoff-1",
