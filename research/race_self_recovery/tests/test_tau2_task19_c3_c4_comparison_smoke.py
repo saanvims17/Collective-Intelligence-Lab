@@ -1,6 +1,8 @@
 from pathlib import Path
 import runpy
 
+import pytest
+
 
 SCRIPT = (
     Path(__file__).resolve().parents[1]
