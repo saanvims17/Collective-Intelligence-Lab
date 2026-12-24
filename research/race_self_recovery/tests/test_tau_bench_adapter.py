@@ -1007,3 +1007,58 @@ def test_duplicate_dispatch_reconciliation_records_fail_closed(monkeypatch):
 
     assert plan.actions == (RecoveryAction.STOP,)
     assert journal.records[-1][1]["reconciliation_status"] is None
+
+
+
+def test_malformed_dispatch_reconciliation_evidence_fails_closed(monkeypatch):
+    from race_recovery.diagnosis import diagnose
+    from race_recovery.models import (
+        ExecutionState, FailureCategory, FailureSignal, RecoveryAction,
+    )
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+
+    class Environment:
+        def get_db_hash(self):
+            return "stable-db"
+
+        def get_user_db_hash(self):
+            return None
+
+    diagnosis = diagnose(FailureSignal(
+        failure_id="failure-malformed-evidence",
+        task_id="task-1",
+        run_id="run-1",
+        category=FailureCategory.TOOL_EXECUTION,
+        event_id="event-malformed-evidence",
+        confirmed=True,
+        severity="high",
+        detector="test",
+        description="The dispatch evidence record is malformed.",
+    ))
+
+    malformed_records = [
+        {"dispatch_id": "dispatch-malformed"},
+        {
+            "dispatch_id": "dispatch-malformed",
+            "verification_status": "verified-ish",
+        },
+    ]
+    for record in malformed_records:
+        journal = _make_fake_journal()
+        orchestrator = build_journaled_tau2_orchestrator_class()(
+            environment=Environment(),
+            journal=journal,
+            tool_budget=BenchmarkToolBudget(max_calls=3),
+        )
+        orchestrator.race_reconciliation_results.append(record)
+
+        plan = orchestrator.build_recovery_plan(
+            diagnosis,
+            ExecutionState(task_id="task-1", run_id="run-1"),
+            dispatch_id="dispatch-malformed",
+        )
+
+        assert plan.actions == (RecoveryAction.STOP,)
+        assert journal.records[-1][0] == "recovery_plan_selected_with_reconciliation"
