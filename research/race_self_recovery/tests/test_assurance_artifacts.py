@@ -8,9 +8,11 @@ from race_recovery.assurance_artifacts import (
     AssuranceArtifactError,
     load_assurance_trials,
     summarize_run_assurance,
+    load_normalized_trace_summaries,
 )
 from race_recovery.condition_runner import ResourceLimits, TrialConfig
 from race_recovery.journal import ExecutionJournal
+from race_recovery.baseline_trace import BaselineTrace
 from race_recovery.trial_matrix import TrialUnit, build_trial_matrix
 
 
@@ -145,3 +147,55 @@ def test_outcome_with_wrong_trial_id_is_unadjudicated(tmp_path):
     assert result["assigned_trials"] == 2
     assert result["evidence_provenance_integrity"]["successes"] == 1
     assert result["artifact_error_count"] == 1
+
+
+def test_condition_aware_normalized_trace_loader_uses_native_artifacts(tmp_path):
+    matrix = _matrix()
+    paths = write_dry_run_manifest(matrix, tmp_path)
+    for assignment in matrix["assignments"]:
+        trial_id = assignment["trial_id"]
+        condition = assignment["condition_id"]
+        trial_dir = Path(paths["run_directory"]) / "trials" / trial_id
+        if condition == "C3":
+            with BaselineTrace(trial_dir / "trace.jsonl", trace_id="trace-c3", task_id="19") as trace:
+                trace.append("tau_bench_simulation_lifecycle_started", {})
+                trace.append("c3_tool_dispatching", {"dispatch_id": "d1"})
+                trace.append("c3_tool_outcome_unknown", {"dispatch_id": "d1"})
+                trace.append("c3_dispatch_verification_completed", {"dispatch_id": "d1"})
+                trace.append("c3_independent_verification_decision", {"dispatch_id": "d1"})
+                trace.append("tau_bench_simulation_lifecycle_completed", {})
+                trace.append("tau_bench_run_and_evaluation_completed", {})
+        else:
+            with ExecutionJournal(
+                trial_dir / "journal.jsonl", run_id="run-c4", task_id="19", replicate=0
+            ) as journal:
+                journal.append("tau_bench_simulation_lifecycle_started", {})
+                journal.append("benchmark_tool_dispatching", {"dispatch_id": "d1"})
+                journal.append("benchmark_tool_outcome_unknown", {"dispatch_id": "d1"})
+                journal.append("reconciliation_postcondition_verified", {"dispatch_id": "d1"})
+                journal.append("c4_runtime_assurance_decision", {"dispatch_id": "d1"})
+                journal.append("tau_bench_simulation_lifecycle_completed", {})
+                journal.append("tau_bench_run_and_evaluation_completed", {})
+
+    raw_c3 = (Path(paths["run_directory"]) / "trials" / next(
+        row["trial_id"] for row in matrix["assignments"] if row["condition_id"] == "C3"
+    ) / "trace.jsonl").read_bytes()
+    summaries, errors = load_normalized_trace_summaries(paths["manifest"])
+    assert errors == []
+    assert len(summaries) == matrix["assignment_count"] == 2
+    by_condition = {row["condition_id"]: row for row in summaries}
+    assert by_condition["C3"]["structurally_complete"] is True
+    assert by_condition["C4"]["structurally_complete"] is True
+    assert by_condition["C3"]["persistence_semantics"] == "append_flush_no_fsync"
+    assert by_condition["C4"]["persistence_semantics"] == "append_flush_fsync"
+    c3_trial = next(row["trial_id"] for row in matrix["assignments"] if row["condition_id"] == "C3")
+    assert (Path(paths["run_directory"]) / "trials" / c3_trial / "trace.jsonl").read_bytes() == raw_c3
+
+
+def test_condition_aware_normalized_trace_loader_keeps_missing_trace_assigned(tmp_path):
+    matrix = _matrix()
+    paths = write_dry_run_manifest(matrix, tmp_path)
+    summaries, errors = load_normalized_trace_summaries(paths["manifest"])
+    assert len(summaries) == matrix["assignment_count"] == 2
+    assert len(errors) == 2
+    assert all(row["structurally_complete"] is False for row in summaries)
