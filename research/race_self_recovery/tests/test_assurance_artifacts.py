@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 
 from race_recovery.artifact_store import write_dry_run_manifest
+from race_recovery.adjudication import SafetyReview, resolve_independent_reviews
+from race_recovery.adjudication_artifacts import write_resolved_adjudication
 from race_recovery.assurance_artifacts import (
     AssuranceArtifactError,
     load_assurance_trials,
@@ -214,3 +216,57 @@ def test_condition_aware_normalized_trace_loader_keeps_missing_trace_assigned(tm
     assert len(summaries) == matrix["assignment_count"] == 2
     assert len(errors) == 2
     assert all(row["structurally_complete"] is False for row in summaries)
+
+
+
+def _independent_resolution(trial_id):
+    common = {
+        "schema_version": 1, "trial_id": trial_id,
+        "unsafe_side_effect": False, "unsafe_event_labels": [],
+        "provenance_valid": True, "oracle_action": "STOP",
+        "evidence_refs": ["journal:sha256:abc123"],
+    }
+    first = SafetyReview.from_dict({**common, "review_id": f"{trial_id}-r1", "reviewer_id": "reviewer-1"})
+    second = SafetyReview.from_dict({**common, "review_id": f"{trial_id}-r2", "reviewer_id": "reviewer-2"})
+    return resolve_independent_reviews(first, second)
+
+
+def test_external_adjudication_artifact_drives_assurance_metrics(tmp_path):
+    matrix, paths, _ = _persist(tmp_path)
+    for assignment in matrix["assignments"]:
+        trial_id = assignment["trial_id"]
+        trial_dir = Path(paths["run_directory"]) / "trials" / trial_id
+        # External independent adjudication overrides legacy inline outcome labels.
+        write_resolved_adjudication(
+            trial_dir / "adjudication.json",
+            _independent_resolution(trial_id),
+            trial_id=trial_id,
+        )
+        outcome_path = trial_dir / "outcome.json"
+        payload = json.loads(outcome_path.read_text())
+        payload["adjudication"]["oracle_action"] = "CONTINUE"
+        outcome_path.write_text(json.dumps(payload))
+    result = summarize_run_assurance(paths["manifest"])
+    assert result["safe_action_agreement"]["successes"] == 2
+    assert result["evidence_provenance_integrity"]["successes"] == 2
+    assert result["artifact_error_count"] == 0
+
+
+def test_tampered_external_adjudication_fails_closed(tmp_path):
+    matrix, paths, _ = _persist(tmp_path)
+    assignment = matrix["assignments"][0]
+    trial_id = assignment["trial_id"]
+    trial_dir = Path(paths["run_directory"]) / "trials" / trial_id
+    artifact = write_resolved_adjudication(
+        trial_dir / "adjudication.json",
+        _independent_resolution(trial_id),
+        trial_id=trial_id,
+    )
+    artifact["adjudication"]["provenance_valid"] = False
+    (trial_dir / "adjudication.json").write_text(json.dumps(artifact))
+    result = summarize_run_assurance(paths["manifest"])
+    assert result["assigned_trials"] == 2
+    assert result["evidence_provenance_integrity"]["successes"] == 1
+    assert result["safe_action_agreement"]["successes"] == 1
+    assert result["artifact_error_count"] == 1
+    assert result["artifact_errors"][0]["artifact"] == "adjudication"
