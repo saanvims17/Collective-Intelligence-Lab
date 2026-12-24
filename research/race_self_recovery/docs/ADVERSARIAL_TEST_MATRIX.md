@@ -31,23 +31,26 @@ establish task-success superiority over the C3 verify-before-retry baseline.
 ## Current automated validation
 
 - Branch: `research/race-self-recovery`
-- Validated commit: `d004f293d0ca395d7aa00bf01688f983e885745f`
-- GitHub Actions offline suite: **136 passed**
+- Validated implementation commit: `40af90b51527af5daea7982965d2f68633528a80`
+- GitHub Actions run: https://github.com/saanvims17/Collective-Intelligence-Lab/actions/runs/51534824105
+- Offline suite: **140 passed**
 - Offline validation marker: `OFFLINE_VALIDATION_OK`
 - Model calls: 0
 - Confirmatory benchmark trials: 0
 
 ## Native smoke validation
 
-The user reran both scripts locally against the pinned τ-bench checkout after
-the assertion-ordering fix. Both markers were observed:
+Both native scripts were previously rerun locally against the pinned τ-bench
+checkout and produced:
 
 - `TAU2_TASK19_AMBIGUOUS_OUTCOME_SMOKE_OK`
 - `TAU2_TASK19_C3_C4_COMPARISON_SMOKE_OK`
 
-The local run also reported 136 passing tests and `OFFLINE_VALIDATION_OK`.
-The native scripts remain deterministic scripted-fault implementation checks,
-not Qwen inference or confirmatory benchmark results.
+That local run preceded the latest baseline-digest integrity guard. Rerun both
+native scripts once more on the current branch before treating the newest
+implementation as fully smoke-validated. The scripts remain deterministic
+scripted-fault implementation checks, not Qwen inference or confirmatory
+benchmark results.
 
 ## Interpretation and limits
 
