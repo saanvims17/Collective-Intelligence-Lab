@@ -100,7 +100,7 @@ Use an intention-to-treat-by-assignment rule: every checkpoint assigned to C and
 - A terminal API failure, exhausted retry, or condition halted by its token/budget ceiling is scored incorrect for the operational primary outcome and separately flagged as a technical/resource failure.
 - Do not discard a task because only one arm failed. Do not replace a failed replicate after observing its outcome.
 - If a common platform outage prevents both arms from being meaningfully attempted, retain the record and flag it. The primary operational analysis counts assigned failures as incorrect; a sensitivity analysis may exclude only outage intervals identified by a condition-blind, prespecified infrastructure rule.
-- A checkpoint-generation failure occurs before C/D assignment. Record it and its reason; report the rate. The target population is explicitly the eligible tasks for which the fixed checkpoint-generation procedure successfully produces a valid checkpoint. Do not exclude checkpoints based on initial C1 correctness or later C/D performance.
+- A checkpoint-generation failure occurs before C/D assignment. Record it and its reason; report the rate among all sampled tasks. The primary C-versus-D estimand is conditional on the fixed procedure successfully producing a valid checkpoint. Also report end-to-end pipeline success over all sampled tasks, counting checkpoint-generation failures as unsuccessful pipeline outcomes. Do not exclude checkpoints based on initial C1 correctness or later C/D performance.
 
 Report technical failure rates by condition and perform a sensitivity analysis that separates model/architecture failures from independently verified infrastructure outages. Never silently convert missing outcomes to complete-case exclusions.
 
@@ -110,7 +110,7 @@ Do not select confirmatory N by convenience or by the number of tasks affordable
 
 After the methodological pilot:
 1. Choose and document a **minimum effect of interest (delta)** based on research relevance, not on the observed pilot treatment effect.
-2. Estimate nuisance quantities from the pilot: task-level variance/heterogeneity, paired discordance, rescue/harm rates, within-checkpoint execution variability, technical failure rates, and plausible clustering.
+2. Estimate nuisance quantities from the pilot: task-level variance/heterogeneity, independent-draw rescue/harm rates, within-checkpoint execution variability, technical failure rates, and plausible clustering.
 3. Simulate the exact planned task/checkpoint/repetition design and primary task-cluster analysis under the null and under delta.
 4. Select N to achieve at least 80% power (90% preferred if the budget permits) for the two-sided alpha 0.05 primary test, and report expected confidence-interval width.
 5. Freeze delta, N, r, analysis code, and stopping rules before confirmatory data collection.
@@ -144,14 +144,14 @@ No sensitivity analysis may replace the primary analysis based on which result i
 
 ## 11. Multiplicity and reporting
 
-There is one primary contrast (D versus C), one primary outcome (final correctness), and one primary two-sided test at alpha 0.05. Report the risk difference and 95% confidence interval regardless of statistical significance.
+There is one primary contrast (D versus C), one primary outcome (operational task success), and one primary two-sided test at alpha 0.05. Report the risk difference and 95% confidence interval regardless of statistical significance.
 
 Publish:
 - task flow and exclusions;
 - number of valid checkpoints and failed checkpoint generations;
 - N independent tasks and r executions per arm;
 - all condition-level failures and retry counts;
-- arm accuracies, paired task-level differences, rescue, and harm;
+- arm operational task-success rates, task-level D-minus-C differences, valid-output Answer EM, rescue, and harm;
 - token use, call counts, cost, and latency;
 - frozen prompts, model identifiers, settings, scoring rules, and analysis code;
 - deviations from the protocol, with dates and reasons.
