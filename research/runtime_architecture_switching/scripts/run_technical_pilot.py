@@ -102,6 +102,77 @@ def sha256_file(path: Path) -> str:
     return hasher.hexdigest()
 
 
+def collect_run_provenance(
+    project_root: Path,
+    config_path: Path,
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    """Capture the exact source revision, config digest, and effective limits.
+
+    Git inspection is local and read-only. A missing Git revision or status
+    result aborts provenance collection rather than silently writing an
+    incomplete record.
+    """
+    revision = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=project_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if revision.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", revision.stdout.strip()):
+        raise RuntimeError(
+            "Unable to record the exact Git source revision for run provenance."
+        )
+
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=no"],
+        cwd=project_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if status.returncode != 0:
+        raise RuntimeError("Unable to record tracked working-tree state for run provenance.")
+    modified_paths = [
+        line[3:].strip()
+        for line in status.stdout.splitlines()
+        if len(line) >= 4
+    ]
+
+    pilot = config["pilot"]
+    return {
+        "source_revision": {
+            "git_commit": revision.stdout.strip(),
+            "tracked_worktree_dirty": bool(modified_paths),
+            "tracked_modified_paths": modified_paths,
+        },
+        "config_sha256": sha256_file(config_path),
+        "approval_state": {
+            "status": config.get("status"),
+            "approval_protocol_version": config.get("approval_protocol_version"),
+        },
+        "protocol_version": pilot["protocol_version"],
+        "effective_resource_limits": {
+            "provider": config["provider"],
+            "model_tag": config["model_tag"],
+            "model_digest": config["model_digest"],
+            "num_ctx": config["num_ctx"],
+            "max_input_tokens_per_call": config["max_input_tokens_per_call"],
+            "max_preflight_request_bytes_per_call": config["max_preflight_request_bytes_per_call"],
+            "max_request_bytes_per_call": config["max_request_bytes_per_call"],
+            "max_output_tokens_per_call": config["max_output_tokens_per_call"],
+            "timeout_seconds": config["timeout_seconds"],
+            "temperature": config["temperature"],
+            "think": config["think"],
+            "keep_alive": config["keep_alive"],
+            "condition_c_budget": pilot["condition_c_budget"],
+            "condition_d_budget": pilot["condition_d_budget"],
+            "retry_policy": pilot["retry_policy"],
+        },
+    }
+
+
 def read_json_object(path: Path) -> dict[str, Any]:
     with path.open(encoding="utf-8") as handle:
         value = json.load(handle)
@@ -795,10 +866,12 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
     active_executor: OllamaC1StepExecutor | None = None
     active_task_id: str | None = None
     try:
+        run_provenance = collect_run_provenance(ROOT.parent, CONFIG, raw)
         exclusive_json(
             output_directory / "runtime_provenance.json",
             {
                 "before": runtime_before,
+                "run": run_provenance,
                 "config_model": ollama.model,
                 "config_digest": ollama.expected_model_digest,
             },
