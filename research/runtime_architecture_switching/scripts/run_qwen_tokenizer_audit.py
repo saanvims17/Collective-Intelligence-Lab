@@ -57,7 +57,7 @@ def _discover_runner_port() -> int:
     )
     matches = re.findall(
         r"ollama runner --model " + re.escape(EXPECTED_MODEL_ID)
-        + r" --port (\\d+)",
+        + r" --port (\d+)",
         result.stdout,
     )
     if len(matches) != 1:
@@ -79,14 +79,14 @@ def _render_qwen35_no_think(messages: list[dict[str, str]]) -> str:
 
     # The Qwen 3.5 renderer uses an empty think block when think=false.
     return (
-        "<|im_start|>system\\n"
+        "<|im_start|>system\n"
         + system
-        + "<|im_end|>\\n"
-        + "<|im_start|>user\\n"
+        + "<|im_end|>\n"
+        + "<|im_start|>user\n"
         + user
-        + "<|im_end|>\\n"
-        + "<|im_start|>assistant\\n"
-        + "<think>\\n\\n</think>\\n\\n"
+        + "<|im_end|>\n"
+        + "<|im_start|>assistant\n"
+        + "<think>\n\n</think>\n\n"
     )
 
 
