@@ -82,7 +82,7 @@ def test_task39_audit_fails_if_ineligible_negative_control_gains_eligibility():
     records = {
         rid: SimpleNamespace(
             cabin="business" if rid in ("UDMOP1", "8C8K4E", "LU15PA") else "economy",
-            insurance="no", status=None,
+            insurance="yes" if rid == "MSJ4OA" else "no", status=None,
             flights=[SimpleNamespace(date="2024-05-20")],
         )
         for rid in module.EXPECTED_PROFILE_IDS
