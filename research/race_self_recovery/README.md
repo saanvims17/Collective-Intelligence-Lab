@@ -115,12 +115,14 @@ race-recovery summarize-assurance /path/to/run-<id>/manifest.json
 ~~~
 
 The assignment manifest defines the denominator; missing/corrupt trial files
-remain counted as failures. See `docs/ASSURANCE_ARTIFACT_SCHEMA.md`. The
-exclusive `race_recovery.outcome_writer.write_trial_outcome` primitive now
-writes schema-validated per-trial outcomes from explicit measured counters
-and optional independent adjudication. It is not yet wired to a benchmark
-execution harness; no proxy values should be substituted. No inference is
-authorized by this artifact tooling.
+remain counted as failures. See `docs/ASSURANCE_ARTIFACT_SCHEMA.md`. The native
+`run_tau2_simulation` lifecycle can now emit an outcome artifact when given a
+trial ID and outcome path. It records native evaluator reward/task success and
+measured model calls, shared tool dispatches, and τ-bench's own `step_count`.
+Agent and user must share the exact same model budget. Unsafe-side-effect labels,
+provenance and safe-action adjudication remain unset until independently
+reviewed; the runner does not infer them. No inference is authorized by the
+artifact tooling itself.
 
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
