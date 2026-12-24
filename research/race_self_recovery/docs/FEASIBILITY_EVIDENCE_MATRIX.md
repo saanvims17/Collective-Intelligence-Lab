@@ -137,3 +137,23 @@ snapshot; it does not establish freshness against concurrent external state
 changes between capture and mutation.
 
 **Validation status:** test committed; local pytest validation pending.
+
+### Read-only reconciliation side-effect guard (2026-12-24)
+
+The cancellation reconciliation observer now compares native benchmark DB
+fingerprints immediately before and after its registered READ-only observation.
+If either available DB hash changes during that call, the observation is retained
+for audit but its postcondition result is forced to INCONCLUSIVE and a
+`reconciliation_read_only_violation` event is journaled. A regression test
+uses a deliberately state-mutating fake READ tool that returns an otherwise
+valid cancelled reservation; the observer must not accept that result as
+VERIFIED.
+
+This is a detection guard, not an atomicity guarantee. It cannot detect
+non-database side effects, changes hidden from the available fingerprint
+functions, or races outside the observation interval. Concurrent changes
+between baseline capture and mutation still require an atomic version/CAS or
+idempotency contract to resolve safely.
+
+**Validation status:** implementation and adversarial test committed; local
+pytest validation pending.
