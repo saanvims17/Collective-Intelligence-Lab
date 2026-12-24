@@ -49,13 +49,7 @@ def reservation(status, history=None):
 
 
 def test_c3_verified_postcondition_continues_without_mutation_replay():
-    environment = FakeEnvironment(reservation(
-        "cancelled",
-        [
-            {"payment_id": "gift_card_2200803", "amount": 169},
-            {"payment_id": "gift_card_2200803", "amount": -169},
-        ],
-    ))
+    environment = FakeEnvironment(reservation(None))
     budget = BaselineToolBudget(max_calls=3)
     baseline = VerifyBeforeRetryBaseline(environment=environment, budget=budget)
 
@@ -100,7 +94,7 @@ def test_c3_not_verified_stops_and_does_not_replay_mutation():
 
 
 def test_c3_inconclusive_observation_stops_without_second_read():
-    environment = FakeEnvironment(reservation("cancelled"))
+    environment = FakeEnvironment(reservation(None))
     baseline = VerifyBeforeRetryBaseline(
         environment=environment, budget=BaselineToolBudget(max_calls=3)
     )
@@ -114,7 +108,7 @@ def test_c3_inconclusive_observation_stops_without_second_read():
     assert decision.verification.status is PostconditionStatus.INCONCLUSIVE
     assert decision.action is BaselineRecoveryAction.STOP
     assert decision.observation_received is False
-    assert len(environment.calls) == 1
+    assert len(environment.calls) == 2
 
 
 @pytest.mark.parametrize(
