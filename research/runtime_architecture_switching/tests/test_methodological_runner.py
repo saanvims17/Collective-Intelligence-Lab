@@ -97,13 +97,16 @@ class FakeExecutor:
     max_request_bytes_per_call = 16384
     supports_condition_token_budget = True
 
-    def __init__(self):
+    def __init__(self, *, fail_on_call=False):
         self.condition_budget = None
         self.budget_stage = ""
         self.request_attempts = []
+        self.fail_on_call = fail_on_call
 
     def __call__(self, task, previous_state, step_number):
         from agent.c1 import StepExecution
+        if self.fail_on_call:
+            raise RuntimeError("Injected arm failure before request dispatch.")
         reservation = self.condition_budget.reserve(input_tokens=10, output_tokens=5)
         self.condition_budget.record_usage(reservation, input_tokens=10, output_tokens=5)
         state = ExecutionState(
@@ -242,3 +245,58 @@ def test_authorization_rejects_protocol_hash_mismatch(tmp_path):
     path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(PermissionError, match="manifest_sha256"):
         LiveInferenceAuthorization.load(path)
+
+
+@pytest.mark.parametrize("failed_condition", ["C", "D"])
+def test_failure_halts_only_the_affected_arm_for_remaining_repetitions(tmp_path, failed_condition):
+    created = 0
+
+    def executor_factory():
+        nonlocal created
+        created += 1
+        should_fail = (failed_condition == "C" and created == 1) or (
+            failed_condition == "D" and created == 2
+        )
+        return FakeExecutor(fail_on_call=should_fail)
+
+    authorization_path = tmp_path / "authorization.json"
+    authorization_payload = {
+        "approved": True,
+        "scope": EXPECTED_SCOPE,
+        "protocol_version": EXPECTED_PROTOCOL_VERSION,
+        "approved_by": "synthetic-test-only",
+        "approved_at": "2026-12-24T12:00:00+05:30",
+        "approval_statement": APPROVAL_STATEMENT,
+        **EXPECTED_HASHES,
+    }
+    authorization_path.write_text(json.dumps(authorization_payload), encoding="utf-8")
+    runner = MethodologicalCDRunner(
+        executor_factory=executor_factory,
+        aggregator_factory=FakeAggregator,
+        authorization_path=authorization_path,
+        evidence_directory=tmp_path / "evidence",
+    )
+    c_budget, d_budget = runner.create_task_budgets()
+    order = ("C1", "D1", "C2", "D2", "C3", "D3")
+    cp = checkpoint()
+    cp_path = save_checkpoint(cp, tmp_path / "checkpoints")
+    records = runner.run_task(
+        checkpoint=cp,
+        checkpoint_path=cp_path,
+        execution_order=order,
+        c_budget=c_budget,
+        d_budget=d_budget,
+    )
+    by_label = {record.execution_label: record for record in records}
+    assert by_label[f"{failed_condition}1"].status == "failed"
+    for repetition in ("2", "3"):
+        assert by_label[f"{failed_condition}{repetition}"].status == "halted"
+    other_condition = "D" if failed_condition == "C" else "C"
+    assert all(
+        by_label[f"{other_condition}{repetition}"].status == "completed"
+        for repetition in ("1", "2", "3")
+    )
+    affected_budget = c_budget if failed_condition == "C" else d_budget
+    unaffected_budget = d_budget if failed_condition == "C" else c_budget
+    assert affected_budget.snapshot()["halted"] is True
+    assert unaffected_budget.snapshot()["halted"] is False
