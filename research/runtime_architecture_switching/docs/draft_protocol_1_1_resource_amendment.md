@@ -108,7 +108,27 @@ protocol decision.
 The proposed values must not be written into the active runtime config or
 launcher until all gates below have passed.
 
-### Gate A — Exact request audit
+### Gate A — Exact request audit and pre-dispatch token guard
+
+1. Re-run the 24 initial C1 tokenizer audit against the candidate 6,144-token
+   and 24,576-byte limits.
+2. Confirm every initial C1 request fits both limits.
+3. Preserve the task-level results and audit provenance.
+4. Add deterministic tokenization and byte audits for every statically
+   constructible request type, including C1 continuation and D aggregation.
+5. **Implement exact, renderer-consistent tokenization before every generation
+   dispatch** for checkpoint, C1 continuation, D-agent, and aggregator requests.
+   The guard must reject a request above the configured input-token ceiling
+   before sending `/api/chat`; checking `prompt_eval_count` after generation
+   is accounting, not a pre-dispatch safeguard.
+6. Verify the pre-dispatch token count uses the same message rendering,
+   structured-output schema, BOS behavior, and `think=false` settings as the
+   generation path. Record the tokenizer endpoint/runner identity and count
+   with each preflight attempt.
+7. If exact pre-dispatch tokenization is unavailable, mismatched, or fails,
+   fail closed and do not dispatch the generation request.
+8. For later generated-state prompts, tokenize each exact request immediately
+   before dispatch. The initial 24-task audit is not a bound on later prompts.
 
 1. Re-run the 24 initial C1 tokenizer audit against the candidate 6,144-token
    and 24,576-byte limits.
