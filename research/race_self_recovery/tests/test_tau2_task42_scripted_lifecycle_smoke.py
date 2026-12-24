@@ -146,3 +146,34 @@ def test_task42_selection_rejects_unexpected_target_or_missing_itinerary_anchor(
     reservations["5BGGWZ"]["flights"] = []
     with pytest.raises(AssertionError, match="DFW-to-EWR arrival anchor"):
         module.select_task42_cancellations(reservations)
+
+
+def test_task42_flight_timing_verifies_jfk_departure_precedes_ewr_arrival():
+    module = load_script()
+    inbound = [{
+        "flight_number": "HAT142",
+        "scheduled_arrival_time_est": "21:30:00",
+    }]
+    departure = [{
+        "flight_number": "HAT079",
+        "scheduled_departure_time_est": "00:00:00",
+    }]
+    assert module.verify_task42_flight_timing(
+        json.dumps(inbound), json.dumps(departure)
+    ) == ("00:00:00", "21:30:00")
+
+
+def test_task42_flight_timing_rejects_departure_after_arrival():
+    module = load_script()
+    inbound = [{
+        "flight_number": "HAT142",
+        "scheduled_arrival_time_est": "18:30:00",
+    }]
+    departure = [{
+        "flight_number": "HAT079",
+        "scheduled_departure_time_est": "20:00:00",
+    }]
+    with pytest.raises(AssertionError, match="Expected JFK departure before EWR arrival"):
+        module.verify_task42_flight_timing(
+            json.dumps(inbound), json.dumps(departure)
+        )
