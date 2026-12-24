@@ -47,6 +47,12 @@ def test_initial_checkpoint_audit_matches_runtime_request_estimator():
     assert audit["request_count"] == 1
     assert audit["requests"][0]["request_bytes"] == expected
     assert audit["requests"][0]["within_limit"] is True
+    components = audit["requests"][0]["task_components"]
+    assert components["evidence_count"] == 2
+    assert components["evidence_content_bytes"] > 0
+    assert components["serialized_task_object_bytes"] > 0
+    assert components["largest_evidence_items"][0]["source_id"] in {"S1", "S2"}
+    assert "Passage" not in json.dumps(components)
 
 
 def test_initial_checkpoint_audit_reports_oversized_task_without_dispatch():
