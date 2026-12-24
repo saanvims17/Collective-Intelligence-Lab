@@ -360,6 +360,46 @@ def _cancelled_reservation():
     }
 
 
+def test_real_execution_journal_accepts_complete_reconciliation_lifecycle(tmp_path):
+    from race_recovery.journal import ExecutionJournal, analyze_journal
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    path = tmp_path / "reconciliation.journal.jsonl"
+    environment = FakeReservationEnvironment({
+        "reservation_id": "EHGLP3", "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
+    budget = BenchmarkToolBudget(max_calls=3)
+
+    with ExecutionJournal(
+        path, run_id="run-reconciliation", task_id="task-reconciliation", replicate=0
+    ) as journal:
+        observer = TauBenchReconciliationObserver(
+            environment=environment, journal=journal, tool_budget=budget
+        )
+        baseline = observer.capture_cancel_reservation_baseline(
+            reservation_id="EHGLP3", dispatch_id="mutation-dispatch-1"
+        )
+        budget.reserve_call(tool_name="cancel_reservation", call_kind="agent")
+        environment.reservation = _cancelled_reservation()
+        observer.verify_cancel_reservation(
+            reservation_id="EHGLP3",
+            pre_mutation_reservation=baseline.snapshot,
+            pre_mutation_observation_sha256=baseline.observation_sha256,
+            pre_mutation_observation_id=baseline.observation_id,
+            pre_mutation_dispatch_id=baseline.dispatch_id,
+            dispatch_id="mutation-dispatch-1",
+        )
+
+    summary = analyze_journal(path)
+    assert summary["record_count"] == 6
+    assert summary["dispatch_count"] == 0
+    assert summary["unresolved_dispatches"] == []
+    assert summary["task_interrupted"] is True
+
+
 def test_reconciliation_observer_journals_read_and_verification_with_shared_budget():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
