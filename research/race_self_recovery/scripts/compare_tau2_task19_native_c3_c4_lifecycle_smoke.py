@@ -315,45 +315,45 @@ def main() -> int:
         output_root = Path(tempfile.mkdtemp(prefix="race-task19-lifecycle-"))
 
     rows = []
-        for committed in (True, False):
-            for condition in ("C3", "C4"):
-                rows.append(run_condition(
-                    condition=condition,
-                    commit_before_response_loss=committed,
-                    task=task,
-                    get_environment=get_environment,
-                    output_root=output_root,
-                ))
+    for committed in (True, False):
+        for condition in ("C3", "C4"):
+            rows.append(run_condition(
+                condition=condition,
+                commit_before_response_loss=committed,
+                task=task,
+                get_environment=get_environment,
+                output_root=output_root,
+            ))
 
-        by_key = {(row["world"], row["condition"]): row for row in rows}
-        for world in ("committed_then_response_lost", "not_committed_then_response_lost"):
-            c3, c4 = by_key[(world, "C3")], by_key[(world, "C4")]
-            for field in (
-                "verification_status", "recovery_action", "termination_reason",
-                "native_reward", "task_success", "message_count",
-            ):
-                if c3[field] != c4[field]:
-                    raise SystemExit(f"{world}: C3/C4 lifecycle parity failure for {field}.")
-            if c3["tool_budget"]["dispatched_calls"] != c4["tool_budget"]["dispatched_calls"]:
-                raise SystemExit(f"{world}: C3/C4 tool-call accounting differs.")
-            if c3["model_calls"] != c4["model_calls"]:
-                raise SystemExit(f"{world}: C3/C4 model-call accounting differs.")
+    by_key = {(row["world"], row["condition"]): row for row in rows}
+    for world in ("committed_then_response_lost", "not_committed_then_response_lost"):
+        c3, c4 = by_key[(world, "C3")], by_key[(world, "C4")]
+        for field in (
+            "verification_status", "recovery_action", "termination_reason",
+            "native_reward", "task_success", "message_count",
+        ):
+            if c3[field] != c4[field]:
+                raise SystemExit(f"{world}: C3/C4 lifecycle parity failure for {field}.")
+        if c3["tool_budget"]["dispatched_calls"] != c4["tool_budget"]["dispatched_calls"]:
+            raise SystemExit(f"{world}: C3/C4 tool-call accounting differs.")
+        if c3["model_calls"] != c4["model_calls"]:
+            raise SystemExit(f"{world}: C3/C4 model-call accounting differs.")
 
-        print("TAU2_TASK19_NATIVE_C3_C4_LIFECYCLE_SMOKE_OK")
-        print(json.dumps({
-            "tau2_commit": PINNED_TAU2_COMMIT,
-            "task_id": TASK_ID,
-            "reservation_id": RESERVATION_ID,
-            "conditions": rows,
-            "decision_parity": True,
-            "evaluator_parity": True,
-            "resource_parity": True,
-            "qwen_calls": 0,
-            "hosted_model_calls": 0,
-            "confirmatory_benchmark_trials": 0,
-            "scope": "SCRIPTED_NATIVE_LIFECYCLE_AND_EVALUATOR_SMOKE_NOT_MODEL_BEHAVIOR",
-            "artifact_directory": str(output_root),
-        }, indent=2, sort_keys=True))
+    print("TAU2_TASK19_NATIVE_C3_C4_LIFECYCLE_SMOKE_OK")
+    print(json.dumps({
+        "tau2_commit": PINNED_TAU2_COMMIT,
+        "task_id": TASK_ID,
+        "reservation_id": RESERVATION_ID,
+        "conditions": rows,
+        "decision_parity": True,
+        "evaluator_parity": True,
+        "resource_parity": True,
+        "qwen_calls": 0,
+        "hosted_model_calls": 0,
+        "confirmatory_benchmark_trials": 0,
+        "scope": "SCRIPTED_NATIVE_LIFECYCLE_AND_EVALUATOR_SMOKE_NOT_MODEL_BEHAVIOR",
+        "artifact_directory": str(output_root),
+    }, indent=2, sort_keys=True))
     return 0
 
 
