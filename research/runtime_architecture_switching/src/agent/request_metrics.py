@@ -111,7 +111,8 @@ def ollama_request_metrics(
 
     generation_latency_ms is Ollama's model-evaluation duration when
     supplied; generation_http_latency_ms is the measured HTTP wall-clock
-    duration. Preflight latency covers request-size and model-identity checks.
+    duration. Preflight latency covers byte checks, model identity, and
+    optional exact tokenizer rendering/counting.
     """
     if not isinstance(response, dict):
         raise TypeError("Ollama response must be a JSON object.")
