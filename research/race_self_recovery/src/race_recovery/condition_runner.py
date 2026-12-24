@@ -141,10 +141,10 @@ def build_condition_plan(condition: ConditionId | str, config: TrialConfig) -> C
     except ValueError as exc:
         raise ValueError(f"Unsupported condition: {condition!r}") from exc
     spec = CONDITION_SPECS[condition_id]
-    if condition_id is ConditionId.C0 and config.fault_world is not None:
-        raise ValueError("C0 no-fault reference cannot specify a fault world.")
     if condition_id is not ConditionId.C0 and not config.fault_world:
         raise ValueError(f"{condition_id.value} requires an explicit matched fault_world.")
+    # A shared config may name the paired fault world for the study. C0 retains
+    # that label as pairing metadata but its spec explicitly does not inject it.
     return ConditionPlan(spec=spec, config=config)
 
 
