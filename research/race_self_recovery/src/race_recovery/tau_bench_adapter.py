@@ -219,8 +219,9 @@ def _attach_reconciliation_context(
     guidance = {
         "verified": (
             f"The {operation} postcondition was independently verified. Do not call "
-            f"{tool_name} again. You may tell the user the {operation} is confirmed "
-            "in the benchmark ledger; do not imply external payment settlement."
+            f"{tool_name} again. You may tell the user the order cancellation is confirmed "
+            "and its associated refund is recorded in the benchmark ledger; do not imply "
+            "external payment settlement."
         ),
         "not_verified": (
             f"The {operation} postcondition was not verified. Do not claim success and "
