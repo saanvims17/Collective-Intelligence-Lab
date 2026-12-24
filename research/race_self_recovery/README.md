@@ -139,6 +139,21 @@ never silently treated as safe. The C3/C4 comparison validates pair identity,
 task, replicate and seed before computing the paired difference.
 
 
+## C3/C4 adapter parity contract
+
+A construction-time binding contract now defines the dependencies required by
+the two primary comparison arms. C3 and C4 must share the exact same model
+budget, benchmark tool budget, read-only observer, evidence provider, mutation
+dispatcher, and step ceiling. They must use distinct controller objects and
+distinct persistence sinks: a baseline trace for C3 and the durable RACE
+journal for C4. Mutation replay is rejected for both.
+
+This is a parity-validation layer, not a live adapter or dispatcher. It does
+not create clients, execute benchmark tools, inject faults, or authorize
+inference. The actual independent C3 verifier/controller and RACE C4 runtime
+still need implementation and deterministic integration tests before live
+execution is considered.
+
 ## Condition routing boundary
 
 The condition registry now resolves each C0-C4 assignment to a distinct executor key and an explicit capability contract. This is intentionally a **route-only** layer: it returns `execution_authorized: false` and never creates a Qwen client, environment, fault, or benchmark run. In particular, C3 routes to an independent verify-before-retry baseline while C4 routes to the RACE runtime-assurance implementation; their required observation/evidence capabilities are aligned, but only C4 requires the durable RACE journal.
