@@ -35,6 +35,9 @@ This file records design decisions and unresolved questions. A proposal is not a
 | D-019 | Condition A must retain the original executor and its full conversation history; no reset, truncation, or compaction is permitted to evade a request ceiling | Locked for Protocol 1.2 review | Preserves the continue-condition treatment semantics; an over-threshold request must stop before dispatch |
 | D-021 | Freeze the C1/D-agent prompt, aggregator prompt, and both static base schemas using recorded SHA-256 hashes | Locked for the three-task Protocol 1.2 technical feasibility pilot; prompt/schema approval only | Makes prompt and output-contract versions auditable; task-specific aggregator evidence-ID schema specialization remains separately recorded per task |
 | D-020 | Live approval flags must be bound to `approval_protocol_version: "1.2"` in addition to all seven true approval flags | Proposed; implemented as a fail-closed gate | Prevents any v1.1 approval state from being carried forward by changing only the protocol version |
+| D-022 | Primary outcome is operational task success; valid-output Answer EM is a separately reported component outcome | Locked for the methodological-pilot and confirmatory design | Captures correctness under the frozen execution/resource policy; prespecified terminal failures count unsuccessful |
+| D-023 | Use proportional allocation across MuSiQue-Ans hop-count strata with equal task weights | Locked for the methodological-pilot and confirmatory sampling design | Targets the benchmark dev-task population without post-outcome weighting |
+| D-024 | Define rescue and harm using independent draws from task-level C/D execution distributions | Locked for the methodological-pilot and confirmatory analysis | Avoids arbitrary replicate-index pairing of unsynchronized stochastic executions |
 
 ## Open questions — checkpoint and execution
 
@@ -51,7 +54,7 @@ This file records design decisions and unresolved questions. A proposal is not a
 
 1. Which exact dataset versions, splits, and records will be selected?
 2. What exact MuSiQue-Ans dev records and hop-stratification procedure will be frozen for the confirmatory sample?
-3. What is the sampling and stratification procedure?
+3. **Resolved:** proportional allocation across prespecified MuSiQue-Ans hop-count strata, with equal task weights; exact stratum frame/counts and random seed remain to be frozen.
 4. What is the final randomization unit?
 5. How many independent tasks and repeated runs are needed?
 6. What answer and evidence scoring procedures will be used?
@@ -106,3 +109,10 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Approval covers the Protocol 1.2 amendment and unchanged three-task design; reuse of the exact existing ID-only manifest without regeneration or task substitution; the pinned local Qwen runtime; resource limits; and local cost-accounting treatment.
 - This is Stage 1 approval only. The local configuration may record the six Stage 1 approval flags as true and bind them to `approval_protocol_version: "1.2"`; `live_inference_approved` must remain false.
 - Stage 1 does not authorize live inference. A separate fresh Stage 2 approval and explicit execution confirmation are required before any benchmark inference.
+
+
+### 2026-12-24 — SAP decisions approved
+- User approved primary outcome B: operational task success. Valid-output Answer EM remains a separately reported component outcome; incorrect answers and prespecified terminal execution failures count unsuccessful for the primary outcome.
+- User approved sampling A: proportional allocation across the prespecified MuSiQue-Ans hop-count strata, with equal task weights in the estimator and task-cluster bootstrap. Exact task count, stratum counts, sampling frame, and seed remain open.
+- User approved rescue/harm B: independent-draw task-level probabilities, with equal task weights and task-clustered uncertainty. Replicate indices are bookkeeping labels only and are not paired counterfactuals.
+- These decisions govern the methodological-pilot and confirmatory design. They do not authorize a methodological-pilot manifest, model inference, Protocol 1.2 Stage 2, or confirmatory execution.
