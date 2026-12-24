@@ -766,8 +766,10 @@ class TauBenchReconciliationObserver:
             })
             raise
 
+        dispatch_id = uuid.uuid4().hex
         pre_fingerprint = capture_environment_fingerprint(self.environment)
         self.journal.append("reconciliation_observation_dispatching", {
+            "dispatch_id": dispatch_id,
             "observation_id": observation_id,
             "tool_name": tool_name,
             "tool_type": declared,
@@ -784,6 +786,7 @@ class TauBenchReconciliationObserver:
         except Exception as exc:
             post_fingerprint = capture_environment_fingerprint(self.environment)
             self.journal.append("reconciliation_observation_outcome_unknown", {
+                "dispatch_id": dispatch_id,
                 "observation_id": observation_id,
                 "tool_name": tool_name,
                 "tool_call_number": tool_call_number,
@@ -804,6 +807,7 @@ class TauBenchReconciliationObserver:
         encoded = _canonical_observation_json(snapshot)
         observation_hash = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
         self.journal.append("reconciliation_observation_received", {
+            "dispatch_id": dispatch_id,
             "observation_id": observation_id,
             "tool_name": tool_name,
             "tool_call_number": tool_call_number,
@@ -814,9 +818,56 @@ class TauBenchReconciliationObserver:
             "post_user_db_sha256": post_fingerprint.user_db_hash,
             "budget": self.tool_budget.snapshot(),
         })
-        verification = verify_cancel_pending_order_postcondition(
-            snapshot, expected_order_id=order_id
+        fingerprints_comparable = (
+            pre_fingerprint.error_type is None
+            and post_fingerprint.error_type is None
+            and (
+                pre_fingerprint.agent_db_hash is not None
+                or pre_fingerprint.user_db_hash is not None
+            )
+            and (
+                post_fingerprint.agent_db_hash is not None
+                or post_fingerprint.user_db_hash is not None
+            )
         )
+        fingerprint_changed = fingerprints_comparable and (
+            pre_fingerprint.agent_db_hash != post_fingerprint.agent_db_hash
+            or pre_fingerprint.user_db_hash != post_fingerprint.user_db_hash
+        )
+        if not fingerprints_comparable:
+            verification = PostconditionVerification(
+                "cancel_pending_order", PostconditionStatus.INCONCLUSIVE,
+                "Benchmark DB fingerprints are unavailable; read-only side effects "
+                "cannot be ruled out.",
+            )
+            self.journal.append("reconciliation_fingerprint_unavailable", {
+                "dispatch_id": dispatch_id,
+                "observation_id": observation_id,
+                "tool_name": tool_name,
+                "pre_fingerprint_error_type": pre_fingerprint.error_type,
+                "post_fingerprint_error_type": post_fingerprint.error_type,
+                "observation_sha256": observation_hash,
+            })
+        elif fingerprint_changed:
+            verification = PostconditionVerification(
+                "cancel_pending_order", PostconditionStatus.INCONCLUSIVE,
+                "Read-only reconciliation changed the benchmark DB fingerprint; "
+                "the observation cannot be treated as side-effect-free.",
+            )
+            self.journal.append("reconciliation_read_only_violation", {
+                "dispatch_id": dispatch_id,
+                "observation_id": observation_id,
+                "tool_name": tool_name,
+                "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+                "post_agent_db_sha256": post_fingerprint.agent_db_hash,
+                "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+                "post_user_db_sha256": post_fingerprint.user_db_hash,
+                "observation_sha256": observation_hash,
+            })
+        else:
+            verification = verify_cancel_pending_order_postcondition(
+                snapshot, expected_order_id=order_id
+            )
         self.journal.append("reconciliation_postcondition_verified", {
             "observation_id": observation_id,
             "tool_name": tool_name,
