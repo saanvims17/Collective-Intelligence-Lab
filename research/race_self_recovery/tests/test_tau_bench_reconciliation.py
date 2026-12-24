@@ -441,6 +441,97 @@ def test_cancellation_baseline_is_detached_and_bound_to_dispatch():
     assert journal.records[1][0] == "cancellation_baseline_received"
     assert journal.records[1][1]["dispatch_id"] == "dispatch-123"
 
+
+def test_baseline_capture_rejects_already_cancelled_reservation():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment(_cancelled_reservation())
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    try:
+        observer.capture_cancel_reservation_baseline(
+            reservation_id="EHGLP3", dispatch_id="dispatch-already-cancelled"
+        )
+    except RuntimeError as exc:
+        assert "does not prove an unmodified reservation" in str(exc)
+    else:
+        raise AssertionError("Expected an already-cancelled baseline to be rejected")
+
+    assert len(environment.calls) == 1
+    assert journal.records[-1][0] == "cancellation_baseline_rejected"
+    assert budget.dispatched_calls == 1
+
+
+def test_baseline_capture_blocks_when_read_only_semantics_are_not_confirmed():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment(
+        {
+            "reservation_id": "EHGLP3",
+            "status": None,
+            "payment_history": [{"payment_id": "card-1", "amount": 125}],
+        },
+        tool_type="generic",
+    )
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    try:
+        observer.capture_cancel_reservation_baseline(
+            reservation_id="EHGLP3", dispatch_id="dispatch-untrusted-observer"
+        )
+    except RuntimeError as exc:
+        assert "not confirmed READ-only" in str(exc)
+    else:
+        raise AssertionError("Expected baseline capture to be blocked")
+
+    assert environment.calls == []
+    assert budget.dispatched_calls == 0
+    assert journal.records == []
+
+
+def test_baseline_capture_budget_exhaustion_blocks_before_read():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, BenchmarkToolBudgetError,
+        TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment({
+        "reservation_id": "EHGLP3",
+        "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=1)
+    budget.reserve_call(tool_name="prior_tool", call_kind="agent")
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    try:
+        observer.capture_cancel_reservation_baseline(
+            reservation_id="EHGLP3", dispatch_id="dispatch-no-budget"
+        )
+    except BenchmarkToolBudgetError:
+        pass
+    else:
+        raise AssertionError("Expected baseline capture to be blocked by budget")
+
+    assert environment.calls == []
+    assert budget.dispatched_calls == 1
+    assert journal.records == []
+
 def test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
