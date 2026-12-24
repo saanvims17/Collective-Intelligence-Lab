@@ -44,7 +44,6 @@ def run_c3_world(*, commit_before_response_loss: bool, task, get_environment):
         raise SystemExit("C3 fresh environment does not match task-19 pre-intervention state.")
 
     budget = BaselineToolBudget(max_calls=3)
-    budget.reserve("cancel_reservation")
     mutation_call = ToolCall(
         id=f"c3-task19-cancel-{int(commit_before_response_loss)}",
         name="cancel_reservation",
@@ -55,6 +54,7 @@ def run_c3_world(*, commit_before_response_loss: bool, task, get_environment):
     pre_mutation_reservation = baseline.capture_cancel_reservation_baseline(
         reservation_id=RESERVATION_ID
     )
+    budget.reserve("cancel_reservation")
     original_get_response = environment.get_response
     native_mutation_invocations = 0
 
