@@ -349,6 +349,14 @@ class BenchmarkToolBudget:
 
 
 @dataclass(frozen=True)
+class ReconciliationBaseline:
+    observation_id: str
+    snapshot: Any
+    observation_sha256: str
+    tool_call_number: int
+
+
+@dataclass(frozen=True)
 class ReconciliationObservation:
     observation_id: str
     verification: PostconditionVerification
@@ -387,8 +395,80 @@ class TauBenchReconciliationObserver:
         self.journal = journal
         self.tool_budget = tool_budget
 
+    def capture_cancel_reservation_baseline(
+        self, *, reservation_id: str, dispatch_id: str
+    ) -> ReconciliationBaseline:
+        """Capture and journal a valid pre-mutation reservation snapshot."""
+        if not isinstance(reservation_id, str) or not reservation_id.strip():
+            raise ValueError("reservation_id must be a non-empty string.")
+        if not isinstance(dispatch_id, str) or not dispatch_id.strip():
+            raise ValueError("dispatch_id must be a non-empty string.")
+        tool_name = "get_reservation_details"
+        try:
+            declared = self.environment.tools.tool_type(tool_name)
+            declared = getattr(declared, "value", declared)
+            declared = str(declared).lower()
+            mutates_state = bool(self.environment.tools.tool_mutates_state(tool_name))
+        except Exception as exc:
+            raise RuntimeError("Cannot establish READ-only baseline observer semantics.") from exc
+        if declared != "read" or mutates_state:
+            raise RuntimeError("Baseline capture blocked: observer is not confirmed READ-only.")
+
+        observation_id = uuid.uuid4().hex
+        call_number = self.tool_budget.reserve_call(
+            tool_name=tool_name, call_kind="reconciliation"
+        )
+        pre_fingerprint = capture_environment_fingerprint(self.environment)
+        reservation_hash = hashlib.sha256(reservation_id.encode("utf-8")).hexdigest()
+        self.journal.append("cancellation_baseline_dispatching", {
+            "dispatch_id": dispatch_id, "observation_id": observation_id,
+            "tool_name": tool_name, "tool_type": declared,
+            "mutates_state": mutates_state, "tool_call_number": call_number,
+            "expected_reservation_id_sha256": reservation_hash,
+            "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+            "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+        })
+        try:
+            snapshot = self.environment.use_tool(tool_name, reservation_id=reservation_id)
+        except Exception as exc:
+            self.journal.append("cancellation_baseline_unavailable", {
+                "dispatch_id": dispatch_id, "observation_id": observation_id,
+                "error_type": type(exc).__name__, "tool_call_number": call_number,
+                "budget": self.tool_budget.snapshot(),
+            })
+            raise RuntimeError("Pre-mutation cancellation baseline could not be observed.") from exc
+
+        observed_id = _read(snapshot, "reservation_id")
+        status_present = ("status" in snapshot if isinstance(snapshot, dict)
+                          else hasattr(snapshot, "status"))
+        status = _read(snapshot, "status")
+        status = getattr(status, "value", status)
+        history = _payment_history_signature(_read(snapshot, "payment_history"))
+        if (not isinstance(observed_id, str)
+                or observed_id.strip().casefold() != reservation_id.strip().casefold()
+                or not status_present or status is not None
+                or history is None or not history):
+            self.journal.append("cancellation_baseline_rejected", {
+                "dispatch_id": dispatch_id, "observation_id": observation_id,
+                "reason": "baseline_not_valid_unmodified_reservation",
+                "tool_call_number": call_number,
+            })
+            raise RuntimeError("Pre-mutation baseline does not prove an unmodified reservation.")
+
+        encoded = _canonical_observation_json(snapshot)
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        self.journal.append("cancellation_baseline_received", {
+            "dispatch_id": dispatch_id, "observation_id": observation_id,
+            "tool_call_number": call_number, "observation_sha256": digest,
+            "expected_reservation_id_sha256": reservation_hash,
+            "budget": self.tool_budget.snapshot(),
+        })
+        return ReconciliationBaseline(observation_id, snapshot, digest, call_number)
+
     def verify_cancel_reservation(
-        self, *, reservation_id: str
+        self, *, reservation_id: str,
+        pre_mutation_reservation: Any | None = None,
+        dispatch_id: str | None = None,
     ) -> ReconciliationObservation:
         if not isinstance(reservation_id, str) or not reservation_id.strip():
             raise ValueError("reservation_id must be a non-empty string.")
@@ -484,7 +564,8 @@ class TauBenchReconciliationObserver:
         })
 
         verification = verify_cancel_reservation_postcondition(
-            snapshot, expected_reservation_id=reservation_id
+            snapshot, expected_reservation_id=reservation_id,
+            pre_mutation_reservation=pre_mutation_reservation,
         )
         self.journal.append("reconciliation_postcondition_verified", {
             "observation_id": observation_id,
