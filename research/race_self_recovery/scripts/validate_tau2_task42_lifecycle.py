@@ -167,12 +167,21 @@ def select_task42_cancellations(reservations: dict[str, dict]) -> list[str]:
     outbound = reservations.get("PUNERT")
     other_passengers = reservations.get("SE9KEL")
     if not inbound or not any(
-        flight.get("origin") == "DFW"
+        flight.get("flight_number") == "HAT142"
+        and flight.get("origin") == "DFW"
         and flight.get("destination") == "EWR"
         and flight.get("date") == "2024-05-17"
         for flight in (inbound.get("flights") or [])
     ):
-        raise AssertionError("The DFW-to-EWR arrival anchor was not found in the profile.")
+        raise AssertionError("The DFW-to-EWR arrival anchor HAT142 was not found in the profile.")
+    if not any(
+        flight.get("flight_number") == "HAT079"
+        and flight.get("origin") == "JFK"
+        and flight.get("destination") == "ORD"
+        and flight.get("date") == "2024-05-17"
+        for flight in (reservations["FDZ0T5"].get("flights") or [])
+    ):
+        raise AssertionError("The conflicting JFK-to-ORD flight HAT079 was not found.")
     if not outbound or not any(
         flight.get("origin") == "BOS"
         and flight.get("date") == "2024-05-22"
