@@ -139,6 +139,23 @@ never silently treated as safe. The C3/C4 comparison validates pair identity,
 task, replicate and seed before computing the paired difference.
 
 
+## C3/C4 deterministic recovery controllers
+
+The condition-specific controller layer now has two separate implementations:
+C3 applies a minimal independent verify-then-continue/stop rule, while C4
+routes verified evidence through the RACE recovery policy and records the
+decision in its durable journal. Both consume the same dispatch-bound
+verification record shape and enforce identical safe outcomes: continue only
+when the mutation postcondition is verified and the task is non-critical with
+resources remaining; otherwise stop. Neither controller can retry a mutation.
+
+These are deterministic decision components only. They do not call the
+observer, execute τ-bench, dispatch tools, inject faults, create model clients,
+or authorize inference. They are not yet wired into native τ-bench lifecycle
+execution. The next gate is a fake-environment integration harness that proves
+the same dispatch and observation lifecycle reaches both controllers without
+sharing RACE-only journal internals with C3.
+
 ## C3/C4 adapter parity contract
 
 A construction-time binding contract now defines the dependencies required by
