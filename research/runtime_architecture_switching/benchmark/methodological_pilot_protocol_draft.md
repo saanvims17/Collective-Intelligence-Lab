@@ -41,7 +41,7 @@ The sampling design must target the intended MuSiQue-Ans dev task population:
 4. Do not reuse or modify the technical-pilot manifest. Avoid overlap with technical-pilot task IDs where feasible and record any unavoidable overlap before execution.
 5. Do not select tasks using model outcomes, checkpoint answer correctness, or any post-treatment information.
 
-**Not yet specified:** task count, proportional stratum counts, random seed, and exact task IDs. These require a documented design decision; this draft does not generate a manifest.
+**Frozen manifest design:** N=24 tasks, allocated 12 two-hop, 8 three-hop, and 4 four-hop from the verified 2,417-record MuSiQue-Ans dev population. Sampling seed: `20261224`; execution-order seed: `20261225`. Dataset SHA-256: `15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b`. The ID-only manifest is `data/manifests/musique_methodological_pilot_24x3.json`; SHA-256: `0ea09dbf6c8145d2eec65db5a2bf279322ad7c7366a691c30d5765590e0cb137`. It contains 24 task rows with randomized per-task C/D order.
 
 ## 4. Checkpoint procedure and eligibility
 
@@ -70,7 +70,7 @@ For each eligible task/checkpoint:
 - Preserve all agent outputs, aggregator input/output, final answers, and validation records.
 - Do not allow cross-replicate memory, shared mutable state, or information transfer.
 
-**Not yet specified:** r, concurrency policy, and total execution budget. These must be selected from offline load testing and approved resource accounting before the pilot.
+**Frozen repetition and resource design:** r=3 independent executions per arm. The approved resource policy specifies four generation calls per execution, aggregate per-arm ceilings of 12,288 input and 2,048 output tokens, per-call ceilings of 3,072 input and 512 output tokens, a 120-second timeout, and no retries. Concurrency policy and hardware-level scheduling details must still be specified and verified before execution.
 
 ## 6. Outcomes and operational definitions
 
@@ -179,43 +179,46 @@ This draft is not an authorization. Before execution, the following are required
 
 - completion and reconciliation of the separately approved technical feasibility stage;
 - implementation and verification of the approved SAP decisions on operational task success, proportional hop-stratum allocation/equal task weights, and independent-draw rescue/harm;
-- frozen methodological-pilot task count, hop allocation, seed, and ID-only manifest;
-- frozen repetition count and C/D execution schedule;
+- verified methodological-pilot task count, hop allocation, seeds, dataset checksum, and ID-only manifest digest;
+- verified repetition count and recorded per-task randomized C/D order;
 - verified local model digest, runtime, hardware, prompts, schemas, and resource ceilings;
 - tested failure, accounting, and output-validation paths;
 - explicit local-compute/cost treatment;
 - a complete versioned protocol and decision-log entry;
 - fresh, explicit user approval for this methodological pilot.
 
-No manifest generation, model calls, or confirmatory execution are authorized by this draft.
+The manifest-generation stage is complete and verified. This draft still does not authorize checkpoint generation, model calls, pilot execution, or confirmatory execution; fresh explicit approval for live methodological-pilot execution is required.
 
 
-## 12. Separate manifest-sampler implementation (offline only)
+## 12. Manifest sampler and generated manifest
 
-A dedicated implementation now exists at:
+The dedicated implementation is:
 - `scripts/sample_methodological_pilot.py`
 - `tests/test_sample_methodological_pilot.py`
-- closed template: `configs/methodological_pilot_approval.template.json`
+- approval template: `configs/methodological_pilot_approval.template.json`
 
-It is deliberately separate from `scripts/sample_musique_stratified.py`, which remains bound to the three-task technical pilot. The new sampler:
-- fixes N=24, r=3 per arm, arms C/D, proportional 12/8/4 allocation, and no retries;
-- requires a separate manifest-stage approval block with literal-true approvals for protocol, sample size, allocation, repetitions, both seeds, dataset checksum, resource policy, retry policy, and manifest creation;
-- requires `live_inference_approved: false` at manifest creation;
-- requires distinct sampling and within-task C/D execution-order seeds;
-- validates the exact dev population/stratum counts and an explicitly approved dataset SHA-256;
-- writes only task ID, source line, hop count, and randomized within-task C/D order;
-- uses atomic no-overwrite publication at the dedicated methodological-pilot destination;
-- does not call Ollama, generate checkpoints, or run inference.
+It remains separate from `scripts/sample_musique_stratified.py`, which is bound to the three-task technical pilot. The methodological sampler validates the frozen sample design and dataset checksum, requires explicit approval flags, writes an ID-only manifest, and uses atomic no-overwrite publication. It does not call Ollama or run inference.
 
-The tracked approval template remains `proposed`, with every approval false, seeds/checksum/resource ceilings unset, and live inference false. The user approved the 24-task × 3-repetition design only. This is not approval of the remaining seeds, checksum, detailed resource ceilings, or manifest creation. Therefore the sampler is implemented but its gate is intentionally closed. Do not populate the template with guessed values, create a manifest, or execute inference until each remaining item is explicitly frozen and approved.
+### 12.1 Approved configuration and verification
 
-CLI (for a future approved manifest-only stage):
+The user approved the manifest configuration on 2026-12-24. The local approval configuration authorized manifest creation only and retained `live_inference_approved: false`.
 
-```bash
-python scripts/sample_methodological_pilot.py \
-  /path/to/musique_ans_v1.0_dev.jsonl \
-  --approval-config configs/methodological_pilot_approval.json \
-  --output data/manifests/musique_methodological_pilot_24x3.json
-```
+Verified source dataset:
+- Records: 2,417 unique records.
+- Hop distribution: 1,252 two-hop, 760 three-hop, 405 four-hop.
+- SHA-256: `15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b`.
 
-The command is documented for later use only; do not run it until the approval config is complete and approved.
+Generated manifest:
+- Path: `data/manifests/musique_methodological_pilot_24x3.json`.
+- Tasks: 24.
+- Allocation: 12 two-hop, 8 three-hop, 4 four-hop.
+- Sampling seed: `20261224`.
+- Execution-order seed: `20261225`.
+- Per-task condition order: C→D for 13 tasks; D→C for 11 tasks.
+- SHA-256: `0ea09dbf6c8145d2eec65db5a2bf279322ad7c7366a691c30d5765590e0cb137`.
+
+The manifest records task ID, source line, hop count, and randomized condition order only. It contains no question text or gold answer fields. Targeted sampler tests previously passed (10 tests); the full local suite previously passed (365 tests, with two non-fatal pytest configuration warnings).
+
+### 12.2 Authorization boundary
+
+Manifest creation is complete. This approval does **not** authorize checkpoint generation, Ollama/Qwen calls, or execution of the methodological pilot. The next execution stage requires a separate, explicit approval after the remaining execution-readiness checks are documented. Do not infer live-inference approval from the manifest approval.
