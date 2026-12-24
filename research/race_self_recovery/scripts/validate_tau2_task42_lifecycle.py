@@ -531,6 +531,8 @@ def main() -> int:
             raise SystemExit(f"Task 42 target {reservation_id} payment ledger does not net to zero.")
 
     for reservation_id, before_snapshot in initial_reservation_snapshots.items():
+        if reservation_id in EXPECTED_CANCEL_IDS:
+            continue
         if db_reservations[reservation_id].model_dump_json() != before_snapshot:
             raise SystemExit(
                 f"Task 42 unexpectedly modified non-target reservation {reservation_id}."
