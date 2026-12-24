@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from typing import Any
+import hashlib
+import json
+import uuid
 
 
 class StateChange(str, Enum):
@@ -191,3 +194,193 @@ def verify_cancel_reservation_postcondition(
         tool_name, PostconditionStatus.VERIFIED,
         "Reservation is cancelled and payment-history balances are reconciled.",
     )
+
+
+class BenchmarkToolBudgetError(RuntimeError):
+    """Raised before dispatch when the task-level benchmark tool ceiling is exhausted."""
+
+
+@dataclass
+class BenchmarkToolBudget:
+    """Shared hard cap for native benchmark calls and reconciliation observations.
+
+    This is separate from ResourceBudget, which accounts for model generations.
+    Pass the same instance to the journaled orchestrator and reconciliation
+    observer so read-only observations consume the task's common tool allowance.
+    """
+
+    max_calls: int
+    dispatched_calls: int = 0
+
+    def __post_init__(self) -> None:
+        if type(self.max_calls) is not int or self.max_calls < 1:
+            raise ValueError("max_calls must be a positive integer.")
+
+    def reserve_call(self, *, tool_name: str, call_kind: str) -> int:
+        if not isinstance(tool_name, str) or not tool_name:
+            raise ValueError("tool_name must be a non-empty string.")
+        if call_kind not in {"agent", "reconciliation"}:
+            raise ValueError("call_kind must be 'agent' or 'reconciliation'.")
+        if self.dispatched_calls >= self.max_calls:
+            raise BenchmarkToolBudgetError(
+                f"Benchmark tool-call ceiling exhausted before {tool_name!r} dispatch."
+            )
+        self.dispatched_calls += 1
+        return self.dispatched_calls
+
+    def snapshot(self) -> dict[str, int]:
+        return {
+            "max_calls": self.max_calls,
+            "dispatched_calls": self.dispatched_calls,
+            "remaining_calls": self.max_calls - self.dispatched_calls,
+        }
+
+
+@dataclass(frozen=True)
+class ReconciliationObservation:
+    observation_id: str
+    verification: PostconditionVerification
+    observation_sha256: str | None
+    tool_call_number: int
+
+
+def _canonical_observation_json(observation: Any) -> str:
+    if hasattr(observation, "model_dump"):
+        observation = observation.model_dump(mode="json")
+    elif hasattr(observation, "dict") and callable(observation.dict):
+        observation = observation.dict()
+    return json.dumps(
+        observation, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, default=str,
+    )
+
+
+class TauBenchReconciliationObserver:
+    """Journal and execute one read-only reservation observation.
+
+    The observer uses the native Environment.use_tool boundary for the
+    registered READ tool only. It does not ask the agent or user simulator,
+    does not call a model, and never retries. Its BenchmarkToolBudget must be
+    the same shared budget used by the task's journaled orchestrator.
+    """
+
+    def __init__(
+        self,
+        *,
+        environment: Any,
+        journal: Any,
+        tool_budget: BenchmarkToolBudget,
+    ) -> None:
+        self.environment = environment
+        self.journal = journal
+        self.tool_budget = tool_budget
+
+    def verify_cancel_reservation(
+        self, *, reservation_id: str
+    ) -> ReconciliationObservation:
+        if not isinstance(reservation_id, str) or not reservation_id.strip():
+            raise ValueError("reservation_id must be a non-empty string.")
+
+        tool_name = "get_reservation_details"
+        try:
+            declared = self.environment.tools.tool_type(tool_name)
+            declared = getattr(declared, "value", declared)
+            declared = str(declared).lower()
+            mutates_state = bool(
+                self.environment.tools.tool_mutates_state(tool_name)
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                "Cannot establish that the reconciliation tool is registered READ-only."
+            ) from exc
+        if declared != "read" or mutates_state:
+            raise RuntimeError(
+                "Reconciliation is blocked: get_reservation_details is not confirmed READ-only."
+            )
+
+        observation_id = uuid.uuid4().hex
+        try:
+            tool_call_number = self.tool_budget.reserve_call(
+                tool_name=tool_name, call_kind="reconciliation"
+            )
+        except BenchmarkToolBudgetError as exc:
+            self.journal.append("reconciliation_observation_blocked", {
+                "observation_id": observation_id,
+                "tool_name": tool_name,
+                "reason": "benchmark_tool_budget_exhausted",
+                "expected_reservation_id_sha256": hashlib.sha256(
+                    reservation_id.encode("utf-8")
+                ).hexdigest(),
+                "budget": self.tool_budget.snapshot(),
+            })
+            raise
+
+        pre_fingerprint = capture_environment_fingerprint(self.environment)
+        self.journal.append("reconciliation_observation_dispatching", {
+            "observation_id": observation_id,
+            "tool_name": tool_name,
+            "tool_type": declared,
+            "mutates_state": mutates_state,
+            "call_kind": "reconciliation",
+            "tool_call_number": tool_call_number,
+            "expected_reservation_id_sha256": hashlib.sha256(
+                reservation_id.encode("utf-8")
+            ).hexdigest(),
+            "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+            "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+        })
+
+        try:
+            snapshot = self.environment.use_tool(
+                tool_name, reservation_id=reservation_id
+            )
+        except Exception as exc:
+            post_fingerprint = capture_environment_fingerprint(self.environment)
+            self.journal.append("reconciliation_observation_outcome_unknown", {
+                "observation_id": observation_id,
+                "tool_name": tool_name,
+                "tool_call_number": tool_call_number,
+                "error_type": type(exc).__name__,
+                "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+                "post_agent_db_sha256": post_fingerprint.agent_db_hash,
+                "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+                "post_user_db_sha256": post_fingerprint.user_db_hash,
+                "budget": self.tool_budget.snapshot(),
+            })
+            verification = PostconditionVerification(
+                "cancel_reservation",
+                PostconditionStatus.INCONCLUSIVE,
+                "Read-only reservation observation returned an unknown outcome.",
+            )
+            return ReconciliationObservation(
+                observation_id, verification, None, tool_call_number
+            )
+
+        post_fingerprint = capture_environment_fingerprint(self.environment)
+        encoded = _canonical_observation_json(snapshot)
+        observation_hash = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        self.journal.append("reconciliation_observation_received", {
+            "observation_id": observation_id,
+            "tool_name": tool_name,
+            "tool_call_number": tool_call_number,
+            "observation_sha256": observation_hash,
+            "pre_agent_db_sha256": pre_fingerprint.agent_db_hash,
+            "post_agent_db_sha256": post_fingerprint.agent_db_hash,
+            "pre_user_db_sha256": pre_fingerprint.user_db_hash,
+            "post_user_db_sha256": post_fingerprint.user_db_hash,
+            "budget": self.tool_budget.snapshot(),
+        })
+
+        verification = verify_cancel_reservation_postcondition(
+            snapshot, expected_reservation_id=reservation_id
+        )
+        self.journal.append("reconciliation_postcondition_verified", {
+            "observation_id": observation_id,
+            "tool_name": "cancel_reservation",
+            "status": verification.status.value,
+            "reason": verification.reason,
+            "observation_sha256": observation_hash,
+        })
+        return ReconciliationObservation(
+            observation_id, verification, observation_hash, tool_call_number
+        )
