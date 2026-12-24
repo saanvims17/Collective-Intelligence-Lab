@@ -28,12 +28,15 @@ def install_fake_tau(monkeypatch):
     orchestrator_mod.Orchestrator = FakeOrchestrator
     data_model = ModuleType("tau2.data_model")
     data_model.__path__ = []
+    message_mod = ModuleType("tau2.data_model.message")
+    message_mod.ToolMessage = lambda **kwargs: SimpleNamespace(**kwargs)
     simulation_mod = ModuleType("tau2.data_model.simulation")
     simulation_mod.TerminationReason = TerminationReason
     monkeypatch.setitem(sys.modules, "tau2", tau2)
     monkeypatch.setitem(sys.modules, "tau2.orchestrator", orchestrator_pkg)
     monkeypatch.setitem(sys.modules, "tau2.orchestrator.orchestrator", orchestrator_mod)
     monkeypatch.setitem(sys.modules, "tau2.data_model", data_model)
+    monkeypatch.setitem(sys.modules, "tau2.data_model.message", message_mod)
     monkeypatch.setitem(sys.modules, "tau2.data_model.simulation", simulation_mod)
 
 
