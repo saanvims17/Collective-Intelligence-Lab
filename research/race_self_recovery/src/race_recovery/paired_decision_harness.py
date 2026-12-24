@@ -44,6 +44,11 @@ class PairedDecisionResult:
             raise ValueError("C3/C4 must receive the same observation identity.")
         if self.c3.verification_status != self.c4.verification_status:
             raise ValueError("C3/C4 must receive identical verification status.")
+        from .condition_runner import ConditionId
+        if self.c3.condition_id is not ConditionId.C3 or self.c4.condition_id is not ConditionId.C4:
+            raise ValueError("Paired result must contain C3 followed by C4 decisions.")
+        if self.c3.actions != self.c4.actions:
+            raise ValueError("C3/C4 safe-action decisions diverged on identical evidence.")
 
 
 def run_paired_decision_scenario(
