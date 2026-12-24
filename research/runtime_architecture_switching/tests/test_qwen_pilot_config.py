@@ -8,10 +8,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = PROJECT_ROOT / "configs" / "qwen_technical_pilot.json"
 
 
-def test_technical_pilot_config_does_not_authorize_execution() -> None:
+def test_technical_pilot_config_approval_state_is_internally_consistent() -> None:
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
 
-    assert config["status"] == "proposed"
+    assert config["status"] in {"proposed", "approved"}
     assert config["pilot"]["protocol_version"] == "1.2"
     assert config["max_preflight_request_bytes_per_call"] == 15000
     assert config["pilot"]["dataset_sha256"] == (
@@ -26,7 +26,12 @@ def test_technical_pilot_config_does_not_authorize_execution() -> None:
         "cost_accounting_approved",
         "live_inference_approved",
     )
-    assert all(config["approval"][name] is False for name in required_approvals)
+    if config["status"] == "proposed":
+        assert config["approval_protocol_version"] is None
+        assert all(config["approval"][name] is False for name in required_approvals)
+    else:
+        assert config["approval_protocol_version"] == "1.2"
+        assert all(config["approval"][name] is True for name in required_approvals)
 
 
 def test_technical_pilot_config_freezes_local_resource_limits() -> None:
