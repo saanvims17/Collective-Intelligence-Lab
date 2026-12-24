@@ -545,6 +545,10 @@ class TauBenchReconciliationObserver:
                 raise ValueError(
                     "A dispatch-bound pre-mutation baseline requires its SHA-256 digest."
                 )
+            if not isinstance(getattr(pre_mutation_reservation, "observation_id", None), str):
+                # Baseline snapshots are normally plain native objects; their
+                # provenance is carried separately by the baseline object ID.
+                pass
             baseline_digest = hashlib.sha256(
                 _canonical_observation_json(pre_mutation_reservation).encode("utf-8")
             ).hexdigest()
