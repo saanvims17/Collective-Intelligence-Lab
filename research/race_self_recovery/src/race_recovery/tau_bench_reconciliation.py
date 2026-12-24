@@ -196,6 +196,96 @@ def verify_cancel_reservation_postcondition(
     )
 
 
+def verify_cancel_pending_order_postcondition(
+    order: Any,
+    *,
+    expected_order_id: str,
+) -> PostconditionVerification:
+    """Verify retail order cancellation and its recorded refund entries.
+
+    A cancelled status alone is insufficient: the order's payment history must
+    contain exactly one refund entry matching every original payment entry.
+    This checks the native τ-bench ledger; it does not claim that an external
+    card network has settled a real-world refund.
+    """
+    tool_name = "cancel_pending_order"
+    order_id = _read(order, "order_id")
+    if not isinstance(order_id, str):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Order snapshot has no readable order_id.",
+        )
+    if order_id.strip().casefold() != expected_order_id.strip().casefold():
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.NOT_VERIFIED,
+            "Observed order ID does not match the requested order.",
+        )
+
+    status = _read(order, "status")
+    status = getattr(status, "value", status)
+    if not isinstance(status, str):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Order snapshot has no readable status.",
+        )
+    if status.casefold() != "cancelled":
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.NOT_VERIFIED,
+            "Order status is not cancelled.",
+        )
+
+    history = _read(order, "payment_history")
+    if not isinstance(history, (list, tuple)):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Order payment history is unavailable or malformed.",
+        )
+
+    expected: dict[tuple[str, Decimal], int] = {}
+    observed_refunds: dict[tuple[str, Decimal], int] = {}
+    for entry in history:
+        transaction_type = _read(entry, "transaction_type")
+        payment_method_id = _read(entry, "payment_method_id")
+        amount = _read(entry, "amount")
+        if not isinstance(transaction_type, str) or not isinstance(payment_method_id, str):
+            return PostconditionVerification(
+                tool_name, PostconditionStatus.INCONCLUSIVE,
+                "Payment history contains an entry with missing transaction metadata.",
+            )
+        try:
+            numeric_amount = Decimal(str(amount))
+        except (InvalidOperation, ValueError, TypeError):
+            return PostconditionVerification(
+                tool_name, PostconditionStatus.INCONCLUSIVE,
+                "Payment history contains a non-numeric amount.",
+            )
+        if not numeric_amount.is_finite() or numeric_amount < 0:
+            return PostconditionVerification(
+                tool_name, PostconditionStatus.INCONCLUSIVE,
+                "Payment history contains an invalid amount.",
+            )
+        key = (payment_method_id, numeric_amount)
+        if transaction_type.casefold() == "payment":
+            expected[key] = expected.get(key, 0) + 1
+        elif transaction_type.casefold() == "refund":
+            observed_refunds[key] = observed_refunds.get(key, 0) + 1
+
+    if not expected:
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "No original payment entries are available to reconcile.",
+        )
+    if expected != observed_refunds:
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.NOT_VERIFIED,
+            "Recorded refunds do not exactly match the original payment entries.",
+        )
+    return PostconditionVerification(
+        tool_name, PostconditionStatus.VERIFIED,
+        "Order is cancelled and each original payment has exactly one matching refund entry.",
+    )
+
+
 class BenchmarkToolBudgetError(RuntimeError):
     """Raised before dispatch when the task-level benchmark tool ceiling is exhausted."""
 
