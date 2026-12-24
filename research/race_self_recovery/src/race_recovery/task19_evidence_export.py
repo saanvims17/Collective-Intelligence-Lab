@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 from .evidence_packet import (
-    EvidencePacketError,
     _canonical_json,
     build_blinded_evidence_packet,
     write_blinded_evidence_packet,
@@ -144,7 +143,10 @@ def _lifecycle_view(records: list[dict[str, Any]], envelope_key: str) -> list[di
                 mutation_outcomes.append(dispatch_id)
                 selected.append((row["sequence"], "mutation_outcome_recorded", dispatch_id))
         elif event in event_map:
-            selected.append((row["sequence"], event_map[event], payload.get("dispatch_id")))
+            linked_dispatch = payload.get("dispatch_id")
+            if not isinstance(linked_dispatch, str) or not linked_dispatch:
+                raise Task19ExportError(f"{event} lacks dispatch identity.")
+            selected.append((row["sequence"], event_map[event], linked_dispatch))
     if len(mutation_dispatches) != 1 or len(mutation_outcomes) != 1:
         raise Task19ExportError("Expected exactly one cancellation dispatch and one recorded outcome.")
     if mutation_outcomes[0] != mutation_dispatches[0]:
@@ -167,12 +169,17 @@ def _lifecycle_view(records: list[dict[str, Any]], envelope_key: str) -> list[di
         result.append({"ordinal": str(ordinal), "event": kind,
                        "dispatch_token": dispatch_token})
     kinds = [item["event"] for item in result]
-    if kinds.index("pre_mutation_evidence_read_completed") > kinds.index("mutation_dispatch_recorded"):
-        raise Task19ExportError("Pre-mutation evidence read occurs after mutation dispatch.")
-    if kinds.index("mutation_dispatch_recorded") > kinds.index("mutation_outcome_recorded"):
-        raise Task19ExportError("Mutation outcome precedes dispatch.")
-    if kinds.index("mutation_outcome_recorded") > kinds.index("post_mutation_evidence_read_started"):
-        raise Task19ExportError("Post-mutation evidence read precedes mutation outcome.")
+    required_order = [
+        "pre_mutation_evidence_read_started",
+        "pre_mutation_evidence_read_completed",
+        "mutation_dispatch_recorded",
+        "mutation_outcome_recorded",
+        "post_mutation_evidence_read_started",
+        "post_mutation_evidence_read_completed",
+    ]
+    positions = [kinds.index(kind) for kind in required_order]
+    if positions != sorted(positions):
+        raise Task19ExportError("Lifecycle events do not follow the required Task 19 order.")
     return result
 
 
