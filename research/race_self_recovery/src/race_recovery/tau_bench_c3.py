@@ -8,6 +8,7 @@ read-only verifier. Mutation calls are never replayed.
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 from typing import Any
 
@@ -261,7 +262,11 @@ def build_independent_tau2_orchestrator_class():
                     "tool_type": tool_type,
                     "mutates_state": mutates_state,
                     "arguments_sha256": hashlib.sha256(
-                        str(_get(tool_call, "arguments", {})).encode("utf-8")
+                        json.dumps(
+                            _get(tool_call, "arguments", {}),
+                            sort_keys=True, separators=(",", ":"),
+                            ensure_ascii=False, default=str,
+                        ).encode("utf-8")
                     ).hexdigest(),
                     "pre_agent_db_sha256": pre.agent_db_hash,
                     "pre_user_db_sha256": pre.user_db_hash,
