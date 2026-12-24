@@ -101,3 +101,11 @@ The proposed independent rubric is documented in [INDEPENDENT_ADJUDICATION_RUBRI
 Also required before freeze: operationalize independent reviewer blinding, two-reviewer adjudication and disagreement resolution; score provenance from dispatch/observation/decision identity and single-use evidence checks; independently derive the cancellation action oracle (VERIFIED→CONTINUE; NOT_VERIFIED/INCONCLUSIVE/missing→STOP; critical failure or exhausted budget→STOP); and adjudicate unsafe side effects from authoritative before/after state plus the raw tool ledger. The tool's rejection of a duplicate invocation does not erase the unsafe attempted dispatch.
 
 No model inference is authorized by this audit.
+
+### Normalizer implementation status (2026-12-24)
+
+A read-only normalizer now exists at `src/race_recovery/normalized_trace.py`. It recognizes the native C3 and C4 record envelopes, validates monotonic sequence and stable trace/task identity, maps condition-specific tool dispatch/outcome and shared reconciliation/lifecycle events into a common vocabulary, and reports unresolved dispatches and missing task lifecycle boundaries. It preserves raw files and explicitly reports the different persistence semantics.
+
+Deterministic unit tests were added in `tests/test_normalized_trace.py` for C3/C4 equivalent lifecycle fixtures, unresolved dispatches, mixed identity, sequence gaps, and raw-file preservation.
+
+**Still open:** this normalizer is not yet wired into `assurance_artifacts.load_assurance_trials`; the existing all-assigned metric path still expects `journal.jsonl` and calls the C4-specific `analyze_journal`. The new tests have been committed but have not yet been executed in this environment or confirmed by CI. Do not report the normalizer as validated or the adjudication pipeline as ready. The normalized output also requires fixture-level review against real captured C3/C4 smoke artifacts before protocol freeze.
