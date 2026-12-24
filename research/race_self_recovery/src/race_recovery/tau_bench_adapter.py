@@ -426,7 +426,14 @@ def build_journaled_tau2_orchestrator_class():
                 item for item in self.race_reconciliation_results
                 if item.get("dispatch_id") == dispatch_id
             ]
-            status = matching[-1]["verification_status"] if matching else None
+            # Exactly one result must bind to this dispatch. Conflicting or
+            # duplicated records are ambiguous evidence, not a last-write-wins
+            # opportunity to promote an unsafe dispatch to VERIFIED.
+            status = (
+                matching[0]["verification_status"]
+                if len(matching) == 1
+                else None
+            )
             plan = select_recovery_plan_with_reconciliation(
                 diagnosis, state, reconciliation_status=status
             )
