@@ -57,6 +57,25 @@ python -m race_recovery.cli run --config configs/qwen_local.json --experiment-co
 
 The committed experiment config is deliberately DRAFT_NOT_APPROVED, has no sample size and will refuse generation. The example task is illustrative, not a benchmark. Do not run benchmark inference until the dataset, split, failure injection, resource ceilings, prompts, validated preflight and evaluation protocol are frozen and live inference is explicitly approved.
 
+## Dry-run trial matrix and artifact manifests
+
+The condition planner can build deterministic paired C0-C4 assignments without model or benchmark execution. The artifact store can persist that plan as a content-addressed run directory:
+
+~~~python
+from pathlib import Path
+from race_recovery.trial_matrix import TrialUnit, build_trial_matrix
+from race_recovery.artifact_store import write_dry_run_manifest
+
+# Supply only protocol-frozen TrialConfig objects and explicit trial units.
+matrix = build_trial_matrix(trial_units)
+paths = write_dry_run_manifest(matrix, Path("data/experiment_artifacts"))
+print(paths["manifest"])
+~~~
+
+The persisted envelope includes the exact dry-run matrix, its SHA-256 digest, and deterministic future paths for each trial's trace, journal and outcome. Those future files are not created by planning. The manifest writer accepts only `DRY_RUN_ONLY` matrices with `inference_authorized: false`, uses exclusive creation, and refuses to overwrite an existing content-addressed run directory. A partial write is preserved for inspection rather than silently deleted or retried.
+
+This is an artifact-layout and manifest-persistence layer only. It is not an execution runner, does not reserve or create trace/journal files, and does not authorize Qwen inference.
+
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.
