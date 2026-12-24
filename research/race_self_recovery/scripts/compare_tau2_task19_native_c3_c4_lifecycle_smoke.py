@@ -220,10 +220,8 @@ def run_condition(*, condition, commit_before_response_loss, task, get_environme
             solo_mode=False,
             simulation_id=trial_id,
             validate_communication=True,
-            # The response-loss fault intentionally differs from a clean replay.
-            # Non-strict replay permits the native evaluator to reconstruct the
-            # committed world; the non-commit world terminates before replay.
-            strict_replay=False,
+            # Task 19 uses live-state snapshot scoring; the trajectory is not replayed.
+            strict_replay=True,
             model_budget=budget,
             outcome_path=str(outcome_path),
             trial_id=trial_id,
@@ -242,6 +240,12 @@ def run_condition(*, condition, commit_before_response_loss, task, get_environme
         raise SystemExit(f"{condition}/{world}: expected three benchmark tool calls.")
     if budget.dispatched_calls != 0:
         raise SystemExit(f"{condition}/{world}: scripted smoke unexpectedly dispatched model calls.")
+    if commit_before_response_loss and (
+        result.reward_info.info.get("evaluation_mode") != "task19_live_snapshot_no_replay"
+        or result.reward_info.info.get("trajectory_replayed") is not False
+        or result.reward_info.info.get("gold_environment_isolated") is not True
+    ):
+        raise SystemExit(f"{condition}/{world}: Task 19 evaluator did not use isolated no-replay snapshot scoring.")
 
     termination = getattr(result.simulation_run.termination_reason, "value",
                           result.simulation_run.termination_reason)
