@@ -146,3 +146,10 @@ This file records design decisions and unresolved questions. A proposal is not a
 - User approved interpreting the 12,288 input-token and 2,048 output-token aggregate ceilings as applying across all three repetitions combined, separately within each arm, for each task/checkpoint.
 - Thus, for each task, the three C repetitions share one aggregate C pool and the three D repetitions share an equal aggregate D pool. Each individual generation call remains subject to the 3,072 input-token and 512 output-token ceilings, with four generation-call opportunities per execution and a 120-second timeout.
 - This clarifies the accounting scope; it does not authorize inference or checkpoint generation. The runner must reserve/reconcile usage across all repetitions within the task-arm pool and fail closed on exhaustion. No retries.
+
+
+### 2026-12-24 — Six-execution within-task schedule policy approved
+- User approved a separate immutable execution schedule for each sampled task, containing three independent C executions (C1–C3) and three independent D executions (D1–D3).
+- Randomize the order of all six executions using the already-approved execution-order seed 20261225. Generate and hash the schedule before any checkpoint generation or inference.
+- Keep the verified ID-only task manifest unchanged; store the execution schedule as a separate artifact. The existing manifest's per-task C/D block-order field is retained as provenance but does not override the six-execution schedule.
+- This approves the schedule policy only. Schedule generation is metadata-only and may proceed offline; checkpoint generation, Ollama/Qwen inference, and pilot execution remain unauthorized.
