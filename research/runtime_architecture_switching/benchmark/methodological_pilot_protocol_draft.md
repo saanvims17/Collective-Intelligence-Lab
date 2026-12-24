@@ -281,3 +281,16 @@ The C token pool and D token pool are created once per task and passed unchanged
 The runner defaults to refusing live inference. Its `live_inference_approved` switch is false by default; a separate approval-gated CLI/config integration is still required before any benchmark run. Mock-only tests exercise orchestration and shared-pool accounting without calling Ollama.
 
 **Execution scheduling recommendation for final approval:** process tasks one at a time; within each task, execute the six scheduled labels serially; within each D label, run exactly three agents concurrently, then aggregate. This avoids cross-task hardware contention while preserving the architecture's intended D parallelism. No inference is authorized by this implementation.
+
+
+### 12.8 Serialized-request byte admission policy — approved
+
+On 2026-12-24, the user approved one uniform serialized-request byte limit for the methodological pilot:
+
+- **Preflight admission limit:** 16,384 bytes.
+- **Hard request ceiling:** 16,384 bytes.
+- The previous 15,000-byte early-rejection threshold does not apply to this pilot.
+- This byte limit is an independent transport/payload guard. It is not a tokenizer estimate and does not replace the 3,072 input-token or 512 output-token per-call ceilings.
+- The existing 12,288 input / 2,048 output aggregate pool per task and arm, 120-second per-call timeout, and no-retry policy remain unchanged.
+
+The runner and Ollama client configuration must enforce the same value at preflight and dispatch. A request over 16,384 serialized bytes is rejected before dispatch. A request within the byte limit must still pass the token-budget admission checks. This policy approval does not authorize checkpoint generation, live inference, or pilot execution.
