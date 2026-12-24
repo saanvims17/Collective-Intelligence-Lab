@@ -37,3 +37,19 @@ def test_native_c3_c4_comparison_script_imports_without_tau2():
     with pytest.raises(AssertionError, match="must not invoke participant generation"):
         import asyncio
         asyncio.run(participant.generate_next_message())
+
+
+LIFECYCLE_SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / "scripts"
+    / "compare_tau2_task19_native_c3_c4_lifecycle_smoke.py"
+)
+
+
+def test_native_c3_c4_lifecycle_script_imports_without_tau2():
+    namespace = runpy.run_path(str(LIFECYCLE_SCRIPT))
+    assert namespace["PINNED_TAU2_COMMIT"] == "9daa383b5fe51615248e320759c86a9e100ba5fa"
+    assert namespace["TASK_ID"] == "19"
+    assert callable(namespace["run_condition"])
+    assert callable(namespace["NoInferenceAgent"])
+    assert callable(namespace["NoInferenceUser"])
