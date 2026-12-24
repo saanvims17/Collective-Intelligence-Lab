@@ -513,6 +513,7 @@ class TauBenchReconciliationObserver:
         self, *, reservation_id: str,
         pre_mutation_reservation: Any | None = None,
         pre_mutation_observation_sha256: str | None = None,
+        pre_mutation_dispatch_id: str | None = None,
         dispatch_id: str | None = None,
     ) -> ReconciliationObservation:
         if not isinstance(reservation_id, str) or not reservation_id.strip():
