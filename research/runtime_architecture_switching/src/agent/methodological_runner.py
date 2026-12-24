@@ -25,6 +25,7 @@ from agent.c1 import StepExecutor
 from budget.guard import ConditionTokenBudget
 from checkpoint.manager import calculate_checkpoint_hash
 from checkpoint.schema import Checkpoint, CheckpointStatus, ExecutionState
+from agent.ollama_config import OllamaConfig
 
 
 EXPECTED_EXECUTIONS = ("C1", "C2", "C3", "D1", "D2", "D3")
@@ -37,6 +38,14 @@ EXPECTED_MODEL_ID = "qwen3.5:9b"
 EXPECTED_MODEL_DIGEST = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
 EXPECTED_CHECKPOINT_STEPS = 1
 EXPECTED_MAX_REQUEST_BYTES = 16384
+
+
+def methodological_pilot_ollama_config() -> OllamaConfig:
+    """Return the frozen Protocol 1.0 local-Qwen config for this pilot only."""
+    return OllamaConfig(
+        max_preflight_request_bytes_per_call=EXPECTED_MAX_REQUEST_BYTES,
+        max_request_bytes_per_call=EXPECTED_MAX_REQUEST_BYTES,
+    )
 
 
 @dataclass(frozen=True)
