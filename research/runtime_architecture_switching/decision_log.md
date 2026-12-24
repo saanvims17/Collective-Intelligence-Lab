@@ -124,3 +124,12 @@ This file records design decisions and unresolved questions. A proposal is not a
 - The new sampler requires separately approved seeds, dataset checksum, detailed resource ceilings, and manifest-stage approvals; it explicitly requires live_inference_approved=false while creating a manifest.
 - Per-task C/D execution order is randomized from a distinct seed. Manifest task rows contain only task ID, source line, hop count, and condition order.
 - The 24×3 design approval does not authorize manifest generation or inference. No manifest was generated and no model calls were made.
+
+
+### 2026-12-24 — Methodological-pilot manifest configuration approved and manifest generated
+- User explicitly approved the manifest configuration: Protocol 1.0, 24 tasks, three independent executions per arm, C/D only, proportional 12/8/4 hop-stratum allocation, sampling seed 20261224, execution-order seed 20261225, the verified MuSiQue-Ans dev dataset checksum, the stated aggregate/per-call resource ceilings, 120-second timeout, no retries, and manifest creation.
+- Dataset SHA-256: `15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b`.
+- Generated the ID-only manifest at `data/manifests/musique_methodological_pilot_24x3.json`. Local verification reported 24 tasks, allocation 12/8/4, and randomized within-task order counts C→D=13 and D→C=11.
+- Manifest SHA-256: `0ea09dbf6c8145d2eec65db5a2bf279322ad7c7366a691c30d5765590e0cb137`.
+- The manifest contains task identifiers and sampling metadata only; it does not contain question text or gold answers.
+- This approval authorizes manifest creation only. `live_inference_approved` remains false. No checkpoint generation, Qwen inference, or pilot execution is authorized.
