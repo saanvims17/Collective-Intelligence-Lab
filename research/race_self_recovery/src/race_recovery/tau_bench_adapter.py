@@ -160,6 +160,8 @@ def build_tau2_agent_class(
         def __init__(self, tools: list[Any], domain_policy: str):
             super().__init__(tools=tools, domain_policy=domain_policy)
             self._tool_schemas = to_ollama_tools(tools)
+            # Expose the exact task-level budget for construction-time parity checks.
+            self._race_budget = budget
 
         def get_init_state(self, message_history: list[Any] | None = None) -> TauBenchAgentState:
             system_prompt = (
