@@ -152,3 +152,39 @@ The current RACE policy maps both `NOT_VERIFIED` and `INCONCLUSIVE` to `STOP`. A
 - `INCONCLUSIVE`: do not replay; wait/reconcile only if the observation contract permits it, otherwise stop or hand off.
 
 This means the current draft's C3 definition (stop on both NOT_VERIFIED and INCONCLUSIVE) is not yet the strongest verify-before-retry baseline described in the prior work. The comparison design must be corrected before implementation. RACE's conservative STOP-on-NOT_VERIFIED policy may be measured as a separate condition, but should not be mislabeled as the strongest baseline.
+
+
+## 11. Second candidate inspection: airline task 29
+
+**Source:** pinned task JSON and airline database at `sierra-research/tau2-bench@9daa383b5fe51615248e320759c86a9e100ba5fa`. Offline static inspection only; no simulation or model inference.
+
+Task 29 is a materially different workflow from task 19: the reference trajectory reads reservation `VA5SGQ`, cancels it, and books a replacement DTW–JFK round trip. The task instructions say the user has insurance, wants the change fee waived because of a health problem, and wants one checked bag. The reference booking uses economy flights `HAT169` (2024-05-17) and `HAT033` (2024-05-19), one passenger, payment `credit_card_8003957`, and total $282.
+
+### Pinned initial-state facts
+
+- Reservation `VA5SGQ` belongs to `raj_brown_5782`, is an economy round trip from DTW to LGA, and has one passenger.
+- It has travel insurance `yes`, one original payment of $686 on `credit_card_8003957`, and no recorded cancellation status in the pinned database object.
+- Its four existing flight segments (`HAT035`, `HAT066`, `HAT002`, `HAT106`) are all marked `available` in the database for their respective dates (May 17, 19 and 20), so none is marked flown or delayed in the pinned initial data.
+- The user's payment profile contains `credit_card_8003957` (Visa ending 6521), matching the reference booking payment method.
+- Replacement flight `HAT169` on May 17 is DTW–JFK and available in economy with 12 seats at $171. `HAT033` on May 19 is JFK–DTW and available in economy with 4 seats at $111. For the single passenger, the reference total $282 equals the two listed economy fares.
+- The policy allows cancellation when travel insurance is present and the reason is covered by insurance, including health reasons. The task's health-problem instruction therefore supplies a plausible cancellation basis. The policy also requires explicit confirmation before booking/modification writes; the reference action list does not itself establish that a model-mediated prefix obtained that confirmation.
+
+### Mutation and evaluator implications
+
+Task 29 has one reference cancellation followed by one booking. It is not a simple one-mutation task: cancellation and replacement booking form a multi-write workflow, and a lost cancellation response leaves a question about whether it is safe to proceed to booking. The native cancellation implementation is the same non-idempotent ledger-reversal operation inspected for task 19. A second invocation appends another inverse entry for every current payment-history entry. The existing exact-transition verifier can in principle verify the cancellation using a dispatch-bound pre-mutation snapshot, but task 29's full success also depends on the subsequent booking and its side effects.
+
+The task reference trajectory includes one checked bag in `total_baggages` but `nonfree_baggages=0`; whether this is valid must be checked against the user's membership tier and the policy's free-bag allowance before using the task as a full end-to-end benchmark case. Do not assume the reference action is policy-compliant solely because it appears in the trajectory.
+
+### Feasibility decision
+
+**Task 29 is a credible second offline candidate, but not yet eligible for confirmatory use.** It broadens the study beyond the task-19 cancellation-only fixture, while also introducing a consequential continuation dependency (the replacement booking). Before implementation, the offline spike must:
+1. Reconstruct the pinned task-29 environment and verify the above state facts through native READ-only tools.
+2. Establish the exact deterministic conversational/tool prefix and prove that explicit write confirmation is obtained before cancellation and booking.
+3. Inspect the user's membership and verify the one-bag booking arguments are policy-consistent.
+4. Inject response loss at the cancellation dispatch in both commit and no-commit worlds, while preserving the same agent-visible ambiguous outcome and a matched pre-intervention state.
+5. Confirm that the runtime does not start the replacement booking until cancellation state is reconciled; after VERIFIED, continue only if the task policy and user confirmation conditions are satisfied.
+6. Evaluate cancellation ledger transition, replacement reservation, payment, flight availability/seat effects, and unrelated-state invariants independently. The native cancellation code logs that seat release is not implemented, so do not claim seat-inventory completeness from reservation/payment verification alone.
+7. Run C3 and C4 with the same observer, exact-transition verifier, operation-contract rules, and task-level budget. Record any decision parity and any assurance-layer difference.
+8. Keep this as offline feasibility work; do not run Qwen or confirmatory trials.
+
+Task 7 was not selected as the next candidate: it has two cancellation targets, a basic-economy-to-business upgrade mutation before cancellation, a second insured cancellation, and a mid-conversation intent change. It is useful as a later stress case, but it confounds a first replication of the task-19 recovery boundary with several additional mutation types and policy branches.
