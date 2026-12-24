@@ -243,3 +243,85 @@ def test_runner_accepts_condition_specific_native_orchestrator_factory(monkeypat
     assert captured["journal"] is journal
     assert captured["tool_budget"].max_calls == 8
     assert result.reward_info.reward == 1.0
+
+
+def test_c3_runner_requires_baseline_trace_and_uses_independent_native_factory(
+    tmp_path, monkeypatch
+):
+    from enum import Enum
+    from race_recovery.baseline_trace import BaselineTrace
+
+    class TerminationReason(Enum):
+        USER_STOP = "user_stop"
+        AGENT_ERROR = "agent_error"
+
+    class NativeOrchestratorStub:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+            self.race_reconciliation_results = []
+            self.step_count = 2
+            self.done = False
+
+        def run(self):
+            return SimpleNamespace(
+                task_id=self.task.id,
+                id="sim-c3",
+                termination_reason=TerminationReason.USER_STOP,
+                messages=[],
+            )
+
+    tau2 = ModuleType("tau2")
+    tau2.__path__ = []
+    orchestrator_pkg = ModuleType("tau2.orchestrator")
+    orchestrator_pkg.__path__ = []
+    orchestrator_mod = ModuleType("tau2.orchestrator.orchestrator")
+    orchestrator_mod.Orchestrator = NativeOrchestratorStub
+    data_model = ModuleType("tau2.data_model")
+    data_model.__path__ = []
+    simulation_mod = ModuleType("tau2.data_model.simulation")
+    simulation_mod.TerminationReason = TerminationReason
+    monkeypatch.setitem(sys.modules, "tau2", tau2)
+    monkeypatch.setitem(sys.modules, "tau2.orchestrator", orchestrator_pkg)
+    monkeypatch.setitem(sys.modules, "tau2.orchestrator.orchestrator", orchestrator_mod)
+    monkeypatch.setitem(sys.modules, "tau2.data_model", data_model)
+    monkeypatch.setitem(sys.modules, "tau2.data_model.simulation", simulation_mod)
+    monkeypatch.setattr(
+        runner, "evaluate_tau2_simulation_deterministic",
+        lambda **kwargs: SimpleNamespace(reward=1.0),
+    )
+
+    task = TaskStub(id="task-c3", evaluation_criteria={"reward_basis": ["DB"]})
+    trace_path = tmp_path / "native-c3.jsonl"
+    with BaselineTrace(trace_path, trace_id="trace-c3", task_id="task-c3") as trace:
+        result = runner.run_tau2_c3_simulation(
+            domain="airline", agent=object(), user=object(),
+            environment=FakeEnvironment(), agent_task=task.model_copy(),
+            evaluator_task=task, journal=trace,
+            tool_budget=BenchmarkToolBudget(max_calls=4),
+        )
+
+    assert result.simulation_run.id == "sim-c3"
+    assert result.reward_info.reward == 1.0
+    assert result.orchestrator.c3_trace is not None
+    assert result.orchestrator.race_reconciliation_results == []
+    assert any(
+        '"tau_bench_simulation_lifecycle_completed"' in line
+        for line in trace_path.read_text(encoding="utf-8").splitlines()
+    )
+
+
+def test_c3_runner_rejects_race_journal_sink():
+    from race_recovery.journal import ExecutionJournal
+
+    task = TaskStub(id="task-c3", evaluation_criteria={"reward_basis": ["DB"]})
+    try:
+        runner.run_tau2_c3_simulation(
+            domain="airline", agent=object(), user=object(),
+            environment=FakeEnvironment(), agent_task=task.model_copy(),
+            evaluator_task=task, journal=ExecutionJournal(),
+            tool_budget=BenchmarkToolBudget(max_calls=4),
+        )
+    except TypeError as exc:
+        assert "BaselineTrace" in str(exc)
+    else:
+        raise AssertionError("C3 must reject the RACE journal sink.")
