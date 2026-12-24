@@ -92,8 +92,15 @@ def compare_environment_fingerprints(
     hashes_available = (
         pre.error_type is None
         and post.error_type is None
-        and (pre.agent_db_hash is not None or pre.user_db_hash is not None)
-        and (post.agent_db_hash is not None or post.user_db_hash is not None)
+        and (
+            (pre.agent_db_hash is not None) == (post.agent_db_hash is not None)
+        )
+        and (
+            (pre.user_db_hash is not None) == (post.user_db_hash is not None)
+        )
+        and (
+            pre.agent_db_hash is not None or pre.user_db_hash is not None
+        )
     )
     if not hashes_available:
         change = StateChange.UNAVAILABLE
@@ -668,12 +675,16 @@ class TauBenchReconciliationObserver:
             pre_fingerprint.error_type is None
             and post_fingerprint.error_type is None
             and (
-                pre_fingerprint.agent_db_hash is not None
-                or pre_fingerprint.user_db_hash is not None
+                (pre_fingerprint.agent_db_hash is not None)
+                == (post_fingerprint.agent_db_hash is not None)
             )
             and (
-                post_fingerprint.agent_db_hash is not None
-                or post_fingerprint.user_db_hash is not None
+                (pre_fingerprint.user_db_hash is not None)
+                == (post_fingerprint.user_db_hash is not None)
+            )
+            and (
+                pre_fingerprint.agent_db_hash is not None
+                or pre_fingerprint.user_db_hash is not None
             )
         )
         fingerprint_changed = fingerprints_comparable and (
@@ -822,12 +833,16 @@ class TauBenchReconciliationObserver:
             pre_fingerprint.error_type is None
             and post_fingerprint.error_type is None
             and (
-                pre_fingerprint.agent_db_hash is not None
-                or pre_fingerprint.user_db_hash is not None
+                (pre_fingerprint.agent_db_hash is not None)
+                == (post_fingerprint.agent_db_hash is not None)
             )
             and (
-                post_fingerprint.agent_db_hash is not None
-                or post_fingerprint.user_db_hash is not None
+                (pre_fingerprint.user_db_hash is not None)
+                == (post_fingerprint.user_db_hash is not None)
+            )
+            and (
+                pre_fingerprint.agent_db_hash is not None
+                or pre_fingerprint.user_db_hash is not None
             )
         )
         fingerprint_changed = fingerprints_comparable and (
