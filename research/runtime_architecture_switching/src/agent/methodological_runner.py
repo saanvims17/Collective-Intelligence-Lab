@@ -23,7 +23,7 @@ from uuid import uuid4
 from agent.experiment_runner import AggregationResult, AgentResult, BranchResult, _run_steps
 from agent.c1 import StepExecutor
 from budget.guard import ConditionTokenBudget
-from checkpoint.manager import calculate_checkpoint_hash
+from checkpoint.manager import calculate_checkpoint_hash, load_checkpoint
 from checkpoint.schema import Checkpoint, CheckpointStatus, ExecutionState
 from agent.ollama_config import OllamaConfig
 
@@ -121,6 +121,31 @@ class MethodologicalCDRunner:
             raise ValueError(
                 "Methodological checkpoints must contain exactly one initial C1 step."
             )
+        metadata = checkpoint.metadata
+        if len(metadata.request_metrics) != 1 or len(metadata.request_attempts) != 2:
+            raise ValueError(
+                "Checkpoint provenance requires exactly one successful C1 request "
+                "with one preflight and one generation attempt."
+            )
+        metrics = metadata.request_metrics[0]
+        preflight, generation = metadata.request_attempts
+        if (
+            preflight.phase != "preflight"
+            or preflight.status != "succeeded"
+            or generation.phase != "generation"
+            or generation.status != "succeeded"
+        ):
+            raise ValueError("Checkpoint's initial C1 request attempts are not one successful pair.")
+        if type(preflight.request_bytes) is not int or not 1 <= preflight.request_bytes <= EXPECTED_MAX_REQUEST_BYTES:
+            raise ValueError("Checkpoint's initial C1 request bytes are missing or exceed the approved limit.")
+        if (
+            metrics.counted_input_tokens != metrics.generation_input_tokens
+            or metadata.input_tokens != metrics.generation_input_tokens
+            or metadata.output_tokens != metrics.output_tokens
+            or generation.counted_input_tokens != metrics.generation_input_tokens
+            or generation.counted_output_tokens != metrics.output_tokens
+        ):
+            raise ValueError("Checkpoint token provenance does not reconcile with its initial C1 request.")
 
     @staticmethod
     def _validate_participant(participant: Any, checkpoint: Checkpoint, label: str) -> None:
@@ -179,6 +204,7 @@ class MethodologicalCDRunner:
         self,
         *,
         checkpoint: Checkpoint,
+        checkpoint_path: str | Path,
         execution_order: list[str] | tuple[str, ...],
         c_budget: ConditionTokenBudget,
         d_budget: ConditionTokenBudget,
@@ -193,6 +219,13 @@ class MethodologicalCDRunner:
             raise PermissionError("Methodological live inference is disabled; explicit approval is required.")
         self._validate_schedule(execution_order)
         self._validate_checkpoint(checkpoint)
+        persisted_path = Path(checkpoint_path)
+        if not persisted_path.is_file():
+            raise ValueError("A persisted, hash-verifiable checkpoint file is required.")
+        persisted_checkpoint = load_checkpoint(persisted_path)
+        if calculate_checkpoint_hash(persisted_checkpoint) != calculate_checkpoint_hash(checkpoint):
+            raise ValueError("The in-memory checkpoint differs from the persisted checkpoint.")
+        checkpoint = persisted_checkpoint
         for budget, condition in ((c_budget, "C"), (d_budget, "D")):
             snapshot = budget.snapshot()
             if (
