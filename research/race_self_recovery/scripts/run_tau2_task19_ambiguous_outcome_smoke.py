@@ -25,10 +25,16 @@ def verify_checkout(source_dir: Path) -> None:
     resolved = source_dir.expanduser().resolve()
     if not resolved.is_dir():
         raise SystemExit(f"τ-bench source directory does not exist: {resolved}")
-    actual = subprocess.run(
-        ["git", "-C", str(resolved), "rev-parse", "HEAD"],
-        check=True, capture_output=True, text=True,
-    ).stdout.strip()
+    try:
+        actual = subprocess.run(
+            ["git", "-C", str(resolved), "rev-parse", "HEAD"],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr.strip() or "git rev-parse failed"
+        raise SystemExit(
+            f"τ-bench checkout mismatch: {resolved} is not a valid Git checkout ({detail})"
+        ) from exc
     if actual != PINNED_TAU2_COMMIT:
         raise SystemExit(
             f"τ-bench checkout mismatch: expected {PINNED_TAU2_COMMIT}, got {actual}"
