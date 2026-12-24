@@ -115,36 +115,61 @@ def compare_environment_fingerprints(
     )
 
 
+def _payment_history_signature(history: Any) -> tuple[tuple[str, Decimal], ...] | None:
+    if not isinstance(history, (list, tuple)):
+        return None
+    entries = []
+    for payment in history:
+        payment_id = _read(payment, "payment_id")
+        amount = _read(payment, "amount")
+        if not isinstance(payment_id, str) or not payment_id.strip():
+            return None
+        try:
+            numeric_amount = Decimal(str(amount))
+        except (InvalidOperation, ValueError, TypeError):
+            return None
+        if not numeric_amount.is_finite():
+            return None
+        entries.append((payment_id, numeric_amount))
+    return tuple(entries)
+
+
 def verify_cancel_reservation_postcondition(
     reservation: Any,
     *,
     expected_reservation_id: str,
+    pre_mutation_reservation: Any | None = None,
 ) -> PostconditionVerification:
-    """Verify the native airline cancellation state from a read-only reservation snapshot.
+    """Verify one cancellation against its dispatch-bound pre-mutation snapshot.
 
-    The pinned τ-bench implementation marks the reservation cancelled and
-    appends a negative payment-history entry for every existing payment entry.
-    Verification therefore checks the canonical reservation ID, cancelled
-    status, and a zero net payment-history balance per payment ID. It does not
-    infer success from a DB hash or from the original tool response.
+    The pinned τ-bench implementation appends one inverse payment-history entry
+    for every entry present when cancel_reservation executes. A balanced ledger
+    alone is insufficient: replaying the mutation can append another balanced
+    set. Verification therefore requires the exact expected history transition
+    from a pre-mutation snapshot. Missing or malformed baseline evidence fails
+    closed as INCONCLUSIVE.
     """
     tool_name = "cancel_reservation"
-    reservation_id = _read(reservation, "reservation_id")
-    if not isinstance(reservation_id, str):
+    if pre_mutation_reservation is None:
         return PostconditionVerification(
             tool_name, PostconditionStatus.INCONCLUSIVE,
-            "Reservation snapshot has no readable reservation_id.",
-        )
-    if reservation_id.strip().casefold() != expected_reservation_id.strip().casefold():
-        return PostconditionVerification(
-            tool_name, PostconditionStatus.NOT_VERIFIED,
-            "Observed reservation ID does not match the requested reservation.",
+            "Dispatch-bound pre-mutation reservation evidence is unavailable.",
         )
 
-    # In the pinned airline schema, Reservation.status is an explicit
-    # Optional[Literal["cancelled"]] field. A present null value therefore
-    # means the reservation is not cancelled; it is not missing evidence.
-    # A snapshot that omits the field entirely remains inconclusive.
+    reservation_id = _read(reservation, "reservation_id")
+    baseline_id = _read(pre_mutation_reservation, "reservation_id")
+    if not isinstance(reservation_id, str) or not isinstance(baseline_id, str):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Current or baseline snapshot has no readable reservation_id.",
+        )
+    expected = expected_reservation_id.strip().casefold()
+    if reservation_id.strip().casefold() != expected or baseline_id.strip().casefold() != expected:
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.NOT_VERIFIED,
+            "Current or baseline reservation ID does not match the requested reservation.",
+        )
+
     has_status = (
         "status" in reservation
         if isinstance(reservation, dict)
@@ -173,47 +198,25 @@ def verify_cancel_reservation_postcondition(
             "Reservation status is not cancelled.",
         )
 
-    payment_history = _read(reservation, "payment_history")
-    if not isinstance(payment_history, (list, tuple)):
+    baseline_history = _payment_history_signature(_read(pre_mutation_reservation, "payment_history"))
+    observed_history = _payment_history_signature(_read(reservation, "payment_history"))
+    if baseline_history is None or observed_history is None or not baseline_history:
         return PostconditionVerification(
             tool_name, PostconditionStatus.INCONCLUSIVE,
-            "Reservation payment history is unavailable or malformed.",
+            "Current or baseline payment history is unavailable or malformed.",
         )
-
-    balances: dict[str, Decimal] = {}
-    for payment in payment_history:
-        payment_id = _read(payment, "payment_id")
-        amount = _read(payment, "amount")
-        if not isinstance(payment_id, str) or not payment_id:
-            return PostconditionVerification(
-                tool_name, PostconditionStatus.INCONCLUSIVE,
-                "Payment history contains an entry without a valid payment ID.",
-            )
-        try:
-            numeric_amount = Decimal(str(amount))
-        except (InvalidOperation, ValueError, TypeError):
-            return PostconditionVerification(
-                tool_name, PostconditionStatus.INCONCLUSIVE,
-                "Payment history contains a non-numeric amount.",
-            )
-        if not numeric_amount.is_finite():
-            return PostconditionVerification(
-                tool_name, PostconditionStatus.INCONCLUSIVE,
-                "Payment history contains a non-finite amount.",
-            )
-        balances[payment_id] = balances.get(payment_id, Decimal("0")) + numeric_amount
-
-    if any(balance != 0 for balance in balances.values()):
+    expected_history = baseline_history + tuple(
+        (payment_id, -amount) for payment_id, amount in baseline_history
+    )
+    if observed_history != expected_history:
         return PostconditionVerification(
             tool_name, PostconditionStatus.NOT_VERIFIED,
-            "Payment history does not show a zero net balance for every payment ID.",
+            "Payment history does not equal the exact single-cancellation transition from the baseline.",
         )
-
     return PostconditionVerification(
         tool_name, PostconditionStatus.VERIFIED,
-        "Reservation is cancelled and payment-history balances are reconciled.",
+        "Reservation is cancelled and payment history matches exactly one cancellation transition.",
     )
-
 
 def verify_cancel_pending_order_postcondition(
     order: Any,
