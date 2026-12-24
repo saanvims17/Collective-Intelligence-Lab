@@ -292,9 +292,20 @@ def test_c3_runner_requires_baseline_trace_and_uses_independent_native_factory(
 
     task = TaskStub(id="task-c3", evaluation_criteria={"reward_basis": ["DB"]})
     trace_path = tmp_path / "native-c3.jsonl"
+    class ModelBudget:
+        max_calls = 8
+        dispatched_calls = 0
+        max_total_input_tokens = 1000
+        actual_input_tokens = 0
+        max_total_output_tokens = 1000
+        actual_output_tokens = 0
+
+    shared_budget = ModelBudget()
+    agent = SimpleNamespace(_race_budget=shared_budget)
+    user = SimpleNamespace(_race_budget=shared_budget)
     with BaselineTrace(trace_path, trace_id="trace-c3", task_id="task-c3") as trace:
         result = runner.run_tau2_c3_simulation(
-            domain="airline", agent=object(), user=object(),
+            domain="airline", agent=agent, user=user,
             environment=FakeEnvironment(), agent_task=task.model_copy(),
             evaluator_task=task, journal=trace,
             tool_budget=BenchmarkToolBudget(max_calls=4),
