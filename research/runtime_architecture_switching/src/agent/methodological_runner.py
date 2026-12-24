@@ -125,6 +125,10 @@ class MethodologicalCDRunner:
             raise ValueError(f"{label} per-call output ceiling must be {EXPECTED_CALL_OUTPUT}.")
         if not getattr(participant, "supports_condition_token_budget", False):
             raise ValueError(f"{label} does not support the shared condition token budget.")
+        if getattr(participant, "max_preflight_request_bytes_per_call", None) != EXPECTED_MAX_REQUEST_BYTES:
+            raise ValueError(
+                f"{label} preflight serialized-request limit must be {EXPECTED_MAX_REQUEST_BYTES} bytes."
+            )
         if getattr(participant, "max_request_bytes_per_call", None) != EXPECTED_MAX_REQUEST_BYTES:
             raise ValueError(
                 f"{label} hard serialized-request ceiling must be {EXPECTED_MAX_REQUEST_BYTES} bytes."
