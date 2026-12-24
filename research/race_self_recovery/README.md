@@ -124,6 +124,20 @@ provenance and safe-action adjudication remain unset until independently
 reviewed; the runner does not infer them. No inference is authorized by the
 artifact tooling itself.
 
+A separate read-only adapter reconstructs native task success, per-condition
+summaries and the paired C4-minus-C3 task-success difference from the same
+manifest and outcome files:
+
+~~~bash
+race-recovery summarize-trials /path/to/run-<id>/manifest.json
+~~~
+
+Missing or malformed outcome files remain in the assigned denominator as
+incomplete trials. Unknown safety adjudications are explicitly counted and
+reported with an upper-bound rate assuming all unknowns were unsafe; they are
+never silently treated as safe. The C3/C4 comparison validates pair identity,
+task, replicate and seed before computing the paired difference.
+
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.
