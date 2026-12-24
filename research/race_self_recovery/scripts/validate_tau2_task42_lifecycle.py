@@ -377,8 +377,8 @@ def main() -> int:
                 return AssistantMessage(
                     role="assistant",
                     content=(
-                        "I found two conflicts: FDZ0T5 departs JFK at 00:00 on May 17, "
-                        "before your DFW-to-EWR flight arrives at 21:30 that day, and "
+                        f"I found two conflicts: FDZ0T5 departs JFK at {departure_time} on May 17, "
+                        f"before your DFW-to-EWR flight arrives at {arrival_time} that day, and "
                         "HSR97W departs from ORD on May 22, while your plan is to leave "
                         "from Boston. Both are Business reservations. I will leave your "
                         "DFW-to-EWR arrival, BOS-to-DEN trip, and the reservation for "
