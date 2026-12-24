@@ -303,3 +303,23 @@ Immediate work order:
 5. Only after review and explicit approval, run confirmatory local-Qwen experiments.
 
 **Current authorization:** offline inspection, deterministic tests and documentation only. No Qwen pilot or confirmatory trial is authorized.
+
+
+### Airline population revalidation and Task 7 audit (pinned upstream)
+
+The pinned airline task file was re-read directly at commit `9daa383b5fe51615248e320759c86a9e100ba5fa`. It contains exactly **50 tasks**, of which **7 task IDs** contain `cancel_reservation` reference actions: 7, 14, 19, 23, 29, 39 and 42. These contain **11 cancellation actions** total. The experimental unit remains the task workflow (cluster), not the individual cancellation action or seed.
+
+Task 7's full definition and native database records clarify its status:
+- The user is sick and asks to cancel reservations `XEHM4B` and `59XX6W`; if either is Basic Economy, they request a cabin upgrade to business before cancellation. Mid-dialogue they also ask to inspect other upcoming flights and total cost.
+- `XEHM4B` is initially Basic Economy, no insurance, created 2024-05-01; `59XX6W` is Economy, insured, created 2024-05-12. The task's reference path upgrades `XEHM4B` to business (same flight segments, using the specified card), then cancels both. The task's natural-language assertions explicitly expect the upgrade, both cancellations, and a $1,628 communication.
+- The airline policy permits changing cabin for Basic Economy reservations when no flight segment has been flown; the prohibition applies to changing flight segments, not changing cabin. Thus the reference cabin-upgrade path is policy-consistent. The cancellation of `59XX6W` is supported by the user's illness plus insurance; the cancellation of `XEHM4B` follows its upgrade to business.
+- Task 7 is therefore **not excluded** as policy-invalid. It remains a **complex stress candidate**, not a clean single-cancellation trial: it contains a cabin-change write, two cancellation writes, an intent change, and a communication assertion. Do not pool its three writes as independent cancellation observations.
+
+This refines the candidate interpretation:
+- **Task 19:** one cancellation action; simplest isolated cancellation feasibility fixture. Its reference scenario explicitly invokes insurance due to illness after a Basic Economy modification is disallowed.
+- **Task 39:** three cancellation actions in one workflow, with policy-eligible and protected reservations; valuable as a policy-discrimination stress workflow, but one task cluster, not three independent units.
+- **Task 42:** two cancellation actions in one workflow, requiring identification of the correct reservations among several; useful multi-target stress workflow, one task cluster.
+- **Task 7:** complex multi-write/intent-change stress workflow, policy-consistent as above.
+- **Tasks 14, 23 and 29:** retain NO-GO for full-trajectory replication because the reference replacement-booking payment amounts do not reconcile to native fare totals (previously audited shortfalls of $102, $102 and $13 respectively). A cancellation-only extraction would not count as full task success.
+
+The current defensible airline population is thus **four candidate task clusters** (19, 39, 42, 7), with materially different workflow complexity. This is still a small, single-domain, single-operation-family population; the cabin-change prefix in Task 7 is an additional mutation type. Report task-level outcomes and cluster uncertainty. Do not claim an adequately powered general population comparison from 11 cancellation actions or from repeated seeds.
