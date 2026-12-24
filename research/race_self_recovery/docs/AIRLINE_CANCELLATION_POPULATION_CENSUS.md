@@ -52,6 +52,17 @@ The task has seven reservations, three policy-eligible cancellation targets (`8C
 
 Previously reported native lifecycle and C3/C4 first-mutation two-world/continuation smokes passed. The two cancellations are separate authorized mutations on different reservations, not a retry of the first mutation. The task remains one task-level unit and no Qwen or confirmatory run has occurred.
 
+### Task 7 — static audit completed
+
+The exact reference action sequence is:
+1. Read reservation `XEHM4B`.
+2. Read reservation `59XX6W`.
+3. Upgrade `XEHM4B` to business using the specified credit card.
+4. Cancel `XEHM4B`.
+5. Cancel `59XX6W`.
+
+The user simulator is instructed to introduce a new request to inspect upcoming flights after the third agent message. This means the trajectory interleaves a state-changing flight update, two separate cancellations, and an intervening intent shift. The two cancellation actions are distinct target mutations, not retries. Task 7 is technically useful as a later stress case for multiple mutation types and changing user intent, but it is not suitable for the initial controlled single-operation-family comparison without a separately designed prefix and multiple fault placements. **Disposition remains DEFER, not excluded from the benchmark population.**
+
 ## 3. Counting and independence
 
 - Task frame size: 50.
