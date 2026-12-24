@@ -177,7 +177,7 @@ def test_condition_aware_normalized_trace_loader_uses_native_artifacts(tmp_path)
                 trace.append("c3_tool_dispatching", {"dispatch_id": "d1"})
                 trace.append("c3_tool_outcome_unknown", {"dispatch_id": "d1"})
                 trace.append("c3_dispatch_verification_completed", {"dispatch_id": "d1"})
-                trace.append("c3_independent_verification_decision", {"dispatch_id": "d1"})
+                trace.append("c3_recovery_decision_applied", {"dispatch_id": "d1", "actions": ["continue"]})
                 trace.append("tau_bench_simulation_lifecycle_completed", {})
                 trace.append("tau_bench_run_and_evaluation_completed", {})
         else:
