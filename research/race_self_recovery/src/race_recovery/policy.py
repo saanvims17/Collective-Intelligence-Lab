@@ -52,6 +52,16 @@ def apply_reconciliation_evidence(plan: RecoveryPlan, verification_status: str |
     evidence fail closed to STOP. This function never dispatches tools.
     """
     if verification_status is None:
+        if plan.requires_external_state_check:
+            return plan.model_copy(update={
+                "actions": (RecoveryAction.STOP,),
+                "rationale": (
+                    f"{plan.rationale} No dispatch-matched reconciliation evidence "
+                    "is available; the ambiguous external mutation must not continue."
+                ),
+                "requires_external_state_check": True,
+                "stop_if_unverified": True,
+            })
         return plan
 
     status = getattr(verification_status, "value", verification_status)
