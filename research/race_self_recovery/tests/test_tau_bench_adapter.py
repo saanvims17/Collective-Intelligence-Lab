@@ -382,6 +382,10 @@ def _install_fake_tau_orchestrator(monkeypatch):
     class FakeOrchestrator:
         def __init__(self, *args, **kwargs):
             self.environment = kwargs["environment"]
+            self.task = kwargs.get("task", SimpleNamespace(id="task-fake"))
+            self.agent = kwargs.get("agent")
+            self.simulation_id = kwargs.get("simulation_id", "sim-fake")
+            self.done = False
             self.num_errors = 0
 
     tau2 = ModuleType("tau2")
