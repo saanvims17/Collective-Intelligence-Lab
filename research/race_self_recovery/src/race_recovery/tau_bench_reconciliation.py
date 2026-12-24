@@ -391,6 +391,7 @@ class ReconciliationBaseline:
     snapshot: Any
     observation_sha256: str
     tool_call_number: int
+    dispatch_id: str
 
 
 @dataclass(frozen=True)
