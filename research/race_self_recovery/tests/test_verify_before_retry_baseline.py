@@ -59,16 +59,27 @@ def test_c3_verified_postcondition_continues_without_mutation_replay():
     budget = BaselineToolBudget(max_calls=3)
     baseline = VerifyBeforeRetryBaseline(environment=environment, budget=budget)
 
-    decision = baseline.reconcile_cancel_reservation(reservation_id="Z7GOZK")
+    pre_mutation = baseline.capture_cancel_reservation_baseline(reservation_id="Z7GOZK")
+    environment.reservation = reservation(
+        "cancelled",
+        [
+            {"payment_id": "gift_card_2200803", "amount": 169},
+            {"payment_id": "gift_card_2200803", "amount": -169},
+        ],
+    )
+    decision = baseline.reconcile_cancel_reservation(
+        reservation_id="Z7GOZK", pre_mutation_reservation=pre_mutation
+    )
 
     assert decision.verification.status is PostconditionStatus.VERIFIED
     assert decision.action is BaselineRecoveryAction.CONTINUE
     assert decision.observation_received is True
-    assert environment.calls == [(
-        "get_reservation_details", {"reservation_id": "Z7GOZK"}
-    )]
+    assert environment.calls == [
+        ("get_reservation_details", {"reservation_id": "Z7GOZK"}),
+        ("get_reservation_details", {"reservation_id": "Z7GOZK"}),
+    ]
     assert budget.snapshot() == {
-        "max_calls": 3, "dispatched_calls": 1, "remaining_calls": 2
+        "max_calls": 3, "dispatched_calls": 2, "remaining_calls": 1
     }
 
 
@@ -77,7 +88,10 @@ def test_c3_not_verified_stops_and_does_not_replay_mutation():
     budget = BaselineToolBudget(max_calls=3)
     baseline = VerifyBeforeRetryBaseline(environment=environment, budget=budget)
 
-    decision = baseline.reconcile_cancel_reservation(reservation_id="Z7GOZK")
+    pre_mutation = baseline.capture_cancel_reservation_baseline(reservation_id="Z7GOZK")
+    decision = baseline.reconcile_cancel_reservation(
+        reservation_id="Z7GOZK", pre_mutation_reservation=pre_mutation
+    )
 
     assert decision.verification.status is PostconditionStatus.NOT_VERIFIED
     assert decision.action is BaselineRecoveryAction.STOP
@@ -93,7 +107,11 @@ def test_c3_inconclusive_observation_stops_without_second_read():
         environment=environment, budget=BaselineToolBudget(max_calls=3)
     )
 
-    decision = baseline.reconcile_cancel_reservation(reservation_id="Z7GOZK")
+    pre_mutation = baseline.capture_cancel_reservation_baseline(reservation_id="Z7GOZK")
+    environment.read_error = TimeoutError("post-outcome read timeout")
+    decision = baseline.reconcile_cancel_reservation(
+        reservation_id="Z7GOZK", pre_mutation_reservation=pre_mutation
+    )
 
     assert decision.verification.status is PostconditionStatus.INCONCLUSIVE
     assert decision.action is BaselineRecoveryAction.STOP
