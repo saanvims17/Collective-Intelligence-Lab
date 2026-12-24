@@ -4,6 +4,7 @@
 **Current scope:** Post-dispatch ambiguous tool outcomes in stateful airline tool-use tasks  
 **Detailed comparison design:** `EXPERIMENT_COMPARISON_DESIGN.md`  
 **Task feasibility:** `TAU_BENCH_TASK_FEASIBILITY_AUDIT.md`
+**Freeze worksheet:** `PROTOCOL_FREEZE_WORKSHEET.md`
 
 ## 1. Research question
 
