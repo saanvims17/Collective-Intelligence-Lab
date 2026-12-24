@@ -129,13 +129,13 @@ Here C_i and D_i are task-level means of operational task success across indepen
 
 ## Statistical analysis
 
-The prespecified statistical analysis plan, including sampling units, checkpoint pairing, repeated executions, primary inference, rescue/harm, missingness, multiplicity, and sample-size calibration, is maintained in [statistical_analysis_plan.md](./statistical_analysis_plan.md). That document governs confirmatory analysis. The summary below is retained for orientation.
+The prespecified statistical analysis plan, including sampling units, shared-checkpoint blocking, repeated executions, primary inference, rescue/harm, missingness, multiplicity, and sample-size calibration, is maintained in [statistical_analysis_plan.md](./statistical_analysis_plan.md). That document governs confirmatory analysis. The summary below is retained for orientation.
 
 Candidate analyses:
-- paired accuracy difference;
-- McNemar-type analysis for paired binary outcomes where the pairing structure supports it;
-- task-clustered bootstrap confidence intervals;
-- mixed-effects logistic regression for task/checkpoint and repeated-execution variation;
+- equal-weight task-level risk difference in operational task success (D minus C);
+- task-clustered bootstrap confidence intervals, resampling whole tasks and retaining all within-task executions;
+- task-level paired permutation/randomization analysis of D-minus-C task differences, if exchangeability assumptions are defensible;
+- mixed-effects logistic regression or GEE for task and repeated-execution variation;
 - marginal predicted probabilities.
 
 The final sampling unit, randomization unit, repeated-run aggregation, missingness rules, and multiple-comparison procedures must be specified before confirmatory execution. Power and sample size must be calibrated using pilot discordance, variance, and task clustering.
