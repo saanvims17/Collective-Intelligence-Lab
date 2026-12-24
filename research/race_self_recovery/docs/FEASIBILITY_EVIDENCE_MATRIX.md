@@ -111,3 +111,16 @@ receipts, and cross-dispatch receipts are rejected. Three offline adversarial
 parser tests cover these cases.
 
 **Validation status:** implementation committed; local pytest validation pending.
+
+
+### Budget exhaustion and baseline preservation (2026-12-24)
+
+Review found that baseline evidence was marked consumed before the observer
+reserved its read-only reconciliation call. That would unnecessarily burn
+otherwise valid evidence when the shared tool budget blocked the read. The
+consumption point now occurs only after successful budget reservation and
+before dispatch. A regression test exhausts the budget after baseline capture,
+confirms no read or evidence consumption occurs, then restores available budget
+and confirms the same baseline can be used once.
+
+**Validation status:** fix and regression test committed; local pytest pending.
