@@ -36,7 +36,7 @@ from agent.ollama_executor import OllamaC1StepExecutor
 from benchmark.musique import parse_musique_record
 from checkpoint.manager import calculate_checkpoint_hash
 from checkpoint.schema import Checkpoint
-from scripts.run_methodological_offline_rehearsal import (
+from run_methodological_offline_rehearsal import (
     EXPECTED_DATASET_SHA256,
     EXPECTED_MANIFEST_SHA256,
     EXPECTED_SCHEDULE_SHA256,
