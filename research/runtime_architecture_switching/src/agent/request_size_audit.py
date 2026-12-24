@@ -76,6 +76,30 @@ def audit_initial_checkpoint_requests(
         evidence_sizes.sort(
             key=lambda item: item["serialized_evidence_bytes"], reverse=True
         )
+        request_components = {
+            "messages_json_bytes": len(
+                json.dumps(
+                    messages, ensure_ascii=False, separators=(",", ":")
+                ).encode("utf-8")
+            ),
+            "system_prompt_bytes": len(OLLAMA_C1_INSTRUCTIONS.encode("utf-8")),
+            "user_message_json_bytes": len(
+                messages[1]["content"].encode("utf-8")
+            ),
+            "schema_json_bytes": len(
+                json.dumps(
+                    OLLAMA_C1_JSON_SCHEMA,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+            ),
+            "fixed_overhead_bytes": 512,
+        }
+        request_components["estimator_total_bytes"] = (
+            request_components["messages_json_bytes"]
+            + request_components["schema_json_bytes"]
+            + request_components["fixed_overhead_bytes"]
+        )
         task_components = {
             "question_bytes": len(task.question.encode("utf-8")),
             "success_criteria_bytes": len(
@@ -106,6 +130,7 @@ def audit_initial_checkpoint_requests(
                 "limit_bytes": max_request_bytes,
                 "within_limit": request_bytes <= max_request_bytes,
                 "headroom_bytes": max_request_bytes - request_bytes,
+                "request_components": request_components,
                 "task_components": task_components,
             }
         )
