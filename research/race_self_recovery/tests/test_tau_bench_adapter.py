@@ -825,3 +825,60 @@ def test_ambiguous_retail_cancel_refund_with_unknown_read_fails_closed(monkeypat
     assert "do not retry the mutation" in results[0].content
     assert budget.snapshot()["dispatched_calls"] == 2
 
+def test_recovery_plan_does_not_reuse_verified_evidence_from_another_dispatch(monkeypatch):
+    from race_recovery.diagnosis import diagnose
+    from race_recovery.models import (
+        ExecutionState, FailureCategory, FailureSignal, RecoveryAction,
+    )
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+
+    class Environment:
+        def get_db_hash(self):
+            return "stable-db"
+
+        def get_user_db_hash(self):
+            return None
+
+    journal = _make_fake_journal()
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=Environment(),
+        journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=3),
+    )
+    orchestrator.race_reconciliation_results.append({
+        "dispatch_id": "dispatch-A",
+        "verification_status": "verified",
+        "reason": "The postcondition matched dispatch A.",
+        "observation": None,
+    })
+    diagnosis = diagnose(FailureSignal(
+        failure_id="failure-dispatch-B",
+        task_id="task-1",
+        run_id="run-1",
+        category=FailureCategory.TOOL_EXECUTION,
+        event_id="event-dispatch-B",
+        confirmed=True,
+        severity="high",
+        detector="test",
+        description="A different mutation dispatch has an ambiguous outcome.",
+    ))
+
+    plan = orchestrator.build_recovery_plan(
+        diagnosis,
+        ExecutionState(task_id="task-1", run_id="run-1"),
+        dispatch_id="dispatch-B",
+    )
+
+    assert plan.actions == (RecoveryAction.STOP,)
+    assert journal.records[-1] == (
+        "recovery_plan_selected_with_reconciliation",
+        {
+            "dispatch_id": "dispatch-B",
+            "reconciliation_status": None,
+            "actions": ["stop"],
+            "failure_id": "failure-dispatch-B",
+            "plan_id": plan.plan_id,
+        },
+    )
