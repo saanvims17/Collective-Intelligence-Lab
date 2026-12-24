@@ -319,6 +319,40 @@ def test_reconciliation_observer_journals_read_and_verification_with_shared_budg
     assert "EHGLP3" not in repr(journal.records)
 
 
+
+def test_cancellation_baseline_is_detached_and_bound_to_dispatch():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    live_reservation = {
+        "reservation_id": "EHGLP3",
+        "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    }
+    environment = FakeReservationEnvironment(live_reservation)
+    journal = FakeJournal()
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=3),
+    )
+
+    baseline = observer.capture_cancel_reservation_baseline(
+        reservation_id="EHGLP3", dispatch_id="dispatch-123"
+    )
+    live_reservation["status"] = "cancelled"
+    live_reservation["payment_history"].append(
+        {"payment_id": "card-1", "amount": -125}
+    )
+
+    assert baseline.snapshot["status"] is None
+    assert len(baseline.snapshot["payment_history"]) == 1
+    assert baseline.observation_sha256
+    assert journal.records[0][0] == "cancellation_baseline_dispatching"
+    assert journal.records[0][1]["dispatch_id"] == "dispatch-123"
+    assert journal.records[1][0] == "cancellation_baseline_received"
+    assert journal.records[1][1]["dispatch_id"] == "dispatch-123"
+
 def test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
