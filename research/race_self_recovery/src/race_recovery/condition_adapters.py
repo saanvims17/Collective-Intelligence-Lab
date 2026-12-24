@@ -77,6 +77,8 @@ def assert_c3_c4_adapter_parity(
         raise TypeError("Both inputs must be ConditionAdapterBinding instances.")
     if c3.condition_id is not ConditionId.C3 or c4.condition_id is not ConditionId.C4:
         raise ValueError("Adapter parity requires C3 followed by C4.")
+    if c3.persistence_sink is c4.persistence_sink:
+        raise ValueError("C3 baseline trace and C4 durable journal must be distinct sinks.")
     shared = (
         "model_budget", "tool_budget", "evidence_provider", "mutation_dispatcher",
     )
