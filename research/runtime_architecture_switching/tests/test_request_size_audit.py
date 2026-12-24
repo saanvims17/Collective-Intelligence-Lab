@@ -47,6 +47,9 @@ def test_initial_checkpoint_audit_matches_runtime_request_estimator():
     assert audit["request_count"] == 1
     assert audit["requests"][0]["request_bytes"] == expected
     assert audit["requests"][0]["within_limit"] is True
+    request_components = audit["requests"][0]["request_components"]
+    assert request_components["estimator_total_bytes"] == expected
+    assert request_components["fixed_overhead_bytes"] == 512
     components = audit["requests"][0]["task_components"]
     assert components["evidence_count"] == 2
     assert components["evidence_content_bytes"] > 0
