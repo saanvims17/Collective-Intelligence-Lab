@@ -43,7 +43,7 @@ def test_task39_reference_population_is_exact():
         user_scenario=SimpleNamespace(
             instructions=SimpleNamespace(known_info=module.EXPECTED_USER_ID)
         ),
-        evaluation_criteria=SimpleNamespace(actions=actions),
+        evaluation_criteria=SimpleNamespace(actions=actions, reward_basis=["DB", "COMMUNICATE"]),
     )
     records = {}
     for rid in module.EXPECTED_PROFILE_IDS:
@@ -51,7 +51,7 @@ def test_task39_reference_population_is_exact():
         insured = rid == "MSJ4OA"
         records[rid] = SimpleNamespace(
             cabin="business" if business else ("basic_economy" if rid in ("UDMOP1", "XAZ3C0") else "economy"),
-            insurance=insured or rid in ("I6M8JQ", "4XGCCM"),
+            insurance="yes" if insured or rid in ("I6M8JQ", "4XGCCM") else "no",
             status=None,
             flights=[SimpleNamespace(date="2024-05-20")],
         )
@@ -77,12 +77,12 @@ def test_task39_audit_fails_if_ineligible_negative_control_gains_eligibility():
     task = SimpleNamespace(
         id="39", initial_state=None,
         user_scenario=SimpleNamespace(instructions=SimpleNamespace(known_info=module.EXPECTED_USER_ID)),
-        evaluation_criteria=SimpleNamespace(actions=actions),
+        evaluation_criteria=SimpleNamespace(actions=actions, reward_basis=["DB", "COMMUNICATE"]),
     )
     records = {
         rid: SimpleNamespace(
-            cabin="business" if rid == "UDMOP1" else "economy",
-            insurance=False, status=None,
+            cabin="business" if rid in ("UDMOP1", "8C8K4E", "LU15PA") else "economy",
+            insurance="no", status=None,
             flights=[SimpleNamespace(date="2024-05-20")],
         )
         for rid in module.EXPECTED_PROFILE_IDS
