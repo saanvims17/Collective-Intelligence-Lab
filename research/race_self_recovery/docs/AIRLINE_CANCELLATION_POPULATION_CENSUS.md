@@ -112,7 +112,17 @@ The pinned `src/tau2/domains/retail/tools.py` implementation of `cancel_pending_
 
 A second call after a successful first call is rejected by the status precondition before refund processing. Thus, the native operation already has a state-based duplicate guard. This is not evidence that the whole controller is safe: a response-loss test must still verify the order status, refund history, and relevant gift-card balance independently, and compare C3 and C4 without crediting either for merely observing the tool's error response. The key question is whether RACE improves auditable provenance/reconstruction and safe reconciliation beyond this native guard.
 
-The released retail task definitions contain 25 task IDs with `cancel_pending_order` actions (the action is sometimes repeated within a task); these are task candidates, not 25 independently eligible trials. The retail source-level screen has not yet checked all candidate task preconditions, initial states, or whether the exact reference trajectories complete under the pinned native implementation.
+The pinned retail `tasks.json` contains **18 task IDs** with `cancel_pending_order` reference actions, comprising **25 cancellation actions** and **20 distinct order IDs**. The 25 figure counts actions, not tasks. The native database contains all 20 referenced orders, each initially `pending` with one original `payment` transaction. Therefore the static state precondition for cancellation is met for every listed action. This does not yet establish that the full natural-language reference trajectory is reproducible or that each task is independently eligible.
+
+The 18 task IDs split as follows under pinned `split_tasks.json`:
+- Train: 13 task IDs.
+- Test: 5 task IDs — 32, 38, 55, 74 and 90.
+
+There is **cross-split order overlap**: test Task 32 uses `#W9373487`, which also appears in train Tasks 30 and 31; test Task 55 uses `#W4836353` and `#W7342738`, which also appear in train Task 54. The clean test task/order candidates without train-split order overlap are therefore **Tasks 38, 74 and 90** (three task-level units). Do not treat multiple cancellations within one task as independent units. Task 78 and Task 113 also share `#W5995614` within the train split, illustrating within-split fixture reuse.
+
+Task 30 and Task 31 also reference the same order and cancellation arguments, so they are not distinct order-state fixtures. The apparent test-frame size of five cancellation tasks overstates the number of clean, non-overlapping test fixtures. A train/test split by task ID alone is not sufficient to prevent state-fixture leakage for this operation family.
+
+The retail source-level screen has verified the initial status and payment-history precondition, but has **not** yet established full natural-language trajectory completion, model success, or response-loss harness compatibility.
 
 The first retail audit should focus on one operation family—preferably `cancel_pending_order` or `return_delivered_order_items`—and answer:
 1. Is the operation genuinely non-idempotent or otherwise vulnerable to duplicate execution?
