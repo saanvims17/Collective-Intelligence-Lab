@@ -219,7 +219,8 @@ def _attach_reconciliation_context(
     guidance = {
         "verified": (
             f"The {operation} postcondition was independently verified. Do not call "
-            f"{tool_name} again. You may tell the user the {operation} is confirmed."
+            f"{tool_name} again. You may tell the user the operation and its associated "
+            "refund are confirmed in the benchmark ledger."
         ),
         "not_verified": (
             f"The {operation} postcondition was not verified. Do not claim success and "
