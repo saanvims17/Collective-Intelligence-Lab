@@ -219,8 +219,8 @@ class BenchmarkToolBudget:
     def reserve_call(self, *, tool_name: str, call_kind: str) -> int:
         if not isinstance(tool_name, str) or not tool_name:
             raise ValueError("tool_name must be a non-empty string.")
-        if call_kind not in {"agent", "reconciliation"}:
-            raise ValueError("call_kind must be 'agent' or 'reconciliation'.")
+        if call_kind not in {"agent", "user", "reconciliation"}:
+            raise ValueError("call_kind must be 'agent', 'user', or 'reconciliation'.")
         if self.dispatched_calls >= self.max_calls:
             raise BenchmarkToolBudgetError(
                 f"Benchmark tool-call ceiling exhausted before {tool_name!r} dispatch."
