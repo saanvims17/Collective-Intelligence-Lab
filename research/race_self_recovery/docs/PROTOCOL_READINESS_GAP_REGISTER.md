@@ -109,3 +109,12 @@ A read-only normalizer now exists at `src/race_recovery/normalized_trace.py`. It
 Deterministic unit tests were added in `tests/test_normalized_trace.py` for C3/C4 equivalent lifecycle fixtures, unresolved dispatches, mixed identity, sequence gaps, and raw-file preservation.
 
 **Still open:** this normalizer is not yet wired into `assurance_artifacts.load_assurance_trials`; the existing all-assigned metric path still expects `journal.jsonl` and calls the C4-specific `analyze_journal`. The new tests have been committed but have not yet been executed in this environment or confirmed by CI. Do not report the normalizer as validated or the adjudication pipeline as ready. The normalized output also requires fixture-level review against real captured C3/C4 smoke artifacts before protocol freeze.
+
+
+### Condition-aware trace integration and decision observability (2026-12-24)
+
+- Added `load_normalized_trace_summaries` in `assurance_artifacts.py`. It uses the manifest's assigned denominator, reads C3 `trace.jsonl` and C4 `journal.jsonl`, checks that the raw envelope matches the assigned condition, and returns per-trial normalized lifecycle summaries/errors without modifying source artifacts. C3 flush-only and C4 fsync-backed persistence semantics remain explicitly distinct.
+- Added integration tests for both native artifact paths, equivalent structural completeness, persistence labels, raw C3 file preservation, and missing-trace denominator retention.
+- Source audit uncovered another important observability gap: the C3 and C4 controllers previously did not emit an explicit event for every applied final decision (CONTINUE as well as STOP). C3 only logged the STOP branch; C4 logged the recovery plan but not the controller's final action. Added `c3_recovery_decision_applied` and `c4_runtime_assurance_decision` records with dispatch ID, observation ID, verification status, actions, and rationale. The normalizer maps these as the decision event.
+- CI for the normalizer's initial unit-test commit passed (run 51566698654). The latest integration and decision-event changes are awaiting CI run 51567151043; do not call them validated until it completes.
+- The legacy `load_assurance_trials` / `summarize_run_assurance` metrics path still needs migration to consume normalized per-condition trace summaries. This new loader is an additive integration seam, not a claim that the legacy journal-completeness metric is now corrected. Real captured smoke artifacts must still be normalized and independently reviewed before freeze.
