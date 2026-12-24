@@ -191,6 +191,15 @@ class FakeAggregator:
         return AggregationResult(state=state, input_tokens=10, output_tokens=5)
 
 
+def generation_attempts(record):
+    return [
+        attempt
+        for items in record.request_attempts.values()
+        for attempt in items
+        if attempt.get("phase") == "generation"
+    ]
+
+
 def run_schedule(manifest, schedule, evidence_root: Path, *, inject_failure=False):
     manifest_by_id = {row["task_id"]: row for row in manifest["tasks"]}
     all_records = []
@@ -260,6 +269,50 @@ def main():
             raise AssertionError(f"Expected 144 records, got {len(records)}")
         if sum(r.status == "completed" for r in records) != 144:
             raise AssertionError("Main rehearsal must complete all 144 mock executions.")
+
+        # Independently inspect recorded attempts and budget snapshots rather
+        # than deriving the call total from the protocol's expected 4 calls.
+        actual_attempt_counts = [len(generation_attempts(record)) for record in records]
+        if actual_attempt_counts != [4] * 144:
+            raise AssertionError(
+                f"Expected four recorded generation attempts per execution; "
+                f"observed counts: {Counter(actual_attempt_counts)}"
+            )
+        if any(
+            any(item.get("status") != "succeeded" for item in generation_attempts(record))
+            for record in records
+        ):
+            raise AssertionError("Main rehearsal contains a non-successful mock attempt.")
+        if any((record.input_tokens, record.output_tokens) != (40, 20) for record in records):
+            raise AssertionError("Each completed execution must account for 40 input / 20 output tokens.")
+
+        cumulative_calls = {"C": 0, "D": 0}
+        last_budget = {}
+        for record in records:
+            cumulative_calls[record.condition] += 4
+            snapshot = record.condition_budget
+            if snapshot["completed_calls"] != cumulative_calls[record.condition]:
+                raise AssertionError(
+                    f"{record.execution_label}: cumulative {record.condition} call "
+                    f"accounting mismatch: {snapshot}"
+                )
+            if snapshot["pending_calls"] != 0 or snapshot["halted"]:
+                raise AssertionError(f"{record.execution_label}: unexpected budget state {snapshot}")
+            if snapshot["input_tokens_used"] != cumulative_calls[record.condition] * 10:
+                raise AssertionError(f"{record.execution_label}: input pool accounting mismatch.")
+            if snapshot["output_tokens_used"] != cumulative_calls[record.condition] * 5:
+                raise AssertionError(f"{record.execution_label}: output pool accounting mismatch.")
+            last_budget[record.condition] = snapshot
+        for condition in ("C", "D"):
+            snapshot = last_budget[condition]
+            if (
+                snapshot["completed_calls"] != 12
+                or snapshot["input_tokens_used"] != 120
+                or snapshot["output_tokens_used"] != 60
+                or snapshot["pending_calls"] != 0
+            ):
+                raise AssertionError(f"Final {condition} pool totals incorrect: {snapshot}")
+
         labels = Counter(r.execution_label for r in records)
         if any(labels[label] != 24 for label in EXPECTED_EXECUTIONS):
             raise AssertionError(f"Execution label totals incorrect: {dict(labels)}")
@@ -275,6 +328,32 @@ def main():
         failed = [r for r in failure_records if r.status == "failed"]
         if len(failed) != 1:
             raise AssertionError(f"Expected exactly one injected failure, got {len(failed)}")
+        failed_record = failed[0]
+        failed_attempts = generation_attempts(failed_record)
+        if failed_record.condition != "D" or len(failed_attempts) != 2:
+            raise AssertionError(
+                "Injected D failure should retain exactly two successful parallel-agent "
+                f"attempts before aggregation: {failed_record.request_attempts}"
+            )
+        if any(item.get("status") != "succeeded" for item in failed_attempts):
+            raise AssertionError("Failure probe contains an unexpected retry or failed dispatch.")
+        if (failed_record.input_tokens, failed_record.output_tokens) != (20, 10):
+            raise AssertionError("Failure record did not retain confirmed partial usage.")
+        if (
+            failed_record.condition_budget["completed_calls"] != 2
+            or failed_record.condition_budget["input_tokens_used"] != 20
+            or failed_record.condition_budget["output_tokens_used"] != 10
+            or failed_record.condition_budget["pending_calls"] != 0
+        ):
+            raise AssertionError(
+                f"Failure probe budget accounting is incorrect: {failed_record.condition_budget}"
+            )
+
+        observed_generation_calls = sum(len(generation_attempts(record)) for record in records)
+        if observed_generation_calls != 576:
+            raise AssertionError(
+                f"Expected 576 observed mock calls, got {observed_generation_calls}"
+            )
 
         summary = {
             "mode": "offline_mock_only",
@@ -287,9 +366,12 @@ def main():
             "main_status_counts": dict(Counter(r.status for r in records)),
             "execution_label_counts": dict(sorted(labels.items())),
             "hop_allocation": dict(sorted(Counter(row["hop_count"] for row in manifest["tasks"]).items())),
-            "mock_generation_calls_main": len(records) * 4,
+            "mock_generation_calls_main": observed_generation_calls,
             "failure_probe_records": len(failure_records),
             "failure_probe_failed_records": len(failed),
+            "failure_probe_confirmed_generation_calls": len(failed_attempts),
+            "failure_probe_confirmed_input_tokens": failed_record.input_tokens,
+            "failure_probe_confirmed_output_tokens": failed_record.output_tokens,
             "failure_probe_checkpoints": failure_checkpoints,
             "evidence_persistence": "temporary directory; removed on process exit",
             "provider_calls": 0,
