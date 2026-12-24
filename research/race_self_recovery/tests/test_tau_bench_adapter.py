@@ -787,7 +787,7 @@ def test_ambiguous_retail_cancel_refund_reconciles_once_and_forwards_context(mon
     assert orchestrator.race_reconciliation_results[0]["verification_status"] == "verified"
     assert orchestrator.race_reconciliation_results[0]["operation"] == "retail_order_cancellation_refund"
     assert "reconciliation_status: verified" in results[0].content
-    assert "order cancellation and refund is confirmed" in results[0].content
+    assert "refund are confirmed in the benchmark ledger" in results[0].content
     forwarded = to_ollama_messages([SimpleNamespace(
         role="tool", id=results[0].id, requestor="assistant",
         content=results[0].content,
