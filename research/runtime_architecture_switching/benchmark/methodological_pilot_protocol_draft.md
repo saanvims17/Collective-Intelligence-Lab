@@ -248,3 +248,15 @@ On 2026-12-24, the user approved the following interpretation of the frozen aggr
 - **Timeout:** 120 seconds per generation call.
 
 The runner must maintain separate task-arm reservations and reconciled usage across repetitions. A reservation is retained for an ambiguous post-dispatch outcome; it must never be released merely because the client did not receive a definitive response. Any pool exhaustion or accounting uncertainty stops that task-arm sequence and is recorded as a terminal resource/technical failure under the prespecified rules. This approval clarifies accounting scope only; it does not authorize checkpoint generation, model inference, or pilot execution.
+
+
+### 12.5 Six-execution schedule — approved policy
+
+On 2026-12-24, the user approved a separate randomized execution schedule for every sampled task:
+
+- Each task has exactly six post-checkpoint executions: C1, C2, C3, D1, D2, and D3.
+- Randomly permute all six execution labels within each task using the approved execution-order seed `20261225`. The schedule is generated once, before checkpoint generation or inference, and is immutable thereafter.
+- Store the schedule separately from the verified ID-only task manifest. Do not rewrite the manifest. Preserve the schedule artifact and its SHA-256 digest as provenance.
+- The manifest's existing per-task C/D block-order field remains part of the original manifest record; the newly generated six-item schedule is the authoritative order for actual execution.
+
+Schedule generation is an offline metadata operation. This approval does not authorize checkpoint generation, model inference, or pilot execution.
