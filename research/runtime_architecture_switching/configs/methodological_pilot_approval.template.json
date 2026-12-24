@@ -1,0 +1,40 @@
+{
+  "status": "proposed",
+  "approval": {
+    "protocol_approved": false,
+    "sample_size_approved": false,
+    "proportional_allocation_approved": false,
+    "repetitions_approved": false,
+    "sampling_seed_approved": false,
+    "execution_order_seed_approved": false,
+    "dataset_checksum_approved": false,
+    "resource_limits_approved": false,
+    "retry_policy_approved": false,
+    "manifest_creation_approved": false,
+    "live_inference_approved": false
+  },
+  "methodological_pilot": {
+    "protocol_version": "1.0",
+    "sample_size": 24,
+    "repetitions_per_arm": 3,
+    "arms": ["C", "D"],
+    "retry_policy": "no_retries",
+    "sampling_method": "proportional_stratified_random_sampling_by_decomposition_length",
+    "eligible_records": 2417,
+    "stratum_population": {"2": 1252, "3": 760, "4": 405},
+    "stratum_allocation": {"2": 12, "3": 8, "4": 4},
+    "sampling_seed": null,
+    "execution_order_seed": null,
+    "dataset_sha256": null,
+    "manifest_destination": "data/manifests/musique_methodological_pilot_24x3.json",
+    "resource_policy": {
+      "approved": false,
+      "generation_calls_per_execution": 4,
+      "per_arm_input_token_ceiling": null,
+      "per_arm_output_token_ceiling": null,
+      "per_call_input_token_ceiling": null,
+      "per_call_output_token_ceiling": null,
+      "timeout_seconds": null
+    }
+  }
+}
