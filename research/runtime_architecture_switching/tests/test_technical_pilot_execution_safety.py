@@ -28,11 +28,11 @@ def test_run_provenance_records_git_revision_config_digest_and_effective_limits(
     def fake_run(args, **kwargs):
         calls.append(args)
         if args[1:3] == ["rev-parse", "HEAD"]:
-            return SimpleNamespace(returncode=0, stdout="a" * 40 + "\\n", stderr="")
+            return SimpleNamespace(returncode=0, stdout="a" * 40 + "\n", stderr="")
         if args[1:3] == ["status", "--porcelain"]:
             return SimpleNamespace(
                 returncode=0,
-                stdout=" M research/runtime_architecture_switching/configs/qwen_technical_pilot.json\\n",
+                stdout=" M research/runtime_architecture_switching/configs/qwen_technical_pilot.json\n",
                 stderr="",
             )
         raise AssertionError(f"Unexpected git command: {args}")
