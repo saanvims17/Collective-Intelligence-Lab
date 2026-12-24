@@ -133,3 +133,10 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Manifest SHA-256: `0ea09dbf6c8145d2eec65db5a2bf279322ad7c7366a691c30d5765590e0cb137`.
 - The manifest contains task identifiers and sampling metadata only; it does not contain question text or gold answers.
 - This approval authorizes manifest creation only. `live_inference_approved` remains false. No checkpoint generation, Qwen inference, or pilot execution is authorized.
+
+
+### 2026-12-24 — Methodological-pilot checkpoint trigger approved
+- User explicitly approved freezing the checkpoint intervention point at exactly one initial C1 step for every sampled task in the 24-task methodological pilot.
+- Generate one checkpoint per task after that fixed initial step; the same immutable, hash-verified checkpoint is the starting state for all three C and all three D executions for that task.
+- This approval freezes the checkpoint step count only. It does not approve checkpoint generation, model inference, pilot execution, additional request-size limits, or any other unresolved execution policy.
+- No checkpoint generation or Qwen inference was performed.
