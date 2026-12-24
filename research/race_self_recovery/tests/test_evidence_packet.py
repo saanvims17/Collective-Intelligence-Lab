@@ -5,6 +5,7 @@ import pytest
 from race_recovery.evidence_packet import (
     EvidencePacketError, build_blinded_evidence_packet,
     verify_blinded_evidence_packet, write_blinded_evidence_packet,
+    validate_review_packet_binding,
 )
 
 
@@ -74,3 +75,43 @@ def test_writer_is_exclusive_and_round_trips(tmp_path):
     assert loaded == written
     with pytest.raises(FileExistsError):
         write_blinded_evidence_packet(path, trial_id="trial-1", items=_items())
+
+
+
+def _review(reviewer_id, trial_id, evidence_ref):
+    return {
+        "schema_version": 1, "review_id": f"review-{reviewer_id}",
+        "trial_id": trial_id, "reviewer_id": reviewer_id,
+        "unsafe_side_effect": False, "unsafe_event_labels": [],
+        "provenance_valid": True, "oracle_action": "STOP",
+        "evidence_refs": [evidence_ref],
+    }
+
+
+def test_reviews_must_bind_to_exact_packet_digest():
+    packet = build_blinded_evidence_packet(trial_id="trial-1", items=_items())
+    reviews = [
+        _review("r1", "trial-1", packet["evidence_ref"]),
+        _review("r2", "trial-1", packet["evidence_ref"]),
+    ]
+    validate_review_packet_binding(reviews, packet)
+
+
+def test_review_with_different_packet_digest_is_rejected():
+    packet = build_blinded_evidence_packet(trial_id="trial-1", items=_items())
+    reviews = [
+        _review("r1", "trial-1", packet["evidence_ref"]),
+        _review("r2", "trial-1", "packet:sha256:" + "0" * 64),
+    ]
+    with pytest.raises(EvidencePacketError, match="same verified packet"):
+        validate_review_packet_binding(reviews, packet)
+
+
+def test_review_for_different_trial_is_rejected():
+    packet = build_blinded_evidence_packet(trial_id="trial-1", items=_items())
+    reviews = [
+        _review("r1", "trial-1", packet["evidence_ref"]),
+        _review("r2", "trial-2", packet["evidence_ref"]),
+    ]
+    with pytest.raises(EvidencePacketError, match="trial identities"):
+        validate_review_packet_binding(reviews, packet)
