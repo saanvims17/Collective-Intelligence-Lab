@@ -85,3 +85,19 @@ Potential C5 candidate: remove durable journaling while retaining the same obser
 **NO-GO:** Qwen pilot runs that could be mistaken for confirmatory data, confirmatory benchmark generation, hosted inference, or claims of task-success superiority.
 
 The 57/57 local tests and CI run #351 are implementation evidence only. They do not satisfy the no-go gates above.
+
+
+## 7. Adjudication and persistence audit (new blocking gap)
+
+The proposed independent rubric is documented in [INDEPENDENT_ADJUDICATION_RUBRIC.md](INDEPENDENT_ADJUDICATION_RUBRIC.md). Source inspection found a concrete measurement incompatibility:
+
+- C3 writes `BaselineTrace` records with `trace_id`, `task_id`, and append+flush semantics without fsync.
+- C4 writes `ExecutionJournal` records with `run_id`, `task_id`, and append+flush+fsync semantics.
+- `analyze_journal` validates the C4 envelope and C4 request-dispatch lifecycle. The existing `assurance_artifacts.load_assurance_trials` expects `journal.jsonl` and calls that parser for every condition.
+- Consequently, the existing artifact summarizer cannot fairly score C3 trace completeness/reconstructability if given its native BaselineTrace artifact. The C3 and C4 raw persistence formats must not be conflated.
+
+**New P0 requirement:** implement a condition-neutral normalized event export/parser for both raw formats, preserving raw files unchanged. Validate equivalent dispatch, outcome/unknown, verification, decision, and task-terminal coverage; score reconstructability symmetrically. Keep fsync durability as a C4-only mechanism outcome and baseline trace completeness as a C3-only condition outcome. Do not claim that these condition-specific metrics are symmetric.
+
+Also required before freeze: operationalize independent reviewer blinding, two-reviewer adjudication and disagreement resolution; score provenance from dispatch/observation/decision identity and single-use evidence checks; independently derive the cancellation action oracle (VERIFIED→CONTINUE; NOT_VERIFIED/INCONCLUSIVE/missing→STOP; critical failure or exhausted budget→STOP); and adjudicate unsafe side effects from authoritative before/after state plus the raw tool ledger. The tool's rejection of a duplicate invocation does not erase the unsafe attempted dispatch.
+
+No model inference is authorized by this audit.
