@@ -103,8 +103,12 @@ def _metrics(count):
     ]
 
 
-def test_current_config_is_valid_but_cannot_authorize_live_execution():
+def test_unapproved_config_is_valid_but_cannot_authorize_live_execution():
     config = _config()
+    config["status"] = "proposed"
+    config["approval_protocol_version"] = None
+    config["approval"] = {name: False for name in pilot.APPROVALS}
+
     pilot.validate_config(config, require_approval=False)
     with pytest.raises(PermissionError, match="Live inference is blocked"):
         pilot.validate_config(config, require_approval=True)
