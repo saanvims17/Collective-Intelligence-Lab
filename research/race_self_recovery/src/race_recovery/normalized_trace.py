@@ -39,6 +39,19 @@ _SHARED_EVENTS = {
     "tau_bench_simulation_lifecycle_completed": "simulation_completed",
     "tau_bench_run_and_evaluation_completed": "task_terminal_success_or_scored",
     "tau_bench_run_and_evaluation_failed": "task_terminal_failure",
+    "cancellation_baseline_dispatching": "evidence_read_dispatch",
+    "cancellation_baseline_received": "evidence_read_received",
+    "cancellation_baseline_unavailable": "evidence_read_unavailable",
+    "cancellation_baseline_rejected": "evidence_read_rejected",
+    "reconciliation_observation_dispatching": "evidence_read_dispatch",
+    "reconciliation_observation_received": "evidence_read_received",
+    "reconciliation_observation_outcome_unknown": "evidence_read_unknown",
+    "reconciliation_observation_blocked": "evidence_read_blocked",
+    "reconciliation_postcondition_verified": "verification_completed",
+    "reconciliation_fingerprint_unavailable": "verification_unavailable",
+    "reconciliation_read_only_violation": "verification_integrity_violation",
+    "recovery_plan_selected_with_reconciliation": "recovery_decision",
+    "c4_runtime_assurance_decision": "recovery_decision",
 }
 
 
