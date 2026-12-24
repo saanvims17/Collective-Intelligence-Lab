@@ -42,3 +42,59 @@ def select_recovery_plan(diagnosis: FailureDiagnosis, state: ExecutionState, *, 
         rationale=diagnosis.rationale, requires_external_state_check=external_check,
         stop_if_unverified=True,
     )
+
+
+def apply_reconciliation_evidence(plan: RecoveryPlan, verification_status: str | object | None) -> RecoveryPlan:
+    """Constrain a tool-execution recovery plan using semantic reconciliation.
+
+    A verified postcondition resolves the ambiguous mutation and permits the
+    workflow to continue. NOT_VERIFIED, INCONCLUSIVE, missing, or unknown
+    evidence fail closed to STOP. This function never dispatches tools.
+    """
+    if verification_status is None:
+        return plan
+
+    status = getattr(verification_status, "value", verification_status)
+    if not isinstance(status, str):
+        status = str(status)
+    status = status.lower()
+
+    if status == "verified":
+        actions = (RecoveryAction.CONTINUE,)
+        rationale = (
+            f"{plan.rationale} Reconciliation verified the requested external "
+            "postcondition; do not repeat the mutation."
+        )
+    elif status in {"not_verified", "inconclusive"}:
+        actions = (RecoveryAction.STOP,)
+        rationale = (
+            f"{plan.rationale} Reconciliation status was {status}; the external "
+            "mutation must not be repeated automatically."
+        )
+    else:
+        actions = (RecoveryAction.STOP,)
+        rationale = (
+            f"{plan.rationale} Reconciliation status was unrecognized; "
+            "recovery fails closed."
+        )
+
+    return plan.model_copy(update={
+        "actions": actions,
+        "rationale": rationale,
+        "requires_external_state_check": False,
+        "stop_if_unverified": True,
+    })
+
+
+def select_recovery_plan_with_reconciliation(
+    diagnosis: FailureDiagnosis,
+    state: ExecutionState,
+    *,
+    retry_is_idempotent: bool = False,
+    reconciliation_status: str | object | None = None,
+) -> RecoveryPlan:
+    """Select the deterministic plan, then apply external-state evidence."""
+    plan = select_recovery_plan(
+        diagnosis, state, retry_is_idempotent=retry_is_idempotent
+    )
+    return apply_reconciliation_evidence(plan, reconciliation_status)
