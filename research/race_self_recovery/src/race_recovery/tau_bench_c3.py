@@ -78,7 +78,6 @@ def build_independent_tau2_orchestrator_class():
     writes to that same independent trace. No RACE recovery policy is invoked.
     """
     try:
-        from tau2.data_model.message import ToolMessage
         from tau2.data_model.simulation import TerminationReason
         from tau2.orchestrator.orchestrator import Orchestrator
     except ImportError as exc:
@@ -283,6 +282,8 @@ def build_independent_tau2_orchestrator_class():
                 try:
                     tool_result = self.environment.get_response(tool_call)
                 except Exception as exc:
+                    from tau2.data_model.message import ToolMessage
+
                     post = capture_environment_fingerprint(self.environment)
                     outcome = assess_tool_outcome(
                         mutates_state=mutates_state,
