@@ -360,6 +360,45 @@ def _cancelled_reservation():
     }
 
 
+def test_real_execution_journal_accepts_rejected_baseline_lifecycle(tmp_path):
+    from race_recovery.journal import ExecutionJournal, analyze_journal
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    class NoFingerprintEnvironment(FakeReservationEnvironment):
+        def get_db_hash(self):
+            return None
+
+    path = tmp_path / "rejected-baseline.journal.jsonl"
+    environment = NoFingerprintEnvironment({
+        "reservation_id": "EHGLP3", "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
+    with ExecutionJournal(
+        path, run_id="run-rejected-baseline", task_id="task-rejected-baseline",
+        replicate=0,
+    ) as journal:
+        observer = TauBenchReconciliationObserver(
+            environment=environment, journal=journal,
+            tool_budget=BenchmarkToolBudget(max_calls=2),
+        )
+        try:
+            observer.capture_cancel_reservation_baseline(
+                reservation_id="EHGLP3", dispatch_id="mutation-dispatch-rejected"
+            )
+        except RuntimeError as exc:
+            assert "fingerprints are unavailable or inconsistent" in str(exc)
+        else:
+            raise AssertionError("Unsafe baseline must be rejected")
+
+    summary = analyze_journal(path)
+    assert summary["record_count"] == 3
+    assert summary["dispatch_count"] == 0
+    assert summary["unresolved_dispatches"] == []
+    assert summary["task_interrupted"] is True
+
+
 def test_real_execution_journal_accepts_complete_reconciliation_lifecycle(tmp_path):
     from race_recovery.journal import ExecutionJournal, analyze_journal
     from race_recovery.tau_bench_reconciliation import (
