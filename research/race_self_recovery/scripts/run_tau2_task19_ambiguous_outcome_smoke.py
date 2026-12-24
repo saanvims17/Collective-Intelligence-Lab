@@ -150,6 +150,12 @@ def run_world(*, commit_before_response_loss: bool, task, get_environment):
                 raise SystemExit(f"{world_name}: expected one write-ahead dispatch and one unknown outcome")
 
             dispatch_id = mutation_dispatches[0]["payload"]["dispatch_id"]
+            if baseline_dispatches[0]["payload"].get("dispatch_id") != dispatch_id:
+                raise SystemExit(f"{world_name}: baseline is not bound to the mutation dispatch")
+            if observer_dispatches[0]["payload"].get("dispatch_id") != dispatch_id:
+                raise SystemExit(f"{world_name}: post-outcome observation is not bound to the mutation dispatch")
+            if observer_receipts[0]["payload"].get("dispatch_id") != dispatch_id:
+                raise SystemExit(f"{world_name}: observation receipt lost its mutation dispatch binding")
             diagnosis = FailureDiagnosis(
                 failure_id=f"{world_name}-failure",
                 category=FailureCategory.TOOL_EXECUTION,
