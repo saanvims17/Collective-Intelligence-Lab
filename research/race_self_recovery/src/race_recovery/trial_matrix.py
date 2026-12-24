@@ -58,14 +58,11 @@ def _stable_id(prefix: str, payload: dict) -> str:
 
 
 def _unit_payload(unit: TrialUnit) -> dict:
-    config = unit.config
+    # Include the complete frozen configuration so identifiers cannot collide
+    # across model, prompt, schema, benchmark-revision or budget variants.
     return {
-        "task_id": config.task_id,
-        "benchmark": config.benchmark,
-        "benchmark_revision": config.benchmark_revision,
-        "seed": config.seed,
         "replicate": unit.replicate,
-        "fault_world": config.fault_world,
+        "config": asdict(unit.config),
     }
 
 
