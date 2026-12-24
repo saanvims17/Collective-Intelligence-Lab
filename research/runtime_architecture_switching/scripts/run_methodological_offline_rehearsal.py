@@ -27,7 +27,6 @@ from agent.methodological_runner import (
     EXPECTED_MODEL_ID,
     MethodologicalCDRunner,
 )
-from budget.guard import ConditionTokenBudget
 from checkpoint.schema import (
     Checkpoint,
     CheckpointMetadata,
@@ -200,17 +199,17 @@ def run_schedule(manifest, schedule, evidence_root: Path, *, inject_failure=Fals
         task_id = scheduled["task_id"]
         checkpoint = synthetic_checkpoint(manifest_by_id[task_id])
         checkpoint_count += 1
-        created = {"executors": 0, "aggregators": 0}
+        created_executors = 0
 
         def executor_factory():
-            created["executors"] += 1
+            nonlocal created_executors
+            created_executors += 1
             return FakeExecutor(
                 fail_on_call=inject_failure and task_id == schedule["tasks"][0]["task_id"]
-                and created["executors"] == 1
+                and created_executors == 1
             )
 
         def aggregator_factory():
-            created["aggregators"] += 1
             return FakeAggregator()
 
         runner = MethodologicalCDRunner(
