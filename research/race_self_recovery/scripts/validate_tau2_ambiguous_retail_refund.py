@@ -38,6 +38,20 @@ def main() -> int:
         "TAU2_SOURCE_DIR", str(Path.home() / "Desktop" / "tau2-bench-source")
     )).expanduser().resolve()
     verify_tau2_checkout(source_dir)
+    data_dir = Path(os.environ.get("TAU2_DATA_DIR", str(source_dir / "data"))).expanduser().resolve()
+    retail_data_dir = data_dir / "tau2" / "domains" / "retail"
+    required_data = ("tasks.json", "db.json", "policy.md")
+    missing_data = [name for name in required_data if not (retail_data_dir / name).is_file()]
+    if missing_data:
+        missing_list = ", ".join(missing_data)
+        download_dir = source_dir / "data" / "tau2"
+        raise SystemExit(
+            f"Pinned tau-bench retail data is missing from {retail_data_dir}: {missing_list}. "
+            "Install huggingface_hub and run: "
+            "hf download HuggingFaceH4/tau2-bench-data --repo-type dataset "
+            "--revision 3686004f833de0920a5675ca3126e78e0632ee62 "
+            f"--local-dir {download_dir}; then set TAU2_DATA_DIR={source_dir / 'data'}."
+        )
     source_package_dir = source_dir / "src"
     if not (source_package_dir / "tau2").is_dir():
         raise SystemExit(f"Verified checkout has no src/tau2 package: {source_package_dir}")
