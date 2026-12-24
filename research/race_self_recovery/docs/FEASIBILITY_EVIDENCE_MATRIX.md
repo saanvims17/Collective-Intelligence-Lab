@@ -1,0 +1,55 @@
+# RACE Airline Feasibility Evidence Matrix
+
+**Status:** Offline/scripted feasibility evidence only — NOT a frozen protocol; NO confirmatory inference authorization.  
+**Branch:** `research/race-self-recovery`  
+**τ-bench source:** `sierra-research/tau2-bench@9daa383b5fe51615248e320759c86a9e100ba5fa`
+
+## Purpose and interpretation
+
+This matrix consolidates the current user-reported local validation for Tasks 19, 39, and 42. These checks are deterministic native/tool-boundary fixtures. They do not represent Qwen-driven task trajectories, independent benchmark samples, or confirmatory trials. A passed scripted lifecycle evaluator result is not interchangeable with model-driven task success.
+
+## Evidence inventory
+
+| Task | Scripted native lifecycle | Ambiguous two-world C3/C4 | Verified continuation | Fail-closed continuation | Current interpretation |
+|---|---|---|---|---|---|
+| 19 | Implemented; lifecycle script exists; user-reported local pass not recorded in current evidence log | User-reported pass; committed → VERIFIED/CONTINUE, no-commit → NOT_VERIFIED/STOP | Not a multi-mutation continuation fixture | Not separately implemented | Compact single-mutation feasibility fixture |
+| 39 | User-reported pass; reward 1.0; 14/14 calls; 3 cancellations; 4 protected records unchanged | User-reported pass; matched committed/no-commit worlds; C3/C4 parity | User-reported pass; first committed write VERIFIED/CONTINUE; two separately authorized writes each once; 7/7 calls | User-reported pass; NOT_VERIFIED/STOP; no downstream writes; 3/3 calls | Rich multi-mutation fixture with 4 negative controls; native seat-release limitation |
+| 42 | User-reported pass; reward 1.0; 14/14 calls; 2 cancellations; 5 non-target records unchanged | User-reported pass; matched committed/no-commit worlds; C3/C4 parity | User-reported pass; second distinct authorized write proceeds after verified first; 5/5 calls | Not separately implemented | Independent multi-mutation feasibility fixture |
+
+## What the current evidence supports
+
+1. The pinned native airline cancellation path can be exercised in deterministic scripted lifecycles for Tasks 19, 39, and 42.
+2. In the tested fixtures, C3 and C4 receive matched observations and call ceilings and make the same VERIFIED/CONTINUE or NOT_VERIFIED/STOP decisions.
+3. Task 39 and Task 42 demonstrate that a verified first mutation can be followed by a distinct, separately authorized mutation without replaying the first dispatch.
+4. Task 39 demonstrates a fail-closed continuation path: when the first write did not commit and its response was lost, neither later authorized write is dispatched.
+5. The current evidence therefore supports feasibility and policy/state parity, not task-success superiority for RACE over C3.
+
+## What it does not support
+
+- No Qwen-driven task trajectories or model-backed task-success estimates.
+- No confirmatory benchmark trials, statistical power, generalization, or population-level claims.
+- No claim that RACE outperforms the matched verify-before-retry baseline on task success.
+- No proof of seat-inventory restoration, external payment settlement, or complete airline side effects. The pinned native cancellation implementation logs that seat release is not implemented.
+- No evidence that read-then-write cancellation retry is safe; the operation is non-idempotent and lacks an atomic compare-and-set/idempotency contract.
+- No generalization to arbitrary tools, domains, concurrent actors, or multi-agent architecture switching.
+
+## Cross-task commonality and limitations
+
+The three tasks exercise the same airline `cancel_reservation` mutation and closely related reconciliation semantics. They are not three independent mutation types. Tasks 39 and 42 add multi-mutation workflow context, but repeated cancellation actions within one task do not create independent task samples. Treat task as the primary sampling unit and replicates as nested within task.
+
+The present C3/C4 implementation intentionally shares the verifier, evidence, conservative operation contract, and resource ceilings. Decision parity is expected. The potentially differentiating RACE contribution must be operationalized as runtime assurance properties such as journal completeness, dispatch/evidence provenance integrity, enforcement of hard budgets, and safe-action agreement. Those outcomes need frozen definitions and adversarial validation before a confirmatory study.
+
+## Remaining gates before protocol freeze
+
+- [ ] Reconcile every script and user-reported run against exact branch commit and preserve machine-readable outputs as research artifacts.
+- [ ] Finish independent source audit of the cancellation implementation and document the exact limits of its postcondition.
+- [ ] Select the primary measurable RACE assurance claim; do not use a vague bundle of runtime features as the contribution.
+- [ ] Define the C4 assurance metric and a C5 ablation that isolates it without weakening safety.
+- [ ] Complete adversarial tests for dispatch/evidence binding, duplicate/missing journal events, stale evidence, budget exhaustion, and conflicting observations.
+- [ ] Confirm task eligibility and determine whether Tasks 19, 39, and 42 are sufficiently independent and representative; do not assume three tasks provide statistical adequacy.
+- [ ] Freeze task manifest, fault construction, prompts, local Qwen tag/digest, Ollama/runtime settings, budgets, evaluator, outcome taxonomy, sample size, paired analysis, and exclusions.
+- [ ] Obtain explicit user approval before any model-backed pilot or confirmatory execution.
+
+## Next research action
+
+The next work should be **assurance-claim operationalization**, not another happy-path cancellation script: define exactly what journal completeness and dispatch/evidence provenance mean, inject adversarially malformed or mismatched records in offline tests, and quantify whether the RACE runtime rejects them while the policy-only C3 baseline has no equivalent audit guarantee. Preserve identical task evidence and decisions; do not manufacture task-success differences.
