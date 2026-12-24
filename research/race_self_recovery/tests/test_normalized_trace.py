@@ -49,6 +49,7 @@ def _write(path, identity_key, identity, events):
                 ("benchmark_tool_outcome_unknown", {"dispatch_id": "d1"}),
                 ("reconciliation_postcondition_verified", {"dispatch_id": "d1", "observation_id": "o1", "status": "verified"}),
                 ("c4_runtime_assurance_decision", {"dispatch_id": "d1", "observation_id": "o1", "verification_status": "verified", "actions": ["continue"]}),
+                ("c4_runtime_assurance_decision", {"dispatch_id": "d1", "observation_id": "o1", "verification_status": "verified", "actions": ["continue"], "rationale": "Verified postcondition; do not repeat mutation."}),
                 ("tau_bench_simulation_lifecycle_completed", {}),
                 ("tau_bench_run_and_evaluation_completed", {}),
             ],
