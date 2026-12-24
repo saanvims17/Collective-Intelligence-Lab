@@ -75,4 +75,3 @@ def audit_initial_checkpoint_requests(
             "to the existing per-request byte guard before dispatch."
         ),
     }
-}
