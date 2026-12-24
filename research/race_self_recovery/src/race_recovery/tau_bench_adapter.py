@@ -303,6 +303,27 @@ def build_journaled_tau2_orchestrator_class():
                     "verification_status": result["verification_status"],
                 })
 
+        def build_recovery_plan(self, diagnosis: Any, state: Any, *, dispatch_id: str):
+            """Build a policy plan constrained by this run's cancellation evidence."""
+            from .policy import select_recovery_plan_with_reconciliation
+
+            matching = [
+                item for item in self.race_reconciliation_results
+                if item.get("dispatch_id") == dispatch_id
+            ]
+            status = matching[-1]["verification_status"] if matching else None
+            plan = select_recovery_plan_with_reconciliation(
+                diagnosis, state, reconciliation_status=status
+            )
+            self.race_journal.append("recovery_plan_selected_with_reconciliation", {
+                "dispatch_id": dispatch_id,
+                "reconciliation_status": status,
+                "actions": [action.value for action in plan.actions],
+                "failure_id": plan.failure_id,
+                "plan_id": plan.plan_id,
+            })
+            return plan
+
         def _execute_tool_calls(self, tool_calls: list[Any]) -> list[Any]:
             tool_results = []
             for tool_call in tool_calls:
