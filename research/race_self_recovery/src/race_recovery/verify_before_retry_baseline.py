@@ -93,7 +93,10 @@ class VerifyBeforeRetryBaseline:
         history = _payment_history_signature(_read(snapshot, "payment_history"))
         if (not isinstance(observed_id, str)
                 or observed_id.strip().casefold() != reservation_id.strip().casefold()
-                or not status_present or status is not None
+                or not status_present
+                or (status is not None and (
+                    not isinstance(status, str) or status.casefold() == "cancelled"
+                ))
                 or history is None or not history):
             raise RuntimeError("C3 baseline does not prove an unmodified reservation.")
         return snapshot
