@@ -18,6 +18,14 @@ Therefore, if the baseline is given the same authoritative observation, the same
 
 The potential distinction is the runtime assurance layer (write-ahead dispatch/outcome provenance, operation metadata, shared tool budget, and audit trail), not a demonstrably different cancellation decision rule. That distinction requires its own measurable outcomes and an ablation.
 
+### Task-19 mutation-contract finding (offline native smoke)
+
+The pinned τ-bench airline `cancel_reservation` implementation is not idempotent under repeated invocation. Each invocation iterates over the *current* payment history and appends a negative entry for every entry it finds, then sets status to `cancelled`. In the isolated task-19 fixture, the first invocation transforms one original payment entry into two entries (+169, -169); a second invocation appends two more entries (-169, +169). The net balance remains zero, but the ledger is mutated again and duplicate compensating entries are created. Therefore, a post-commit replay is unsafe even though the final net balance may still look reconciled.
+
+The task-19 observer's explicit `status=null` plus unchanged one-entry payment history is authoritative evidence that the first attempt did not commit in this deterministic fixture. However, the native mutation tool has no atomic compare-and-set precondition or idempotency key tying that observation to the next dispatch. A read-then-write race therefore remains possible. For this study, do not label `cancel_reservation` retry-safe merely because one observed snapshot is NOT_VERIFIED. The conservative C3 rule (VERIFIED → continue; NOT_VERIFIED / INCONCLUSIVE → stop) is the appropriate matched policy unless a separately validated atomic retry contract is introduced.
+
+Consequently, on task 19 C3 and current C4/RACE are expected to make the same recovery decision. The experiment must test whether RACE's journal, dispatch/evidence binding, operation metadata and budget enforcement improve measurable assurance properties; it must not claim a task-success advantage from this smoke test.
+
 ## 3. Proposed conditions
 
 All conditions below are proposed design candidates. Do not implement the full matrix until the task population and supported fault points are audited.
@@ -31,7 +39,7 @@ All conditions below are proposed design candidates. Do not implement the full m
 | C4 | RACE full runtime | Same observation and postcondition as C3, plus RACE journal, tool-contract classification, dispatch/evidence binding, shared tool budget, and recovery-plan audit | Test the runtime assurance layer |
 | C5 | RACE ablation(s) | Remove one runtime assurance component at a time while holding observations and policy constant | Attribute any assurance benefit to specific components |
 
-A blind-retry baseline is not proposed for non-idempotent mutations: it is unsafe and confounds the study by deliberately repeating side effects. A retry after authoritative NOT_VERIFIED is different from blind retry: it is permitted only when the observation proves no commit and the tool contract establishes that retry is safe. If included for a controlled idempotent operation, it must be a separately labelled positive-control cell and its idempotency contract must be explicit.
+A blind-retry baseline is not proposed for non-idempotent mutations: it is unsafe and confounds the study by deliberately repeating side effects. A retry after authoritative NOT_VERIFIED is different from blind retry: it is permitted only when the observation proves no commit and the tool contract establishes that retry is safe, including protection against a read-then-write race (for example, an atomic precondition or idempotency key). If included for a controlled idempotent operation, it must be a separately labelled positive-control cell and its idempotency contract must be explicit.
 
 ### 3.1 Essential ablations
 
