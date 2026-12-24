@@ -110,6 +110,15 @@ launcher until all gates below have passed.
 
 ### Gate A — Exact request audit and pre-dispatch token guard
 
+**Implementation note:** An opt-in pre-dispatch guard has now been added to the
+runtime. It asks Ollama 0.40.25 for its own debug-rendered prompt, tokenizes
+that exact prompt through the active runner, rejects over-limit requests
+before generation, and reconciles the count against `prompt_eval_count`.
+The opt-in config flag defaults to `false`, so Protocol 1.0 behavior remains
+unchanged. This implementation is not yet locally test-verified and must not
+be enabled until the focused and full test suites pass. See
+`docs/tokenizer_preflight_implementation_note.md`.
+
 1. Re-run the 24 initial C1 tokenizer audit against the candidate 6,144-token
    and 24,576-byte limits.
 2. Confirm every initial C1 request fits both limits.
