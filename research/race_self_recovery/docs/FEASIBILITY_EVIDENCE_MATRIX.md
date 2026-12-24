@@ -99,3 +99,15 @@ that a second verification attempt using the same baseline performs no new
 environment call and consumes no additional budget.
 
 **Validation status:** implementation committed; local test execution pending.
+
+
+### Reconciliation journal lifecycle validation (2026-12-24)
+
+The journal analyzer now validates read-only reconciliation observation lifecycles:
+each baseline/reconciliation dispatch must have a unique observation ID and
+dispatch ID, and each terminal receipt must match exactly one prior dispatch
+with the same observation and dispatch identities. Orphan receipts, duplicate
+receipts, and cross-dispatch receipts are rejected. Three offline adversarial
+parser tests cover these cases.
+
+**Validation status:** implementation committed; local pytest validation pending.
