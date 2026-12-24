@@ -871,6 +871,38 @@ def test_retail_reconciliation_fails_closed_on_read_only_fingerprint_change():
     assert journal.records[0][1]["dispatch_id"]
 
 
+def test_reconciliation_fails_closed_when_fingerprint_surfaces_are_inconsistent():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
+    )
+
+    class InconsistentFingerprintEnvironment(FakeReservationEnvironment):
+        def __init__(self, reservation):
+            super().__init__(reservation)
+            self.fingerprint_calls = 0
+
+        def get_db_hash(self):
+            self.fingerprint_calls += 1
+            return "agent-state" if self.fingerprint_calls == 1 else None
+
+        def get_user_db_hash(self):
+            return None
+
+    environment = InconsistentFingerprintEnvironment(_cancelled_reservation())
+    journal = FakeJournal()
+    observer = TauBenchReconciliationObserver(
+        environment=environment,
+        journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=2),
+    )
+
+    result = observer.verify_cancel_reservation(reservation_id="EHGLP3")
+
+    assert result.verification.status is PostconditionStatus.INCONCLUSIVE
+    assert "fingerprints are unavailable" in result.verification.reason
+    assert any(event == "reconciliation_fingerprint_unavailable" for event, _ in journal.records)
+
+
 def test_retail_reconciliation_fails_closed_when_fingerprints_unavailable():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
