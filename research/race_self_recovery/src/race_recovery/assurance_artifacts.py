@@ -13,6 +13,7 @@ from typing import Any
 
 from .assurance_metrics import AssuranceTrial, summarize_assurance_trials
 from .journal import JournalCorruptionError, analyze_journal
+from .normalized_trace import TraceNormalizationError, normalize_condition_trace
 
 
 class AssuranceArtifactError(ValueError):
@@ -178,6 +179,78 @@ def load_assurance_trials(manifest_path: str | Path) -> tuple[list[AssuranceTria
             observed_action=observed_action,
         ))
     return trials, errors
+
+
+
+def load_normalized_trace_summaries(manifest_path: str | Path) -> tuple[list[dict], list[dict]]:
+    """Normalize each assigned trial's native C3 trace or C4 journal.
+
+    The assignment manifest remains the denominator. C3 reads trace.jsonl;
+    C4 reads journal.jsonl. The raw files are not modified. Persistence
+    durability is deliberately not collapsed into structural completeness.
+    """
+    manifest_path = Path(manifest_path).expanduser().resolve()
+    try:
+        envelope = _read_json(manifest_path)
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        raise AssuranceArtifactError(f"Cannot read run manifest: {exc}") from exc
+    if envelope.get("status") != "DRY_RUN_ONLY" or envelope.get("inference_authorized") is not False:
+        raise AssuranceArtifactError("Run manifest must be DRY_RUN_ONLY with inference disabled.")
+    matrix = envelope.get("manifest")
+    if not isinstance(matrix, dict) or matrix.get("status") != "DRY_RUN_ONLY" or matrix.get("inference_authorized") is not False:
+        raise AssuranceArtifactError("Embedded assignment matrix is not inference-disabled.")
+    if envelope.get("manifest_sha256") != hashlib.sha256(_canonical_json(matrix)).hexdigest():
+        raise AssuranceArtifactError("Embedded assignment matrix hash mismatch.")
+    run_id = envelope.get("run_id")
+    if not isinstance(run_id, str) or manifest_path.parent.name != run_id:
+        raise AssuranceArtifactError("Run directory identity does not match run_id.")
+    assignments = matrix.get("assignments")
+    if not isinstance(assignments, list) or not assignments or matrix.get("assignment_count") != len(assignments):
+        raise AssuranceArtifactError("Assignment matrix is empty or has an invalid assignment_count.")
+
+    summaries: list[dict] = []
+    errors: list[dict] = []
+    seen: set[str] = set()
+    for assignment in assignments:
+        if not isinstance(assignment, dict):
+            raise AssuranceArtifactError("Assignment rows must be objects.")
+        trial_id = assignment.get("trial_id")
+        condition_id = assignment.get("condition_id")
+        if (not isinstance(trial_id, str) or not trial_id
+                or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in trial_id)
+                or trial_id in seen or condition_id not in {"C3", "C4"}):
+            raise AssuranceArtifactError("Trace assignment identity or condition is invalid.")
+        seen.add(trial_id)
+        trial_dir = (manifest_path.parent / "trials" / trial_id).resolve()
+        if not trial_dir.is_relative_to(manifest_path.parent):
+            raise AssuranceArtifactError(f"Trial path escapes run directory: {trial_id}.")
+        filename = "trace.jsonl" if condition_id == "C3" else "journal.jsonl"
+        trace_path = trial_dir / filename
+        if not trace_path.resolve().is_relative_to(trial_dir):
+            raise AssuranceArtifactError(f"Trace path escapes trial directory: {trial_id}.")
+        if not trace_path.is_file():
+            errors.append({"trial_id": trial_id, "artifact": filename, "error": "missing trace"})
+            summaries.append({
+                "trial_id": trial_id, "condition_id": condition_id,
+                "structurally_complete": False, "persistence_semantics": None,
+                "error": "missing trace",
+            })
+            continue
+        try:
+            normalized = normalize_condition_trace(trace_path)
+            if normalized["condition"] != condition_id:
+                raise TraceNormalizationError(
+                    f"Manifest condition {condition_id} does not match trace envelope {normalized['condition']}."
+                )
+            summaries.append({"trial_id": trial_id, "condition_id": condition_id, **normalized})
+        except (OSError, TraceNormalizationError, ValueError) as exc:
+            errors.append({"trial_id": trial_id, "artifact": filename, "error": str(exc)})
+            summaries.append({
+                "trial_id": trial_id, "condition_id": condition_id,
+                "structurally_complete": False, "persistence_semantics": None,
+                "error": str(exc),
+            })
+    return summaries, errors
 
 
 def summarize_run_assurance(manifest_path: str | Path) -> dict:
