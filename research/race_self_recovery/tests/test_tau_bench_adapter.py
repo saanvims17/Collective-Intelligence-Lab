@@ -1,6 +1,7 @@
 import sys
 from types import ModuleType, SimpleNamespace
 
+from race_recovery.tau_bench_reconciliation import BenchmarkToolBudget
 from race_recovery.tau_bench_adapter import (
     build_tau2_agent_class,
     to_ollama_messages,
@@ -213,7 +214,7 @@ def test_journaled_tau_orchestrator_records_tool_dispatch_and_result(monkeypatch
     environment = FakeEnvironment()
     journal = FakeJournal()
     orchestrator_type = build_journaled_tau2_orchestrator_class()
-    orchestrator = orchestrator_type(environment=environment, journal=journal)
+    orchestrator = orchestrator_type(\n        environment=environment, journal=journal,\n        tool_budget=BenchmarkToolBudget(max_calls=5),\n    )
     call = SimpleNamespace(
         id="tool-call-9", name="cancel_booking", requestor="assistant",
         arguments={"booking_id": "SECRET-123"},
