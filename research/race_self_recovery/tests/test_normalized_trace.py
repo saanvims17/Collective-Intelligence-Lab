@@ -35,7 +35,7 @@ def _write(path, identity_key, identity, events):
                 ("c3_tool_dispatching", {"dispatch_id": "d1"}),
                 ("c3_tool_outcome_unknown", {"dispatch_id": "d1"}),
                 ("c3_dispatch_verification_completed", {"dispatch_id": "d1"}),
-                ("c3_independent_verification_decision", {"dispatch_id": "d1"}),
+                ("c3_recovery_decision_applied", {"dispatch_id": "d1", "actions": ["continue"]}),
                 ("tau_bench_simulation_lifecycle_completed", {}),
                 ("tau_bench_run_and_evaluation_completed", {}),
             ],
