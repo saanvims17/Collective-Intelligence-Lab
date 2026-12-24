@@ -231,3 +231,24 @@ and all four protected reservations remain unchanged, compares C3 and C4
 decisions/state/evidence budgets, and requires zero automatic mutation retries.
 This remains a deterministic feasibility smoke, not a Qwen run or confirmatory
 trial. Local validation is pending.
+
+
+### Task 39 matched multi-mutation continuation harness (2026-12-24)
+
+Added `scripts/validate_tau2_task39_multi_mutation_continuation.py` and
+`tests/test_tau2_task39_multi_mutation_continuation.py`. This is adapted from
+the Task 42 continuation smoke, with Task 39's three distinct authorized
+cancellations and four protected reservations.
+
+In fresh C3 and C4 environments, the first target (`8C8K4E`) commits but its
+response is lost. The read-only reconciliation must return VERIFIED and the
+recovery policy must choose CONTINUE. The two remaining targets
+(`LU15PA`, `MSJ4OA`) are then treated as separate authorized operations,
+each with its own pre-mutation baseline and exactly one mutation dispatch.
+The four protected reservations must remain byte-for-byte unchanged; each
+target must have one inverse payment-ledger effect. C3/C4 state, decisions,
+and resource counts are compared under a seven-call ceiling.
+
+This remains a deterministic tool-boundary feasibility smoke: no model
+inference, no confirmatory trial, and no claim of seat-inventory restoration
+or external payment settlement. Local validation is pending.
