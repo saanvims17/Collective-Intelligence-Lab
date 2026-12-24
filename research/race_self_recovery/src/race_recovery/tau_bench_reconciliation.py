@@ -512,6 +512,7 @@ class TauBenchReconciliationObserver:
 
         pre_fingerprint = capture_environment_fingerprint(self.environment)
         self.journal.append("reconciliation_observation_dispatching", {
+            "dispatch_id": dispatch_id,
             "observation_id": observation_id,
             "tool_name": tool_name,
             "tool_type": declared,
@@ -532,6 +533,7 @@ class TauBenchReconciliationObserver:
         except Exception as exc:
             post_fingerprint = capture_environment_fingerprint(self.environment)
             self.journal.append("reconciliation_observation_outcome_unknown", {
+                "dispatch_id": dispatch_id,
                 "observation_id": observation_id,
                 "tool_name": tool_name,
                 "tool_call_number": tool_call_number,
@@ -555,6 +557,7 @@ class TauBenchReconciliationObserver:
         encoded = _canonical_observation_json(snapshot)
         observation_hash = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
         self.journal.append("reconciliation_observation_received", {
+            "dispatch_id": dispatch_id,
             "observation_id": observation_id,
             "tool_name": tool_name,
             "tool_call_number": tool_call_number,
@@ -571,6 +574,7 @@ class TauBenchReconciliationObserver:
             pre_mutation_reservation=pre_mutation_reservation,
         )
         self.journal.append("reconciliation_postcondition_verified", {
+            "dispatch_id": dispatch_id,
             "observation_id": observation_id,
             "tool_name": "cancel_reservation",
             "status": verification.status.value,
