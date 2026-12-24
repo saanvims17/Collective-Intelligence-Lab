@@ -474,7 +474,7 @@ def test_reconciliation_rejects_mutated_baseline_snapshot_before_read():
             dispatch_id="dispatch-integrity",
         )
     except ValueError as exc:
-        assert "does not match its captured observation digest" in str(exc)
+        assert "no longer matches its captured observation digest" in str(exc)
     else:
         raise AssertionError("Mutated baseline evidence must be rejected")
 
