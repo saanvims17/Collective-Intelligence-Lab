@@ -146,3 +146,18 @@ export TAU2_SOURCE_DIR="$HOME/Desktop/tau2-bench-source"
 export TAU2_DATA_DIR="$TAU2_SOURCE_DIR/data"
 python scripts/validate_tau2_ambiguous_cancel.py
 ```
+
+
+## Inconclusive reconciliation negative-control smoke
+
+A third no-inference script, `scripts/validate_tau2_inconclusive_cancel.py`, exercises the fail-closed branch against the same pinned native τ-bench airline environment. It allows the native `cancel_reservation` mutation to execute once, then simulates a lost mutation response. The subsequent read-only `get_reservation_details` reconciliation is dispatched once but its response is deliberately interrupted. RACE must record an unknown observation outcome, attach `inconclusive` evidence to the recovery context, and select `STOP`. The script independently checks that the native cancellation happened, that no second cancellation was dispatched, and that the shared tool budget records one mutation plus one reconciliation reservation. It makes no Qwen or hosted model calls and is a controlled negative-control integration smoke, not a benchmark trial.
+
+Run from the RACE project directory with the isolated τ-bench smoke environment active:
+
+```bash
+export TAU2_SOURCE_DIR="$HOME/Desktop/tau2-bench-source"
+export TAU2_DATA_DIR="$TAU2_SOURCE_DIR/data"
+python scripts/validate_tau2_inconclusive_cancel.py
+```
+
+Expected success marker: `TAU2_INCONCLUSIVE_CANCEL_FAIL_CLOSED_OK`. The test is committed as a runnable check; it is not yet recorded as user-executed runtime evidence until its output is returned.
