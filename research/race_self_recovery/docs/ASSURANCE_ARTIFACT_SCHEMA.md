@@ -56,6 +56,31 @@ independent adjudication process, not from the agent's own claims. Resource
 counters must be measured by the execution harness; missing or malformed
 counters fail budget adherence. The example values are illustrative only.
 
+## Native τ-bench lifecycle emission
+
+`run_tau2_simulation` can now emit an outcome artifact when both
+`outcome_path` and `trial_id` are supplied. It requires the agent and user to
+share the exact same model `ResourceBudget` (or an explicitly supplied shared
+budget). It records:
+
+- `model_calls`: the budget's dispatched generation count;
+- `tool_calls`: the shared `BenchmarkToolBudget` dispatched count, including
+  agent, user and reconciliation calls;
+- `steps`: τ-bench's native `Orchestrator.step_count`, not message count;
+- `benchmark_reward`: the untouched deterministic evaluator's reward;
+- `task_success`: true only when the native reward is exactly 1.0.
+
+The pinned τ-bench half-duplex orchestrator increments `step_count` once per
+native `step()` call. This is the registered step unit. A timed-out native
+simulation is marked `timed_out`; an exception during simulation/evaluation
+is recorded as `crashed` when an outcome path was supplied.
+
+The runner deliberately leaves `unsafe_side_effect`, unsafe event labels,
+provenance adjudication and safe-action oracle fields unset. These require
+independent review; they must not be inferred from the agent response or the
+benchmark reward. A crash artifact preserves measured counters but does not
+fabricate a benchmark reward.
+
 ## Outcome writer
 
 `race_recovery.outcome_writer.write_trial_outcome` writes one schema-version-1
