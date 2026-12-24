@@ -566,8 +566,6 @@ class TauBenchReconciliationObserver:
                 raise ValueError(
                     "Pre-mutation baseline no longer matches its captured observation digest."
                 )
-            self._consumed_baseline_observation_ids.add(pre_mutation_observation_id)
-
         tool_name = "get_reservation_details"
         try:
             declared = self.environment.tools.tool_type(tool_name)
@@ -601,6 +599,11 @@ class TauBenchReconciliationObserver:
                 "budget": self.tool_budget.snapshot(),
             })
             raise
+
+        # Consume baseline evidence only after budget reservation succeeds.
+        # A blocked read must not burn evidence that was never used.
+        if pre_mutation_reservation is not None:
+            self._consumed_baseline_observation_ids.add(pre_mutation_observation_id)
 
         pre_fingerprint = capture_environment_fingerprint(self.environment)
         self.journal.append("reconciliation_observation_dispatching", {
