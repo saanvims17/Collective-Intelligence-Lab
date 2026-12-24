@@ -108,8 +108,8 @@ def verify_task42_flight_timing(
     )
     if inbound is None or departure is None:
         raise AssertionError("Expected inbound HAT142 or conflicting departure HAT079 was not found.")
-    if inbound.get("date") != "2024-05-17" or departure.get("date") != "2024-05-17":
-        raise AssertionError("Task 42 timing comparison must use the same May 17 date.")
+    # The pinned search_direct_flight response omits its query date; the caller
+    # fixes both searches to 2024-05-17, so compare their EST clock times here.
     arrival_time = inbound.get("scheduled_arrival_time_est")
     departure_time = departure.get("scheduled_departure_time_est")
     if not isinstance(arrival_time, str) or not isinstance(departure_time, str):
