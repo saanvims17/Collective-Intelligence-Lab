@@ -411,6 +411,78 @@ def test_reconciliation_observer_journals_read_and_verification_with_shared_budg
     assert "EHGLP3" not in repr(journal.records)
 
 
+def test_baseline_capture_fails_closed_when_fingerprints_are_unavailable():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    class NoFingerprintEnvironment(FakeReservationEnvironment):
+        def get_db_hash(self):
+            return None
+
+    environment = NoFingerprintEnvironment({
+        "reservation_id": "EHGLP3", "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
+    journal = FakeJournal()
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=2),
+    )
+
+    try:
+        observer.capture_cancel_reservation_baseline(
+            reservation_id="EHGLP3", dispatch_id="dispatch-no-baseline-hash"
+        )
+    except RuntimeError as exc:
+        assert "fingerprints are unavailable or inconsistent" in str(exc)
+    else:
+        raise AssertionError("Baseline without comparable fingerprints must be rejected")
+
+    assert len(environment.calls) == 1
+    assert [event for event, _ in journal.records] == [
+        "cancellation_baseline_dispatching", "cancellation_baseline_rejected",
+    ]
+    assert journal.records[-1][1]["reason"] == "baseline_read_only_fingerprint_unavailable"
+
+
+def test_baseline_capture_fails_closed_when_read_changes_environment_state():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    class MutatingReadEnvironment(FakeReservationEnvironment):
+        def use_tool(self, name, **kwargs):
+            result = super().use_tool(name, **kwargs)
+            self.agent_hash = "changed-during-read"
+            return result
+
+    environment = MutatingReadEnvironment({
+        "reservation_id": "EHGLP3", "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
+    journal = FakeJournal()
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=2),
+    )
+
+    try:
+        observer.capture_cancel_reservation_baseline(
+            reservation_id="EHGLP3", dispatch_id="dispatch-mutating-baseline"
+        )
+    except RuntimeError as exc:
+        assert "changed the environment state" in str(exc)
+    else:
+        raise AssertionError("Baseline read that changes state must be rejected")
+
+    assert len(environment.calls) == 1
+    assert [event for event, _ in journal.records] == [
+        "cancellation_baseline_dispatching", "cancellation_baseline_rejected",
+    ]
+    assert journal.records[-1][1]["reason"] == "baseline_read_only_state_changed"
+
+
 def test_cancellation_baseline_is_detached_and_bound_to_dispatch():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, TauBenchReconciliationObserver,
