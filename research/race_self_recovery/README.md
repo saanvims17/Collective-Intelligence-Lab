@@ -216,6 +216,32 @@ This is a native adapter boundary integration test, not a complete paired
 fault through the frozen experiment protocol, or compare final evaluator and
 outcome artifacts. Those remain separate gates.
 
+## Pinned native C3/C4 matched fault-world smoke
+
+`scripts/compare_tau2_task19_native_c3_c4_smoke.py` applies controlled
+response-loss injection at the pinned native airline environment's
+`get_response` boundary and runs both actual native adapters. It constructs
+fresh task-19 environments for each condition and each hidden world:
+(1) native cancellation commits before the response is lost; (2) the response
+is lost before the native mutation is invoked. Both worlds expose the same
+timeout-like tool error to the adapter. The script checks one attempted
+mutation, one pre-mutation read, one post-outcome read, equivalent verification
+and CONTINUE/STOP decisions, and matching benchmark tool-call consumption.
+
+This is still a mutation-boundary smoke, not a full task-19 agent/user dialogue
+or confirmatory trial. It uses no Qwen or hosted model calls. Run it only in the
+separate τ-bench checkout at the exact pinned commit, with the research package
+installed in the active environment:
+
+```bash
+TAU2_SOURCE_DIR="$HOME/Desktop/tau2-bench-source" \
+  python scripts/compare_tau2_task19_native_c3_c4_smoke.py
+```
+
+The earlier `compare_tau2_task19_c3_c4_smoke.py` compares the older standalone
+verify-before-retry baseline with C4; it should not be substituted for this
+newer native-adapter parity smoke when assessing the C3/C4 orchestrator paths.
+
 ## C3/C4 adapter parity contract
 
 A construction-time binding contract now defines the dependencies required by
