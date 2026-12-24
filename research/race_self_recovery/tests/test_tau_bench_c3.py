@@ -165,3 +165,48 @@ def test_c3_blocks_cancel_dispatch_if_pre_mutation_read_is_not_confirmed_read_on
 
     assert environment.calls == []
     assert environment.read_calls == 0
+
+
+@pytest.mark.parametrize(
+    "mutation_succeeds, expected_status, should_stop",
+    [
+        (True, "verified", False),
+        (False, "not_verified", True),
+    ],
+)
+def test_c3_exception_after_dispatch_becomes_tool_error_and_respects_verification(
+    tmp_path, monkeypatch, mutation_succeeds, expected_status, should_stop
+):
+    install_fake_tau(monkeypatch)
+
+    class RaisingEnvironment(CancelEnvironment):
+        def get_response(self, call):
+            super().get_response(call)
+            raise RuntimeError("transport failed after dispatch")
+
+    environment = RaisingEnvironment(mutation_succeeds=mutation_succeeds)
+    trace_path = tmp_path / "c3-exception.jsonl"
+    call = SimpleNamespace(
+        id="cancel-exception",
+        name="cancel_reservation",
+        requestor="assistant",
+        arguments={"reservation_id": "R-123"},
+    )
+    with BaselineTrace(trace_path, trace_id="trace-exception", task_id="task-c3") as trace:
+        orchestrator = build_independent_tau2_orchestrator_class()(
+            domain="airline",
+            agent=SimpleNamespace(_race_budget=None),
+            user=object(),
+            environment=environment,
+            task=SimpleNamespace(id="task-c3"),
+            journal=trace,
+            tool_budget=BenchmarkToolBudget(max_calls=3),
+        )
+        results = orchestrator._execute_tool_calls([call])
+
+    assert len(results) == 1
+    assert results[0].error is True
+    assert "transport failed after dispatch" in results[0].content
+    assert environment.calls == [call]
+    assert orchestrator.done is should_stop
+    assert orchestrator.race_reconciliation_results[0]["verification_status"] == expected_status
