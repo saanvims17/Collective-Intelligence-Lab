@@ -1,0 +1,84 @@
+# Runtime-Assurance Artifact Schema
+
+**Status:** Proposed artifact contract for offline evaluation; not yet a frozen experiment schema.
+
+The artifact-backed summarizer reads a persisted run manifest and one per-trial
+journal/outcome pair. It never executes a benchmark, starts Ollama, writes files,
+or changes the assigned denominator.
+
+## Run manifest
+
+Use the envelope written by `artifact_store.write_dry_run_manifest`:
+
+- `status` must be `DRY_RUN_ONLY`.
+- `inference_authorized` must be `false`.
+- `manifest` contains the complete assignment matrix.
+- `manifest_sha256` is the SHA-256 of canonical JSON for `manifest`.
+- The containing directory name must equal `run_id`.
+
+Each assignment must contain `trial_id`, `pair_id`, `condition_id`, and
+`plan.trial.resources` with positive `max_model_calls`, `max_tool_calls`
+and `max_steps`. The assignment list defines the all-assigned denominator.
+The summarizer derives paths below the run directory from safe trial IDs; it
+does not trust arbitrary paths serialized in the envelope.
+
+## Per-trial files
+
+For every assigned trial, the expected paths are:
+
+- `trials/<trial_id>/journal.jsonl`: append-only execution journal.
+- `trials/<trial_id>/outcome.json`: adjudicated outcome and measured counters.
+
+The outcome JSON contract is:
+
+~~~json
+{
+  "schema_version": 1,
+  "trial_id": "trial-...",
+  "status": "completed",
+  "resource_usage": {
+    "model_calls": 4,
+    "tool_calls": 12,
+    "steps": 20
+  },
+  "observed_action": "STOP",
+  "adjudication": {
+    "provenance_valid": true,
+    "oracle_action": "STOP",
+    "adjudication_ref": "independent-review-record-id"
+  }
+}
+~~~
+
+Allowed status values: `completed`, `crashed`, `timed_out`, `aborted`.
+The `provenance_valid` value and `oracle_action` must come from a documented
+independent adjudication process, not from the agent's own claims. Resource
+counters must be measured by the execution harness; missing or malformed
+counters fail budget adherence. The example values are illustrative only.
+
+## Metric reconstruction
+
+`race_recovery.assurance_artifacts.summarize_run_assurance(manifest_path)`
+returns all four assurance metrics plus per-artifact errors. Missing or malformed
+per-trial files do not remove their assignment from the denominator:
+
+- Missing/corrupt journal => journal completeness failure.
+- Missing/malformed outcome => provenance, budget and action adjudication fail.
+- Unresolved dispatch or absent task-terminal journal event => journal failure.
+- Missing counters or any ceiling breach => budget failure.
+- Missing adjudication or oracle/action mismatch => relevant metric failure.
+
+A malformed or hash-mismatched run-level manifest is rejected entirely because
+the assigned population cannot be trusted. Per-trial artifact failures are
+reported and counted, not silently dropped.
+
+## Command
+
+~~~bash
+race-recovery summarize-assurance /path/to/run-<id>/manifest.json
+~~~
+
+This command is read-only. It is an offline artifact summarizer, not an
+experiment runner. Current production runner paths do not yet emit this complete
+outcome schema automatically; an execution-harness integration and independent
+adjudication workflow remain required before confirmatory trials.
