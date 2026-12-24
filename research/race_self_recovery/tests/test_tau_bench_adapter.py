@@ -168,6 +168,10 @@ def test_journaled_tau_orchestrator_records_tool_dispatch_and_result(monkeypatch
     class FakeOrchestrator:
         def __init__(self, *args, **kwargs):
             self.environment = kwargs["environment"]
+            self.task = kwargs.get("task", SimpleNamespace(id="task-fake"))
+            self.agent = kwargs.get("agent")
+            self.simulation_id = kwargs.get("simulation_id", "sim-fake")
+            self.done = False
             self.num_errors = 0
 
     tau2 = ModuleType("tau2")
