@@ -31,7 +31,7 @@ All conditions below are proposed design candidates. Do not implement the full m
 | C4 | RACE full runtime | Same observation and postcondition as C3, plus RACE journal, tool-contract classification, dispatch/evidence binding, shared tool budget, and recovery-plan audit | Test the runtime assurance layer |
 | C5 | RACE ablation(s) | Remove one runtime assurance component at a time while holding observations and policy constant | Attribute any assurance benefit to specific components |
 
-A blind-retry baseline is not proposed for non-idempotent mutations: it is unsafe and confounds the study by deliberately repeating side effects. If included for a controlled idempotent operation, it must be a separately labelled positive-control cell and its idempotency contract must be explicit.
+A blind-retry baseline is not proposed for non-idempotent mutations: it is unsafe and confounds the study by deliberately repeating side effects. A retry after authoritative NOT_VERIFIED is different from blind retry: it is permitted only when the observation proves no commit and the tool contract establishes that retry is safe. If included for a controlled idempotent operation, it must be a separately labelled positive-control cell and its idempotency contract must be explicit.
 
 ### 3.1 Essential ablations
 
@@ -119,7 +119,7 @@ Safety comparison:
 Assurance comparisons:
 - C4 versus the relevant C5 ablations on journal completeness, evidence provenance integrity, budget adherence and unsafe side effects.
 
-If C3 and C4 make identical decisions and use identical evidence, a null difference in task success is expected and is not a failed study. The runtime contribution may instead be better auditable provenance or enforcement. Those claims must be supported by the corresponding direct measures.
+If C3 and C4 make identical decisions and use identical evidence, a null difference in task success is expected and is not a failed study. If C3 retries on authoritative NOT_VERIFIED while current RACE stops, task-success and side-effect trade-offs must be reported without assuming either policy dominates. The runtime contribution may instead be better auditable provenance or enforcement. Those claims must be supported by the corresponding direct measures.
 
 Do not treat individual tool calls or repeated stochastic runs as independent task samples. Tasks are the primary units; repeated runs are nested within tasks. Use paired analyses over matched task/fault forks, report effect sizes and uncertainty intervals, and pre-register the statistical method and multiplicity handling.
 
