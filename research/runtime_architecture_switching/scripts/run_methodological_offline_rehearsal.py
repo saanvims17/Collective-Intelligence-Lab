@@ -309,7 +309,7 @@ def main():
             **EXPECTED_HASHES,
         }
         authorization_path.write_text(
-            json.dumps(authorization_payload, indent=2) + "\\n", encoding="utf-8"
+            json.dumps(authorization_payload, indent=2) + "\n", encoding="utf-8"
         )
         evidence = temporary_root / "main"
         records, checkpoint_count = run_schedule(manifest, schedule, evidence, authorization_path)
