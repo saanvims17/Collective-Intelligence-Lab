@@ -333,7 +333,7 @@ def run_condition(*, condition, commit_before_response_loss, task, get_environme
     }
     state_artifact_path = trial_dir / "native_state_adjudication.json"
     state_artifact_path.write_text(
-        json.dumps(state_artifact, ensure_ascii=False, indent=2, sort_keys=True) + "\\n",
+        json.dumps(state_artifact, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
 
