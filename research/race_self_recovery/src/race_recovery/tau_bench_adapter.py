@@ -275,6 +275,7 @@ def build_journaled_tau2_orchestrator_class():
     dispatch, the unmatched dispatch remains unresolved in the write-ahead log.
     """
     try:
+        from tau2.data_model.message import ToolMessage
         from tau2.orchestrator.orchestrator import Orchestrator
     except ImportError as exc:
         raise RuntimeError(
@@ -617,7 +618,7 @@ def build_journaled_tau2_orchestrator_class():
                 })
                 try:
                     tool_result = self.environment.get_response(tool_call)
-                except BaseException as exc:
+                except Exception as exc:
                     post_fingerprint = capture_environment_fingerprint(self.environment)
                     reconciliation = compare_environment_fingerprints(
                         pre_fingerprint, post_fingerprint, tool_type=tool_type
@@ -645,10 +646,35 @@ def build_journaled_tau2_orchestrator_class():
                     })
                     self._reconcile_ambiguous_cancel(tool_call, dispatch_id=dispatch_id)
                     self._reconcile_ambiguous_retail_cancel(tool_call, dispatch_id=dispatch_id)
-                    if getattr(tool_call, "requestor", "assistant") == "assistant" and tool_call.name in {
-                        "cancel_reservation", "cancel_pending_order"
-                    }:
+                    is_c4_cancel = (
+                        getattr(tool_call, "requestor", "assistant") == "assistant"
+                        and tool_call.name in {"cancel_reservation", "cancel_pending_order"}
+                    )
+                    if is_c4_cancel:
                         self._apply_c4_decision(dispatch_id)
+                        matching = [
+                            item for item in self.race_reconciliation_results
+                            if item.get("dispatch_id") == dispatch_id
+                        ]
+                        status = (
+                            matching[-1].get("verification_status")
+                            if matching else PostconditionStatus.INCONCLUSIVE.value
+                        )
+                        ambiguous_result = ToolMessage(
+                            id=getattr(tool_call, "id", dispatch_id),
+                            role="tool",
+                            requestor=getattr(tool_call, "requestor", "assistant"),
+                            content=(
+                                "The environment raised after the cancellation dispatch; "
+                                f"the RACE verifier classified the outcome as {status}. "
+                                f"Exception: {type(exc).__name__}: {exc}"
+                            ),
+                            error=True,
+                        )
+                        tool_results.append(
+                            _attach_reconciliation_context(ambiguous_result, status)
+                        )
+                        continue
                     raise
 
                 post_fingerprint = capture_environment_fingerprint(self.environment)
