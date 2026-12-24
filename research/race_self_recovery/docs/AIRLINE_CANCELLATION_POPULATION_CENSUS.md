@@ -84,7 +84,33 @@ C3 is an independent, operation-contract-aware verification baseline:
 
 The pinned airline `cancel_reservation` operation is non-idempotent and has no race-safe atomic retry contract. Thus C3 and C4 both stop on NOT_VERIFIED and INCONCLUSIVE, and continue only on VERIFIED. The study must not compare RACE against a straw-man blind retry baseline.
 
-## 5. Remaining census work
+## 5. Preliminary cross-domain operation screen
+
+A separate static screen was performed against every pinned domain `tasks.json` file at the same τ-bench commit. This is an operation-family screen, not a census of independently eligible tasks and not proof that any new domain is already supported by the RACE harness.
+
+| Domain | Task records | Observed action surface | Preliminary assessment |
+|---|---:|---|---|
+| `airline` | 50 in the released `airline_50` frame | `cancel_reservation`, flight updates, bookings | Existing feasibility work; cancellation remains the current controlled family. |
+| `retail` | 114 | Returns, exchanges, pending-order cancellation, item/address/payment modifications | **Best next transfer candidate.** The native `RetailTools` operates on a typed `RetailDB` containing orders, statuses, items and payment/refund records. A state oracle can plausibly compare pre/post order and payment state. Must still audit each operation's exact mutation semantics and design matched fault injection. |
+| `telecom` | 2,285 | Device/line toggles, data refueling, payments, line resumption, app permissions and device operations | Rich state-changing surface and typed `TelecomDB`, but many generated multi-fault scenarios combine several independent device/line faults. Environment synchronization also couples user surroundings and telecom state. Promising later transfer domain, but not the first expansion. |
+| `banking_knowledge` | 97 | Credit-card applications, email changes, referrals, transaction submission, plus dynamic discoverable tools | Potentially consequential mutations, but the action surface relies heavily on `unlock_discoverable_agent_tool` / `call_discoverable_agent_tool` and dynamic user tools. Exact mutation identity, state oracle and fault boundary need a dedicated audit before inclusion. |
+| `intake` | 200 | `submit_fields` across all tasks | Structured field capture/submission, not yet shown to be a comparable non-idempotent external side effect. Do not count as a transfer candidate without evidence of a meaningful commit boundary and independent authoritative state. |
+| `mock` | 10 | `create_task`, `update_task_status`, handoff | Small synthetic task set. Could support controlled fault mechanics, but weak external-validity value and insufficient diversity by itself. |
+
+### Cross-domain screening decision
+
+Retail is the most defensible next domain to audit in depth. Its typed database model exposes order status, order items and payment/refund transactions, and its environment constructs a fresh `RetailTools` instance over a deep-copied database. This gives a concrete route to independent state adjudication without relying only on agent-produced traces.
+
+The first retail audit should focus on one operation family—preferably `cancel_pending_order` or `return_delivered_order_items`—and answer:
+1. Is the operation genuinely non-idempotent or otherwise vulnerable to duplicate execution?
+2. Does the native tool mutate a single authoritative record or several coupled records?
+3. Can committed and uncommitted response-loss worlds be injected at the same boundary for C3 and C4?
+4. Can an evaluator inspect authoritative order/payment state without using the controller's journal?
+5. Are there enough distinct task IDs with faithful reference trajectories, rather than repeated actions or seeds?
+
+Until those questions are answered, retail is **AUDIT NEXT**, not approved for the experiment. Telecom is **DEFER**, banking knowledge is **DEFER pending dynamic-tool audit**, and intake/mock are **not currently suitable** for the primary transfer comparison.
+
+## 6. Remaining census work
 
 1. Complete a static audit of Task 7's exact state-changing prefix, policy preconditions and target reservations.
 2. Re-run or independently verify the extraction of all 50 task IDs against the pinned `airline_50` manifest and `tasks.json`, retaining the machine-readable candidate list and exclusion reasons.
@@ -92,7 +118,7 @@ The pinned airline `cancel_reservation` operation is non-idempotent and has no r
 4. Assess task-family dependence and the number of genuinely independent eligible task units.
 5. If only Tasks 19, 39 and 42 remain eligible, explicitly scope the study as a bounded single-domain/single-operation-family transfer evaluation. Do not claim broad multi-agent or multi-domain generalization.
 
-## 6. Go / no-go
+## 7. Go / no-go
 
 **GO:** offline static census, deterministic validation and documentation.
 
