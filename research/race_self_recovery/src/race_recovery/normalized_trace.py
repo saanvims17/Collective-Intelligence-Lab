@@ -33,6 +33,8 @@ _C4_EVENTS = {
     "c4_runtime_assurance_decision": "recovery_decision",
     "cancellation_dispatch_blocked_without_baseline": "dispatch_blocked",
     "benchmark_tool_budget_exhausted": "budget_exhausted",
+    "cancel_reconciliation_attached_to_recovery_context": "verification_completed",
+    "cancel_reconciliation_unavailable": "verification_unavailable",
 }
 _SHARED_EVENTS = {
     "tau_bench_simulation_lifecycle_started": "task_started",
@@ -128,6 +130,19 @@ def normalize_condition_trace(path: str | Path) -> dict[str, Any]:
                 errors.append(f"{event}: duplicate terminal outcome for {dispatch_id}")
             else:
                 dispatches[dispatch_id]["outcome"] = kind
+        if kind in {"verification_completed", "verification_unavailable"}:
+            if isinstance(dispatch_id, str) and dispatch_id in dispatches:
+                dispatches[dispatch_id].setdefault("verifications", []).append({
+                    "observation_id": payload.get("observation_id"),
+                    "status": payload.get("verification_status", payload.get("status")),
+                    "kind": kind,
+                })
+        if kind == "recovery_decision" and isinstance(dispatch_id, str) and dispatch_id in dispatches:
+            dispatches[dispatch_id].setdefault("decisions", []).append({
+                "observation_id": payload.get("observation_id"),
+                "status": payload.get("verification_status", payload.get("reconciliation_status")),
+                "actions": payload.get("actions"),
+            })
         normalized.append({
             "sequence": record["sequence"],
             "timestamp": record["timestamp"],
@@ -150,6 +165,24 @@ def normalize_condition_trace(path: str | Path) -> dict[str, Any]:
         dispatch_id for dispatch_id, item in dispatches.items()
         if item["outcome"] is None
     ]
+    for dispatch_id, item in dispatches.items():
+        if item["outcome"] == "tool_outcome_unknown":
+            verifications = item.get("verifications", [])
+            decisions = item.get("decisions", [])
+            if len(verifications) != 1:
+                errors.append(f"ambiguous dispatch {dispatch_id}: expected exactly one verification, found {len(verifications)}")
+            if len(decisions) != 1:
+                errors.append(f"ambiguous dispatch {dispatch_id}: expected exactly one recovery decision, found {len(decisions)}")
+            if len(verifications) == 1 and len(decisions) == 1:
+                verification, decision = verifications[0], decisions[0]
+                if not verification.get("observation_id") or verification.get("observation_id") != decision.get("observation_id"):
+                    errors.append(f"ambiguous dispatch {dispatch_id}: verification/decision observation_id mismatch")
+                status = verification.get("status")
+                if status not in {"verified", "not_verified", "inconclusive"}:
+                    errors.append(f"ambiguous dispatch {dispatch_id}: invalid or missing verification status")
+                expected = "continue" if status == "verified" else "stop"
+                if decision.get("actions") != [expected]:
+                    errors.append(f"ambiguous dispatch {dispatch_id}: {status} requires actions [{expected}]")
     if not task_started:
         errors.append("missing task_started event")
     if not simulation_boundary:
