@@ -94,6 +94,19 @@ to return `BLOCKED`. A clean result is only `READY_FOR_HUMAN_REVIEW`, with
 `inference_authorized: false`; explicit approval remains a separate gate.
 See `docs/PREFLIGHT_MANIFEST_SCHEMA.md` for the required manifest contract.
 
+## Task-population and assurance outcomes
+
+The current static census identifies seven reference-cancellation candidates in
+`airline_50` (Tasks 7, 14, 19, 23, 29, 39 and 42). The current scripted
+feasibility fixtures are Tasks 19, 39 and 42; this is not a frozen confirmatory
+population or a powered sample. See
+`docs/AIRLINE_TASK_POPULATION_TRIAGE.md` for the reconciled dispositions.
+
+Runtime-assurance outcomes now have explicit offline definitions and
+denominator-safe summaries in `race_recovery.assurance_metrics`. See
+`docs/RUNTIME_ASSURANCE_OUTCOME_SPEC.md`. These metrics require adjudicated
+trial facts and do not themselves establish provenance truth or task success.
+
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.
