@@ -195,3 +195,51 @@ def test_runner_rejects_distinct_agent_and_user_model_budgets():
         assert "same model ResourceBudget" in str(exc)
     else:
         raise AssertionError("Expected mismatched participant budgets to be rejected.")
+
+
+def test_runner_accepts_condition_specific_native_orchestrator_factory(monkeypatch):
+    lifecycle = []
+    evaluator_task = TaskStub(id="task-c3", evaluation_criteria={"reward_basis": ["DB"]})
+    agent_task = TaskStub(id="task-c3", evaluation_criteria={"reward_basis": ["DB"]})
+
+    class ModelBudget:
+        max_calls = 8
+        dispatched_calls = 2
+
+    shared_budget = ModelBudget()
+    agent = SimpleNamespace(_race_budget=shared_budget)
+    user = SimpleNamespace(_race_budget=shared_budget)
+    journal = JournalStub()
+    captured = {}
+
+    class ConditionOrchestrator:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+            self.race_reconciliation_results = []
+            self.step_count = 3
+
+        def run(self):
+            lifecycle.append("native_run")
+            return SimpleNamespace(
+                task_id="task-c3", id="sim-c3",
+                termination_reason="user_stop", messages=[],
+            )
+
+    monkeypatch.setattr(
+        runner, "evaluate_tau2_simulation_deterministic",
+        lambda **kwargs: SimpleNamespace(reward=1.0),
+    )
+    result = runner.run_tau2_simulation(
+        domain="airline", agent=agent, user=user,
+        environment=FakeEnvironment(), agent_task=agent_task,
+        evaluator_task=evaluator_task, journal=journal,
+        tool_budget=BenchmarkToolBudget(max_calls=8),
+        model_budget=shared_budget,
+        orchestrator_factory=ConditionOrchestrator,
+    )
+
+    assert lifecycle == ["native_run"]
+    assert captured["model_budget"] is shared_budget
+    assert captured["journal"] is journal
+    assert captured["tool_budget"].max_calls == 8
+    assert result.reward_info.reward == 1.0
