@@ -1,0 +1,163 @@
+"""Condition-neutral, read-only normalization of C3 and C4 lifecycle traces.
+
+Raw artifacts are never rewritten. This module validates the two native
+record envelopes and maps their condition-specific event names into a small
+common vocabulary for blinded adjudication.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+
+class TraceNormalizationError(ValueError):
+    """A raw trace is malformed or mixes incompatible identities."""
+
+
+_C3_EVENTS = {
+    "c3_tool_dispatching": "mutation_or_tool_dispatch",
+    "c3_tool_response_received": "tool_outcome_received",
+    "c3_tool_outcome_unknown": "tool_outcome_unknown",
+    "c3_dispatch_verification_completed": "verification_completed",
+    "c3_independent_verification_decision": "recovery_decision",
+    "c3_native_execution_stopped": "execution_stopped",
+    "c3_cancellation_dispatch_blocked": "dispatch_blocked",
+    "c3_tool_budget_exhausted": "budget_exhausted",
+}
+_C4_EVENTS = {
+    "benchmark_tool_dispatching": "mutation_or_tool_dispatch",
+    "benchmark_tool_response_received": "tool_outcome_received",
+    "benchmark_tool_outcome_unknown": "tool_outcome_unknown",
+    "reconciliation_postcondition_verified": "verification_completed",
+    "c4_runtime_assurance_decision": "recovery_decision",
+    "cancellation_dispatch_blocked_without_baseline": "dispatch_blocked",
+    "benchmark_tool_budget_exhausted": "budget_exhausted",
+}
+_SHARED_EVENTS = {
+    "tau_bench_simulation_lifecycle_started": "task_started",
+    "tau_bench_simulation_lifecycle_completed": "simulation_completed",
+    "tau_bench_run_and_evaluation_completed": "task_terminal_success_or_scored",
+    "tau_bench_run_and_evaluation_failed": "task_terminal_failure",
+}
+
+
+def _load_records(path: str | Path) -> tuple[list[dict[str, Any]], str, str, str]:
+    records: list[dict[str, Any]] = []
+    expected_sequence = 1
+    envelope_key: str | None = None
+    identity: tuple[str, str] | None = None
+    with Path(path).open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise TraceNormalizationError(f"Invalid JSON at line {line_number}.") from exc
+            if not isinstance(record, dict):
+                raise TraceNormalizationError(f"Record at line {line_number} is not an object.")
+            if type(record.get("sequence")) is not int or record["sequence"] != expected_sequence:
+                raise TraceNormalizationError(f"Invalid sequence at line {line_number}.")
+            if not isinstance(record.get("timestamp"), str) or not record["timestamp"].strip():
+                raise TraceNormalizationError(f"Missing timestamp at line {line_number}.")
+            if not isinstance(record.get("event_type"), str) or not record["event_type"].strip():
+                raise TraceNormalizationError(f"Missing event_type at line {line_number}.")
+            if not isinstance(record.get("payload"), dict):
+                raise TraceNormalizationError(f"Invalid payload at line {line_number}.")
+            keys = ("trace_id", "task_id") if "trace_id" in record else ("run_id", "task_id")
+            if keys[0] not in record or not all(
+                isinstance(record.get(key), str) and record[key].strip() for key in keys
+            ):
+                raise TraceNormalizationError(f"Missing condition identity at line {line_number}.")
+            current_envelope = keys[0]
+            current_identity = (record[keys[0]], record["task_id"])
+            if envelope_key is None:
+                envelope_key = current_envelope
+                identity = current_identity
+            elif current_envelope != envelope_key or current_identity != identity:
+                raise TraceNormalizationError(f"Mixed envelope or identity at line {line_number}.")
+            records.append(record)
+            expected_sequence += 1
+    if not records or envelope_key is None or identity is None:
+        raise TraceNormalizationError("Trace is empty.")
+    condition = "C3" if envelope_key == "trace_id" else "C4"
+    return records, condition, identity[0], identity[1]
+
+
+def normalize_condition_trace(path: str | Path) -> dict[str, Any]:
+    """Return normalized lifecycle records and conservative completeness flags.
+
+    A normalized trace is structurally complete only if it contains a task
+    start, a simulation completion/failure boundary, and a terminal evaluation
+    boundary. Dispatches must each have one outcome. This is trace
+    reconstructability plumbing, not an adjudication of state correctness.
+    """
+    records, condition, trace_identity, task_id = _load_records(path)
+    mapping = _C3_EVENTS if condition == "C3" else _C4_EVENTS
+    normalized: list[dict[str, Any]] = []
+    dispatches: dict[str, dict[str, Any]] = {}
+    errors: list[str] = []
+    for record in records:
+        event = record["event_type"]
+        payload = record["payload"]
+        kind = mapping.get(event, _SHARED_EVENTS.get(event, "other"))
+        dispatch_id = payload.get("dispatch_id")
+        if kind == "mutation_or_tool_dispatch":
+            if not isinstance(dispatch_id, str) or not dispatch_id.strip():
+                errors.append(f"{event}: missing dispatch_id")
+            elif dispatch_id in dispatches:
+                errors.append(f"{event}: duplicate dispatch_id {dispatch_id}")
+            else:
+                dispatches[dispatch_id] = {"outcome": None, "event": event}
+        elif kind in {"tool_outcome_received", "tool_outcome_unknown"}:
+            if not isinstance(dispatch_id, str) or dispatch_id not in dispatches:
+                errors.append(f"{event}: outcome without matching dispatch")
+            elif dispatches[dispatch_id]["outcome"] is not None:
+                errors.append(f"{event}: duplicate terminal outcome for {dispatch_id}")
+            else:
+                dispatches[dispatch_id]["outcome"] = kind
+        normalized.append({
+            "sequence": record["sequence"],
+            "timestamp": record["timestamp"],
+            "kind": kind,
+            "source_event": event,
+            "dispatch_id": dispatch_id if isinstance(dispatch_id, str) else None,
+            "payload": payload,
+        })
+
+    task_started = any(item["kind"] == "task_started" for item in normalized)
+    simulation_boundary = any(
+        item["kind"] in {"simulation_completed", "task_terminal_failure"}
+        for item in normalized
+    )
+    task_terminal = any(
+        item["kind"] in {"task_terminal_success_or_scored", "task_terminal_failure"}
+        for item in normalized
+    )
+    unresolved = [
+        dispatch_id for dispatch_id, item in dispatches.items()
+        if item["outcome"] is None
+    ]
+    if not task_started:
+        errors.append("missing task_started event")
+    if not simulation_boundary:
+        errors.append("missing simulation completion/failure boundary")
+    if not task_terminal:
+        errors.append("missing terminal evaluation event")
+    return {
+        "schema_version": 1,
+        "condition": condition,
+        "trace_identity": trace_identity,
+        "task_id": task_id,
+        "record_count": len(records),
+        "normalized_events": normalized,
+        "dispatch_count": len(dispatches),
+        "unresolved_dispatch_ids": unresolved,
+        "task_started": task_started,
+        "simulation_boundary": simulation_boundary,
+        "task_terminal": task_terminal,
+        "structurally_complete": not errors and not unresolved,
+        "errors": errors,
+        "persistence_semantics": (
+            "append_flush_no_fsync" if condition == "C3" else "append_flush_fsync"
+        ),
+    }
