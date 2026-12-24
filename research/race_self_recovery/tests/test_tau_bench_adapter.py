@@ -501,7 +501,7 @@ def test_ambiguous_cancel_error_triggers_one_read_only_reconciliation(monkeypatc
     assert [name for name, _ in journal.records].count(
         "reconciliation_observation_dispatching"
     ) == 1
-    assert journal.records[-1][0] == "cancel_reconciliation_attached_to_recovery_context"
+    assert journal.records[-1][0] == "c4_runtime_assurance_decision"
 
 
 
