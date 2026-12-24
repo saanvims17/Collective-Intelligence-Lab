@@ -238,7 +238,7 @@ def _attach_reconciliation_context(tool_result: Any, status: str) -> Any:
     original_content = _get(tool_result, "content", "")
     content = (
         f"{'' if original_content is None else str(original_content)}"
-        "\\n\\n[RACE controller context; not a tool result]\\n"
+        "\n\n[RACE controller context; not a tool result]\n"
         f"reconciliation_status: {normalized}\\n{instruction}"
     )
 
