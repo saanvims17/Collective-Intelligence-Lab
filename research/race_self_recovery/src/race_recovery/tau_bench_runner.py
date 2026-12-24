@@ -56,7 +56,7 @@ def run_tau2_simulation(
     environment: Any,
     agent_task: Any,
     evaluator_task: Any,
-    journal: ExecutionJournal,
+    journal: Any,
     tool_budget: BenchmarkToolBudget,
     max_steps: int = 100,
     max_errors: int = 10,
@@ -70,6 +70,7 @@ def run_tau2_simulation(
     model_budget: Any | None = None,
     outcome_path: str | None = None,
     trial_id: str | None = None,
+    orchestrator_factory: Any | None = None,
 ) -> TauBenchRunResult:
     """Run native τ-bench half-duplex lifecycle, then evaluate separately.
 
@@ -121,8 +122,12 @@ def run_tau2_simulation(
         "evaluation_criteria_visible_to_agents": False,
     })
 
-    orchestrator_class = build_journaled_tau2_orchestrator_class()
-    orchestrator = orchestrator_class(
+    orchestrator_class = (
+        orchestrator_factory
+        if orchestrator_factory is not None
+        else build_journaled_tau2_orchestrator_class()
+    )
+    orchestrator_kwargs = dict(
         domain=domain,
         agent=agent,
         user=user,
@@ -138,6 +143,9 @@ def run_tau2_simulation(
         journal=journal,
         tool_budget=tool_budget,
     )
+    if orchestrator_factory is not None:
+        orchestrator_kwargs["model_budget"] = model_budget
+    orchestrator = orchestrator_class(**orchestrator_kwargs)
 
     try:
         # Invoke τ-bench's actual template lifecycle: initialize -> step loop
@@ -221,3 +229,19 @@ def run_tau2_simulation(
             "error_type": type(exc).__name__,
         })
         raise
+
+
+def run_tau2_c3_simulation(**kwargs: Any) -> TauBenchRunResult:
+    """Run native τ-bench lifecycle with the independent C3 baseline adapter.
+
+    The caller must supply a BaselineTrace as journal. All benchmark task,
+    evaluator, resource-budget, and lifecycle checks are shared with C4.
+    """
+    from .tau_bench_c3 import build_independent_tau2_orchestrator_class
+
+    if "orchestrator_factory" in kwargs:
+        raise ValueError("C3 selects its own orchestrator; do not override the factory.")
+    return run_tau2_simulation(
+        **kwargs,
+        orchestrator_factory=build_independent_tau2_orchestrator_class(),
+    )
