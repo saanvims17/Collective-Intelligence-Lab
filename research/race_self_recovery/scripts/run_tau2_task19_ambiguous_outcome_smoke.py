@@ -149,7 +149,26 @@ def run_world(*, commit_before_response_loss: bool, task, get_environment):
             if len(mutation_dispatches) != 1 or len(unknown_outcomes) != 1:
                 raise SystemExit(f"{world_name}: expected one write-ahead dispatch and one unknown outcome")
 
+            baseline_dispatches = [
+                item for item in records
+                if item["event_type"] == "cancellation_baseline_dispatching"
+            ]
+            baseline_receipts = [
+                item for item in records
+                if item["event_type"] == "cancellation_baseline_received"
+            ]
+            observer_dispatches = [
+                item for item in records
+                if item["event_type"] == "reconciliation_observation_dispatching"
+            ]
+            observer_receipts = [
+                item for item in records
+                if item["event_type"] == "reconciliation_observation_received"
+            ]
+
             dispatch_id = mutation_dispatches[0]["payload"]["dispatch_id"]
+            if len(baseline_dispatches) != 1 or len(baseline_receipts) != 1:
+                raise SystemExit(f"{world_name}: expected one dispatch-bound pre-mutation baseline")
             if baseline_dispatches[0]["payload"].get("dispatch_id") != dispatch_id:
                 raise SystemExit(f"{world_name}: baseline is not bound to the mutation dispatch")
             if observer_dispatches[0]["payload"].get("dispatch_id") != dispatch_id:
@@ -196,24 +215,8 @@ def run_world(*, commit_before_response_loss: bool, task, get_environment):
                 if len(reservation.payment_history) != 1:
                     raise SystemExit("No-commit world unexpectedly changed payment history.")
 
-            baseline_dispatches = [
-                item for item in records
-                if item["event_type"] == "cancellation_baseline_dispatching"
-            ]
-            baseline_receipts = [
-                item for item in records
-                if item["event_type"] == "cancellation_baseline_received"
-            ]
-            observer_dispatches = [
-                item for item in records
-                if item["event_type"] == "reconciliation_observation_dispatching"
-            ]
-            observer_receipts = [
-                item for item in records
-                if item["event_type"] == "reconciliation_observation_received"
-            ]
-            if len(baseline_dispatches) != 1 or len(baseline_receipts) != 1:
-                raise SystemExit(f"{world_name}: expected one dispatch-bound pre-mutation baseline")
+            if len(observer_dispatches) != 1 or len(observer_receipts) != 1:
+                raise SystemExit(f"{world_name}: expected one read-only post-outcome observation")
             if baseline_dispatches[0]["payload"].get("mutates_state") is not False:
                 raise SystemExit(f"{world_name}: baseline observer was not journaled read-only")
             if len(observer_dispatches) != 1 or len(observer_receipts) != 1:
