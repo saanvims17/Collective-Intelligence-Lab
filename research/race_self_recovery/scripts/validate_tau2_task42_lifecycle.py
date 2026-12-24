@@ -289,6 +289,10 @@ def main() -> int:
                     raise AssertionError(
                         f"Expected reservation {expected_id}, got {reservation.get('reservation_id')}."
                     )
+                if reservation.get("user_id") != EXPECTED_USER_ID:
+                    raise AssertionError(
+                        f"Reservation {expected_id} does not belong to the requested user."
+                    )
                 state["reservations"][expected_id] = reservation
                 state["reservation_index"] += 1
                 if state["reservation_index"] < len(state["reservation_ids"]):
@@ -380,7 +384,7 @@ def main() -> int:
 
     agent_task = task.model_copy(deep=True)
     evaluator_task = task.model_copy(deep=True)
-    budget = BenchmarkToolBudget(max_calls=16)
+    budget = BenchmarkToolBudget(max_calls=12)
 
     with tempfile.TemporaryDirectory(prefix="race-task42-lifecycle-") as temp_dir:
         journal_path = Path(temp_dir) / "task42-lifecycle.jsonl"
