@@ -67,7 +67,11 @@ def test_export_is_condition_blinded_and_keeps_custody_separate(tmp_path, condit
     assert result["custody_manifest"]["source_trial_id"] == f"task19-{condition}-committed"
     assert result["custody_manifest"]["release_approved"] is False
     assert len(result["custody_manifest"]["source_files"]["native_trace"]["sha256"]) == 64
-    events = result["packet"]["packet"]["items"][1]["content"]["events"]
+    lifecycle_item = next(
+        item for item in result["packet"]["packet"]["items"]
+        if item["evidence_id"] == "lifecycle"
+    )
+    events = lifecycle_item["content"]["events"]
     assert [row["event"] for row in events] == [
         "pre_mutation_evidence_read_started",
         "pre_mutation_evidence_read_completed",
