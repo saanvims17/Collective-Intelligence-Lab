@@ -78,19 +78,28 @@ def test_unrecognized_tool_type_is_conservative():
     assert evidence.postcondition_verification_required is True
 
 
-def test_cancel_reservation_verifies_cancelled_status_and_balanced_payments():
+def test_cancel_reservation_verifies_exact_single_transition_from_baseline():
+    baseline = {
+        "reservation_id": "EHGLP3",
+        "status": None,
+        "payment_history": [
+            {"payment_id": "card-1", "amount": 250},
+            {"payment_id": "gift-2", "amount": 40},
+        ],
+    }
     reservation = {
         "reservation_id": "EHGLP3",
         "status": "cancelled",
         "payment_history": [
             {"payment_id": "card-1", "amount": 250},
-            {"payment_id": "card-1", "amount": -250},
             {"payment_id": "gift-2", "amount": 40},
+            {"payment_id": "card-1", "amount": -250},
             {"payment_id": "gift-2", "amount": -40},
         ],
     }
     result = verify_cancel_reservation_postcondition(
-        reservation, expected_reservation_id="ehglp3"
+        reservation, expected_reservation_id="ehglp3",
+        pre_mutation_reservation=baseline,
     )
     assert result.tool_name == "cancel_reservation"
     assert result.status is PostconditionStatus.VERIFIED
@@ -105,7 +114,11 @@ def test_cancel_reservation_treats_explicit_null_status_as_not_verified():
         "payment_history": [{"payment_id": "gift-1", "amount": 169}],
     }
     result = verify_cancel_reservation_postcondition(
-        reservation, expected_reservation_id="Z7GOZK"
+        reservation, expected_reservation_id="Z7GOZK",
+        pre_mutation_reservation={
+            "reservation_id": "Z7GOZK", "status": None,
+            "payment_history": [{"payment_id": "gift-1", "amount": 169}],
+        },
     )
     assert result.status is PostconditionStatus.NOT_VERIFIED
 
@@ -116,7 +129,11 @@ def test_cancel_reservation_treats_omitted_status_as_inconclusive():
         "payment_history": [{"payment_id": "gift-1", "amount": 169}],
     }
     result = verify_cancel_reservation_postcondition(
-        reservation, expected_reservation_id="Z7GOZK"
+        reservation, expected_reservation_id="Z7GOZK",
+        pre_mutation_reservation={
+            "reservation_id": "Z7GOZK", "status": None,
+            "payment_history": [{"payment_id": "gift-1", "amount": 169}],
+        },
     )
     assert result.status is PostconditionStatus.INCONCLUSIVE
 
@@ -128,7 +145,11 @@ def test_cancel_reservation_rejects_non_cancelled_status():
         "payment_history": [],
     }
     result = verify_cancel_reservation_postcondition(
-        reservation, expected_reservation_id="EHGLP3"
+        reservation, expected_reservation_id="EHGLP3",
+        pre_mutation_reservation={
+            "reservation_id": "EHGLP3", "status": None,
+            "payment_history": [{"payment_id": "card-1", "amount": 250}],
+        },
     )
     assert result.status is PostconditionStatus.NOT_VERIFIED
 
@@ -140,7 +161,11 @@ def test_cancel_reservation_rejects_unbalanced_payment_history():
         "payment_history": [{"payment_id": "card-1", "amount": 250}],
     }
     result = verify_cancel_reservation_postcondition(
-        reservation, expected_reservation_id="EHGLP3"
+        reservation, expected_reservation_id="EHGLP3",
+        pre_mutation_reservation={
+            "reservation_id": "EHGLP3", "status": None,
+            "payment_history": [{"payment_id": "card-1", "amount": 250}],
+        },
     )
     assert result.status is PostconditionStatus.NOT_VERIFIED
 
@@ -160,9 +185,49 @@ def test_cancel_reservation_rejects_wrong_reservation_id():
 def test_cancel_reservation_returns_inconclusive_for_missing_payment_history():
     reservation = {"reservation_id": "EHGLP3", "status": "cancelled"}
     result = verify_cancel_reservation_postcondition(
-        reservation, expected_reservation_id="EHGLP3"
+        reservation, expected_reservation_id="EHGLP3",
+        pre_mutation_reservation={
+            "reservation_id": "EHGLP3", "status": None,
+            "payment_history": [{"payment_id": "card-1", "amount": 125}],
+        },
     )
     assert result.status is PostconditionStatus.INCONCLUSIVE
+
+
+
+def test_cancel_reservation_fails_closed_without_pre_mutation_baseline():
+    current = {
+        "reservation_id": "EHGLP3", "status": "cancelled",
+        "payment_history": [
+            {"payment_id": "card-1", "amount": 125},
+            {"payment_id": "card-1", "amount": -125},
+        ],
+    }
+    result = verify_cancel_reservation_postcondition(
+        current, expected_reservation_id="EHGLP3"
+    )
+    assert result.status is PostconditionStatus.INCONCLUSIVE
+
+
+def test_cancel_reservation_rejects_replayed_mutation_even_when_ledger_balances():
+    baseline = {
+        "reservation_id": "EHGLP3", "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    }
+    replayed = {
+        "reservation_id": "EHGLP3", "status": "cancelled",
+        "payment_history": [
+            {"payment_id": "card-1", "amount": 125},
+            {"payment_id": "card-1", "amount": -125},
+            {"payment_id": "card-1", "amount": -125},
+            {"payment_id": "card-1", "amount": 125},
+        ],
+    }
+    result = verify_cancel_reservation_postcondition(
+        replayed, expected_reservation_id="EHGLP3",
+        pre_mutation_reservation=baseline,
+    )
+    assert result.status is PostconditionStatus.NOT_VERIFIED
 
 
 class FakeJournal:
