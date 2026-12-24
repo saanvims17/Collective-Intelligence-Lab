@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from .baseline_trace import BaselineTrace
-from .tau_bench_adapter import build_journaled_tau2_orchestrator_class
 from .tau_bench_evaluator import (
     evaluate_tau2_simulation_deterministic,
     validate_deterministic_tau2_task,
@@ -122,11 +121,12 @@ def run_tau2_simulation(
         "evaluation_criteria_visible_to_agents": False,
     })
 
-    orchestrator_class = (
-        orchestrator_factory
-        if orchestrator_factory is not None
-        else build_journaled_tau2_orchestrator_class()
-    )
+    if orchestrator_factory is not None:
+        orchestrator_class = orchestrator_factory
+    else:
+        # Import C4 only on its path so C3 does not load RACE journal code.
+        from .tau_bench_adapter import build_journaled_tau2_orchestrator_class
+        orchestrator_class = build_journaled_tau2_orchestrator_class()
     orchestrator_kwargs = dict(
         domain=domain,
         agent=agent,
