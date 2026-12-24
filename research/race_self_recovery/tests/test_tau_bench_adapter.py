@@ -665,3 +665,163 @@ def test_adapter_passes_inconclusive_reconciliation_into_stop_policy(monkeypatch
 
     assert plan.actions == (RecoveryAction.STOP,)
     assert journal.records[-1][0] == "recovery_plan_selected_with_reconciliation"
+
+def _make_retail_cancel_test_environment(*, mutate_on_error=True, read_error=None):
+    class FakeTools:
+        def tool_type(self, name):
+            return "read" if name == "get_order_details" else "write"
+
+        def tool_mutates_state(self, name):
+            return name != "get_order_details"
+
+    class Environment:
+        def __init__(self):
+            self.tools = FakeTools()
+            self.order = {
+                "order_id": "#W5199551",
+                "status": "pending",
+                "payment_history": [
+                    {"transaction_type": "payment", "amount": 125.0,
+                     "payment_method_id": "card-1"}
+                ],
+            }
+            self.calls = []
+            self.read_calls = 0
+            self.revision = 0
+
+        def get_db_hash(self):
+            return f"retail-db-{self.revision}"
+
+        def get_user_db_hash(self):
+            return None
+
+        def _is_mutating_tool(self, name):
+            return self.tools.tool_mutates_state(name)
+
+        def get_response(self, call):
+            self.calls.append(call)
+            if mutate_on_error:
+                self.order = {
+                    "order_id": "#W5199551",
+                    "status": "cancelled",
+                    "cancel_reason": "no longer needed",
+                    "payment_history": [
+                        {"transaction_type": "payment", "amount": 125.0,
+                         "payment_method_id": "card-1"},
+                        {"transaction_type": "refund", "amount": 125.0,
+                         "payment_method_id": "card-1"},
+                    ],
+                }
+                self.revision += 1
+            return SimpleNamespace(
+                id=call.id, error=True, execution_status="error",
+                content="tool returned an error after dispatch",
+            )
+
+        def use_tool(self, name, **kwargs):
+            assert name == "get_order_details"
+            assert kwargs == {"order_id": "#W5199551"}
+            self.read_calls += 1
+            if read_error:
+                raise read_error
+            return self.order
+
+    return Environment()
+
+
+def test_retail_cancel_refund_postcondition_requires_exact_refund_ledger():
+    from race_recovery.tau_bench_reconciliation import (
+        PostconditionStatus, verify_cancel_pending_order_postcondition,
+    )
+
+    verified = verify_cancel_pending_order_postcondition({
+        "order_id": "#W5199551",
+        "status": "cancelled",
+        "payment_history": [
+            {"transaction_type": "payment", "amount": 125.0, "payment_method_id": "card-1"},
+            {"transaction_type": "refund", "amount": 125.0, "payment_method_id": "card-1"},
+        ],
+    }, expected_order_id="#W5199551")
+    duplicate = verify_cancel_pending_order_postcondition({
+        "order_id": "#W5199551",
+        "status": "cancelled",
+        "payment_history": [
+            {"transaction_type": "payment", "amount": 125.0, "payment_method_id": "card-1"},
+            {"transaction_type": "refund", "amount": 125.0, "payment_method_id": "card-1"},
+            {"transaction_type": "refund", "amount": 125.0, "payment_method_id": "card-1"},
+        ],
+    }, expected_order_id="#W5199551")
+    missing = verify_cancel_pending_order_postcondition({
+        "order_id": "#W5199551",
+        "status": "cancelled",
+        "payment_history": [
+            {"transaction_type": "payment", "amount": 125.0, "payment_method_id": "card-1"},
+        ],
+    }, expected_order_id="#W5199551")
+
+    assert verified.status is PostconditionStatus.VERIFIED
+    assert duplicate.status is PostconditionStatus.NOT_VERIFIED
+    assert missing.status is PostconditionStatus.NOT_VERIFIED
+
+
+def test_ambiguous_retail_cancel_refund_reconciles_once_and_forwards_context(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_retail_cancel_test_environment()
+    journal = _make_fake_journal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    call = SimpleNamespace(
+        id="retail-cancel-call-1", name="cancel_pending_order",
+        requestor="assistant",
+        arguments={"order_id": "#W5199551", "reason": "no longer needed"},
+    )
+
+    results = orchestrator._execute_tool_calls([call])
+
+    assert len(environment.calls) == 1
+    assert environment.read_calls == 1
+    assert orchestrator.race_reconciliation_results[0]["verification_status"] == "verified"
+    assert orchestrator.race_reconciliation_results[0]["operation"] == "retail_order_cancellation_refund"
+    assert "reconciliation_status: verified" in results[0].content
+    assert "order cancellation and refund is confirmed" in results[0].content
+    forwarded = to_ollama_messages([SimpleNamespace(
+        role="tool", id=results[0].id, requestor="assistant",
+        content=results[0].content,
+    )])
+    assert "reconciliation_status: verified" in forwarded[0]["content"]
+    assert budget.snapshot() == {
+        "max_calls": 3, "dispatched_calls": 2, "remaining_calls": 1
+    }
+
+
+def test_ambiguous_retail_cancel_refund_with_unknown_read_fails_closed(monkeypatch):
+    from race_recovery.tau_bench_adapter import build_journaled_tau2_orchestrator_class
+
+    _install_fake_tau_orchestrator(monkeypatch)
+    environment = _make_retail_cancel_test_environment(
+        read_error=RuntimeError("order lookup outcome unknown")
+    )
+    journal = _make_fake_journal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    orchestrator = build_journaled_tau2_orchestrator_class()(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    call = SimpleNamespace(
+        id="retail-cancel-call-2", name="cancel_pending_order",
+        requestor="assistant",
+        arguments={"order_id": "#W5199551", "reason": "no longer needed"},
+    )
+
+    results = orchestrator._execute_tool_calls([call])
+
+    assert len(environment.calls) == 1
+    assert environment.read_calls == 1
+    assert orchestrator.race_reconciliation_results[0]["verification_status"] == "inconclusive"
+    assert "reconciliation_status: inconclusive" in results[0].content
+    assert "do not retry the mutation" in results[0].content
+    assert budget.snapshot()["dispatched_calls"] == 2
+
