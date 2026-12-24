@@ -124,3 +124,16 @@ confirms no read or evidence consumption occurs, then restores available budget
 and confirms the same baseline can be used once.
 
 **Validation status:** fix and regression test committed; local pytest pending.
+
+
+### Stale baseline integrity test (2026-12-24)
+
+Added an adversarial test that mutates the captured baseline snapshot after
+capture while retaining its original observation ID and SHA-256 digest. The
+observer must reject the altered snapshot before another native read or budget
+reservation, journal `reconciliation_baseline_integrity_rejected`, and leave
+the baseline unconsumed. This tests tamper/staleness detection of the supplied
+snapshot; it does not establish freshness against concurrent external state
+changes between capture and mutation.
+
+**Validation status:** test committed; local pytest validation pending.
