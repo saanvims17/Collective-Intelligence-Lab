@@ -511,16 +511,35 @@ class TauBenchReconciliationObserver:
     def verify_cancel_reservation(
         self, *, reservation_id: str,
         pre_mutation_reservation: Any | None = None,
+        pre_mutation_observation_sha256: str | None = None,
         dispatch_id: str | None = None,
     ) -> ReconciliationObservation:
         if not isinstance(reservation_id, str) or not reservation_id.strip():
             raise ValueError("reservation_id must be a non-empty string.")
-        if pre_mutation_reservation is not None and (
-            not isinstance(dispatch_id, str) or not dispatch_id.strip()
-        ):
-            raise ValueError(
-                "A dispatch-bound pre-mutation baseline requires a non-empty dispatch_id."
-            )
+        if pre_mutation_reservation is not None:
+            if not isinstance(dispatch_id, str) or not dispatch_id.strip():
+                raise ValueError(
+                    "A dispatch-bound pre-mutation baseline requires a non-empty dispatch_id."
+                )
+            if (
+                not isinstance(pre_mutation_observation_sha256, str)
+                or len(pre_mutation_observation_sha256) != 64
+            ):
+                raise ValueError(
+                    "A dispatch-bound pre-mutation baseline requires its SHA-256 digest."
+                )
+            baseline_digest = hashlib.sha256(
+                _canonical_observation_json(pre_mutation_reservation).encode("utf-8")
+            ).hexdigest()
+            if baseline_digest != pre_mutation_observation_sha256:
+                self.journal.append("reconciliation_baseline_integrity_rejected", {
+                    "dispatch_id": dispatch_id,
+                    "expected_observation_sha256": pre_mutation_observation_sha256,
+                    "observed_observation_sha256": baseline_digest,
+                })
+                raise ValueError(
+                    "Pre-mutation baseline no longer matches its captured observation digest."
+                )
 
         tool_name = "get_reservation_details"
         try:
