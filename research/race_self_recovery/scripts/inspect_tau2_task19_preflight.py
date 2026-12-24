@@ -176,12 +176,20 @@ def main() -> int:
         raise SystemExit("Untouched comparison environment changed unexpectedly.")
     if budget.snapshot()["dispatched_calls"] != 1:
         raise SystemExit("Expected exactly one read-only reconciliation call.")
-    if any(
-        item["event_type"] == "benchmark_tool_dispatching"
-        and item["payload"].get("mutates_state")
-        for item in journal_records
-    ):
-        raise SystemExit("A mutating benchmark tool was unexpectedly dispatched.")
+    observation_dispatches = [
+        item for item in journal_records
+        if item["event_type"] == "reconciliation_observation_dispatching"
+    ]
+    observation_receipts = [
+        item for item in journal_records
+        if item["event_type"] == "reconciliation_observation_received"
+    ]
+    if len(observation_dispatches) != 1 or len(observation_receipts) != 1:
+        raise SystemExit(
+            "Expected exactly one journaled read-only reconciliation dispatch/receipt."
+        )
+    if observation_dispatches[0]["payload"].get("mutates_state") is not False:
+        raise SystemExit("Reconciliation dispatch was not explicitly journaled as read-only.")
 
     print("TAU2_TASK19_OFFLINE_PREFLIGHT_OK")
     print(json.dumps({
