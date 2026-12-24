@@ -57,7 +57,7 @@ def test_journal_refuses_overwrite(tmp_path):
 
 def test_journal_corrupt_tail_is_reported_without_rewriting(tmp_path):
     path = tmp_path / "corrupt.journal.jsonl"
-    path.write_text('{"sequence":1,"event_type":"run_started","payload":{}}\nnot-json\n', encoding="utf-8")
+    path.write_text('{"sequence":1,"timestamp":"2026-12-24T00:00:00+00:00","run_id":"r1","task_id":"t1","event_type":"run_started","payload":{}}\nnot-json\n', encoding="utf-8")
     original = path.read_bytes()
     with pytest.raises(JournalCorruptionError, match="line 2"):
         analyze_journal(path)
@@ -68,8 +68,8 @@ def test_journal_corrupt_tail_is_reported_without_rewriting(tmp_path):
 def test_journal_sequence_gap_is_corruption(tmp_path):
     path = tmp_path / "gap.journal.jsonl"
     path.write_text(
-        json.dumps({"sequence": 1, "event_type": "run_started", "payload": {}}) + "\n"
-        + json.dumps({"sequence": 3, "event_type": "task_execution_started", "payload": {}}) + "\n",
+        json.dumps({"sequence": 1, "run_id": "r1", "task_id": "t1", "event_type": "run_started", "payload": {}}) + "\n"
+        + json.dumps({"sequence": 3, "run_id": "r1", "task_id": "t1", "event_type": "task_execution_started", "payload": {}}) + "\n",
         encoding="utf-8",
     )
     with pytest.raises(JournalCorruptionError, match="sequence"):
