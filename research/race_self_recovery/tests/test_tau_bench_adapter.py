@@ -481,6 +481,14 @@ def test_ambiguous_cancel_error_triggers_one_read_only_reconciliation(monkeypatc
     results = orchestrator._execute_tool_calls([call])
 
     assert results[0].error is True
+    assert "reconciliation_status: verified" in results[0].content
+    assert "cancellation is confirmed" in results[0].content
+    forwarded = to_ollama_messages([SimpleNamespace(
+        role="tool", id=results[0].id, requestor="assistant",
+        content=results[0].content,
+    )])
+    assert forwarded[0]["role"] == "tool"
+    assert "reconciliation_status: verified" in forwarded[0]["content"]
     assert environment.calls == [call]  # no cancellation replay
     assert environment.read_calls == 1
     assert orchestrator.race_reconciliation_results[0]["verification_status"] == "verified"
@@ -508,10 +516,12 @@ def test_ambiguous_cancel_with_unchanged_state_is_not_verified(monkeypatch):
         arguments={"reservation_id": "EHGLP3"},
     )
 
-    orchestrator._execute_tool_calls([call])
+    results = orchestrator._execute_tool_calls([call])
 
     assert environment.read_calls == 1
     assert orchestrator.race_reconciliation_results[0]["verification_status"] == "not_verified"
+    assert "reconciliation_status: not_verified" in results[0].content
+    assert "do not retry the mutation automatically" in results[0].content
     assert environment.calls == [call]
 
 
@@ -556,11 +566,14 @@ def test_unknown_reconciliation_read_is_inconclusive_and_not_retried(monkeypatch
         arguments={"reservation_id": "EHGLP3"},
     )
 
-    orchestrator._execute_tool_calls([call])
+    results = orchestrator._execute_tool_calls([call])
 
     assert environment.read_calls == 1
     assert environment.calls == [call]
     assert orchestrator.race_reconciliation_results[0]["verification_status"] == "inconclusive"
+    assert "reconciliation_status: inconclusive" in results[0].content
+    assert "completion could not be verified" in results[0].content
+    assert "do not retry the mutation" in results[0].content
     assert budget.dispatched_calls == 2
 
 
