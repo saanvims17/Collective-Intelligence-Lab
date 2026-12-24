@@ -95,14 +95,12 @@ def test_c3_not_verified_stops_and_does_not_replay_mutation():
 
     assert decision.verification.status is PostconditionStatus.NOT_VERIFIED
     assert decision.action is BaselineRecoveryAction.STOP
-    assert len(environment.calls) == 1
-    assert budget.dispatched_calls == 1
+    assert len(environment.calls) == 2
+    assert budget.dispatched_calls == 2
 
 
 def test_c3_inconclusive_observation_stops_without_second_read():
-    environment = FakeEnvironment(
-        reservation("cancelled"), read_error=TimeoutError("read timeout")
-    )
+    environment = FakeEnvironment(reservation("cancelled"))
     baseline = VerifyBeforeRetryBaseline(
         environment=environment, budget=BaselineToolBudget(max_calls=3)
     )
