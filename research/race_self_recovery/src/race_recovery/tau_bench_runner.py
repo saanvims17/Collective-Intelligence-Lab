@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from .journal import ExecutionJournal
+from .baseline_trace import BaselineTrace
 from .tau_bench_adapter import build_journaled_tau2_orchestrator_class
 from .tau_bench_evaluator import (
     evaluate_tau2_simulation_deterministic,
@@ -78,7 +78,7 @@ def run_tau2_simulation(
     does not create an LLM client or initiate model generation itself. Agent
     and user adapters must already share their task-level model ResourceBudget;
     the supplied BenchmarkToolBudget is shared by agent, user, and observer
-    tool dispatches through the journaled orchestrator.
+    tool dispatches. The default factory is C4; C3 uses the explicit wrapper.
     """
     if agent_task is evaluator_task:
         raise ValueError("Agent-visible and evaluator Task objects must be distinct.")
@@ -239,6 +239,8 @@ def run_tau2_c3_simulation(**kwargs: Any) -> TauBenchRunResult:
     """
     from .tau_bench_c3 import build_independent_tau2_orchestrator_class
 
+    if not isinstance(kwargs.get("journal"), BaselineTrace):
+        raise TypeError("C3 runner requires an independent BaselineTrace sink.")
     if "orchestrator_factory" in kwargs:
         raise ValueError("C3 selects its own orchestrator; do not override the factory.")
     return run_tau2_simulation(
