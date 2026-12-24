@@ -211,6 +211,50 @@ def _tool_call_fingerprint(tool_call: Any) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _attach_reconciliation_context(tool_result: Any, status: str) -> Any:
+    """Pass deterministic recovery status to the agent without changing tool state."""
+    guidance = {
+        "verified": (
+            "The cancellation postcondition was independently verified. Do not call "
+            "cancel_reservation again. You may tell the user the cancellation is confirmed."
+        ),
+        "not_verified": (
+            "The cancellation postcondition was not verified. Do not claim success and "
+            "do not retry the mutation automatically. Tell the user the cancellation "
+            "could not be confirmed and advise them to check the reservation status."
+        ),
+        "inconclusive": (
+            "The cancellation outcome could not be determined. Do not claim success or "
+            "failure and do not retry the mutation. Tell the user that completion could "
+            "not be verified and advise them to check the reservation status."
+        ),
+    }
+    normalized = str(status).lower()
+    instruction = guidance.get(
+        normalized,
+        "The cancellation outcome is unknown. Do not claim success or failure and do "
+        "not retry the mutation. Tell the user that the status could not be verified."
+    )
+    original_content = _get(tool_result, "content", "")
+    content = (
+        f"{'' if original_content is None else str(original_content)}"
+        "\\n\\n[RACE controller context; not a tool result]\\n"
+        f"reconciliation_status: {normalized}\\n{instruction}"
+    )
+
+    model_copy = getattr(tool_result, "model_copy", None)
+    if callable(model_copy):
+        return model_copy(update={"content": content})
+    if isinstance(tool_result, dict):
+        updated = dict(tool_result)
+        updated["content"] = content
+        return updated
+    from copy import copy
+    updated = copy(tool_result)
+    setattr(updated, "content", content)
+    return updated
+
+
 def build_journaled_tau2_orchestrator_class():
     """Return τ-bench's native Orchestrator with durable tool-call journaling.
 
@@ -447,6 +491,18 @@ def build_journaled_tau2_orchestrator_class():
                 })
                 if tool_result.error:
                     self._reconcile_ambiguous_cancel(tool_call, dispatch_id=dispatch_id)
+                    if (
+                        tool_call.name == "cancel_reservation"
+                        and getattr(tool_call, "requestor", "assistant") == "assistant"
+                    ):
+                        matching = [
+                            item for item in self.race_reconciliation_results
+                            if item.get("dispatch_id") == dispatch_id
+                        ]
+                        if matching:
+                            tool_result = _attach_reconciliation_context(
+                                tool_result, matching[-1]["verification_status"]
+                            )
                 tool_results.append(tool_result)
             return tool_results
 
