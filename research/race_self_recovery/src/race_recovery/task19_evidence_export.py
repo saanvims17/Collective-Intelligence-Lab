@@ -34,6 +34,7 @@ class Task19ExportError(ValueError):
 
 def _read_jsonl(path: Path) -> tuple[list[dict[str, Any]], str, str]:
     raw = path.read_bytes()
+    raw_digest = hashlib.sha256(raw).hexdigest()
     if not raw:
         raise Task19ExportError("Trace source is empty.")
     records = []
@@ -65,7 +66,7 @@ def _read_jsonl(path: Path) -> tuple[list[dict[str, Any]], str, str]:
         records.append(row)
     if not records:
         raise Task19ExportError("Trace source contains no records.")
-    return records, identity[0], hashlib.sha256(raw).hexdigest()
+    return records, identity[0], raw_digest
 
 
 def _state_view(value: Any) -> tuple[dict[str, Any], str]:
@@ -196,6 +197,7 @@ def export_task19_blinded_packet(
     records, source_trial_id, trace_digest = _read_jsonl(trace_file)
     try:
         state_raw = state_file.read_bytes()
+        state_digest = hashlib.sha256(state_raw).hexdigest()
         state_value = json.loads(state_raw)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise Task19ExportError("State artifact is missing or invalid JSON.") from exc
@@ -217,7 +219,7 @@ def export_task19_blinded_packet(
             "native_trace": {"byte_length": len(trace_file.read_bytes()), "sha256": trace_digest},
             "native_state_adjudication": {
                 "byte_length": len(state_raw),
-                "sha256": hashlib.sha256(state_raw).hexdigest(),
+                "sha256": state_digest,
             },
         },
         "exporter_version": EXPORTER_VERSION,
