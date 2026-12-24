@@ -35,6 +35,7 @@ def install_fake_native_orchestrator(monkeypatch):
         def __init__(self, **kwargs):
             self.__dict__.update(kwargs)
             self.race_reconciliation_results = []
+            self.step_count = 4
 
         def run(self):
             lifecycle.append("initialize")
@@ -160,7 +161,6 @@ def test_runner_emits_native_evaluator_and_measured_resource_outcome(tmp_path, m
         runner, "evaluate_tau2_simulation_deterministic",
         lambda **kwargs: SimpleNamespace(reward=1.0),
     )
-    from race_recovery.outcome_writer import write_trial_outcome as _writer
     import json
 
     outcome_path = tmp_path / "trials" / "trial-1" / "outcome.json"
