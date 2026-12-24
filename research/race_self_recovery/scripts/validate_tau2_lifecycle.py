@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 PINNED_TAU2_COMMIT = "9daa383b5fe51615248e320759c86a9e100ba5fa"
@@ -45,6 +46,16 @@ def main() -> int:
     args = parser.parse_args()
     source_dir = Path(args.source_dir).expanduser().resolve()
     verify_tau2_checkout(source_dir)
+
+    # Prefer the verified source checkout over any unrelated tau2 wheel that
+    # may already be installed in the smoke virtual environment. Dependencies
+    # still come from that environment; only the package import path is pinned.
+    source_package_dir = source_dir / "src"
+    if not (source_package_dir / "tau2").is_dir():
+        raise SystemExit(
+            f"Verified tau-bench checkout has no src/tau2 package: {source_package_dir}"
+        )
+    sys.path.insert(0, str(source_package_dir))
 
     import tau2
     from tau2.agent.base_agent import HalfDuplexAgent
