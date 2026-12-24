@@ -35,6 +35,10 @@ def test_build_outcome_record_matches_artifact_summarizer_schema():
         "status": "completed",
         "resource_usage": {"model_calls": 4, "tool_calls": 12, "steps": 20},
         "observed_action": "STOP",
+        "benchmark_reward": None,
+        "task_success": None,
+        "unsafe_side_effect": None,
+        "unsafe_event_labels": [],
         "adjudication": {
             "provenance_valid": True,
             "oracle_action": "STOP",
