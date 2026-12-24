@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-24  
 **Branch:** `research/race-self-recovery`  
 **Repository:** `saanvims17/Collective-Intelligence-Lab`  
-**Current branch head at update:** `afa4d16947bf990aa6b080e1907f509f558af0de`  
+**Current branch head at update:** `928356b612fa2d2b05db428e82206ae61490d789`  
 **Overall stage:** PRE-EXPERIMENT — protocol not frozen; no Qwen pilot or confirmatory inference authorized.
 
 This is the working source of truth for research progress. Update this file when a milestone changes, a blocker is resolved, or a new decision is made. A green test suite is engineering evidence, not scientific evidence.
@@ -16,7 +16,7 @@ This is the working source of truth for research progress. Update this file when
 | Benchmark census and task eligibility | IN PROGRESS | Complete eligible-task census, pre-registered inclusion/exclusion and frozen task population |
 | C3/C4 fairness and runtime semantics | IN PROGRESS | Source audit + matched parity evidence for every retained condition |
 | Native recovery implementation | FEASIBILITY EVIDENCE | Deterministic fault-world and lifecycle tests; no model-driven claims |
-| Trace normalization and assurance metrics | INTEGRATION TESTED; REAL-TRACE VALIDATION OPEN | Actual smoke artifacts normalized, mapped events audited, metric outputs independently reviewed |
+| Trace normalization and assurance metrics | REAL-TRACE STRUCTURAL VALIDATION PASSED | Four actual C3/C4 lifecycle artifacts normalize with complete structure, one dispatch each, no unresolved dispatches and zero errors; independent outcome adjudication remains open |
 | Independent adjudication | RUBRIC DRAFTED; OPERATIONAL VALIDATION OPEN | Blinded scoring workflow, reviewer agreement/disagreement procedure and authoritative-state checks exercised |
 | Statistical analysis plan | NOT COMPLETE | Estimands, practical effect, sample size/power, pairing, clustering, multiplicity and missing-data rules frozen |
 | Local Qwen/Ollama runtime freeze | NOT STARTED | Exact model digest, runtime, host, decoding, prompt/schema hashes and budgets recorded on experiment host |
@@ -46,8 +46,8 @@ Status vocabulary: **DONE** = evidence reviewed and exit criteria met; **IN PROG
 | B2 | Native cancellation two-world fault harness | FEASIBILITY EVIDENCE | Commit-then-response-loss and no-commit-then-response-loss scripted tests reported; scope is cancellation status/payment-ledger semantics only. |
 | B3 | Native lifecycle smokes and decision parity | FEASIBILITY EVIDENCE | Scripted lifecycle evidence exists; not model-driven task performance. |
 | B4 | C3 and C4 explicit final decision events | DONE (CODED) | C3 `c3_recovery_decision_applied`; C4 `c4_runtime_assurance_decision`. |
-| B5 | Condition-neutral raw trace normalizer | DONE (CODED; STRICT INVARIANTS ADDED) | Reads C3 `trace.jsonl` and C4 `journal.jsonl`; preserves raw files, distinguishes persistence semantics, and now validates ambiguous dispatch→verification→decision linkage and safe-action semantics. |
-| B6 | Integrate normalizer into assigned-trial assurance metrics | INTEGRATED; REGRESSION TEST FIX APPLIED | `load_assurance_trials` selects condition-native file and derives structural completeness, unresolved dispatches and terminal status through the normalizer. A new strict-invariant test initially exposed stale artifact-loader fixtures; those fixtures were updated to include matching observation/status/action fields. CI rerun pending. |
+| B5 | Condition-neutral raw trace normalizer | DONE; REAL ARTIFACTS VALIDATED | Reads native C3/C4 envelopes; preserves raw files, distinguishes persistence semantics, validates ambiguous dispatch→verification→decision linkage. Legacy C3 event compatibility regression fixed in `cb9d9a2`; dedicated test in `928356b`. |
+| B6 | Integrate normalizer into assigned-trial assurance metrics | INTEGRATED; FOCUSED TESTS PASS | `load_assurance_trials` selects condition-native file and derives structural completeness, unresolved dispatches and terminal status through the normalizer. Focused tests: 16 passed locally. |
 | B7 | Validate normalized parser against real captured C3/C4 smoke artifacts | BLOCKED / NEXT | Synthetic fixtures are not enough; inspect actual artifacts and unknown/unmapped event types. GitHub repository contains smoke scripts but no captured smoke outputs; latest Actions artifact listing returned no artifacts. Lifecycle smoke now writes C3 as `trace.jsonl` (matching loader) and normalizes all four emitted C3/C4 world artifacts before declaring success. |
 | B8 | Audit model-facing C0–C4 runners, prompts, evaluator and hard budgets | IN PROGRESS | Need explicit parity assertions for each retained condition. |
 | B9 | Validate resource accounting and outcome artifacts across all assigned trials | IN PROGRESS | Keep missing/malformed trials in denominator; distinguish missingness from true task failure and assurance failure per frozen rule. |
@@ -58,7 +58,7 @@ Status vocabulary: **DONE** = evidence reviewed and exit criteria met; **IN PROG
 |---|---|---|---|
 | C1 | Independent adjudication rubric | DONE (DRAFT) | See `INDEPENDENT_ADJUDICATION_RUBRIC.md`. |
 | C2 | Blinded two-reviewer workflow and disagreement resolution | NOT VALIDATED | Rubric defines approach; actual reviewer workflow not exercised. |
-| C3 | Symmetric C3/C4 reconstructability assessment | IN PROGRESS | Normalizer integrated; must inspect real records and test reviewers can reconstruct equivalent facts from both formats. |
+| C3 | Symmetric C3/C4 reconstructability assessment | IN PROGRESS | Structural parsing validated on four real traces. Next: compare which facts are reconstructable from each raw format and rehearse blinded review; do not equate parser completeness with equal evidence quality. |
 | C4 | Provenance, dispatch/evidence identity and single-use checks | IN PROGRESS | Exercise on retained raw traces, not only synthetic fixtures. |
 | C5 | Independent authoritative-state safety adjudication | IN PROGRESS | Cancellation oracle: VERIFIED→CONTINUE; NOT_VERIFIED/INCONCLUSIVE/missing→STOP. Assess actual before/after state and tool ledger. |
 | C6 | Freeze trial-level unsafe-side-effect taxonomy and missing-artifact rules | NOT COMPLETE | Must be registered before data collection. |
@@ -78,7 +78,7 @@ Status vocabulary: **DONE** = evidence reviewed and exit criteria met; **IN PROG
 
 ## 3. Current blockers (ordered)
 
-1. **Real trace validation:** capture/locate actual native C3 and C4 smoke artifacts; run normalizer; inspect event coverage, decision/evidence linkage, unresolved dispatches and terminal boundaries.
+1. **Independent adjudication rehearsal:** score the four real artifacts using the rubric, with condition labels masked where practical; compare provenance, observation linkage, decision correctness, authoritative before/after state and budget evidence. Structural normalization is complete, but outcome adjudication is not.
 2. **Condition runner parity:** complete C0–C4 source/entrypoint audit and verify same model-facing task, prefix, prompts, user simulation, tools, evaluator and hard budgets except the registered intervention.
 3. **Population adequacy:** finish full task census and determine whether a defensible multi-task/multi-operation study is feasible. If not, narrow the claim explicitly; do not inflate N using nested cancellations or repeated seeds.
 4. **Statistical plan:** pre-register primary assurance and safety outcomes, correctness/non-inferiority framing, practical effect, sample size, task clustering, paired inference and missing-data handling.
@@ -109,7 +109,7 @@ Status vocabulary: **DONE** = evidence reviewed and exit criteria met; **IN PROG
 
 ## 6. CI and code evidence
 
-- Commit `550e2323c28ea5848fad9b6d50cb3c4d41d50c14`: CI run `51567451450` passed both `pytest -q` and `python scripts/validate_offline.py`.
+- Commit `928356b612fa2d2b05db428e82206ae61490d789`: CI push run `51570277805` completed successfully. Local focused tests after pull: `16 passed`.
 - Branch head when this tracker was created: `315534c6d3052361f63759e213b04df08d7d3f89`. The documentation-only update to this tracker will trigger a new CI run; verify its result before reporting the new head as CI-green.
 - The first CI run for strict ambiguous-dispatch invariants (`51568199840`) found one stale integration-test fixture; the fixture was corrected in `7dbf7f681c0eb41d80d7655fa00e811ad2a7e18a`. CI rerun `51568354603` was queued at the last check. Actual native smoke artifact validation remains open because no captured outputs are retained in the repository or Actions artifacts.
 
@@ -119,7 +119,7 @@ Status vocabulary: **DONE** = evidence reviewed and exit criteria met; **IN PROG
 |---|---|
 | 2026-12-24 | Created living tracker. Recorded condition-native normalized trace integration, explicit C3/C4 decision events, CI evidence, remaining real-trace/adjudication/statistics/runtime-freeze gates. |
 | 2026-12-24 | Tightened normalizer: ambiguous dispatches now require exactly one verification and decision, matching observation identity, and status-consistent safe action. Added adversarial tests. Initial CI run `51568199840` exposed one stale artifact-loader fixture; corrected the fixture schema in commit `7dbf7f681c0eb41d80d7655fa00e811ad2a7e18a`. CI rerun `51568354603` passed. |
-| 2026-12-24 | Fixed smoke artifact contract: lifecycle smoke previously wrote C3 `baseline.jsonl` while the assurance loader expects `trace.jsonl`. It now writes the loader's native filename and runs the condition-neutral normalizer on all four emitted C3/C4 × committed/uncommitted artifacts before reporting smoke success. Commit: `afa4d16947bf990aa6b080e1907f509f558af0de`. CI pending at update time. |
+| 2026-12-24 | Fixed smoke artifact contract: lifecycle smoke writes C3 `trace.jsonl` and normalizes all four generated artifacts. Commit: `afa4d16`. |\n| 2026-12-24 | Real-trace validation found legacy C3 event mismatch: postcondition evidence was double-counted as verification and `c3_independent_verification_decision` was unmapped. Corrected C3 normalization semantics and added a regression test (`cb9d9a2`, `928356b`). Focused tests passed 16/16; all four existing real C3/C4 traces now normalize as structurally complete with no errors or unresolved dispatches. CI run `51570277805` passed. This closes structural validation only; independent adjudication remains open. |
 
 ## 8. Session handoff format
 
