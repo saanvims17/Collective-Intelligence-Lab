@@ -138,3 +138,158 @@ def test_cancel_reservation_returns_inconclusive_for_missing_payment_history():
         reservation, expected_reservation_id="EHGLP3"
     )
     assert result.status is PostconditionStatus.INCONCLUSIVE
+
+
+class FakeJournal:
+    def __init__(self):
+        self.records = []
+
+    def append(self, event_type, payload):
+        self.records.append((event_type, payload))
+
+
+class FakeReservationEnvironment:
+    def __init__(self, reservation, *, tool_type="read", mutates_state=False, error=None):
+        self.reservation = reservation
+        self.error = error
+        self.calls = []
+        self.agent_hash = "agent-state"
+        self.user_hash = None
+        self.tools = type("Tools", (), {
+            "tool_type": lambda _self, name: tool_type,
+            "tool_mutates_state": lambda _self, name: mutates_state,
+        })()
+
+    def get_db_hash(self):
+        return self.agent_hash
+
+    def get_user_db_hash(self):
+        return self.user_hash
+
+    def use_tool(self, name, **kwargs):
+        self.calls.append((name, kwargs))
+        if self.error:
+            raise self.error
+        assert name == "get_reservation_details"
+        return self.reservation
+
+
+def _cancelled_reservation():
+    return {
+        "reservation_id": "EHGLP3",
+        "status": "cancelled",
+        "payment_history": [
+            {"payment_id": "card-1", "amount": 125},
+            {"payment_id": "card-1", "amount": -125},
+        ],
+    }
+
+
+def test_reconciliation_observer_journals_read_and_verification_with_shared_budget():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment(_cancelled_reservation())
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    budget.reserve_call(tool_name="cancel_reservation", call_kind="agent")
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    result = observer.verify_cancel_reservation(reservation_id="EHGLP3")
+
+    assert result.verification.status is PostconditionStatus.VERIFIED
+    assert result.observation_sha256
+    assert result.tool_call_number == 2
+    assert environment.calls == [
+        ("get_reservation_details", {"reservation_id": "EHGLP3"})
+    ]
+    assert budget.snapshot() == {
+        "max_calls": 3, "dispatched_calls": 2, "remaining_calls": 1
+    }
+    assert [event for event, _ in journal.records] == [
+        "reconciliation_observation_dispatching",
+        "reconciliation_observation_received",
+        "reconciliation_postcondition_verified",
+    ]
+    assert journal.records[1][1]["observation_sha256"] == result.observation_sha256
+    assert journal.records[2][1]["status"] == "verified"
+    assert "EHGLP3" not in repr(journal.records)
+
+
+def test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment(
+        _cancelled_reservation(), error=RuntimeError("read failed")
+    )
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=2)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    result = observer.verify_cancel_reservation(reservation_id="EHGLP3")
+
+    assert result.verification.status is PostconditionStatus.INCONCLUSIVE
+    assert result.observation_sha256 is None
+    assert [event for event, _ in journal.records] == [
+        "reconciliation_observation_dispatching",
+        "reconciliation_observation_outcome_unknown",
+    ]
+    assert budget.dispatched_calls == 1
+
+
+def test_reconciliation_observer_fails_closed_if_read_only_semantics_unavailable():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment(
+        _cancelled_reservation(), tool_type="generic"
+    )
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=2)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    try:
+        observer.verify_cancel_reservation(reservation_id="EHGLP3")
+    except RuntimeError as exc:
+        assert "not confirmed READ-only" in str(exc)
+    else:
+        raise AssertionError("Expected reconciliation to fail closed")
+
+    assert environment.calls == []
+    assert budget.dispatched_calls == 0
+    assert journal.records == []
+
+
+def test_reconciliation_observer_budget_exhaustion_blocks_before_read_dispatch():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, BenchmarkToolBudgetError, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment(_cancelled_reservation())
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=1)
+    budget.reserve_call(tool_name="cancel_reservation", call_kind="agent")
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    try:
+        observer.verify_cancel_reservation(reservation_id="EHGLP3")
+    except BenchmarkToolBudgetError:
+        pass
+    else:
+        raise AssertionError("Expected observation to be blocked by shared budget")
+
+    assert environment.calls == []
+    assert budget.dispatched_calls == 1
+    assert journal.records[0][0] == "reconciliation_observation_blocked"
