@@ -567,7 +567,9 @@ def build_journaled_tau2_orchestrator_class():
                 reconciliation = compare_environment_fingerprints(
                     pre_fingerprint, post_fingerprint, tool_type=tool_type
                 )
-                self.race_cancel_baselines.pop(dispatch_id, None)
+                if not tool_result.error:
+                    # A successful response needs no post-outcome reconciliation.
+                    self.race_cancel_baselines.pop(dispatch_id, None)
                 if tool_result.error:
                     self.num_errors += 1
                 assessment = assess_tool_outcome(
