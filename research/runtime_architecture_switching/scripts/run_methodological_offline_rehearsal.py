@@ -33,7 +33,10 @@ from checkpoint.schema import (
     CheckpointStatus,
     ExecutionState,
     TaskData,
+    RequestMetricsRecord,
+    RequestAttemptRecord,
 )
+from checkpoint.manager import save_checkpoint
 
 EXPECTED_MANIFEST_SHA256 = "0ea09dbf6c8145d2eec65db5a2bf279322ad7c7366a691c30d5765590e0cb137"
 EXPECTED_SCHEDULE_SHA256 = "42bc00a82d0512bbd40f7a04d230d21f85094d1c37a218d7347b4a6f33928c2f"
@@ -111,8 +114,27 @@ def synthetic_checkpoint(task_row: dict) -> Checkpoint:
         metadata=CheckpointMetadata(
             model_id=EXPECTED_MODEL_ID,
             model_digest=EXPECTED_MODEL_DIGEST,
-            input_tokens=0,
-            output_tokens=0,
+            input_tokens=10,
+            output_tokens=5,
+            request_metrics=(RequestMetricsRecord(
+                preflight_latency_ms=0.0,
+                generation_latency_ms=0.0,
+                generation_http_latency_ms=0.0,
+                counted_input_tokens=10,
+                generation_input_tokens=10,
+                output_tokens=5,
+            ),),
+            request_attempts=(
+                RequestAttemptRecord(
+                    phase="preflight", status="succeeded", latency_ms=0.0,
+                    request_bytes=1024,
+                ),
+                RequestAttemptRecord(
+                    phase="generation", status="succeeded", latency_ms=0.0,
+                    counted_input_tokens=10, counted_output_tokens=5,
+                    request_bytes=1024,
+                ),
+            ),
         ),
     )
 
@@ -230,8 +252,13 @@ def run_schedule(manifest, schedule, evidence_root: Path, *, inject_failure=Fals
             evidence_directory=evidence_root,
         )
         c_budget, d_budget = runner.create_task_budgets()
+        checkpoint_path = save_checkpoint(
+            checkpoint,
+            evidence_root.parent / f"{evidence_root.name}_checkpoints",
+        )
         records = runner.run_task(
             checkpoint=checkpoint,
+            checkpoint_path=checkpoint_path,
             execution_order=scheduled["executions"],
             c_budget=c_budget,
             d_budget=d_budget,
