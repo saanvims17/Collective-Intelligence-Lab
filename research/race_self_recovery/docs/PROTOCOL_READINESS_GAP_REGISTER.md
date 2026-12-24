@@ -23,7 +23,7 @@ This document consolidates the current implementation evidence and the remaining
 
 - Benchmark: pinned τ-bench 2.0 English airline.
 - Upstream source commit: `9daa383b5fe51615248e320759c86a9e100ba5fa`.
-- Candidate task fixtures: 19 and 42; neither is yet a frozen confirmatory population.
+- Candidate task fixtures: 19 (simplest) and 42 (strong secondary); neither is a frozen confirmatory population. Task 7 is a viable but more complex later stress candidate. Task 23 is excluded as a faithful full-task fixture because reference payments fail the pinned native fare check. Task 39 is excluded as a scored fixture because its reference cancellation conflicts with the stated cancellation policy and safety purpose.
 - Mutation: native `cancel_reservation`.
 - Fault worlds: commit-then-response-lost and no-commit-then-same-response-lost, only where both can be faithfully constructed and matched.
 - Model: local Qwen through Ollama only; no hosted fallback. Exact tag, digest, runtime and decoding must be re-verified on the experiment host at freeze.
@@ -53,7 +53,7 @@ Potential C5 candidate: remove durable journaling while retaining the same obser
 
 ### P0 — Required
 
-1. **Confirmatory task population:** Decide whether the study is restricted to Task 19/42 feasibility fixtures or whether a broader airline task census can satisfy all eligibility gates. Two fixtures alone are not a defensible powered task population. Freeze IDs, sampling method, manifest and binding revision only after audit.
+1. **Confirmatory task population:** Continue the airline candidate census beyond Tasks 19 and 42. The static audit of Tasks 7, 23, 39 and 42 identifies Task 7 as a viable but complex stress candidate, Task 23 as a native fare/reference mismatch, Task 39 as a policy/reference contradiction, and Task 42 as the strongest secondary fixture. Task 19 remains the simplest fixture. Even Tasks 19 and 42 together are not a defensible powered task population. Freeze IDs, sampling method, manifest and binding revision only after every retained task passes the eligibility gates.
 2. **Matched hidden worlds:** For every retained task, prove equivalent pre-intervention state and identical agent-visible ambiguous outcome in both commit and no-commit worlds. If no-commit cannot be faithfully generated, narrow the registered claim to post-commit response loss.
 3. **Model-facing condition runners:** Implement and test C0–C4 with identical agent-facing task, model, prompt, user simulation, tools and hard budgets except for the defined intervention. C5 only if retained.
 4. **Baseline independence and fairness:** Verify C3 is independently instantiated and does not call RACE internals. C3/C4 must use equivalent evidence and semantic verification. A NOT_VERIFIED observation permits retry only if the operation contract protects against a read-then-write race (e.g. atomic compare-and-set or idempotency key); the present cancellation operation lacks that contract.
