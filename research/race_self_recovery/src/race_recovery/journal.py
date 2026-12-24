@@ -76,10 +76,24 @@ def analyze_journal(path: str | Path) -> dict:
                 ) from exc
             if not isinstance(record, dict) or not isinstance(record.get("event_type"), str):
                 raise JournalCorruptionError(f"Invalid journal record at line {line_number}.")
-            if record.get("sequence") != expected_sequence:
+            sequence = record.get("sequence")
+            if type(sequence) is not int or sequence != expected_sequence:
                 raise JournalCorruptionError(
                     f"Unexpected sequence at line {line_number}; preserve the original journal."
                 )
+            if not isinstance(record.get("run_id"), str) or not record["run_id"].strip():
+                raise JournalCorruptionError(f"Missing run_id at line {line_number}.")
+            if not isinstance(record.get("task_id"), str) or not record["task_id"].strip():
+                raise JournalCorruptionError(f"Missing task_id at line {line_number}.")
+            if records and (
+                record["run_id"] != records[0]["run_id"]
+                or record["task_id"] != records[0]["task_id"]
+            ):
+                raise JournalCorruptionError(
+                    f"Run/task identity changed at line {line_number}; preserve the original journal."
+                )
+            if not isinstance(record.get("payload", {}), dict):
+                raise JournalCorruptionError(f"Journal payload must be an object at line {line_number}.")
             expected_sequence += 1
             records.append(record)
 
