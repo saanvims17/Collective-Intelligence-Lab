@@ -33,6 +33,7 @@ from checkpoint.schema import (
     CheckpointStatus,
     ExecutionState,
     TaskData,
+    RequestAttemptRecord,
 )
 
 EXPECTED_MANIFEST_SHA256 = "0ea09dbf6c8145d2eec65db5a2bf279322ad7c7366a691c30d5765590e0cb137"
@@ -141,6 +142,10 @@ class FakeExecutor:
             raise RuntimeError("Injected offline rehearsal failure; no request dispatched.")
         reservation = self.condition_budget.reserve(input_tokens=10, output_tokens=5)
         self.condition_budget.record_usage(reservation, input_tokens=10, output_tokens=5)
+        self.request_attempts.append(RequestAttemptRecord(
+            phase="generation", status="succeeded", latency_ms=0.0,
+            counted_input_tokens=10, counted_output_tokens=5,
+        ))
         next_state = ExecutionState(
             status=CheckpointStatus.INCOMPLETE,
             completed_steps=previous_state.completed_steps + (f"mock step {step_number}",),
@@ -167,6 +172,10 @@ class FakeAggregator:
     def __call__(self, checkpoint, agent_states):
         reservation = self.condition_budget.reserve(input_tokens=10, output_tokens=5)
         self.condition_budget.record_usage(reservation, input_tokens=10, output_tokens=5)
+        self.request_attempts.append(RequestAttemptRecord(
+            phase="generation", status="succeeded", latency_ms=0.0,
+            counted_input_tokens=10, counted_output_tokens=5,
+        ))
         state = ExecutionState(
             status=CheckpointStatus.INCOMPLETE,
             completed_steps=checkpoint.execution_state.completed_steps + ("mock aggregate",),
