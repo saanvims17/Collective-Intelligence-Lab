@@ -77,6 +77,7 @@ def _state_view(value: Any) -> tuple[dict[str, Any], str]:
     if not isinstance(trial_id, str) or not trial_id.strip():
         raise Task19ExportError("State artifact has no source trial identity.")
     views = {}
+    payment_tokens: dict[str, str] = {}
     for phase in ("pre_state", "post_state"):
         snapshot = value.get(phase)
         if not isinstance(snapshot, dict):
@@ -100,7 +101,12 @@ def _state_view(value: Any) -> tuple[dict[str, Any], str]:
                 raise Task19ExportError(f"{phase} payment entry {index} lacks an ID.")
             if isinstance(amount, bool) or not isinstance(amount, (int, float)):
                 raise Task19ExportError(f"{phase} payment entry {index} has invalid amount.")
-            normalized_payments.append({"payment_token": f"payment-{index + 1}", "amount": amount})
+            if payment_id not in payment_tokens:
+                payment_tokens[payment_id] = f"payment-{len(payment_tokens) + 1}"
+            normalized_payments.append({
+                "payment_token": payment_tokens[payment_id],
+                "amount": amount,
+            })
         views[phase] = {
             "reservation_token": "reservation-1",
             "status": status,
