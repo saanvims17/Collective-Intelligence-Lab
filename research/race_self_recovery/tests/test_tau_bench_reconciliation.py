@@ -532,6 +532,41 @@ def test_baseline_capture_budget_exhaustion_blocks_before_read():
     assert budget.dispatched_calls == 1
     assert journal.records == []
 
+
+def test_reconciliation_rejects_baseline_without_dispatch_identity_before_read():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment({
+        "reservation_id": "EHGLP3",
+        "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=3)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+
+    try:
+        observer.verify_cancel_reservation(
+            reservation_id="EHGLP3",
+            pre_mutation_reservation={
+                "reservation_id": "EHGLP3",
+                "status": None,
+                "payment_history": [{"payment_id": "card-1", "amount": 125}],
+            },
+        )
+    except ValueError as exc:
+        assert "requires a non-empty dispatch_id" in str(exc)
+    else:
+        raise AssertionError("An unbound baseline must not be accepted")
+
+    assert environment.calls == []
+    assert budget.dispatched_calls == 0
+    assert journal.records == []
+
 def test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
