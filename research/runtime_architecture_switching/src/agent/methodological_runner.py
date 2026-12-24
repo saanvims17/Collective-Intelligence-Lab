@@ -26,6 +26,7 @@ from budget.guard import ConditionTokenBudget
 from checkpoint.manager import calculate_checkpoint_hash, load_checkpoint
 from checkpoint.schema import Checkpoint, CheckpointStatus, ExecutionState
 from agent.ollama_config import OllamaConfig
+from agent.live_authorization import LiveInferenceAuthorization
 
 
 EXPECTED_EXECUTIONS = ("C1", "C2", "C3", "D1", "D2", "D3")
@@ -80,12 +81,12 @@ class MethodologicalCDRunner:
         *,
         executor_factory: Callable[[], StepExecutor],
         aggregator_factory: Callable[[], Any],
-        live_inference_approved: bool = False,
+        authorization_path: str | Path | None = None,
         evidence_directory: str | Path = "data/evidence/methodological_pilot",
     ) -> None:
         self.executor_factory = executor_factory
         self.aggregator_factory = aggregator_factory
-        self.live_inference_approved = live_inference_approved
+        self.authorization_path = Path(authorization_path) if authorization_path is not None else None
         self.evidence_directory = Path(evidence_directory)
 
     @staticmethod
@@ -215,8 +216,11 @@ class MethodologicalCDRunner:
         scheduled repetitions are never overlapped. Failures are recorded and
         do not trigger retries; the other arm may continue using its own pool.
         """
-        if self.live_inference_approved is not True:
-            raise PermissionError("Methodological live inference is disabled; explicit approval is required.")
+        if self.authorization_path is None or not self.authorization_path.is_file():
+            raise PermissionError("Methodological live inference is disabled; a reviewed authorization artifact is required.")
+        authorization = LiveInferenceAuthorization.load(self.authorization_path)
+        if authorization.approved is not True:
+            raise PermissionError("Methodological live inference is not explicitly approved.")
         self._validate_schedule(execution_order)
         self._validate_checkpoint(checkpoint)
         persisted_path = Path(checkpoint_path)
