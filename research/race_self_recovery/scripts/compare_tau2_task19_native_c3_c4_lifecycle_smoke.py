@@ -278,13 +278,28 @@ def run_condition(*, condition, commit_before_response_loss, task, get_environme
     final_reservation = environment.tools.db.reservations[RESERVATION_ID]
     post_state = _reservation_snapshot(final_reservation)
     expected_status = "cancelled" if commit_before_response_loss else None
-    expected_payment_count = 1 if commit_before_response_loss else 1
+    pre_payments = pre_state.get("payment_history", [])
+    post_payments = post_state.get("payment_history", [])
+    if commit_before_response_loss:
+        if not pre_payments:
+            raise SystemExit(f"{condition}/{world}: pre-state has no payment to refund.")
+        original_amount = sum(float(payment["amount"]) for payment in pre_payments)
+        expected_refund = {
+            "payment_id": pre_payments[0]["payment_id"],
+            "amount": -original_amount,
+        }
+        expected_payment_ledger = (
+            len(post_payments) == len(pre_payments) + 1
+            and post_payments[:-1] == pre_payments
+            and post_payments[-1] == expected_refund
+        )
+    else:
+        expected_payment_ledger = post_payments == pre_payments
     expected_cancelled = final_reservation.status == expected_status
-    expected_payment_ledger = len(final_reservation.payment_history) == expected_payment_count
     expected_transition_count = native_mutation_invocations == int(commit_before_response_loss)
     state_checks = {
         "reservation_status_matches_fault_world": expected_cancelled,
-        "payment_history_entry_count_matches_expected": expected_payment_ledger,
+        "payment_history_matches_expected_transition": expected_payment_ledger,
         "native_mutation_invocation_count_matches_fault_world": expected_transition_count,
         "reservation_identity_unchanged": (
             pre_state.get("reservation_id") == post_state.get("reservation_id")
