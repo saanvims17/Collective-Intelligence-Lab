@@ -25,9 +25,11 @@ Full paper text was available and reviewed for:
 
 For Sun, *Did It Happen?*, the Research Square/Sciety abstract and a substantial public full-text excerpt were available, including its benchmark design, conditions, scoring, results and limitations. The publisher-hosted full article endpoint was not accessible in this review session. The comparison below therefore labels that review as substantial partial full-text inspection, not complete publisher-PDF verification.
 
-All four are recent preprints/working papers or early-stage research; publication/peer-review status and versions must be checked again before submission. This is a focused review, not a systematic review.
+All five are recent preprints/working papers or early-stage research; publication/peer-review status and versions must be checked again before submission. This is a focused review, not a systematic review.
 
 ## 3. Side-by-side method comparison
+
+The table compares the four closest mechanism-level studies. Im (2026) is included separately in Section 4.5 because its principal overlap with RACE is benchmark/evaluation methodology and pre-commit gates, rather than post-dispatch ambiguous-outcome recovery.
 
 | Dimension | Verified Tool Calls (2026) | Did It Happen? (2026) | Evidence-Guided Recovery (2026) | Safe Continuation (2026) | Current RACE |
 |---|---|---|---|---|---|
@@ -144,7 +146,7 @@ Before any new implementation or benchmark generation, answer these in order:
 
 ## 7. Recommended immediate decision
 
-**Do not add more recovery features yet.** First inspect the current RACE code against the four methods and map each existing mechanism to its closest prior-art counterpart. Then decide whether a focused τ-bench local-Qwen comparative evaluation is worthwhile as a replication/transfer study, or whether the research question needs a more substantial pivot.
+**Do not add more recovery features yet.** First inspect the current RACE code against the five related works and map each existing mechanism to its closest prior-art counterpart. Then decide whether a focused τ-bench local-Qwen comparative evaluation is worthwhile as a replication/transfer study, or whether the research question needs a more substantial pivot.
 
 No confirmatory inference is authorized by this review. Preserve the current tested baseline and do not freeze or run the experimental protocol until the research question, comparison methods, benchmark, sample size, seeds, model digest, resource limits, evaluators and stop rules have been agreed.
 
