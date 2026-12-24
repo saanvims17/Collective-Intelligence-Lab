@@ -663,6 +663,49 @@ def test_budget_block_does_not_consume_baseline_observation():
     assert baseline.observation_id in observer._consumed_baseline_observation_ids
 
 
+def test_reconciliation_rejects_mutated_stale_baseline_before_read():
+    from race_recovery.tau_bench_reconciliation import (
+        BenchmarkToolBudget, TauBenchReconciliationObserver,
+    )
+
+    environment = FakeReservationEnvironment({
+        "reservation_id": "EHGLP3",
+        "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
+    journal = FakeJournal()
+    budget = BenchmarkToolBudget(max_calls=4)
+    observer = TauBenchReconciliationObserver(
+        environment=environment, journal=journal, tool_budget=budget
+    )
+    baseline = observer.capture_cancel_reservation_baseline(
+        reservation_id="EHGLP3", dispatch_id="mutation-dispatch-stale"
+    )
+    stale_copy = deepcopy(baseline.snapshot)
+    stale_copy["payment_history"].append(
+        {"payment_id": "tampered", "amount": -125}
+    )
+
+    try:
+        observer.verify_cancel_reservation(
+            reservation_id="EHGLP3",
+            pre_mutation_reservation=stale_copy,
+            pre_mutation_observation_sha256=baseline.observation_sha256,
+            pre_mutation_observation_id=baseline.observation_id,
+            pre_mutation_dispatch_id=baseline.dispatch_id,
+            dispatch_id=baseline.dispatch_id,
+        )
+    except ValueError as exc:
+        assert "does not match its captured observation digest" in str(exc)
+    else:
+        raise AssertionError("Mutated baseline evidence must be rejected")
+
+    assert len(environment.calls) == 1
+    assert budget.dispatched_calls == 1
+    assert baseline.observation_id not in observer._consumed_baseline_observation_ids
+    assert journal.records[-1][0] == "reconciliation_baseline_integrity_rejected"
+
+
 def test_reconciliation_rejects_reuse_of_same_baseline_observation():
     from race_recovery.tau_bench_reconciliation import (
         BenchmarkToolBudget, TauBenchReconciliationObserver,
