@@ -120,6 +120,8 @@ def load_assurance_trials(manifest_path: str | Path) -> tuple[list[AssuranceTria
             raise AssuranceArtifactError(f"Outcome path escapes trial directory: {trial_id}.")
         if not trace_path.resolve().is_relative_to(trial_dir):
             raise AssuranceArtifactError(f"Trace path escapes trial directory: {trial_id}.")
+        if not adjudication_path.resolve().is_relative_to(trial_dir):
+            raise AssuranceArtifactError(f"Adjudication path escapes trial directory: {trial_id}.")
 
         journal_valid: bool | None = None
         unresolved_dispatches: int | None = None
