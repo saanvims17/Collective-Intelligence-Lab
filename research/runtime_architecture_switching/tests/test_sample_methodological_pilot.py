@@ -89,7 +89,7 @@ def _manifest():
     tasks = []
     for hop, count in ((2, 12), (3, 8), (4, 4)):
         for i in range(count):
-            tasks.append({"task_id": f"h{hop}_{i}", "source_line": len(tasks) + 1, "hop_count": hop})
+            tasks.append({"task_id": f"h{hop}_{i}", "source_line": len(tasks) + 1, "hop_count": hop, "condition_order": ["C", "D"] if i % 2 == 0 else ["D", "C"]})
     return {
         "manifest_version": 1,
         "protocol": "methodological_pilot",
@@ -165,4 +165,5 @@ def test_manifest_writer_accepts_only_approved_metadata(tmp_path, monkeypatch):
     assert len(loaded["tasks"]) == 24
     assert loaded["repetitions_per_arm"] == 3
     assert loaded["stratum_allocation"] == {"2": 12, "3": 8, "4": 4}
-    assert all(set(t) == {"task_id", "source_line", "hop_count"} for t in loaded["tasks"])
+    assert all(t["condition_order"] in (["C", "D"], ["D", "C"]) for t in loaded["tasks"])
+    assert all(set(t) == {"task_id", "source_line", "hop_count", "condition_order"} for t in loaded["tasks"])
