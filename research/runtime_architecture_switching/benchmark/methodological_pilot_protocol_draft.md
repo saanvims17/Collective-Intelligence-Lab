@@ -1,6 +1,6 @@
 # Methodological Pilot Protocol — Draft
 
-**Status:** Draft for design review only. Not approved for execution.
+**Status:** Design decisions CR-01 through CR-03 approved on 2026-12-24; protocol remains a draft and is not approved for execution.
 **Scope:** Separate C-versus-D methodological pilot after completion/reconciliation of the technical feasibility stage and a fresh, explicit approval for this pilot.
 **Relationship to technical pilot:** This is a distinct stage. The three-task Protocol 1.2 technical pilot is an engineering feasibility exercise; its observations will not be pooled into this pilot's estimates or the confirmatory analysis.
 
@@ -35,13 +35,13 @@ Use hop-count strata only as outcome-independent sampling strata. Never expose d
 
 The sampling design must target the intended MuSiQue-Ans dev task population:
 
-1. Prefer proportional allocation across the observed hop-count strata, so the unweighted task-level estimator approximates the population-average effect.
-2. If disproportionate allocation is necessary, specify population weights before sampling and use the same weights in all estimates and task-cluster resampling.
+1. Use **proportional allocation** across the observed hop-count strata to represent the target MuSiQue-Ans dev task population.
+2. Use equal task weights in the primary task-level estimator and in every task-cluster bootstrap replicate. Do not use disproportionate allocation or introduce post-outcome weights under this approved design.
 3. Generate a new ID-only manifest for this stage only after the protocol, allocation, sample size, seed, dataset checksum, and exclusion rules are approved.
 4. Do not reuse or modify the technical-pilot manifest. Avoid overlap with technical-pilot task IDs where feasible and record any unavoidable overlap before execution.
 5. Do not select tasks using model outcomes, checkpoint answer correctness, or any post-treatment information.
 
-**Not yet specified:** task count, stratum allocation, random seed, and exact task IDs. These require a documented design decision; this draft does not generate a manifest.
+**Not yet specified:** task count, proportional stratum counts, random seed, and exact task IDs. These require a documented design decision; this draft does not generate a manifest.
 
 ## 4. Checkpoint procedure and eligibility
 
@@ -76,7 +76,9 @@ For each eligible task/checkpoint:
 
 ### Primary calibration outcome
 
-**Operational task success:** a correct final answer produced under the frozen execution/resource policy. Terminal technical failures, budget halts, and timeouts count as unsuccessful assigned executions.
+**Operational task success:** a valid final answer that scores correct under the frozen MuSiQue Answer EM rule and is produced under the frozen execution/resource policy. Incorrect answers and terminal technical failures, malformed/incomplete outputs, refusals/abstentions on answerable tasks, timeouts, and budget/resource halts count as unsuccessful assigned executions (score 0).
+
+**Valid-output Answer EM** is reported separately as a component outcome among valid final-answer outputs, with its denominator explicit. It does not replace the operational task-success primary outcome.
 
 ### Required component outcomes
 
@@ -94,12 +96,12 @@ Use the frozen MuSiQue-Ans answer normalization and alias matching. Validate sco
 
 ### Rescue and harm
 
-Let C_i and D_i be the within-task mean operational success probabilities estimated from the r independent executions in each arm.
+Let C_i and D_i be the within-task mean operational task-success rates estimated from the r independent executions in each arm.
 
 - Rescue_i = (1 - C_i) × D_i
 - Harm_i = C_i × (1 - D_i)
 
-Use the same task weights as the primary estimator and task-level resampling for uncertainty. These definitions correspond to independent draws from the two arm-specific execution distributions; they do not claim synchronized paired counterfactual outcomes.
+Use equal task weights, matching the approved proportional hop-stratum allocation and primary estimator, and task-level resampling for uncertainty. These definitions correspond to independent draws from the two arm-specific execution distributions; replicate indices are bookkeeping labels only and do not define synchronized paired counterfactual outcomes.
 
 ## 7. Resource and runtime controls
 
@@ -137,7 +139,7 @@ Use task-clustered bootstrap intervals; resample whole tasks and retain all repe
 
 ## 9. Confirmatory design calibration gate
 
-After the pilot, select the minimum effect of interest based on substantive relevance, not the observed pilot effect. Simulate the exact planned weighted/unweighted task-level analysis under the null and the chosen minimum effect.
+After the pilot, select the minimum effect of interest based on substantive relevance, not the observed pilot effect. Simulate the exact planned equal-task-weight task-level analysis under the null and the chosen minimum effect.
 
 Freeze before confirmatory collection:
 
@@ -176,7 +178,7 @@ Do not replace tasks or executions after observing outcomes. Any amendment requi
 This draft is not an authorization. Before execution, the following are required:
 
 - completion and reconciliation of the separately approved technical feasibility stage;
-- resolution of the SAP amendment proposals governing weighting, outcome naming, rescue/harm, and checkpoint eligibility;
+- implementation and verification of the approved SAP decisions on operational task success, proportional hop-stratum allocation/equal task weights, and independent-draw rescue/harm;
 - frozen methodological-pilot task count, hop allocation, seed, and ID-only manifest;
 - frozen repetition count and C/D execution schedule;
 - verified local model digest, runtime, hardware, prompts, schemas, and resource ceilings;
