@@ -282,5 +282,19 @@ reservations and four protected reservations must remain byte-for-byte
 unchanged. The matched budget is three calls per condition (baseline read,
 mutation dispatch, reconciliation read).
 
-This is a deterministic no-inference feasibility smoke only. Local validation
-is pending; it is not a model-driven task trajectory or confirmatory trial.
+User-reported local validation passed after pulling the branch:
+- Import/fixture test: `1 passed`.
+- Script marker: `TAU2_TASK39_FAIL_CLOSED_CONTINUATION_OK`.
+- C3 and C4 both reconciled NOT_VERIFIED and selected STOP.
+- The first cancellation had one dispatch attempt and zero native invocations.
+- Neither subsequent cancellation (`LU15PA`, `MSJ4OA`) was dispatched.
+- All three targets and four protected reservations remained unchanged.
+- Both conditions used exactly 3/3 calls; C3/C4 decision and state parity held.
+- Zero automatic retries, Qwen calls, hosted-model calls, or confirmatory trials.
+
+This is a deterministic no-inference tool-boundary feasibility smoke, not a
+model-driven task trajectory or confirmatory result. Combined with the
+committed-world and multi-mutation continuation smokes, Task 39 now has
+positive verification/CONTINUE, negative verification/STOP, and verified
+continuation through separately authorized writes. The native cancellation
+limitation on seat inventory and external settlement still applies.
