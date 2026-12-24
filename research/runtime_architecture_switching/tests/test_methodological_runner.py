@@ -59,3 +59,93 @@ def test_task_budgets_are_separate_and_match_approved_ceilings():
     assert c["input_token_limit"] == d["input_token_limit"] == 12288
     assert c["output_token_limit"] == d["output_token_limit"] == 2048
     assert c_budget is not d_budget
+
+
+class FakeExecutor:
+    model = "qwen3.5:9b"
+    model_digest = "d" * 64
+    max_input_tokens_per_call = 3072
+    max_output_tokens = 512
+    supports_condition_token_budget = True
+
+    def __init__(self):
+        self.condition_budget = None
+        self.budget_stage = ""
+        self.request_attempts = []
+
+    def __call__(self, task, previous_state, step_number):
+        from agent.c1 import StepExecution
+        reservation = self.condition_budget.reserve(input_tokens=10, output_tokens=5)
+        self.condition_budget.record_usage(reservation, input_tokens=10, output_tokens=5)
+        state = ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            completed_steps=previous_state.completed_steps + (f"step {step_number}",),
+        )
+        return StepExecution(state=state, input_tokens=10, output_tokens=5)
+
+
+class FakeAggregator:
+    model = "qwen3.5:9b"
+    model_digest = "d" * 64
+    max_input_tokens_per_call = 3072
+    max_output_tokens = 512
+    supports_condition_token_budget = True
+
+    def __init__(self):
+        self.condition_budget = None
+        self.budget_stage = ""
+        self.request_attempts = []
+
+    def __call__(self, checkpoint_value, agent_states):
+        from agent.experiment_runner import AggregationResult
+        reservation = self.condition_budget.reserve(input_tokens=10, output_tokens=5)
+        self.condition_budget.record_usage(reservation, input_tokens=10, output_tokens=5)
+        return AggregationResult(
+            state=ExecutionState(
+                status=CheckpointStatus.INCOMPLETE,
+                completed_steps=checkpoint_value.execution_state.completed_steps + ("aggregate",),
+            ),
+            input_tokens=10,
+            output_tokens=5,
+        )
+
+
+def test_mock_run_executes_six_scheduled_repetitions_with_shared_arm_pools(tmp_path):
+    created_executors = []
+    created_aggregators = []
+
+    def executor_factory():
+        instance = FakeExecutor()
+        created_executors.append(instance)
+        return instance
+
+    def aggregator_factory():
+        instance = FakeAggregator()
+        created_aggregators.append(instance)
+        return instance
+
+    runner = MethodologicalCDRunner(
+        executor_factory=executor_factory,
+        aggregator_factory=aggregator_factory,
+        live_inference_approved=True,
+        evidence_directory=tmp_path,
+    )
+    c_budget, d_budget = runner.create_task_budgets()
+    order = ("D2", "C1", "D1", "C3", "D3", "C2")
+    records = runner.run_task(
+        checkpoint=checkpoint(),
+        execution_order=order,
+        c_budget=c_budget,
+        d_budget=d_budget,
+    )
+
+    assert [record.execution_label for record in records] == list(order)
+    assert all(record.status == "completed" for record in records)
+    assert len(created_executors) == 12
+    assert len(created_aggregators) == 3
+    c_snapshot, d_snapshot = c_budget.snapshot(), d_budget.snapshot()
+    assert c_snapshot["completed_calls"] == 12
+    assert d_snapshot["completed_calls"] == 12
+    assert c_snapshot["input_tokens_used"] == d_snapshot["input_tokens_used"] == 120
+    assert c_snapshot["output_tokens_used"] == d_snapshot["output_tokens_used"] == 60
+    assert len(list(tmp_path.rglob("*.json"))) == 6
