@@ -207,3 +207,38 @@ def test_methodological_config_uses_approved_equal_byte_limits_without_changing_
     assert pilot.max_preflight_request_bytes_per_call == 16384
     assert pilot.max_request_bytes_per_call == 16384
     assert OllamaConfig().max_preflight_request_bytes_per_call == 15000
+
+
+def test_authorization_rejects_unapproved_artifact(tmp_path):
+    from agent.live_authorization import LiveInferenceAuthorization
+    payload = {
+        "approved": False,
+        "scope": EXPECTED_SCOPE,
+        "protocol_version": EXPECTED_PROTOCOL_VERSION,
+        "approved_by": "synthetic-test-only",
+        "approved_at": "2026-12-24T12:00:00+05:30",
+        "approval_statement": APPROVAL_STATEMENT,
+        **EXPECTED_HASHES,
+    }
+    path = tmp_path / "authorization.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(PermissionError, match="not explicitly approved"):
+        LiveInferenceAuthorization.load(path)
+
+
+def test_authorization_rejects_protocol_hash_mismatch(tmp_path):
+    from agent.live_authorization import LiveInferenceAuthorization
+    payload = {
+        "approved": True,
+        "scope": EXPECTED_SCOPE,
+        "protocol_version": EXPECTED_PROTOCOL_VERSION,
+        "approved_by": "synthetic-test-only",
+        "approved_at": "2026-12-24T12:00:00+05:30",
+        "approval_statement": APPROVAL_STATEMENT,
+        **EXPECTED_HASHES,
+    }
+    payload["manifest_sha256"] = "0" * 64
+    path = tmp_path / "authorization.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(PermissionError, match="manifest_sha256"):
+        LiveInferenceAuthorization.load(path)
