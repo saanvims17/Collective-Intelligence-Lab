@@ -186,3 +186,24 @@ Added `scripts/audit_tau2_task39_fixture.py` and `tests/test_tau2_task39_fixture
 The audit checks the pinned τ-bench checkout, task identity and reward basis, exact reference read/cancel sequences, Amelia's seven-reservation profile, target eligibility attributes, and the four-record preservation set. It is deliberately static: it executes zero mutations, performs zero model calls, and reports zero confirmatory trials. The unit tests exercise population drift and fail-closed behavior when a Basic Economy/no-insurance negative control unexpectedly gains an eligibility basis.
 
 This is a preflight guard only. It does **not** yet prove the full scripted lifecycle, policy-compliant dialogue, fault injection, reconciliation, or C3/C4 parity. Those remain the next implementation steps.
+
+
+## Task 39 native lifecycle harness (2026-12-24)
+
+A deterministic, no-inference native half-duplex lifecycle harness has been added:
+`scripts/validate_tau2_task39_lifecycle.py`, with policy/import tests in
+`tests/test_tau2_task39_scripted_lifecycle_smoke.py`.
+
+The harness discovers the seven reservation IDs from the native profile,
+inspects each reservation through the native read tool, applies the scenario
+date (2024-05-22), active-status, Business-cabin-or-insurance eligibility
+checks, elicits the stated seat-giving reason and explicit consent, and
+dispatches each of the three reference cancellations exactly once. It asserts
+that the four protected reservations remain byte-for-byte unchanged and that
+each target receives exactly one inverse payment-ledger entry. Expected
+budget: 14 calls (profile lookup, seven reservation reads, three
+dispatch-bound cancellation baselines, three mutations).
+
+This is a feasibility smoke only. It is not a Qwen-driven trajectory, a
+confirmatory trial, or evidence of population-level performance. Local test
+and native lifecycle execution are pending.
