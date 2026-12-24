@@ -214,7 +214,7 @@ class MethodologicalCDRunner:
 
         D's three agents run concurrently within each D repetition. Different
         scheduled repetitions are never overlapped. Failures are recorded and
-        do not trigger retries; the other arm may continue using its own pool.
+        do not trigger retries. A failed arm is halted for the remainder of this task; the independent arm may continue using its own pool.
         """
         if self.authorization_path is None or not self.authorization_path.is_file():
             raise PermissionError("Methodological live inference is disabled; a reviewed authorization artifact is required.")
@@ -242,10 +242,38 @@ class MethodologicalCDRunner:
                 raise ValueError(f"{condition} task pool is not a fresh approved 12,288/2,048 pool.")
 
         records = []
+        halted_conditions: dict[str, str] = {}
         for label in execution_order:
             condition = label[0]
             repetition = int(label[1])
             budget = c_budget if condition == "C" else d_budget
+            if condition in halted_conditions:
+                now = datetime.now(timezone.utc).isoformat()
+                record = MethodologicalExecutionRecord(
+                    task_id=checkpoint.task_id,
+                    checkpoint_id=checkpoint.checkpoint_id,
+                    checkpoint_sha256=calculate_checkpoint_hash(checkpoint),
+                    execution_label=label,
+                    condition=condition,
+                    repetition=repetition,
+                    status="halted",
+                    started_at=now,
+                    finished_at=now,
+                    elapsed_ms=0.0,
+                    input_tokens=0,
+                    output_tokens=0,
+                    final_state=None,
+                    request_metrics={},
+                    request_attempts={},
+                    condition_budget=budget.snapshot(),
+                    error={
+                        "exception_type": "ConditionHaltedError",
+                        "message": halted_conditions[condition],
+                    },
+                )
+                self._publish_record(record)
+                records.append(record)
+                continue
             started_at = datetime.now(timezone.utc).isoformat()
             started_ns = perf_counter_ns()
             executors: dict[str, Any] = {}
@@ -332,6 +360,12 @@ class MethodologicalCDRunner:
             except Exception as exc:
                 status = "failed"
                 error = {"exception_type": type(exc).__name__, "message": str(exc)}
+                halt_reason = (
+                    f"Condition {condition} halted after {label} failed: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+                budget.halt(halt_reason)
+                halted_conditions[condition] = halt_reason
                 for key, executor in executors.items():
                     attempts[key] = self._attempts(executor)
                 # Preserve all confirmed usage even when a later step/agent
