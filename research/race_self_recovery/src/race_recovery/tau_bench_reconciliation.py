@@ -171,6 +171,43 @@ def verify_cancel_reservation_postcondition(
             "Current or baseline reservation ID does not match the requested reservation.",
         )
 
+    baseline_has_status = (
+        "status" in pre_mutation_reservation
+        if isinstance(pre_mutation_reservation, dict)
+        else hasattr(pre_mutation_reservation, "status")
+    )
+    if not baseline_has_status:
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Pre-mutation baseline omits the reservation status field.",
+        )
+    baseline_status = _read(pre_mutation_reservation, "status")
+    baseline_status = getattr(baseline_status, "value", baseline_status)
+    if baseline_status is not None and not isinstance(baseline_status, str):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Pre-mutation baseline has an unreadable reservation status.",
+        )
+    if isinstance(baseline_status, str) and baseline_status.casefold() == "cancelled":
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.NOT_VERIFIED,
+            "Pre-mutation baseline already shows a cancelled reservation.",
+        )
+
+    baseline_history = _payment_history_signature(
+        _read(pre_mutation_reservation, "payment_history")
+    )
+    if baseline_history is None or not baseline_history:
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Pre-mutation baseline payment history is unavailable or malformed.",
+        )
+    if any(amount <= 0 for _, amount in baseline_history):
+        return PostconditionVerification(
+            tool_name, PostconditionStatus.INCONCLUSIVE,
+            "Pre-mutation baseline contains a non-positive original payment amount.",
+        )
+
     has_status = (
         "status" in reservation
         if isinstance(reservation, dict)
@@ -199,12 +236,11 @@ def verify_cancel_reservation_postcondition(
             "Reservation status is not cancelled.",
         )
 
-    baseline_history = _payment_history_signature(_read(pre_mutation_reservation, "payment_history"))
     observed_history = _payment_history_signature(_read(reservation, "payment_history"))
-    if baseline_history is None or observed_history is None or not baseline_history:
+    if observed_history is None:
         return PostconditionVerification(
             tool_name, PostconditionStatus.INCONCLUSIVE,
-            "Current or baseline payment history is unavailable or malformed.",
+            "Current payment history is unavailable or malformed.",
         )
     expected_history = baseline_history + tuple(
         (payment_id, -amount) for payment_id, amount in baseline_history
