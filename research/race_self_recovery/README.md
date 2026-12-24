@@ -107,6 +107,18 @@ denominator-safe summaries in `race_recovery.assurance_metrics`. See
 `docs/RUNTIME_ASSURANCE_OUTCOME_SPEC.md`. These metrics require adjudicated
 trial facts and do not themselves establish provenance truth or task success.
 
+A read-only artifact adapter now reconstructs these metrics from a persisted
+assignment manifest plus each trial's journal and adjudicated `outcome.json`:
+
+~~~bash
+race-recovery summarize-assurance /path/to/run-<id>/manifest.json
+~~~
+
+The assignment manifest defines the denominator; missing/corrupt trial files
+remain counted as failures. See `docs/ASSURANCE_ARTIFACT_SCHEMA.md`. This is
+an offline summarizer only: the current execution runner does not yet emit the
+complete outcome schema automatically, and no inference is authorized.
+
 ## Structure
 - src/race_recovery/models.py: typed observable state, failure and recovery records.
 - ollama.py: local-only Qwen client; supports optional Ollama-compatible tool schemas.
