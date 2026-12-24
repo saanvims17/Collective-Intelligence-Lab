@@ -20,7 +20,7 @@ _C3_EVENTS = {
     "c3_tool_response_received": "tool_outcome_received",
     "c3_tool_outcome_unknown": "tool_outcome_unknown",
     "c3_dispatch_verification_completed": "verification_completed",
-    "c3_independent_verification_decision": "recovery_decision",
+    "c3_recovery_decision_applied": "recovery_decision",
     "c3_native_execution_stopped": "execution_stopped",
     "c3_cancellation_dispatch_blocked": "dispatch_blocked",
     "c3_tool_budget_exhausted": "budget_exhausted",
