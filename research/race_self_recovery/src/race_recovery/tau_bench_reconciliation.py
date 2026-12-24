@@ -515,6 +515,12 @@ class TauBenchReconciliationObserver:
     ) -> ReconciliationObservation:
         if not isinstance(reservation_id, str) or not reservation_id.strip():
             raise ValueError("reservation_id must be a non-empty string.")
+        if pre_mutation_reservation is not None and (
+            not isinstance(dispatch_id, str) or not dispatch_id.strip()
+        ):
+            raise ValueError(
+                "A dispatch-bound pre-mutation baseline requires a non-empty dispatch_id."
+            )
 
         tool_name = "get_reservation_details"
         try:
