@@ -153,3 +153,10 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Randomize the order of all six executions using the already-approved execution-order seed 20261225. Generate and hash the schedule before any checkpoint generation or inference.
 - Keep the verified ID-only task manifest unchanged; store the execution schedule as a separate artifact. The existing manifest's per-task C/D block-order field is retained as provenance but does not override the six-execution schedule.
 - This approves the schedule policy only. Schedule generation is metadata-only and may proceed offline; checkpoint generation, Ollama/Qwen inference, and pilot execution remain unauthorized.
+
+
+### 2026-12-24 — Methodological-pilot request-byte admission policy approved
+- User explicitly approved a single 16,384-byte serialized-request limit for both preflight admission and the hard request ceiling on every generation call.
+- The previous 15,000-byte early-rejection threshold is retired for the methodological pilot. The 16,384-byte limit is a byte-size guard only; it is not treated as a tokenizer estimate or as a substitute for the independently enforced 3,072 input-token and 512 output-token per-call ceilings.
+- The approved per-task/per-arm aggregate token pools (12,288 input / 2,048 output across three repetitions), 120-second per-call timeout, and no-retry policy remain unchanged.
+- This approval freezes the methodological-pilot request-byte policy. It does not authorize checkpoint generation, live Qwen/Ollama inference, or pilot execution.
