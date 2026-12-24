@@ -615,7 +615,11 @@ def test_reconciliation_rejects_baseline_from_different_mutation_dispatch():
         BenchmarkToolBudget, TauBenchReconciliationObserver,
     )
 
-    environment = FakeReservationEnvironment(_cancelled_reservation())
+    environment = FakeReservationEnvironment({
+        "reservation_id": "EHGLP3",
+        "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    })
     journal = FakeJournal()
     budget = BenchmarkToolBudget(max_calls=4)
     observer = TauBenchReconciliationObserver(
