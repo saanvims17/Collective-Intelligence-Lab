@@ -240,6 +240,36 @@ TAU2_SOURCE_DIR="$HOME/Desktop/tau2-bench-source" \
   python scripts/compare_tau2_task19_native_c3_c4_smoke.py
 ```
 
+A follow-on full-lifecycle smoke is provided by
+`scripts/compare_tau2_task19_native_c3_c4_lifecycle_smoke.py`. It runs the
+pinned native `Orchestrator.run()` lifecycle (initialize, alternating
+participant turns, tool execution, termination, and finalization) with
+deterministic scripted participants that cannot call a model. It then invokes
+the native deterministic evaluator and writes one outcome artifact per
+condition/world. It checks C3/C4 parity for termination, evaluator reward,
+task-success label, message count, and measured tool/model budgets. The
+committed-response-loss world must complete the scripted dialogue; the
+non-committed world must stop after verification and receive the native
+premature-termination reward. This is a lifecycle plumbing smoke only:
+scripted participant behavior is not benchmark agent performance.
+
+The faulted trajectory's tool result intentionally differs from clean replay,
+so this smoke sets `strict_replay=False` for the native evaluator. The
+non-committed world terminates before environment replay; the committed world
+is replayed to reconstruct the committed state. This setting is specific to
+the injected smoke and must not be carried into confirmatory trials without a
+protocol-level replay design. Artifacts are retained in a temporary directory
+printed by the script, or in a caller-supplied new directory:
+
+```bash
+TAU2_SOURCE_DIR="$HOME/Desktop/tau2-bench-source" \
+  python scripts/compare_tau2_task19_native_c3_c4_lifecycle_smoke.py
+```
+
+To retain artifacts at a chosen location, append
+`--output-dir /path/to/new-smoke-directory`. The target directory must not
+already exist. No Qwen/hosted inference or confirmatory trial is performed.
+
 The earlier `compare_tau2_task19_c3_c4_smoke.py` compares the older standalone
 verify-before-retry baseline with C4; it should not be substituted for this
 newer native-adapter parity smoke when assessing the C3/C4 orchestrator paths.
