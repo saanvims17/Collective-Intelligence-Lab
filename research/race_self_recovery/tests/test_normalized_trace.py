@@ -34,8 +34,8 @@ def _write(path, identity_key, identity, events):
                 ("tau_bench_simulation_lifecycle_started", {}),
                 ("c3_tool_dispatching", {"dispatch_id": "d1"}),
                 ("c3_tool_outcome_unknown", {"dispatch_id": "d1"}),
-                ("c3_dispatch_verification_completed", {"dispatch_id": "d1"}),
-                ("c3_recovery_decision_applied", {"dispatch_id": "d1", "actions": ["continue"]}),
+                ("c3_dispatch_verification_completed", {"dispatch_id": "d1", "observation_id": "o1", "verification_status": "verified"}),
+                ("c3_recovery_decision_applied", {"dispatch_id": "d1", "observation_id": "o1", "verification_status": "verified", "actions": ["continue"]}),
                 ("tau_bench_simulation_lifecycle_completed", {}),
                 ("tau_bench_run_and_evaluation_completed", {}),
             ],
@@ -47,8 +47,8 @@ def _write(path, identity_key, identity, events):
                 ("tau_bench_simulation_lifecycle_started", {}),
                 ("benchmark_tool_dispatching", {"dispatch_id": "d1"}),
                 ("benchmark_tool_outcome_unknown", {"dispatch_id": "d1"}),
-                ("reconciliation_postcondition_verified", {"dispatch_id": "d1"}),
-                ("c4_runtime_assurance_decision", {"dispatch_id": "d1"}),
+                ("reconciliation_postcondition_verified", {"dispatch_id": "d1", "observation_id": "o1", "status": "verified"}),
+                ("c4_runtime_assurance_decision", {"dispatch_id": "d1", "observation_id": "o1", "verification_status": "verified", "actions": ["continue"]}),
                 ("tau_bench_simulation_lifecycle_completed", {}),
                 ("tau_bench_run_and_evaluation_completed", {}),
             ],
@@ -112,3 +112,31 @@ def test_normalizer_rejects_sequence_gap(tmp_path):
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     with pytest.raises(TraceNormalizationError, match="sequence"):
         normalize_condition_trace(path)
+
+
+@pytest.mark.parametrize("events", [
+    [
+        ("tau_bench_simulation_lifecycle_started", {}),
+        ("c3_tool_dispatching", {"dispatch_id": "d1"}),
+        ("c3_tool_outcome_unknown", {"dispatch_id": "d1"}),
+        ("c3_dispatch_verification_completed", {"dispatch_id": "d1", "observation_id": "o1", "verification_status": "inconclusive"}),
+        ("c3_recovery_decision_applied", {"dispatch_id": "d1", "observation_id": "o1", "verification_status": "inconclusive", "actions": ["continue"]}),
+        ("tau_bench_simulation_lifecycle_completed", {}),
+        ("tau_bench_run_and_evaluation_completed", {}),
+    ],
+    [
+        ("tau_bench_simulation_lifecycle_started", {}),
+        ("c3_tool_dispatching", {"dispatch_id": "d1"}),
+        ("c3_tool_outcome_unknown", {"dispatch_id": "d1"}),
+        ("c3_dispatch_verification_completed", {"dispatch_id": "d1", "observation_id": "o1", "verification_status": "verified"}),
+        ("c3_recovery_decision_applied", {"dispatch_id": "d1", "observation_id": "o2", "verification_status": "verified", "actions": ["continue"]}),
+        ("tau_bench_simulation_lifecycle_completed", {}),
+        ("tau_bench_run_and_evaluation_completed", {}),
+    ],
+])
+def test_normalizer_rejects_unsafe_or_unbound_ambiguous_decision(tmp_path, events):
+    path = tmp_path / "unsafe.jsonl"
+    _write(path, "trace_id", "trace-unsafe", events)
+    result = normalize_condition_trace(path)
+    assert result["structurally_complete"] is False
+    assert any("ambiguous dispatch" in error for error in result["errors"])
