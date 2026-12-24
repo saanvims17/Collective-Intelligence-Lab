@@ -627,8 +627,6 @@ def build_journaled_tau2_orchestrator_class():
                 try:
                     tool_result = self.environment.get_response(tool_call)
                 except Exception as exc:
-                    from tau2.data_model.message import ToolMessage
-
                     post_fingerprint = capture_environment_fingerprint(self.environment)
                     reconciliation = compare_environment_fingerprints(
                         pre_fingerprint, post_fingerprint, tool_type=tool_type
@@ -661,6 +659,8 @@ def build_journaled_tau2_orchestrator_class():
                         and tool_call.name in {"cancel_reservation", "cancel_pending_order"}
                     )
                     if is_c4_cancel:
+                        from tau2.data_model.message import ToolMessage
+
                         self._apply_c4_decision(dispatch_id)
                         matching = [
                             item for item in self.race_reconciliation_results
