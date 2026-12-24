@@ -115,6 +115,47 @@ def analyze_journal(path: str | Path) -> dict:
                 raise JournalCorruptionError("Terminal request record has no unique prior dispatch.")
             calls[call_id]["terminal"] = record
 
+    # Reconciliation observations are read-only but still have a dispatch/receipt
+    # lifecycle. Reject orphan, duplicate, or cross-observation terminal records.
+    observation_dispatch_events = {
+        "cancellation_baseline_dispatching": "cancellation_baseline",
+        "reconciliation_observation_dispatching": "reconciliation_observation",
+    }
+    observation_terminal_events = {
+        "cancellation_baseline_received",
+        "cancellation_baseline_unavailable",
+        "cancellation_baseline_rejected",
+        "reconciliation_observation_received",
+        "reconciliation_observation_outcome_unknown",
+    }
+    observations: dict[tuple[str, str], dict] = {}
+    for record in records:
+        event_type = record["event_type"]
+        payload = record.get("payload", {})
+        if event_type in observation_dispatch_events:
+            observation_id = payload.get("observation_id")
+            dispatch_id = payload.get("dispatch_id")
+            if (not isinstance(observation_id, str) or not observation_id.strip()
+                    or not isinstance(dispatch_id, str) or not dispatch_id.strip()):
+                raise JournalCorruptionError("Reconciliation dispatch lacks observation_id or dispatch_id.")
+            key = (observation_dispatch_events[event_type], observation_id)
+            if key in observations:
+                raise JournalCorruptionError("Duplicate reconciliation observation dispatch.")
+            observations[key] = {"dispatch": record, "terminal": None}
+        elif event_type in observation_terminal_events:
+            observation_id = payload.get("observation_id")
+            dispatch_id = payload.get("dispatch_id")
+            kind = ("cancellation_baseline" if event_type.startswith("cancellation_baseline_")
+                    else "reconciliation_observation")
+            key = (kind, observation_id) if isinstance(observation_id, str) else None
+            if (key is None or key not in observations
+                    or observations[key]["terminal"] is not None
+                    or observations[key]["dispatch"]["payload"].get("dispatch_id") != dispatch_id):
+                raise JournalCorruptionError(
+                    "Reconciliation terminal event has no unique matching prior dispatch."
+                )
+            observations[key]["terminal"] = record
+
     unresolved = [
         {"call_id": call_id, "call_label": item["dispatch"]["payload"].get("call_label")}
         for call_id, item in calls.items() if item["terminal"] is None
