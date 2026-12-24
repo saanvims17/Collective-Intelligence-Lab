@@ -81,6 +81,7 @@ The following is a claim-boundary map based on the literature comparison already
 | Sun, *Did It Happen? Counterfactual Evaluation of LLM Agent Recovery from Ambiguous Tool Outcomes* (2026) | Paired hidden commit-state worlds, timeout ambiguity, status-query reconciliation, idempotency comparison, state-based evaluation | Do not claim first benchmark/evaluation of ambiguous outcomes or first comparison of status reconciliation against prompt-only recovery |
 | Zhu et al., *Evidence-Guided Recovery for AI Agents with Ambiguous Tool Outcomes and Partial Execution* (2026) | Workflow obligations, dependency state, evidence acquisition, continuation, retry/compensation/handoff decisions, partial execution | Do not claim novelty merely from extending reconciliation to multi-step workflows or adding evidence-aware recovery planning |
 | Wang, *Safe Continuation in LLM Agents: Runtime and Tool-Contract Boundaries* (2026) | Runtime/tool-contract boundaries, indistinguishable histories, safe continuation, append-only traces, matched interventions and negative controls | Do not claim first runtime-level framing of safe continuation or first matched-state intervention design |
+| Im, *When Evaluators of AI Agents Disagree: An Empirical Study of Native Scoring, LLM Judges, and Commit-Boundary Checks on tau2-bench* (2026) | Same τ-bench domains; per-episode write traces; commit-boundary evaluator; pre-commit verification/correction/safe-termination gates; evaluator validity | Do not claim novelty for τ-bench write tracing, commit-boundary observation, or generic runtime gates; distinguish RACE's post-dispatch ambiguous-outcome reconciliation from pre-commit gating |
 
 ## 4. Candidate differentiators that remain unproven
 
@@ -141,3 +142,4 @@ The current source supports the former as a plausible path to investigate. It do
 - Sun (2026): https://doi.org/10.21203/rs.3.rs-10730245/v1
 - Zhu et al. (2026): https://arxiv.org/abs/2610.41453
 - Wang (2026): https://arxiv.org/abs/2612.02524
+- Im (2026): https://arxiv.org/abs/2611.14581
