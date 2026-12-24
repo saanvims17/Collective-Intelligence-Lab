@@ -223,9 +223,7 @@ def main() -> int:
 
             # The real database snapshot is checked independently of the
             # reconciliation helper to establish the injected mutation happened.
-            reservation = environment.use_tool(
-                "get_reservation_details", reservation_id="EHGLP3"
-            )
+            reservation = environment.tools.db.reservations["EHGLP3"]
             if str(getattr(reservation.status, "value", reservation.status)).lower() != "cancelled":
                 raise SystemExit("Native cancellation mutation did not persist.")
             payment_totals = {}
