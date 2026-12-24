@@ -19,10 +19,13 @@ def checkpoint():
         checkpoint_id="cp_task_1",
         task_id="task_1",
         task=TaskData(question="Synthetic question", success_criteria=("Answer.",)),
-        execution_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
+        execution_state=ExecutionState(
+            status=CheckpointStatus.INCOMPLETE,
+            completed_steps=("Initial C1 checkpoint step.",),
+        ),
         metadata=CheckpointMetadata(
             model_id="qwen3.5:9b",
-            model_digest="d" * 64,
+            model_digest="d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
             input_tokens=100,
             output_tokens=20,
         ),
@@ -66,6 +69,7 @@ class FakeExecutor:
     model_digest = "d" * 64
     max_input_tokens_per_call = 3072
     max_output_tokens = 512
+    max_request_bytes_per_call = 16384
     supports_condition_token_budget = True
 
     def __init__(self):
