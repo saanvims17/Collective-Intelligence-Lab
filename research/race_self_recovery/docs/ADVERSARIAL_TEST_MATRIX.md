@@ -22,6 +22,7 @@ establish task-success superiority over the C3 verify-before-retry baseline.
 | Baseline tool-call budget exhausted | Block before observer call | `test_baseline_capture_budget_exhaustion_blocks_before_read` |
 | Baseline consumes final available call | Block mutation before dispatch | `test_cancel_mutation_is_blocked_when_baseline_consumes_remaining_budget` |
 | Baseline supplied without dispatch identity | Reject before post-observation | `test_reconciliation_rejects_baseline_without_dispatch_identity_before_read` |
+| Baseline snapshot modified after capture | Reject digest mismatch before post-observation | `test_reconciliation_rejects_mutated_baseline_snapshot_before_read` |
 | Duplicate/conflicting records for one dispatch | STOP rather than trust last record | `test_duplicate_dispatch_reconciliation_records_fail_closed` |
 | Observer outcome unknown | INCONCLUSIVE | `test_reconciliation_observer_returns_inconclusive_on_unknown_read_outcome` |
 | Baseline snapshot aliases mutable environment state | Baseline remains detached | `test_cancellation_baseline_is_detached_and_bound_to_dispatch` |
@@ -52,6 +53,9 @@ not Qwen inference or confirmatory benchmark results.
 
 The verifier checks that the observed reservation state matches exactly one
 cancellation transition from a detached, dispatch-bound pre-mutation snapshot.
+The snapshot's canonical SHA-256 digest is rechecked before the post-outcome
+read, so accidental or adversarial mutation of the in-memory baseline is
+rejected rather than silently changing the evidence used for verification.
 It rejects replayed or divergent payment histories even where the net ledger
 balance is zero.
 
