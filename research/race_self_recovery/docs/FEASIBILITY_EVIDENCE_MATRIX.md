@@ -53,3 +53,23 @@ The present C3/C4 implementation intentionally shares the verifier, evidence, co
 ## Next research action
 
 The next work should be **assurance-claim operationalization**, not another happy-path cancellation script: define exactly what journal completeness and dispatch/evidence provenance mean, inject adversarially malformed or mismatched records in offline tests, and quantify whether the RACE runtime rejects them while the policy-only C3 baseline has no equivalent audit guarantee. Preserve identical task evidence and decisions; do not manufacture task-success differences.
+
+
+## Adversarial journal-integrity implementation (2026-12-24)
+
+The journal reader now rejects malformed or cross-run records before deriving
+dispatch completeness. Added structural checks for:
+- strictly integer, contiguous sequence numbers (booleans are not accepted);
+- non-empty run and task identities;
+- stable run/task identity throughout one journal;
+- object-shaped event payloads.
+
+Added adversarial tests for orphan terminal events, duplicate terminal events,
+cross-task record mixing, boolean sequence values, and malformed payloads.
+Existing dispatch lifecycle checks continue to reject duplicate dispatch IDs
+and terminal events without exactly one open dispatch.
+
+**Validation status:** implementation is committed; local pytest validation is
+pending. These tests exercise offline journal parsing only. They do not yet
+test dispatch/evidence binding in the live adapter, stale reconciliation
+evidence, or budget exhaustion under model-driven execution.
