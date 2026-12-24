@@ -14,8 +14,8 @@ class OllamaConfig:
     num_ctx: int = 4096
     # Actual model-token ceiling, reconciled with Ollama prompt_eval_count.
     max_input_tokens_per_call: int = 3072
-    # Empirical early-rejection threshold in serialized UTF-8 bytes, not tokens.
-    max_preflight_request_bytes_per_call: int = 15000
+    # Same approved serialized UTF-8 byte limit at preflight and dispatch.
+    max_preflight_request_bytes_per_call: int = 16384
     # Independent hard serialized-request byte ceiling.
     max_request_bytes_per_call: int = 16384
     max_output_tokens: int = 512
