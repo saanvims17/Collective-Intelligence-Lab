@@ -26,6 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--config", default="configs/qwen_local.json")
     inspect = sub.add_parser("inspect-journal", help="Read-only analysis of an execution journal.")
     inspect.add_argument("path")
+    summarize = sub.add_parser("summarize-assurance", help="Read-only assurance metrics from a persisted run manifest and trial artifacts.")
+    summarize.add_argument("manifest", help="Path to the run manifest.json created by the artifact store.")
     preflight = sub.add_parser("preflight", help="Offline protocol completeness check; never runs inference.")
     preflight.add_argument("--experiment-config", default="configs/experiment_draft.json")
     preflight.add_argument("--config", default="configs/qwen_local.json")
@@ -56,6 +58,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "inspect-journal":
             print(json.dumps(analyze_journal(args.path), indent=2))
+            return 0
+        if args.command == "summarize-assurance":
+            from .assurance_artifacts import summarize_run_assurance
+            print(json.dumps(summarize_run_assurance(args.manifest), indent=2))
             return 0
         if args.command == "preflight":
             from .preflight import validate_preflight_files
