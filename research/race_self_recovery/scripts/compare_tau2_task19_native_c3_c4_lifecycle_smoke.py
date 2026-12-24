@@ -163,7 +163,7 @@ def run_condition(*, condition, commit_before_response_loss, task, get_environme
 
     if condition == "C3":
         sink = BaselineTrace(
-            trial_dir / "baseline.jsonl",
+            trial_dir / "trace.jsonl",
             trace_id=trial_id,
             task_id=TASK_ID,
         )
@@ -328,6 +328,31 @@ def main() -> int:
                 get_environment=get_environment,
                 output_root=output_root,
             ))
+
+    # Validate the exact artifacts produced by this smoke with the same
+    # condition-neutral normalizer used by the assurance metrics pipeline.
+    from race_recovery.normalized_trace import normalize_condition_trace
+
+    for row in rows:
+        trace_name = "trace.jsonl" if row["condition"] == "C3" else "journal.jsonl"
+        trial_name = "task19-{}-{}".format(row["condition"], row["world"])
+        trace_path = output_root / trial_name / trace_name
+        summary = normalize_condition_trace(trace_path)
+        if not summary["structurally_complete"]:
+            raise SystemExit(
+                f"{row['condition']}/{row['world']}: normalized trace is incomplete: "
+                f"{summary['errors']}"
+            )
+        row["normalized_trace"] = {
+            "condition": summary["condition"],
+            "trace_identity": summary["trace_identity"],
+            "task_id": summary["task_id"],
+            "record_count": summary["record_count"],
+            "dispatch_count": summary["dispatch_count"],
+            "unresolved_dispatch_ids": summary["unresolved_dispatch_ids"],
+            "structurally_complete": summary["structurally_complete"],
+            "persistence_semantics": summary["persistence_semantics"],
+        }
 
     by_key = {(row["world"], row["condition"]): row for row in rows}
     for world in ("committed_then_response_lost", "not_committed_then_response_lost"):
