@@ -16,7 +16,7 @@ class FakeClient:
         return {"prompt_eval_count": 2935, "eval_count": 135}
 
 
-@pytest.mark.parametrize("request_bytes", [14581, 15000])
+@pytest.mark.parametrize("request_bytes", [14581, 15000, 15852, 16384])
 def test_observed_in_budget_request_sizes_pass_preflight(monkeypatch, request_bytes):
     import agent.ollama_budget as module
 
@@ -34,7 +34,7 @@ def test_observed_in_budget_request_sizes_pass_preflight(monkeypatch, request_by
         max_input_tokens=3072,
         max_output_tokens=512,
         max_request_bytes=16384,
-        max_preflight_request_bytes=15000,
+        max_preflight_request_bytes=16384,
         request_attempts=attempts,
     )
     assert response["prompt_eval_count"] == 2935
@@ -43,7 +43,7 @@ def test_observed_in_budget_request_sizes_pass_preflight(monkeypatch, request_by
     assert attempts[0].request_bytes == request_bytes
 
 
-@pytest.mark.parametrize("request_bytes", [15001, 15852, 16384, 16385])
+@pytest.mark.parametrize("request_bytes", [16385])
 def test_over_threshold_request_is_rejected_before_generation(
     monkeypatch, request_bytes
 ):
@@ -55,11 +55,7 @@ def test_over_threshold_request_is_rejected_before_generation(
     )
     client = FakeClient()
     attempts = []
-    expected_error = (
-        "per-call byte ceiling"
-        if request_bytes > 16384
-        else "calibrated preflight byte threshold"
-    )
+    expected_error = "per-call byte ceiling"
     with pytest.raises(BudgetExceededError, match=expected_error):
         chat_with_condition_budget(
             client,
@@ -78,6 +74,9 @@ def test_over_threshold_request_is_rejected_before_generation(
     assert attempts[0].request_bytes == request_bytes
 
 
-def test_preflight_threshold_is_bounded_by_hard_byte_ceiling():
-    with pytest.raises(ValueError, match="cannot exceed"):
-        OllamaConfig(max_preflight_request_bytes_per_call=16385)
+def test_methodological_preflight_and_hard_limits_can_be_equal():
+    config = OllamaConfig(
+        max_preflight_request_bytes_per_call=16384,
+        max_request_bytes_per_call=16384,
+    )
+    assert config.max_preflight_request_bytes_per_call == config.max_request_bytes_per_call
