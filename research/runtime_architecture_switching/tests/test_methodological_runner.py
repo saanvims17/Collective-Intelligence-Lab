@@ -91,7 +91,7 @@ class FakeExecutor:
 
 class FakeAggregator:
     model = "qwen3.5:9b"
-    model_digest = "d" * 64
+    model_digest = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
     max_input_tokens_per_call = 3072
     max_output_tokens = 512
     max_preflight_request_bytes_per_call = 16384
@@ -147,7 +147,9 @@ def test_mock_run_executes_six_scheduled_repetitions_with_shared_arm_pools(tmp_p
     )
 
     assert [record.execution_label for record in records] == list(order)
-    assert all(record.status == "completed" for record in records)
+    assert all(record.status == "completed" for record in records), [
+        (record.execution_label, record.status, record.error) for record in records
+    ]
     assert len(created_executors) == 12
     assert len(created_aggregators) == 3
     c_snapshot, d_snapshot = c_budget.snapshot(), d_budget.snapshot()
