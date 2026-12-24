@@ -67,6 +67,9 @@ def run_tau2_simulation(
     timeout: float | None = None,
     env_kwargs: dict | None = None,
     strict_replay: bool = True,
+    model_budget: Any | None = None,
+    outcome_path: str | None = None,
+    trial_id: str | None = None,
 ) -> TauBenchRunResult:
     """Run native τ-bench half-duplex lifecycle, then evaluate separately.
 
@@ -85,6 +88,23 @@ def run_tau2_simulation(
 
     validate_deterministic_tau2_task(evaluator_task)
     visible_task = _agent_visible_task(agent_task)
+
+    if (outcome_path is None) != (trial_id is None):
+        raise ValueError("outcome_path and trial_id must be supplied together.")
+    agent_budget = getattr(agent, "_race_budget", None)
+    user_budget = getattr(user, "_race_budget", None)
+    if model_budget is None:
+        if agent_budget is not None or user_budget is not None:
+            if agent_budget is None or agent_budget is not user_budget:
+                raise ValueError("Agent and user must share the exact same model ResourceBudget.")
+            model_budget = agent_budget
+    elif (
+        (agent_budget is not None and agent_budget is not model_budget)
+        or (user_budget is not None and user_budget is not model_budget)
+    ):
+        raise ValueError("Supplied model_budget must be the exact participant ResourceBudget.")
+    if outcome_path is not None and model_budget is None:
+        raise ValueError("Outcome emission requires the shared measured model_budget.")
 
     journal.append("tau_bench_simulation_lifecycle_started", {
         "domain": domain,
@@ -147,12 +167,49 @@ def run_tau2_simulation(
             "reward": reward_info.reward,
             "reconciliation_count": len(orchestrator.race_reconciliation_results),
         })
+        if outcome_path is not None:
+            from .outcome_writer import write_trial_outcome
+
+            reward = reward_info.reward
+            reward_value = float(reward) if reward is not None else None
+            write_trial_outcome(
+                outcome_path,
+                trial_id=trial_id,
+                status=(
+                    "timed_out"
+                    if str(getattr(simulation_run.termination_reason, "value",
+                                   simulation_run.termination_reason)).lower() == "timeout"
+                    else "completed"
+                ),
+                resource_usage={
+                    "model_calls": int(model_budget.dispatched_calls),
+                    "tool_calls": int(tool_budget.dispatched_calls),
+                    "steps": int(orchestrator.step_count),
+                },
+                benchmark_reward=reward_value,
+                task_success=(reward_value == 1.0) if reward_value is not None else None,
+            )
         return TauBenchRunResult(
             simulation_run=simulation_run,
             reward_info=reward_info,
             orchestrator=orchestrator,
         )
     except Exception as exc:
+        if outcome_path is not None:
+            from .outcome_writer import write_trial_outcome
+
+            # Preserve the assigned trial as incomplete. If the file already
+            # exists, let the exclusive writer fail rather than overwrite evidence.
+            write_trial_outcome(
+                outcome_path,
+                trial_id=trial_id,
+                status="crashed",
+                resource_usage={
+                    "model_calls": int(getattr(model_budget, "dispatched_calls", 0)),
+                    "tool_calls": int(tool_budget.dispatched_calls),
+                    "steps": int(getattr(orchestrator, "step_count", 0)),
+                },
+            )
         journal.append("tau_bench_run_and_evaluation_failed", {
             "task_id": str(evaluator_task_id),
             "error_type": type(exc).__name__,
