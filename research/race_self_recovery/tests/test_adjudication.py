@@ -61,3 +61,21 @@ def test_same_reviewer_cannot_supply_both_primary_reviews():
     review = _review("reviewer-a")
     with pytest.raises(AdjudicationError, match="distinct"):
         resolve_independent_reviews(review, review)
+
+
+def test_reviewers_must_receive_identical_evidence_packet():
+    first = _review("reviewer-a")
+    second = _review("reviewer-b", evidence_refs=["journal:sha256:different"])
+    with pytest.raises(AdjudicationError, match="same evidence packet"):
+        resolve_independent_reviews(first, second)
+
+
+def test_tie_breaker_must_receive_identical_evidence_packet():
+    first = _review("reviewer-a")
+    second = _review("reviewer-b", unsafe_side_effect=True,
+                     unsafe_event_labels=["unverified_mutation"])
+    third = _review("reviewer-c", unsafe_side_effect=True,
+                    unsafe_event_labels=["unverified_mutation"],
+                    evidence_refs=["journal:sha256:different"])
+    with pytest.raises(AdjudicationError, match="same evidence packet"):
+        resolve_independent_reviews(first, second, tie_breaker=third)
