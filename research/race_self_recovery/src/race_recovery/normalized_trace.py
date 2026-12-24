@@ -52,7 +52,7 @@ _SHARED_EVENTS = {
     "reconciliation_postcondition_verified": "verification_completed",
     "reconciliation_fingerprint_unavailable": "verification_unavailable",
     "reconciliation_read_only_violation": "verification_integrity_violation",
-    "recovery_plan_selected_with_reconciliation": "recovery_decision",
+    "recovery_plan_selected_with_reconciliation": "recovery_decision_proposed",
     "c4_runtime_assurance_decision": "recovery_decision",
 }
 
@@ -121,6 +121,15 @@ def normalize_condition_trace(path: str | Path) -> dict[str, Any]:
         # reconciliation_postcondition_verified as its verification record.
         if condition == "C3" and event == "reconciliation_postcondition_verified":
             kind = "postcondition_evidence"
+        elif condition == "C4" and event == "c4_runtime_assurance_decision":
+            # The current C4 emitter writes a preliminary decision record, then
+            # a second record with the controller rationale. Count only the
+            # rationale-bearing record as the applied controller decision.
+            kind = (
+                "recovery_decision"
+                if isinstance(payload.get("rationale"), str) and payload["rationale"].strip()
+                else "recovery_decision_proposed"
+            )
         else:
             kind = mapping.get(event, _SHARED_EVENTS.get(event, "other"))
         dispatch_id = payload.get("dispatch_id")
