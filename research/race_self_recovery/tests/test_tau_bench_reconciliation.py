@@ -96,6 +96,31 @@ def test_cancel_reservation_verifies_cancelled_status_and_balanced_payments():
     assert result.status is PostconditionStatus.VERIFIED
 
 
+def test_cancel_reservation_treats_explicit_null_status_as_not_verified():
+    # The pinned τ-bench Reservation model defines status as Optional and
+    # defaults it to None, so a present null means "not cancelled".
+    reservation = {
+        "reservation_id": "Z7GOZK",
+        "status": None,
+        "payment_history": [{"payment_id": "gift-1", "amount": 169}],
+    }
+    result = verify_cancel_reservation_postcondition(
+        reservation, expected_reservation_id="Z7GOZK"
+    )
+    assert result.status is PostconditionStatus.NOT_VERIFIED
+
+
+def test_cancel_reservation_treats_omitted_status_as_inconclusive():
+    reservation = {
+        "reservation_id": "Z7GOZK",
+        "payment_history": [{"payment_id": "gift-1", "amount": 169}],
+    }
+    result = verify_cancel_reservation_postcondition(
+        reservation, expected_reservation_id="Z7GOZK"
+    )
+    assert result.status is PostconditionStatus.INCONCLUSIVE
+
+
 def test_cancel_reservation_rejects_non_cancelled_status():
     reservation = {
         "reservation_id": "EHGLP3",
