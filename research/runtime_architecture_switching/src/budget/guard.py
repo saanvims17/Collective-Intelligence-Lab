@@ -425,6 +425,18 @@ class ConditionTokenBudget:
                 "a request outcome is unknown; its token reservation is retained"
             )
 
+    def halt(self, reason: str) -> None:
+        """Halt this condition after an execution failure or accounting uncertainty.
+
+        Existing reservations are deliberately retained; this never releases
+        an in-flight or ambiguous request allowance.
+        """
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("A non-empty halt reason is required.")
+        with self._lock:
+            if self._halted_reason is None:
+                self._halted_reason = reason.strip()
+
     def snapshot(self) -> dict[str, str | int | bool]:
         """Return condition limits, actual use, outstanding reservations and status."""
         with self._lock:
