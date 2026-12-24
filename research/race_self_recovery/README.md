@@ -199,6 +199,23 @@ This integration is deliberately scoped to the study's airline cancellation
 operation. It is not yet a general recovery dispatcher for arbitrary tools or
 fault classes, and it does not authorize benchmark trials.
 
+## Paired native C3/C4 boundary parity test
+
+`tests/test_native_condition_parity.py` exercises both native condition-specific
+`_execute_tool_calls` implementations against separate but identically initialized
+deterministic airline environments. For each paired scenario, it checks one
+cancellation mutation dispatch, one pre-mutation read, one post-outcome read,
+identical benchmark tool-call consumption, the same verification classification,
+and the same continue/stop decision. Scenarios cover returned ambiguous tool
+errors and exceptions after dispatch, with both successful and unsuccessful
+state transitions. The test confirms that C3 and C4 use their own persistence
+formats while observing equivalent evidence and resource opportunities.
+
+This is a native adapter boundary integration test, not a complete paired
+τ-bench simulation: it does not execute the full agent/user dialogue, inject a
+fault through the frozen experiment protocol, or compare final evaluator and
+outcome artifacts. Those remain separate gates.
+
 ## C3/C4 adapter parity contract
 
 A construction-time binding contract now defines the dependencies required by
@@ -208,23 +225,25 @@ dispatcher, and step ceiling. They must use distinct controller objects and
 distinct persistence sinks: a baseline trace for C3 and the durable RACE
 journal for C4. Mutation replay is rejected for both.
 
-This is a parity-validation layer, not a live adapter or dispatcher. It does
-not create clients, execute benchmark tools, inject faults, or authorize
-inference. The actual independent C3 verifier/controller and RACE C4 runtime
-still need implementation and deterministic integration tests before live
-execution is considered.
+This is a construction-time dependency contract, not a live adapter or
+dispatcher. It does not create clients, inject faults, run full benchmark
+simulations, or authorize inference. The independent C3 verifier/controller,
+RACE C4 runtime, and deterministic native boundary integration tests are now
+implemented; full-run fault-injection, evaluation, and artifact parity remain
+unproven.
 
 ## Condition routing boundary
 
 The condition registry now resolves each C0-C4 assignment to a distinct executor key and an explicit capability contract. This is intentionally a **route-only** layer: it returns `execution_authorized: false` and never creates a Qwen client, environment, fault, or benchmark run. In particular, C3 routes to an independent verify-before-retry baseline while C4 routes to the RACE runtime-assurance implementation; their required observation/evidence capabilities are aligned, but only C4 requires the durable RACE journal.
 
-The native C3 and C4 orchestrator paths now exist for ambiguous airline
-cancellation outcomes, but the route-only condition registry is still not a
-live trial dispatcher. Remaining gates include auditing the pinned τ-bench
-version used by the experiment host, proving end-to-end C3/C4 parity under the
-actual fault-injection boundary, reconciling observer opportunities and resource
-accounting across complete runs, and completing the broader task-population
-census and protocol freeze. The non-idempotent cancellation operation remains
+The native C3 and C4 orchestrator paths and their deterministic
+ambiguous-cancellation boundary parity tests now exist, but the route-only
+condition registry is still not a live trial dispatcher. Remaining gates
+include verifying the pinned τ-bench installation on the experiment host,
+proving parity through the actual frozen fault-injection path and complete
+native agent/user lifecycle, comparing evaluator and outcome artifacts,
+reconciling resource accounting across complete runs, and completing the
+broader task-population census and protocol freeze. The non-idempotent cancellation operation remains
 non-replayable in every condition.
 
 ## Structure
