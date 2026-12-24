@@ -20,6 +20,10 @@ from .tau_bench_reconciliation import (
     BenchmarkToolBudgetError,
     capture_environment_fingerprint,
     compare_environment_fingerprints,
+    PostconditionStatus,
+    PostconditionVerification,
+    ReconciliationObservation,
+    TauBenchReconciliationObserver,
 )
 
 
@@ -234,6 +238,70 @@ def build_journaled_tau2_orchestrator_class():
             super().__init__(*args, **kwargs)
             self.race_journal = journal
             self.race_tool_budget = tool_budget
+            self.race_reconciliation_observer = TauBenchReconciliationObserver(
+                environment=self.environment,
+                journal=journal,
+                tool_budget=tool_budget,
+            )
+            # Results are exposed to the caller/recovery policy; this adapter
+            # records evidence but never initiates a retry or mutation.
+            self.race_reconciliation_results: list[dict[str, Any]] = []
+
+        def _reconcile_ambiguous_cancel(self, tool_call: Any, *, dispatch_id: str) -> None:
+            if (
+                tool_call.name != "cancel_reservation"
+                or getattr(tool_call, "requestor", "assistant") != "assistant"
+            ):
+                return
+            arguments = getattr(tool_call, "arguments", None)
+            reservation_id = arguments.get("reservation_id") if isinstance(arguments, dict) else None
+            if not isinstance(reservation_id, str) or not reservation_id.strip():
+                result = {
+                    "dispatch_id": dispatch_id,
+                    "verification_status": PostconditionStatus.INCONCLUSIVE.value,
+                    "reason": "Cancellation call did not contain a readable reservation_id.",
+                    "observation": None,
+                }
+                self.race_reconciliation_results.append(result)
+                self.race_journal.append("cancel_reconciliation_unavailable", {
+                    "dispatch_id": dispatch_id,
+                    "reason": "missing_reservation_id",
+                    "verification_status": result["verification_status"],
+                })
+                return
+            try:
+                observation = self.race_reconciliation_observer.verify_cancel_reservation(
+                    reservation_id=reservation_id
+                )
+                result = {
+                    "dispatch_id": dispatch_id,
+                    "verification_status": observation.verification.status.value,
+                    "reason": observation.verification.reason,
+                    "observation": observation,
+                }
+                self.race_reconciliation_results.append(result)
+                self.race_journal.append("cancel_reconciliation_attached_to_recovery_context", {
+                    "dispatch_id": dispatch_id,
+                    "observation_id": observation.observation_id,
+                    "verification_status": observation.verification.status.value,
+                    "observation_sha256": observation.observation_sha256,
+                    "tool_call_number": observation.tool_call_number,
+                })
+            except Exception as exc:
+                # Includes fail-closed tool metadata and budget exhaustion.
+                # No second observation is attempted.
+                result = {
+                    "dispatch_id": dispatch_id,
+                    "verification_status": PostconditionStatus.INCONCLUSIVE.value,
+                    "reason": type(exc).__name__,
+                    "observation": None,
+                }
+                self.race_reconciliation_results.append(result)
+                self.race_journal.append("cancel_reconciliation_unavailable", {
+                    "dispatch_id": dispatch_id,
+                    "error_type": type(exc).__name__,
+                    "verification_status": result["verification_status"],
+                })
 
         def _execute_tool_calls(self, tool_calls: list[Any]) -> list[Any]:
             tool_results = []
@@ -316,6 +384,7 @@ def build_journaled_tau2_orchestrator_class():
                         "error_type": type(exc).__name__,
                         "error": str(exc),
                     })
+                    self._reconcile_ambiguous_cancel(tool_call, dispatch_id=dispatch_id)
                     raise
 
                 post_fingerprint = capture_environment_fingerprint(self.environment)
@@ -351,6 +420,8 @@ def build_journaled_tau2_orchestrator_class():
                         (tool_result.content or "").encode("utf-8")
                     ).hexdigest(),
                 })
+                if tool_result.error:
+                    self._reconcile_ambiguous_cancel(tool_call, dispatch_id=dispatch_id)
                 tool_results.append(tool_result)
             return tool_results
 
