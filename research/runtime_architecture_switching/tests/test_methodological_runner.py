@@ -11,7 +11,9 @@ from agent.methodological_runner import (MethodologicalCDRunner, EXPECTED_EXECUT
 from budget.guard import ConditionTokenBudget
 from checkpoint.schema import (
     Checkpoint, CheckpointMetadata, CheckpointStatus, ExecutionState, TaskData,
+    RequestMetricsRecord, RequestAttemptRecord,
 )
+from checkpoint.manager import save_checkpoint
 
 
 def checkpoint():
@@ -28,6 +30,25 @@ def checkpoint():
             model_digest="d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
             input_tokens=100,
             output_tokens=20,
+            request_metrics=(RequestMetricsRecord(
+                preflight_latency_ms=1.0,
+                generation_latency_ms=2.0,
+                generation_http_latency_ms=2.0,
+                counted_input_tokens=100,
+                generation_input_tokens=100,
+                output_tokens=20,
+            ),),
+            request_attempts=(
+                RequestAttemptRecord(
+                    phase="preflight", status="succeeded", latency_ms=1.0,
+                    request_bytes=1024,
+                ),
+                RequestAttemptRecord(
+                    phase="generation", status="succeeded", latency_ms=2.0,
+                    counted_input_tokens=100, counted_output_tokens=20,
+                    request_bytes=1024,
+                ),
+            ),
         ),
     )
 
@@ -42,6 +63,7 @@ def test_live_inference_is_disabled_by_default(tmp_path):
     with pytest.raises(PermissionError, match="disabled"):
         runner.run_task(
             checkpoint=checkpoint(),
+            checkpoint_path=tmp_path / "not-created.json",
             execution_order=EXPECTED_EXECUTIONS,
             c_budget=c_budget,
             d_budget=d_budget,
@@ -139,8 +161,11 @@ def test_mock_run_executes_six_scheduled_repetitions_with_shared_arm_pools(tmp_p
     )
     c_budget, d_budget = runner.create_task_budgets()
     order = ("D2", "C1", "D1", "C3", "D3", "C2")
+    checkpoint_value = checkpoint()
+    checkpoint_path = save_checkpoint(checkpoint_value, tmp_path / "checkpoints")
     records = runner.run_task(
-        checkpoint=checkpoint(),
+        checkpoint=checkpoint_value,
+        checkpoint_path=checkpoint_path,
         execution_order=order,
         c_budget=c_budget,
         d_budget=d_budget,
