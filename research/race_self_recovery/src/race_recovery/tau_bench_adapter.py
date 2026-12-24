@@ -501,7 +501,7 @@ def build_journaled_tau2_orchestrator_class():
                 safe_actions=(RecoveryAction.CONTINUE, RecoveryAction.STOP),
             )
             state = ExecutionState(
-                task_id=str(getattr(self.task, "id", "unknown-task")),
+                task_id=str(getattr(getattr(self, "task", None), "id", "unknown-task")),
                 run_id=str(getattr(self, "simulation_id", "unknown-run")),
                 resource_calls_remaining=calls_remaining,
                 resource_tokens_remaining=tokens_remaining,
