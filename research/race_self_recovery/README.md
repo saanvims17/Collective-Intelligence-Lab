@@ -99,6 +99,22 @@ A dispatch record without a matching response/unknown terminal record is reporte
 ## τ-bench tool execution journal
 The optional adapter wraps τ-bench's native half-duplex orchestrator without replacing its environment or tool implementations. Before each tool call, it writes a durable dispatch record containing the call ID, tool name, requestor, mutability classification and a hash of the arguments. After the native environment returns, it records the error/status fields and a hash of the response. Raw tool arguments and outputs are not copied into the journal. A returned tool error is not evidence that a mutating operation had no effect; an exception escaping the tool boundary is recorded as an unknown outcome.
 
+## Ambiguous mutation reconciliation smokes
+
+The optional native τ-bench integration includes controlled fault-injection smokes for:
+- Airline `cancel_reservation`: verify cancelled status and zero net payment-history balance per payment ID.
+- Retail `cancel_pending_order`: verify cancelled status and exactly one refund-ledger entry matching each original payment entry. This verifies the benchmark ledger only; it does not establish external card-network settlement.
+
+Run both after installing the pinned τ-bench smoke dependencies and setting `TAU2_SOURCE_DIR` / `TAU2_DATA_DIR`:
+
+~~~bash
+python scripts/validate_tau2_ambiguous_cancel.py
+python scripts/validate_tau2_inconclusive_cancel.py
+python scripts/validate_tau2_ambiguous_retail_refund.py
+~~~
+
+These are scripted native fault-injection checks, not Qwen inference or benchmark trials. The retail positive control uses task 16's packaged database and the native `cancel_pending_order` / `get_order_details` tools. A lost mutation response is followed by one read-only observation; no mutation retry is issued.
+
 The local user simulator now preserves τ-bench's native scenario prompt construction, user state, role-flipped conversation history, stop/transfer/out-of-scope messages, and user-side tool-call semantics. Every generated user turn uses the pinned local Qwen client and the supplied shared budget and journal; `max_user_turns` provides a hard per-task ceiling. The simulator does not retry a failed or ambiguous generation.
 
 The fresh-environment factory constructs a new native environment for each replicate, calls `set_state()` exactly once with the task's initialization data/actions/message history, uses strict replay, and records agent/user database hashes. `restore()` creates a new environment rather than attempting an in-place rollback; the old instance is retained for forensic inspection. Hash comparison detects subsequent database changes relative to the initialized baseline. The factory retains references to issued environment objects so object-identity checks cannot be defeated by Python object-ID reuse. This is initial-state reconstruction only, not arbitrary mid-task checkpoint restoration.\n\nThis remains an adapter, not a complete benchmark runner. It does not implement the task builder, arbitrary event-boundary checkpoint restore, or automatic multi-turn resource preflight. The current CLI does not instantiate the τ-bench simulator, evaluator or environment factory. No real τ-bench dependency install or end-to-end environment run has been performed; tests use stub τ-bench classes and mocked Qwen responses.
