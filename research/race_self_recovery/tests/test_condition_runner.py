@@ -105,10 +105,15 @@ def test_routes_are_distinct_and_never_authorize_execution():
     assert c3.executor_key == "independent_verify_baseline"
     assert c4.executor_key == "race_runtime_assurance"
     assert c3.executor_key != c4.executor_key
-    assert c3.required_capabilities == c4.required_capabilities
-    assert c3.to_dict()["execution_authorized"] is False
-    assert "durable_execution_journal" not in c3.required_capabilities
+    # Compare the shared experimental capabilities, while allowing the
+    # condition-specific trace implementation to differ by design.
+    c3_shared = set(c3.required_capabilities) - {"baseline_trace"}
+    c4_shared = set(c4.required_capabilities) - {"durable_execution_journal"}
+    assert c3_shared == c4_shared
+    assert "baseline_trace" in c3.required_capabilities
     assert "durable_execution_journal" in c4.required_capabilities
+    assert c3.to_dict()["execution_authorized"] is False
+    assert c4.to_dict()["execution_authorized"] is False
 
 
 def test_matrix_routing_preserves_assignments_and_is_route_only():
