@@ -284,40 +284,47 @@ def test_reconciliation_observer_journals_read_and_verification_with_shared_budg
         BenchmarkToolBudget, PostconditionStatus, TauBenchReconciliationObserver,
     )
 
-    environment = FakeReservationEnvironment(_cancelled_reservation())
+    baseline_reservation = {
+        "reservation_id": "EHGLP3", "status": None,
+        "payment_history": [{"payment_id": "card-1", "amount": 125}],
+    }
+    environment = FakeReservationEnvironment(baseline_reservation)
     journal = FakeJournal()
     budget = BenchmarkToolBudget(max_calls=3)
-    budget.reserve_call(tool_name="cancel_reservation", call_kind="agent")
     observer = TauBenchReconciliationObserver(
         environment=environment, journal=journal, tool_budget=budget
     )
+    baseline = observer.capture_cancel_reservation_baseline(
+        reservation_id="EHGLP3", dispatch_id="dispatch-observer-test"
+    )
+    budget.reserve_call(tool_name="cancel_reservation", call_kind="agent")
+    environment.reservation = _cancelled_reservation()
 
     result = observer.verify_cancel_reservation(
         reservation_id="EHGLP3",
-        pre_mutation_reservation={
-            "reservation_id": "EHGLP3", "status": None,
-            "payment_history": [{"payment_id": "card-1", "amount": 125}],
-        },
+        pre_mutation_reservation=baseline.snapshot,
+        dispatch_id="dispatch-observer-test",
     )
 
     assert result.verification.status is PostconditionStatus.VERIFIED
     assert result.observation_sha256
-    assert result.tool_call_number == 2
-    assert environment.calls == [
-        ("get_reservation_details", {"reservation_id": "EHGLP3"})
-    ]
+    assert result.tool_call_number == 3
+    assert len(environment.calls) == 2
     assert budget.snapshot() == {
-        "max_calls": 3, "dispatched_calls": 2, "remaining_calls": 1
+        "max_calls": 3, "dispatched_calls": 3, "remaining_calls": 0
     }
     assert [event for event, _ in journal.records] == [
+        "cancellation_baseline_dispatching",
+        "cancellation_baseline_received",
         "reconciliation_observation_dispatching",
         "reconciliation_observation_received",
         "reconciliation_postcondition_verified",
     ]
-    assert journal.records[1][1]["observation_sha256"] == result.observation_sha256
-    assert journal.records[2][1]["status"] == "verified"
+    assert journal.records[0][1]["dispatch_id"] == "dispatch-observer-test"
+    assert journal.records[2][1]["dispatch_id"] == "dispatch-observer-test"
+    assert journal.records[3][1]["observation_sha256"] == result.observation_sha256
+    assert journal.records[4][1]["status"] == "verified"
     assert "EHGLP3" not in repr(journal.records)
-
 
 
 def test_cancellation_baseline_is_detached_and_bound_to_dispatch():
