@@ -73,3 +73,16 @@ and terminal events without exactly one open dispatch.
 pending. These tests exercise offline journal parsing only. They do not yet
 test dispatch/evidence binding in the live adapter, stale reconciliation
 evidence, or budget exhaustion under model-driven execution.
+
+
+### Dispatch/evidence provenance hardening (2026-12-24)
+
+The cancellation baseline now carries the mutation `dispatch_id` that caused
+it to be captured. Reconciliation requires both the baseline's originating
+dispatch identity and the current mutation dispatch identity to match before
+issuing the read-only observation. A mismatch is journaled as
+`reconciliation_baseline_dispatch_rejected` and rejected before another tool
+call or budget reservation. An offline adversarial test supplies a valid
+baseline from dispatch A while asking to reconcile dispatch B.
+
+**Validation status:** implementation committed; local test execution pending.
