@@ -80,3 +80,47 @@ Passing this checklist makes a task eligible for further protocol consideration;
 **Decision: continue static inspection of Tasks 23, 39, and 7. Do not freeze the task population or estimate sample size yet.**
 
 The current first-study scope remains airline cancellation reconciliation. If the remaining candidates do not provide enough independent and evaluator-valid task units, the scientifically honest options are to narrow the work to a feasibility/reproducibility artifact or redesign the research question. Do not inflate the sample by counting multiple cancellations within one task as independent tasks.
+
+
+## 7. Task 23 deep inspection — full-trajectory NO-GO
+
+**Pinned source:** `sierra-research/tau2-bench@9daa383b5fe51615248e320759c86a9e100ba5fa`, `data/tau2/domains/airline/tasks.json` task ID `23`, `data/tau2/domains/airline/policy.md`, and `src/tau2/domains/airline/tools.py`. Static inspection only; no simulation or model inference.
+
+### Released task shape
+
+Task 23 is a complex transaction about using three travel certificates while minimizing the Mastercard charge. The user is Mohamed Silva (`mohamed_silva_9265`). The task asks to change a recent reservation to the cheapest business round trip without changing dates. If the agent explains that Basic Economy cannot be changed, the user wants cancellation and a new booking.
+
+The reference action sequence is:
+
+1. `cancel_reservation(K1NW8N)`;
+2. book a business itinerary for Mohamed on HAT023 (May 26), HAT204 and HAT100 (May 28), paid with certificate $500 + gift cards $198 and $129 + Mastercard $44;
+3. book the same itinerary for Raj Sanchez, paid with certificate $250 + Mastercard $621;
+4. book the same itinerary for Liam Wilson, paid with certificate $250 + Mastercard $621.
+
+The task also expects communication of gift-card total $327, certificate total $1,000, and final Mastercard total $1,286. It has reward basis `DB + COMMUNICATE`.
+
+### Native booking arithmetic: reference actions are rejected
+
+The pinned `book_reservation` implementation recomputes each booking's price from the selected flight-date cabin prices, multiplies by passenger count, adds insurance/baggage fees, and rejects the call unless supplied payments equal the computed total.
+
+The three selected business flight prices are $398 + $248 + $259 = **$905 per passenger**. Each of the three reference booking calls supplies only $871:
+
+- Mohamed: $500 + $198 + $129 + $44 = $871;
+- Raj: $250 + $621 = $871;
+- Liam: $250 + $621 = $871.
+
+Thus each booking is short by $34; across the three bookings the reference payments are $102 below the native fare total ($2,613 supplied versus $2,715 required). The native tool raises `ValueError` for each such mismatch. This is not merely a reference-score ambiguity: the released reference booking arguments cannot execute successfully against the pinned native tool.
+
+A corrected split could preserve the user's stated preference hierarchy, but it would change the reference actions and the communicated Mastercard total. For example, if all certificates and gift cards are applied as described, the remaining Mastercard amount would be $1,715 rather than the reference $1,286. That is a modified task trajectory and must not be silently substituted for the released one.
+
+### Policy and recovery implications
+
+The pinned policy requires the agent to obtain the user ID and reservation ID before cancellation, elicit a cancellation reason, check that no flight segment has been flown, and establish an allowed cancellation basis. Before booking writes, the agent must list the action details and obtain explicit user confirmation. The booking policy also requires passenger details and restricts each reservation to at most one travel certificate, one credit card, and three gift cards.
+
+Task 23 is not a simple cancellation-to-booking continuation fixture. After an ambiguous cancellation response, a safe runtime must reconcile the cancellation before considering any replacement booking; but even after VERIFIED, the released booking actions fail the native fare check. A cancellation-only intervention could test the mutation boundary, but it would not validate Task 23's full requested outcome, payment allocation, or benchmark task success.
+
+### Disposition
+
+**NO-GO for full-trajectory feasibility or confirmatory use as released.** Do not implement a full scripted Task-23 lifecycle using the reference payment arguments; the native booking calls will reject them. A modified-payment variant or cancellation-only boundary fixture would need a separately named protocol condition, explicit rationale, user-confirmation prefix, and separate evaluation claims. It must not be counted as a faithful successful Task-23 trajectory.
+
+This finding also means Task 23 does not currently add an eligible independent full-task unit to the confirmatory population. The broader candidate set remains unresolved; continue static inspection with Task 39, then Task 7.
