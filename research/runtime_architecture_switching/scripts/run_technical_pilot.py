@@ -866,7 +866,7 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
     active_executor: OllamaC1StepExecutor | None = None
     active_task_id: str | None = None
     try:
-        run_provenance = collect_run_provenance(ROOT.parent, CONFIG, raw)
+        run_provenance = collect_run_provenance(ROOT.parents[1], CONFIG, raw)
         exclusive_json(
             output_directory / "runtime_provenance.json",
             {
