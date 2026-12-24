@@ -56,6 +56,21 @@ independent adjudication process, not from the agent's own claims. Resource
 counters must be measured by the execution harness; missing or malformed
 counters fail budget adherence. The example values are illustrative only.
 
+## Outcome writer
+
+`race_recovery.outcome_writer.write_trial_outcome` writes one schema-version-1
+outcome file with exclusive creation and file/directory fsync. It requires
+explicit measured values for model calls, tool calls and steps. It accepts
+optional adjudication fields only when supplied by an external review process;
+it never generates an oracle decision or provenance label itself. Existing
+files are never overwritten.
+
+This is a safe artifact-writing primitive, not yet an automatic hook in the
+benchmark execution harness. In particular, the current generic multi-agent CLI
+does not expose a benchmark-native task-success evaluator or a trustworthy
+tool-call/step accounting adapter for the pinned τ-bench task lifecycle. Do not
+populate those fields from guesses or proxy counters.
+
 ## Metric reconstruction
 
 `race_recovery.assurance_artifacts.summarize_run_assurance(manifest_path)`
