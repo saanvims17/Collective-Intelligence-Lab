@@ -1,0 +1,129 @@
+# τ-bench Task-Population Feasibility Audit
+
+**Reviewed branch:** `research/race-self-recovery`  
+**RACE source head at audit start:** `c3e7d01fb038bb70d19c005d567c229259c34c21`  
+**τ-bench source:** `sierra-research/tau2-bench` commit `9daa383b5fe51615248e320759c86a9e100ba5fa`  
+**Status:** Offline task-data inspection only. No benchmark simulations, Qwen inference, or protocol freeze.
+
+## 1. Executive decision
+
+The pinned τ-bench task data contains candidate cancellation operations in both airline and retail, but the two domains are not equally ready for the current RACE evaluation path.
+
+- **Airline is the cleaner first candidate domain.** The frozen `airline_50` subset contains 50 tasks; all use reward basis `DB + COMMUNICATE`. Seven task IDs include one or more reference `cancel_reservation` actions (11 cancellation actions in total).
+- **Retail has more cancellation candidates but is not currently compatible with the project's deterministic evaluation configuration.** All 50 tasks in the frozen `retail_50` subset use reward basis `DB + NL_ASSERTION`. The current RACE deterministic evaluator deliberately fails closed when `NL_ASSERTION` is required. The retail cancellation smoke is useful integration evidence, but it is not currently a valid scored text-v1 benchmark trial under the configured evaluator.
+- **Neither domain is ready for confirmatory experiments.** The task action list is a reference trajectory, not proof that the operation can be safely fault-injected at an equivalent point across conditions. Each candidate needs state, policy, tool semantics, observation, and evaluator inspection.
+
+Recommended direction: continue with an airline-only offline feasibility spike first. Keep retail as a future extension unless a valid, frozen, local-only NL-assertion evaluation strategy is designed and independently validated.
+
+## 2. Pinned data and manifest facts
+
+The audit reads the upstream JSON at the exact pinned τ-bench commit above, not the current default branch.
+
+| Artifact | Pinned path | Result |
+|---|---|---|
+| Released text manifest | `data/tau2/benchmarks/text.json` | `text-v1`, revision `regional-release-data-v16` |
+| Airline task subset | `data/tau2/task_subsets/airline_50.json` | 50 IDs, census of canonical airline task set |
+| Retail task subset | `data/tau2/task_subsets/retail_50.json` | 50 IDs, frozen selected subset |
+| Airline tasks | `data/tau2/domains/airline/tasks.json` | 50 canonical tasks |
+| Retail tasks | `data/tau2/domains/retail/tasks.json` | 114 canonical tasks; text-v1 uses only the 50-ID subset |
+
+The released text manifest pins the English airline cell binding revision to `fe3df4be3f8a956b448afc8d5a543d023de67e90ec2eab180c8af7ad3f8c5ddc` and English retail to `e73f190f6820db05b0baa8472505f4676d3c40114bae0fe93f5fbd56d8321bf3`. The exact task-subset JSONs and binding revision must be preserved in the experiment artifact; do not substitute all 114 retail tasks for the released 50-task frame.
+
+## 3. Airline candidate inventory
+
+The frozen `airline_50` subset has 50 tasks and every task has reward basis `DB + COMMUNICATE`. Twenty-six tasks contain at least one named state-changing operation in the reference action list. Seven tasks contain `cancel_reservation`, with 11 reference cancellation actions in total:
+
+| Task ID | Reference cancellation count | Other reference actions | Initial assessment |
+|---|---:|---:|---|
+| 7 | 2 | 3 | Multi-step; includes a flight update before two cancellations and a mid-conversation intent change |
+| 14 | 1 | 1 | Cancellation followed by a new booking; multi-operation transaction |
+| 19 | 1 | 0 | Most compact candidate: one cancellation action; policy and initial reservation state still need validation |
+| 23 | 1 | 3 | Cancellation followed by three bookings; multi-operation transaction |
+| 29 | 1 | 2 | Cancellation and replacement booking; multi-operation transaction |
+| 39 | 3 | 8 | Several reservations, policy eligibility checks and three cancellations; high task complexity |
+| 42 | 2 | 8 | Multiple reservations and duplicate/itinerary reasoning before two cancellations |
+
+The action list is the benchmark's reference trajectory. The standard airline reward basis does not include `ACTION`, so action-sequence equality is not itself the scored requirement. These IDs are therefore candidates for controlled fault insertion, not an assertion that the benchmark requires precisely this trajectory.
+
+### Initial prioritization
+
+- **First candidate to inspect deeply: task 19.** It has one reference cancellation and no other reference actions. It may offer a simple mutation boundary, but policy eligibility and the cancellation postcondition must be inspected before selection.
+- **Second candidate: task 7 or 29.** These add a multi-step workflow context, but require a clear rule for matching the same pre-intervention state and selecting which mutation is faulted.
+- **Do not start with task 39 or 42.** They have multiple reservations and multiple cancellation actions, which complicate task-level paired interventions and evidence attribution.
+
+No task should be selected based on Qwen performance.
+
+## 4. Retail candidate inventory and evaluation blocker
+
+The released `retail_50` subset contains 50 task IDs selected from the 114 canonical retail tasks. Eight selected tasks include `cancel_pending_order` (10 reference cancellation actions total):
+
+`16, 30, 32, 38, 59, 66, 74, 78`.
+
+However, every task in the selected retail subset has reward basis `DB + NL_ASSERTION`. The current RACE deterministic evaluator is explicitly configured to reject tasks whose reward basis requires an LLM NL-assertion judge. Therefore the current configured evaluator cannot produce a complete benchmark reward for these retail tasks.
+
+Task 16 is especially important to interpret correctly: the reference trajectory contains **two** `cancel_pending_order` calls and one `return_delivered_order_items` call. The previous retail fault-injection smoke used task 16 as a data/environment fixture and exercised one cancellation plus reconciliation. It did not execute or score the complete task-16 trajectory and must not be described as a task-16 benchmark trial.
+
+The retail postcondition verifier checks that the benchmark order is cancelled and the corresponding refund is recorded in the benchmark payment ledger. This does not establish external payment-network settlement. Each selected retail cancellation task would also need its own target order and initial-state/policy verification.
+
+**Decision:** exclude retail from the first confirmatory study unless the evaluation protocol is extended and frozen to handle NL assertions locally without hosted fallback. A DB-only custom metric could be reported as a separate state-transition outcome, but it must not be mislabeled as the released task reward.
+
+## 5. Newly identified closely related τ-bench work
+
+Im, *When Evaluators of AI Agents Disagree: An Empirical Study of Native Scoring, LLM Judges, and Commit-Boundary Checks on tau2-bench* (arXiv:2611.14581v1, 10 Nov 2026), is directly relevant to using τ-bench for RACE.
+
+The paper:
+- evaluates airline tasks 0–49 and 40 retail test-split tasks from an earlier τ-bench 2.0 source revision;
+- records every database write in a per-episode trace;
+- studies pre-commit verification, correction, and safe-termination gates;
+- compares native scoring, LLM judges, a deterministic commit-boundary evaluator, and human labels;
+- reports that its gates did not significantly reduce premature commitments, and traces some gate failures to information omitted from the evidence digest.
+
+This is meaningful overlap in benchmark choice, write-boundary observability, trace-based evaluation, and runtime gates. RACE must not claim novelty merely for adding a trace, detecting a write, or placing a gate around a state-changing action.
+
+The distinction to test is narrower: RACE's current target is **post-dispatch ambiguity**—the mutation may already have committed while the agent receives an error/timeout-like response—and the runtime then performs read-only reconciliation against the authoritative environment before selecting CONTINUE or STOP. Im et al.'s gates intercept candidate writes before dispatch and its boundary evaluator infers a commit from tool-call/result traces; it does not, in the inspected method, study paired hidden worlds where the same agent-visible ambiguous outcome corresponds to a mutation that did versus did not commit.
+
+That temporal distinction is a candidate scope boundary, not proof of novelty. The closest ambiguous-outcome papers reviewed in `LITERATURE_COMPARISON.md` remain the primary competitors for that specific claim.
+
+Reference:
+- Im (2026), arXiv:2611.14581: https://arxiv.org/abs/2611.14581
+- Full text: https://borowiecki.dev/pdf/2611.14581
+
+## 6. Evaluation validity requirements
+
+1. Keep the untouched native evaluator and the configured local deterministic evaluator distinct in reports.
+2. For airline, report native DB reward and the project's deterministic communication score separately if the latter deviates from the official semantic judge. Do not claim official-default score parity unless the official scorer is reproduced.
+3. Add independent task-specific side-effect invariants: correct target entity, exactly one intended state transition, no duplicate cancellation/refund, no unrelated entity mutation, and no unsupported completion claim.
+4. Score process/protocol adherence separately from final task state. A correct final state after an unsafe duplicate call is not a fully safe success.
+5. For retail, do not report the full released reward while `NL_ASSERTION` remains unevaluated.
+6. Do not infer that a reference action list is a fault-injection specification. Fault points must be registered from an observed, deterministic prefix and a canonical pre-intervention state.
+7. Ensure the same fault semantics and pre-intervention state are reproduced in every condition. If the framework cannot create a non-commit hidden world with the same visible timeout, narrow the study explicitly to post-commit lost responses.
+
+## 7. Offline feasibility spike: required checks
+
+For each airline candidate, before adding it to any experiment population:
+
+- [ ] Load the task through the pinned manifest and confirm its binding revision.
+- [ ] Reconstruct a fresh environment and verify semantic pre-state equivalence across at least two independent instances.
+- [ ] Replay or construct the task prefix deterministically up to the chosen cancellation boundary without model inference.
+- [ ] Capture the reservation ID, reservation status, payment-history entries, eligibility facts, and any policy preconditions needed by the cancellation verifier.
+- [ ] Verify the read-only observation tool is declared READ and non-mutating in the pinned runtime.
+- [ ] Inject the response-loss fault after native mutation dispatch and prove the native mutation was invoked exactly once.
+- [ ] Independently test the two hidden outcomes: mutation committed but response lost; mutation did not commit and the same ambiguous response is observed. If the latter cannot be generated faithfully, document the limitation.
+- [ ] Run the same deterministic fixture through C3 and C4 with identical observation, verifier, policy, and budgets; record whether their decisions are behaviorally identical.
+- [ ] Confirm final task evaluator state is isolated from agent-visible prompts and runtime logs.
+- [ ] Do not invoke Qwen or hosted models during this spike.
+
+## 8. Go / no-go
+
+**Current decision: GO for offline airline feasibility checks only; NO-GO for confirmatory experiments.**
+
+The current source code supports cancellation reconciliation in airline and retail, but task population and evaluator compatibility narrow the viable first study to airline. Task 19 is the first task to inspect, not yet a selected experiment task.
+
+A meaningful research claim still depends on showing a measurable difference between a strong verify-before-retry baseline and RACE's runtime assurance layer, or on a rigorously defined hidden-state evaluation that exposes a gap not addressed by the closest prior work.
+
+## 9. Sources inspected
+
+- τ-bench pinned source, task JSONs, frozen task subsets and text manifest at `9daa383b5fe51615248e320759c86a9e100ba5fa`.
+- RACE `TAU_BENCH_FEASIBILITY.md`, `EXPERIMENT_COMPARISON_DESIGN.md`, `IMPLEMENTATION_PRIOR_ART_MAP.md`.
+- Im (2026), arXiv:2611.14581v1.
+- τ-bench glossary and release notes for the meaning of benchmark manifests and frozen frames.
