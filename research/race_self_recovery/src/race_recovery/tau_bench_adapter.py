@@ -515,6 +515,13 @@ def build_journaled_tau2_orchestrator_class():
                     status=status,
                 ),
             )
+            self.race_journal.append("c4_runtime_assurance_decision", {
+                "dispatch_id": dispatch_id,
+                "observation_id": observation_id,
+                "verification_status": status,
+                "actions": [action.value for action in decision.actions],
+                "rationale": decision.rationale,
+            })
             if RecoveryAction.STOP in decision.actions:
                 self.done = True
                 try:
