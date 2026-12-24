@@ -1,6 +1,6 @@
 # SAP and Methodological-Pilot Consistency Review — 2026-12-24
 
-**Status:** Review findings and proposed resolutions only. This document does not change the governing SAP, approve any proposal, or authorize execution.
+**Status:** Historical consistency review. CR-01 through CR-03 were resolved by explicit user decisions on 2026-12-24 and incorporated into the governing documents. CR-04 through CR-07 are reconciled in the updated documents. This review does not authorize execution.
 
 ## Executive finding
 
@@ -60,3 +60,8 @@ After the user approves/rejects CR-01 through CR-03 (the substantive estimand de
 ## Execution boundary
 
 No sampling manifest is created or modified. No model inference is run. This review does not authorize Protocol 1.2 Stage 2 or the separate methodological pilot.
+
+
+## Decision disposition — 2026-12-24
+
+The user approved: CR-01 operational task success as the primary outcome, with valid-output Answer EM separate; CR-02 proportional hop-stratum allocation with equal task weights; and CR-03 independent-draw rescue/harm probabilities. The governing SAP, causal methodology, methodological-pilot draft, and decision log were updated accordingly. Exact task count, stratum counts, seed, repetitions, and resource budget remain open. No manifest was generated and no model inference was run.
