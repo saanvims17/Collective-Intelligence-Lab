@@ -97,8 +97,9 @@ def test_runner_invokes_native_run_and_evaluates_only_after_completion(monkeypat
     assert observed["agent_task_criteria"]["secret"] == "gold-label"
     assert result.orchestrator.task.evaluation_criteria is None
     assert result.reward_info.reward == 1.0
-    assert ("tau_bench_simulation_lifecycle_completed", journal.records[1][1])[0] == journal.records[1][0]
-    assert journal.records[1][1]["evaluation_criteria_visible_to_agents"] is False
+    assert journal.records[0][0] == "tau_bench_simulation_lifecycle_started"
+    assert journal.records[0][1]["evaluation_criteria_visible_to_agents"] is False
+    assert journal.records[1][0] == "tau_bench_simulation_lifecycle_completed"
 
 
 def test_runner_rejects_same_task_object_for_agent_and_evaluator():
