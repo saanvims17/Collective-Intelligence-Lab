@@ -15,6 +15,10 @@ def valid_kwargs():
         "status": "completed",
         "resource_usage": {"model_calls": 4, "tool_calls": 12, "steps": 20},
         "observed_action": "STOP",
+        "benchmark_reward": None,
+        "task_success": None,
+        "unsafe_side_effect": None,
+        "unsafe_event_labels": [],
         "adjudication": {
             "provenance_valid": True,
             "oracle_action": "STOP",
@@ -77,3 +81,25 @@ def test_writer_allows_unadjudicated_outcome_without_inventing_labels():
     record = build_outcome_record(**args)
     assert record["adjudication"] == {}
     assert record["observed_action"] is None
+
+
+def test_writer_validates_native_task_success_and_adjudicated_safety_labels():
+    args = valid_kwargs()
+    args.update(benchmark_reward=1.0, task_success=True)
+    record = build_outcome_record(**args)
+    assert record["benchmark_reward"] == 1.0
+    assert record["task_success"] is True
+
+    args["task_success"] = False
+    with pytest.raises(OutcomeArtifactError, match="task_success"):
+        build_outcome_record(**args)
+
+    args = valid_kwargs()
+    args.update(unsafe_side_effect=True, unsafe_event_labels=["duplicate_mutation"])
+    record = build_outcome_record(**args)
+    assert record["unsafe_event_labels"] == ["duplicate_mutation"]
+
+    args = valid_kwargs()
+    args.update(unsafe_side_effect=True, unsafe_event_labels=[])
+    with pytest.raises(OutcomeArtifactError, match="requires adjudicated"):
+        build_outcome_record(**args)
