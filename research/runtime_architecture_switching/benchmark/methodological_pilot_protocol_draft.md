@@ -188,3 +188,34 @@ This draft is not an authorization. Before execution, the following are required
 - fresh, explicit user approval for this methodological pilot.
 
 No manifest generation, model calls, or confirmatory execution are authorized by this draft.
+
+
+## 12. Separate manifest-sampler implementation (offline only)
+
+A dedicated implementation now exists at:
+- `scripts/sample_methodological_pilot.py`
+- `tests/test_sample_methodological_pilot.py`
+- closed template: `configs/methodological_pilot_approval.template.json`
+
+It is deliberately separate from `scripts/sample_musique_stratified.py`, which remains bound to the three-task technical pilot. The new sampler:
+- fixes N=24, r=3 per arm, arms C/D, proportional 12/8/4 allocation, and no retries;
+- requires a separate manifest-stage approval block with literal-true approvals for protocol, sample size, allocation, repetitions, both seeds, dataset checksum, resource policy, retry policy, and manifest creation;
+- requires `live_inference_approved: false` at manifest creation;
+- requires distinct sampling and within-task C/D execution-order seeds;
+- validates the exact dev population/stratum counts and an explicitly approved dataset SHA-256;
+- writes only task ID, source line, hop count, and randomized within-task C/D order;
+- uses atomic no-overwrite publication at the dedicated methodological-pilot destination;
+- does not call Ollama, generate checkpoints, or run inference.
+
+The tracked approval template remains `proposed`, with every approval false, seeds/checksum/resource ceilings unset, and live inference false. The user approved the 24-task × 3-repetition design only. This is not approval of the remaining seeds, checksum, detailed resource ceilings, or manifest creation. Therefore the sampler is implemented but its gate is intentionally closed. Do not populate the template with guessed values, create a manifest, or execute inference until each remaining item is explicitly frozen and approved.
+
+CLI (for a future approved manifest-only stage):
+
+```bash
+python scripts/sample_methodological_pilot.py \
+  /path/to/musique_ans_v1.0_dev.jsonl \
+  --approval-config configs/methodological_pilot_approval.json \
+  --output data/manifests/musique_methodological_pilot_24x3.json
+```
+
+The command is documented for later use only; do not run it until the approval config is complete and approved.
