@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
@@ -43,7 +43,7 @@ EXPECTED_LIMIT = 3072
 
 def _read_json(url: str, *, timeout: float = 10.0) -> dict:
     request = Request(url, headers={"Accept": "application/json"}, method="GET")
-    with urlopen(request, timeout=timeout) as response:
+    with open_local_url(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
@@ -97,7 +97,7 @@ def _tokenize(port: int, prompt: str) -> int:
         headers={"Content-Type": "text/plain"},
         method="POST",
     )
-    with urlopen(request, timeout=30) as response:
+    with open_local_url(request, timeout=30) as response:
         tokens = json.loads(response.read().decode("utf-8"))
     if not isinstance(tokens, list) or not all(type(token) is int for token in tokens):
         raise RuntimeError("Runner tokenizer returned an invalid token-ID array.")
