@@ -59,6 +59,20 @@ The packet should contain only the opaque review packet ID and normalized eviden
 
 Exporting is not release approval. The custodian must inspect the complete rendered packet and compare it against the raw source artifacts, specifically checking free-text, ordering, event counts, status values, ledger patterns, and identifiers for indirect condition cues. Only after that inspection may the custodian mark the packet released. Both independent reviewers must cite the exact same packet digest. A changed packet requires a new digest and fresh reviews.
 
+## Current implementation
+
+The first offline implementation is `race_recovery.task19_evidence_export.export_task19_blinded_packet`. It accepts the native trace path, `native_state_adjudication.json` path, a custodian-pre-generated opaque ID matching `review-[0-9a-f]{16}`, a reviewer packet output path, and a separate custodian manifest output path.
+
+It currently emits two reviewer evidence items: a minimized pre/post reservation state view and a six-event normalized lifecycle view. The lifecycle view records only event order and neutral event categories; it deliberately omits verification status, controller decisions, tool arguments, timestamps, and source IDs. The custodian manifest records source byte lengths and SHA-256 hashes, source trial identity, exporter/allowlist versions, packet digest, and `release_approved=false`.
+
+Run the focused regression tests with:
+
+```bash
+pytest -q tests/test_task19_evidence_export.py
+```
+
+These fixture tests establish the exporter’s structural contract, not its suitability for reviewer release. Before any real packet is released, run it on the existing native smoke artifacts, inspect the complete packet against both source files, and confirm that the opaque ID was allocated uniquely in the external custodian registry. The exporter does not itself maintain a cross-run registry of opaque IDs; uniqueness is currently a custodian responsibility.
+
 ## Explicit non-goals
 
 - This exporter does not infer the oracle decision or adjudicate safety.
