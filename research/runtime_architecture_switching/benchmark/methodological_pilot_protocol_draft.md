@@ -270,3 +270,14 @@ The approved schedule policy has a dedicated metadata-only implementation:
 - Output: `data/schedules/musique_methodological_pilot_24x3_execution_schedule.json`
 
 The builder validates the exact ID-only manifest schema, 24 unique tasks, 12/8/4 allocation, Protocol 1.0, three repetitions per arm, and execution-order seed `20261225`. It creates a reproducible six-label permutation per task, records the source manifest SHA-256, and atomically publishes the schedule without overwriting an existing artifact. It makes no model calls. The generated schedule and its digest must be verified and retained locally before any execution-stage review.
+
+
+## 12.7 Dedicated runner implementation and execution scheduling
+
+A dedicated C/D-only engine is implemented in `src/agent/methodological_runner.py`; it does not modify the four-condition technical runner. For each task it consumes the immutable six-label schedule in order. Each scheduled execution is completed before the next scheduled label starts. Within each D execution, the three isolated agents run concurrently and the aggregator runs after all three return. No separate tasks are run concurrently by this engine.
+
+The C token pool and D token pool are created once per task and passed unchanged across that task's three repetitions. Each C repetition creates one fresh executor and performs four sequential post-checkpoint calls. Each D repetition creates three fresh agent executors and a fresh aggregator, performs one call per agent plus one aggregation call, and uses the same task-level D pool. All branches start from the same immutable checkpoint. Every execution produces a separate no-overwrite JSON evidence record containing checkpoint hash, outcome, usage, request metrics/attempts, and pool snapshot; no gold-answer fields are accepted by this runner.
+
+The runner defaults to refusing live inference. Its `live_inference_approved` switch is false by default; a separate approval-gated CLI/config integration is still required before any benchmark run. Mock-only tests exercise orchestration and shared-pool accounting without calling Ollama.
+
+**Execution scheduling recommendation for final approval:** process tasks one at a time; within each task, execute the six scheduled labels serially; within each D label, run exactly three agents concurrently, then aggregate. This avoids cross-task hardware contention while preserving the architecture's intended D parallelism. No inference is authorized by this implementation.
