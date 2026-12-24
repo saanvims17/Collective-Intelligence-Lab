@@ -523,6 +523,18 @@ class TauBenchReconciliationObserver:
                 raise ValueError(
                     "A dispatch-bound pre-mutation baseline requires a non-empty dispatch_id."
                 )
+            if not isinstance(pre_mutation_dispatch_id, str) or not pre_mutation_dispatch_id.strip():
+                raise ValueError(
+                    "A dispatch-bound pre-mutation baseline requires its originating dispatch_id."
+                )
+            if pre_mutation_dispatch_id != dispatch_id:
+                self.journal.append("reconciliation_baseline_dispatch_rejected", {
+                    "dispatch_id": dispatch_id,
+                    "baseline_dispatch_id": pre_mutation_dispatch_id,
+                })
+                raise ValueError(
+                    "Pre-mutation baseline belongs to a different mutation dispatch."
+                )
             if (
                 not isinstance(pre_mutation_observation_sha256, str)
                 or len(pre_mutation_observation_sha256) != 64
