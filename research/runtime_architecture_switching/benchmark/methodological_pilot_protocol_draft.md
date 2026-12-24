@@ -294,3 +294,6 @@ On 2026-12-24, the user approved one uniform serialized-request byte limit for t
 - The existing 12,288 input / 2,048 output aggregate pool per task and arm, 120-second per-call timeout, and no-retry policy remain unchanged.
 
 The runner and Ollama client configuration must enforce the same value at preflight and dispatch. A request over 16,384 serialized bytes is rejected before dispatch. A request within the byte limit must still pass the token-budget admission checks. This policy approval does not authorize checkpoint generation, live inference, or pilot execution.
+
+
+Implementation scope clarification: the methodological runner exposes `methodological_pilot_ollama_config()` to instantiate the approved 16,384/16,384-byte policy. The shared `OllamaConfig` default remains 15,000 bytes so this methodological-pilot approval does not silently alter the separate technical-pilot track. The methodological executor and aggregator factories must both be built with this pilot-specific config; the runner validates both preflight and hard limits on every participant.
