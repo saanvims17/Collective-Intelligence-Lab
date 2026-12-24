@@ -51,6 +51,10 @@ def run_c3_world(*, commit_before_response_loss: bool, task, get_environment):
         arguments={"reservation_id": RESERVATION_ID},
         requestor="assistant",
     )
+    baseline = VerifyBeforeRetryBaseline(environment=environment, budget=budget)
+    pre_mutation_reservation = baseline.capture_cancel_reservation_baseline(
+        reservation_id=RESERVATION_ID
+    )
     original_get_response = environment.get_response
     native_mutation_invocations = 0
 
@@ -61,8 +65,10 @@ def run_c3_world(*, commit_before_response_loss: bool, task, get_environment):
     # injected failure occurs before the native mutation function is invoked.
     agent_visible_outcome = "timeout"
 
-    baseline = VerifyBeforeRetryBaseline(environment=environment, budget=budget)
-    decision = baseline.reconcile_cancel_reservation(reservation_id=RESERVATION_ID)
+    decision = baseline.reconcile_cancel_reservation(
+        reservation_id=RESERVATION_ID,
+        pre_mutation_reservation=pre_mutation_reservation,
+    )
 
     expected_status = "verified" if commit_before_response_loss else "not_verified"
     expected_action = (
@@ -87,8 +93,8 @@ def run_c3_world(*, commit_before_response_loss: bool, task, get_environment):
     elif after.status is not None or len(after.payment_history) != 1:
         raise SystemExit("C3 no-commit world unexpectedly changed native state.")
 
-    if budget.dispatched_calls != 2:
-        raise SystemExit("C3 must account for one mutation dispatch and one read-only observation.")
+    if budget.dispatched_calls != 3:
+        raise SystemExit("C3 must account for baseline read, mutation dispatch, and post-outcome read.")
 
     return {
         "condition": "C3_verify_before_retry",
