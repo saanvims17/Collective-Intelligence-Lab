@@ -43,9 +43,9 @@ EXPECTED_ELIGIBLE_RECORDS = 2417
 DEFAULT_DATASET = Path(
     "/Users/matadasaanvi/Desktop/CIL/datasets/musique-official/data/musique_ans_v1.0_dev.jsonl"
 )
-INPUT_TOKEN_LIMIT = 6144
-PREFLIGHT_BYTE_LIMIT = 28672
-HARD_BYTE_LIMIT = 32768
+INPUT_TOKEN_LIMIT = 7168
+PREFLIGHT_BYTE_LIMIT = 32768
+HARD_BYTE_LIMIT = 36864
 
 
 def sha256_file(path: Path) -> str:
@@ -205,7 +205,7 @@ def summarize(rows: list[dict]) -> dict:
             "p90": percentile(tokens, 0.90),
             "p95": percentile(tokens, 0.95),
             "max": max(tokens),
-            "over_candidate_6144_limit": sum(x > INPUT_TOKEN_LIMIT for x in tokens),
+            "over_candidate_input_token_limit": sum(x > INPUT_TOKEN_LIMIT for x in tokens),
         },
         "request_bytes": {
             "min": min(sizes),
@@ -214,8 +214,8 @@ def summarize(rows: list[dict]) -> dict:
             "p95": percentile(sizes, 0.95),
             "p99": percentile(sizes, 0.99),
             "max": max(sizes),
-            "over_candidate_28672_preflight": sum(x > PREFLIGHT_BYTE_LIMIT for x in sizes),
-            "over_candidate_32768_hard": sum(x > HARD_BYTE_LIMIT for x in sizes),
+            "over_candidate_preflight_bytes": sum(x > PREFLIGHT_BYTE_LIMIT for x in sizes),
+            "over_candidate_hard_bytes": sum(x > HARD_BYTE_LIMIT for x in sizes),
         },
     }
 
