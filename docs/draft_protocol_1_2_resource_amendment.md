@@ -97,7 +97,7 @@ The next-largest D prompt is 6,058 tokens. The observed D maximum exceeds 6,144 
 | C continuation (manual mirror; withdrawn) | 6,072 | 26,111 |
 | D aggregation (synthetic state) | 6,411 | 27,700 |
 
-Across the measured prompt shapes, D aggregation has the largest observed token and byte footprints.
+Among the currently retained measurements, D aggregation has the largest observed token and byte footprints; the earlier C row is withdrawn pending the corrected production-executor audit.
 
 ## 2. Revised candidate resource envelope
 
@@ -125,18 +125,17 @@ The byte margins, especially the 972-byte preflight margin, are measured margins
 The local audit outputs are:
 
 - `data/audits/qwen35_full_split_initial_c1_prompt_audit.json`
-- `data/audits/qwen35_full_split_c_continuation_d_aggregation_synthetic_audit.json`
+- `data/audits/qwen35_full_split_c_continuation_d_aggregation_synthetic_audit.json` — historical report; its C measurements are withdrawn.
+- `data/audits/qwen35_full_split_c_production_executor_d_aggregation_synthetic_audit_v2.json` — output path for the corrected audit; it has not yet been run.
 
-The C/D audit identifies itself as `synthetic_state_envelope_no_generation` and records dataset SHA-256:
+The corrected script is designed to record four actual production-executor C request shapes per task using a deterministic fake client, alongside the production D aggregation payload builder. It then uses the pinned local runner tokenizer for captured messages. The expected audit remains zero-generation; the script reports the observed call counts and per-call measurements. Dataset SHA-256 remains:
 
-`15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b`
-
-It reports 2,417 eligible tasks, zero generation calls, 4,834 debug-render calls, and 4,834 runner-tokenizer calls.
+`15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b`.
 
 ## 4. Interpretation and limitations
 
 1. The initial C1 audit measured the initial prompt shape. The earlier C/D audit used synthetic observable states and assistant output. Its C path manually mirrored messages and did not exercise the production C executor; its C token/byte distribution is withdrawn and must not be used as a validated C maximum. D used the production aggregation payload builder but still used synthetic agent states.
-2. The C/D measurements characterize the prompt construction exercised by the audit under its stated synthetic state envelope. They do **not** establish the empirical distribution or upper bound of live experiment prompts.
+2. The D measurement characterizes the production aggregation payload builder under synthetic agent states. The corrected C audit will characterize the production executor's four-call message construction under synthetic checkpoint/output states. Neither establishes the empirical distribution or upper bound of live experiment prompts.
 3. Passing the byte limits in these audits does not establish aggregate token-budget feasibility, parallel peak memory, latency, throughput, or cost.
 4. The candidate 8,192-token context was explicitly used for the C/D audit and verified in the local loaded-process listing. The runner's advertised maximum context is not evidence that a particular runtime request used that context.
 5. No benchmark generation calls were made. No approval flags, protocol configuration, manifest, or execution gates were changed.
