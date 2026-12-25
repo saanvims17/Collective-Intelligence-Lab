@@ -1,14 +1,22 @@
-# Draft Protocol 1.2 Resource Amendment — Full-Split Initial Prompt Audit
+# Draft Protocol 1.2 Resource Amendment — Full-Split Prompt-Shape Audits
 
 **Status:** DRAFT — NOT APPROVED — NOT EXECUTABLE  
 **Branch:** `research/race-self-recovery`  
-**Scope:** Initial Condition C1 prompts only; no benchmark inference was performed.
+**Dataset:** `musique_ans_v1.0_dev.jsonl`  
+**Eligible tasks:** 2,417 answerable 2–4 hop tasks  
+**Model:** `qwen3.5:9b` (`d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911`)  
+**Ollama server:** `0.40.25`  
+**Inference calls:** 0 across all audits
 
-## 1. Evidence
+This document consolidates three no-generation prompt-shape audits. It proposes candidate resource settings only; it does not approve Protocol 1.2 or authorize benchmark execution.
 
-A no-generation audit measured the exact initial C1 prompt shape for all 2,417 eligible answerable MuSiQue-Ans dev tasks (2–4 hops).
+## 1. Audit evidence
 
-### Input-token distribution
+### 1.1 Initial Condition C1 prompts
+
+The exact initial C1 prompt shape was audited for all 2,417 eligible tasks.
+
+**Input tokens**
 
 | Metric | Measured value |
 |---|---:|
@@ -16,9 +24,9 @@ A no-generation audit measured the exact initial C1 prompt shape for all 2,417 e
 | p90 | 3,783 |
 | p95 | 4,115 |
 | Maximum | 5,808 |
-| Tasks exceeding the current 3,072-token limit | 1,035 / 2,417 (42.8%) |
+| Exceeding the current 3,072-token limit | 1,035 / 2,417 (42.8%) |
 
-Hop-stratum results:
+**Hop strata**
 
 | Hops | Tasks | Exceeding 3,072 tokens | Maximum |
 |---|---:|---:|---:|
@@ -26,7 +34,7 @@ Hop-stratum results:
 | 3 | 760 | 388 | 5,808 |
 | 4 | 405 | 197 | 5,455 |
 
-### Serialized request-byte distribution
+**Serialized request bytes**
 
 | Metric | Measured value |
 |---|---:|
@@ -36,39 +44,112 @@ Hop-stratum results:
 | p95 | 18,620 |
 | p99 | 20,983 |
 | Maximum | 24,648 |
-| Exceeding current 15,000-byte preflight limit | 812 / 2,417 (33.6%) |
+| Exceeding current 15,000-byte preflight | 812 / 2,417 (33.6%) |
 | Exceeding current 16,384-byte hard limit | 422 / 2,417 (17.5%) |
 
-The previously discussed 24,576-byte hard limit is insufficient: the observed maximum is 24,648 bytes.
+The previously considered 24,576-byte hard limit is below the observed maximum (24,648 bytes).
 
-## 2. Candidate resource envelope
+### 1.2 Condition C continuation and Condition D aggregation
 
-The following values are proposed for evaluation, not approved settings:
+A second no-generation audit measured C continuation and D aggregation prompt shapes for all 2,417 tasks. It made 4,834 debug-render calls and 4,834 runner-tokenizer calls, with zero generation calls.
 
-| Setting | Current Protocol 1.2 value | Candidate |
+**Input-token distribution**
+
+| Metric | C continuation | D aggregation |
 |---|---:|---:|
-| Maximum input tokens per call | 3,072 | 6,144 |
-| Preflight serialized request bytes | 15,000 | 28,672 |
-| Hard serialized request bytes | 16,384 | 32,768 |
-| Context window | 4,096 | 8,192 |
-| Maximum output tokens per call | 512 | 512 |
+| Minimum | 1,822 | 2,169 |
+| p50 | 3,241 | 3,583 |
+| p90 | 4,047 | 4,390 |
+| p95 | 4,379 | 4,717 |
+| Maximum | 6,072 | 6,411 |
+| Tasks exceeding 6,144 | 0 | 1 |
+
+**Serialized request-byte distribution**
+
+| Metric | C continuation | D aggregation |
+|---|---:|---:|
+| Minimum | 8,890 | 10,480 |
+| p50 | 15,359 | 16,954 |
+| p90 | 18,968 | 20,571 |
+| p95 | 20,083 | 21,680 |
+| p99 | 22,446 | 24,035 |
+| Maximum | 26,111 | 27,700 |
+| Exceeding 28,672-byte candidate preflight | 0 | 0 |
+| Exceeding 32,768-byte candidate hard limit | 0 | 0 |
+
+**D outlier**
+
+The sole D task exceeding the 6,144-token candidate input ceiling is:
+
+- Task ID: `3hop1__617062_127905_67954`
+- Dataset source line: 1,341
+- Hop count: 3
+- Input tokens: 6,411
+- Estimated serialized request bytes: 23,718
+
+The next-largest D prompt is 6,058 tokens. The observed D maximum exceeds 6,144 by 267 tokens.
+
+### 1.3 Cross-audit maxima
+
+| Prompt shape | Maximum input tokens | Maximum request bytes |
+|---|---:|---:|
+| Initial C1 | 5,808 | 24,648 |
+| C continuation (synthetic state) | 6,072 | 26,111 |
+| D aggregation (synthetic state) | 6,411 | 27,700 |
+
+Across the measured prompt shapes, D aggregation has the largest observed token and byte footprints.
+
+## 2. Revised candidate resource envelope
+
+The following is a **candidate for review and further validation**, not an approved configuration.
+
+| Setting | Current Protocol 1.2 value | Earlier candidate | Revised candidate |
+|---|---:|---:|---:|
+| Maximum input tokens per call | 3,072 | 6,144 | **6,656** |
+| Preflight serialized request bytes | 15,000 | 28,672 | **28,672** |
+| Hard serialized request bytes | 16,384 | 32,768 | **32,768** |
+| Context window | 4,096 | 8,192 | **8,192** |
+| Maximum output tokens per call | 512 | 512 | **512** |
 
 Rationale:
-- 6,144 input tokens exceed the observed initial-prompt maximum of 5,808.
-- 28,672 preflight bytes exceed the observed maximum of 24,648.
-- 32,768 hard bytes provide additional enforcement headroom.
-- An 8,192-token context is a candidate only. It must be verified against actual runtime request construction and model behavior; it is not inferred from the model's advertised context capability.
 
-## 3. Scope limitations and required follow-up
+- **6,656 input tokens** covers the largest observed prompt (6,411) with 245 tokens of margin. With 512 output tokens, the configured input-plus-output ceiling is 7,168, leaving 1,024 tokens within an 8,192-token context.
+- **28,672 preflight bytes** exceeds the largest observed request (27,700) by 972 bytes.
+- **32,768 hard bytes** exceeds the largest observed request by 5,068 bytes.
+- **8,192 context** was used for the C/D tokenizer audit. The local `ollama ps` output showed the loaded model at context 8,192. The runner status endpoint separately advertised a model ContextLength of 262,144; that advertised capability must not be confused with the active loaded context.
 
-This audit covers only the initial C1 prompt shape. It does **not** establish feasibility for:
-- single-agent continuation/recovery prompts;
-- Condition D multi-agent aggregation prompts;
-- full per-task or aggregate token budgets;
-- runtime memory usage, latency, or throughput under parallel execution.
+The byte margins, especially the 972-byte preflight margin, are measured margins rather than a guarantee for live generated states.
 
-Before enabling inference, run equivalent no-generation serialization/tokenizer audits for continuation and Condition D prompt shapes, confirm aggregate budgets, and update tests/configuration to match the approved envelope.
+## 3. Audit artifacts and reproducibility
 
-## 4. Approval boundary
+The local audit outputs are:
 
-This document is a resource proposal only. It does not approve Protocol 1.2, create or authorize a benchmark manifest, change approval flags, or authorize live inference. All existing approval gates remain unchanged.
+- `data/audits/qwen35_full_split_initial_c1_prompt_audit.json`
+- `data/audits/qwen35_full_split_c_continuation_d_aggregation_synthetic_audit.json`
+
+The C/D audit identifies itself as `synthetic_state_envelope_no_generation` and records dataset SHA-256:
+
+`15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b`
+
+It reports 2,417 eligible tasks, zero generation calls, 4,834 debug-render calls, and 4,834 runner-tokenizer calls.
+
+## 4. Interpretation and limitations
+
+1. The initial C1 audit measured the initial prompt shape. The C/D audit used synthetic observable states and assistant output; it did not have model-generated continuation histories or actual generated agent-state deltas.
+2. The C/D measurements characterize the prompt construction exercised by the audit under its stated synthetic state envelope. They do **not** establish the empirical distribution or upper bound of live experiment prompts.
+3. Passing the byte limits in these audits does not establish aggregate token-budget feasibility, parallel peak memory, latency, throughput, or cost.
+4. The candidate 8,192-token context was explicitly used for the C/D audit and verified in the local loaded-process listing. The runner's advertised maximum context is not evidence that a particular runtime request used that context.
+5. No benchmark generation calls were made. No approval flags, protocol configuration, manifest, or execution gates were changed.
+
+## 5. Required work before protocol freeze or inference
+
+- Review the revised 6,656 / 28,672 / 32,768 / 8,192 candidate envelope.
+- Validate all relevant runtime paths against the revised limits, including actual C continuation and D aggregation message construction.
+- Establish a defensible bound or measurement plan for generated continuation and agent-state sizes; synthetic fixtures alone cannot validate live-state tails.
+- Reconcile per-call ceilings with aggregate input/output budgets and parallel execution resource limits.
+- Update configuration, tests, and manifest only after the protocol amendment is explicitly approved.
+- Obtain explicit Protocol 1.2 approvals before any benchmark inference.
+
+## 6. Approval boundary
+
+**This amendment remains a draft.** It does not approve Protocol 1.2, authorize manifest creation, change any approval flags, or authorize live inference. Existing approval gates remain unchanged.
