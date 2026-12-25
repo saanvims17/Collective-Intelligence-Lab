@@ -442,3 +442,22 @@ def test_executor_rejects_unknown_history_strategy():
             prompt_estimator=FakeEstimate(), config=config,
             client=FakeOllamaClient(config), history_strategy="unknown",
         )
+
+
+def test_compacted_and_bounded_stateless_c_strategies_remain_opt_in():
+    config = OllamaConfig()
+    budgets = build_exploratory_budgets()
+    checkpoint = _checkpoint()
+    for strategy in ("compacted_stateless_c", "bounded_stateless_c"):
+        client = FakeOllamaClient(config)
+        executor = ExploratoryOllamaC1StepExecutor(
+            exploratory_budgets=budgets,
+            prompt_estimator=FakeEstimate(),
+            config=config,
+            client=client,
+            history_strategy=strategy,
+        )
+        executor.budget_stage = "C"
+        executor(checkpoint.task, checkpoint.execution_state, step_number=1)
+        assert [m["role"] for m in client.calls[0]] == ["system", "user"]
+        assert executor.conversation_length == 0
