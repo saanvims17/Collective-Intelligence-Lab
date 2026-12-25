@@ -335,6 +335,29 @@ def test_d_aggregator_records_http_and_model_evaluation_latency_separately():
 
 
 
+def test_cumulative_strategy_preserves_conversation_history():
+    config = OllamaConfig()
+    budgets = build_exploratory_budgets()
+    client = FakeOllamaClient(config)
+    executor = ExploratoryOllamaC1StepExecutor(
+        exploratory_budgets=budgets,
+        prompt_estimator=FakeEstimate(),
+        config=config,
+        client=client,
+        history_strategy="cumulative",
+    )
+    executor.budget_stage = "C"
+    checkpoint = _checkpoint()
+
+    first = executor(checkpoint.task, checkpoint.execution_state, step_number=1)
+    executor(checkpoint.task, first.state, step_number=2)
+
+    assert [message["role"] for message in client.calls[1]] == [
+        "system", "user", "assistant", "user"
+    ]
+    assert executor.conversation_length == 5
+
+
 def test_bounded_state_payload_preserves_critical_state_and_bounds_collections():
     state = ExecutionState(
         status=CheckpointStatus.INCOMPLETE,
