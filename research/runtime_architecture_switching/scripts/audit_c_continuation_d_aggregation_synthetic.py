@@ -130,8 +130,10 @@ def capture_c_production_requests(task, checkpoint_state: ExecutionState) -> lis
     fake_client = SyntheticC1ResponseClient(task)
     config = OllamaConfig(
         max_input_tokens_per_call=INPUT_TOKEN_LIMIT,
-        max_preflight_request_bytes_per_call=PREFLIGHT_BYTE_LIMIT,
-        max_request_bytes_per_call=HARD_BYTE_LIMIT,
+        # The fake-client executor must capture even over-limit requests;
+        # candidate thresholds are evaluated afterward by the real audit path.
+        max_preflight_request_bytes_per_call=1_000_000,
+        max_request_bytes_per_call=1_000_000,
         max_output_tokens=512,
         num_ctx=8192,
         require_tokenizer_preflight=False,
