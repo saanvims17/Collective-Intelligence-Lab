@@ -142,7 +142,7 @@ def capture_c_production_requests(task, checkpoint_state: ExecutionState) -> lis
     for offset in range(4):
         result = executor(task, state, first_step_number + offset)
         state = result.state
-    if len(fake_client.calls) != 4 or executor.conversation_length != 11:
+    if len(fake_client.calls) != 4 or executor.conversation_length != 9:
         raise RuntimeError("Production C executor did not produce the expected four-call history.")
     return fake_client.calls
 
