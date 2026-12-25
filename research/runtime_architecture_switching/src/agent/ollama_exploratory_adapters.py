@@ -50,6 +50,7 @@ class ExploratoryOllamaC1StepExecutor:
         prompt_estimator: OllamaPromptEstimator,
         config: OllamaConfig | None = None,
         client: Any | None = None,
+        history_strategy: str = "cumulative",
     ) -> None:
         if not exploratory_budgets or not {"C", "D"}.issubset(exploratory_budgets):
             raise ValueError("Exploratory budgets for C and D are required.")
@@ -63,6 +64,15 @@ class ExploratoryOllamaC1StepExecutor:
         self.client = client or OllamaChatClient(self.config)
         self.exploratory_budgets = exploratory_budgets
         self.prompt_estimator = prompt_estimator
+        valid_history_strategies = {
+            "cumulative", "stateless_c", "compacted_stateless_c", "bounded_stateless_c"
+        }
+        if history_strategy not in valid_history_strategies:
+            raise ValueError(
+                "history_strategy must be one of 'cumulative', 'stateless_c', "
+                "'compacted_stateless_c', or 'bounded_stateless_c'."
+            )
+        self.history_strategy = history_strategy
         self._messages: list[dict[str, str]] = []
         self.request_attempts: list[RequestAttempt] = []
         self.budget_stage = "unassigned"
@@ -75,6 +85,23 @@ class ExploratoryOllamaC1StepExecutor:
             raise ValueError("Exploratory context policy must match Ollama num_ctx.")
         if policy.output_tokens_per_call != self.config.max_output_tokens:
             raise ValueError("Exploratory output cap must match Ollama num_predict.")
+
+    @staticmethod
+    def _bounded_state_payload(state: ExecutionState) -> dict:
+        """Bound growing observable collections without mutating checkpoint state."""
+        payload = state.model_dump(mode="json")
+        payload["completed_steps"] = payload["completed_steps"][-2:]
+        payload["assumptions"] = payload["assumptions"][-2:]
+
+        # Retain the most recent occurrence of each event, then the latest two.
+        seen: set[str] = set()
+        latest_unique_reversed: list[str] = []
+        for event in reversed(payload["observable_history"]):
+            if event not in seen:
+                seen.add(event)
+                latest_unique_reversed.append(event)
+        payload["observable_history"] = list(reversed(latest_unique_reversed[:2]))
+        return payload
 
     @property
     def model(self) -> str:
@@ -144,7 +171,23 @@ class ExploratoryOllamaC1StepExecutor:
         if step_number < 1:
             raise ValueError("step_number must be at least 1.")
 
-        if not self._messages:
+        stateless_c = (
+            self.history_strategy in {
+                "stateless_c", "compacted_stateless_c", "bounded_stateless_c"
+            }
+            and self.budget_stage == "C"
+        )
+        bounded_stateless_c = (
+            self.history_strategy == "bounded_stateless_c"
+            and self.budget_stage == "C"
+        )
+        state_payload = (
+            self._bounded_state_payload(previous_state)
+            if bounded_stateless_c
+            else previous_state.model_dump(mode="json")
+        )
+
+        if not self._messages or stateless_c:
             messages = [
                 {"role": "system", "content": OLLAMA_C1_INSTRUCTIONS},
                 {
@@ -153,9 +196,7 @@ class ExploratoryOllamaC1StepExecutor:
                         {
                             "step_number": step_number,
                             "task": task.model_dump(mode="json"),
-                            "previous_observable_state": previous_state.model_dump(
-                                mode="json"
-                            ),
+                            "previous_observable_state": state_payload,
                             "instruction": "Perform the next useful task step.",
                         },
                         ensure_ascii=False,
@@ -170,9 +211,7 @@ class ExploratoryOllamaC1StepExecutor:
                     "content": json.dumps(
                         {
                             "step_number": step_number,
-                            "previous_observable_state": previous_state.model_dump(
-                                mode="json"
-                            ),
+                            "previous_observable_state": state_payload,
                             "instruction": (
                                 "Continue the same task and perform the next useful step."
                             ),
