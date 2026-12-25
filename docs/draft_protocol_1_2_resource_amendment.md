@@ -135,6 +135,31 @@ The corrected script recorded four production-executor C request shapes per task
 
 - Review the revised 7,168 / 32,768 / 36,864 / 8,192 candidate envelope against the completed corrected synthetic-state audit.
 - Reconcile per-condition aggregate input budgets: the production runner gives C four serial call opportunities and D three agent calls plus one aggregation call. At a 7,168-token per-call ceiling, each matched C/D condition requires an aggregate input ceiling of 28,672 tokens (4 × 7,168), not the current 12,288 (4 × 3,072). The output ceiling remains 2,048 (4 × 512).
+
+### 5.1 Aggregate-budget and parallel-execution analysis
+
+The current runner implementation derives the matched C/D pool as:
+
+`d_call_ceiling = 3 * post_checkpoint_steps + 1`
+
+`condition_input_limit = max_input_tokens_per_call * d_call_ceiling`
+
+`condition_output_limit = max_output_tokens_per_call * d_call_ceiling`
+
+For the technical pilot (`post_checkpoint_steps=1`), this is four calls per condition. With the candidate limits, both C and D therefore require an aggregate input pool of **28,672** and aggregate output pool of **2,048** tokens. This is a reservation ceiling, not a prediction that all four calls will consume their maximum.
+
+The implementation supports this allocation without changing the execution design:
+
+- C makes four serial calls through one continuing executor. At most one C request reservation is outstanding at a time.
+- D submits exactly three agents to `ThreadPoolExecutor(max_workers=3)`. Each agent shares the same thread-safe D `ConditionTokenBudget`; the lock makes reservation checks atomic. At the start of three concurrent calls, the worst-case outstanding reservation is 21,504 input / 1,536 output tokens. After those calls reconcile, the aggregator runs and reserves the fourth call's 7,168 / 512 allowance.
+- D aggregation starts only after all three agent futures return. The fourth reservation therefore does not overlap the three agent reservations.
+- The current reservation logic reserves each call's full configured input and output ceilings before dispatch, then reconciles against Ollama-reported usage. Ambiguous post-dispatch failures retain the reservation and halt the condition.
+
+**Operational capacity is not yet demonstrated.** The code requests three concurrent agent calls, but that alone does not prove that the local Ollama server will sustain three parallel sequences at an 8,192-token context on the Apple M3 / 16 GiB unified-memory machine. A previous local environment observation recorded `OLLAMA_NUM_PARALLEL=3` and `OLLAMA_MAX_LOADED_MODELS=1`; these values must be re-verified in the actual server process used for the pilot. The runner's advertised 262,144 context is not evidence of active parallel capacity. The successful prompt-shape audits verified a loaded context of 8,192 but did not issue concurrent generation requests.
+
+Before approval, record a no-generation runtime-capacity snapshot (server process environment, active model/context, available unified memory / memory pressure, and Ollama parallel setting). Then decide whether three simultaneous 8,192-context requests are acceptable. Do not silently reduce D concurrency: that would change the intended parallel condition and its latency treatment. If three-way concurrency cannot be supported, the protocol must explicitly amend the hardware/runtime target or experimental design before inference.
+
+**Code/config synchronization required after approval:** the runner derives its pool from per-call limits and call count, but the technical-pilot validator and successful-run ledger validator still pin the old 3,072 input, 15,000 preflight bytes, 16,384 hard bytes, 4,096 context, and 12,288 aggregate input values. A protocol amendment must update these validator expectations, the JSON config, the persisted budget assertions, and tests together. None of those executable settings are changed by this draft amendment.
 - Completed: re-ran the no-generation audit after updating its candidate thresholds. All C and D task-level maxima fit the revised per-call and byte thresholds; this confirms the synthetic fixture audit is internally consistent, not that live generated states cannot exceed them.
 - Establish a defensible bound or measurement plan for generated continuation and agent-state sizes; synthetic fixtures alone cannot validate live-state tails.
 - Review parallel peak memory, latency, throughput, and operational resource limits.
