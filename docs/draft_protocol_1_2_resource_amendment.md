@@ -116,9 +116,10 @@ The local audit outputs are:
 
 - `data/audits/qwen35_full_split_initial_c1_prompt_audit.json`
 - `data/audits/qwen35_full_split_c_continuation_d_aggregation_synthetic_audit.json` — historical report; its C measurements are withdrawn.
-- `data/audits/qwen35_full_split_c_production_executor_d_aggregation_synthetic_audit_20261225.json` — completed corrected audit report (local run, 2026-12-25).
+- `data/audits/qwen35_full_split_c_production_executor_d_aggregation_synthetic_audit_20261225.json` — first completed corrected audit report (local run, 2026-12-25).
+- `data/audits/qwen35_full_split_c_production_executor_d_aggregation_synthetic_audit_20261225_v2.json` — repeat run against the revised 7,168 / 32,768 / 36,864 candidate thresholds (local run, 2026-12-25).
 
-The corrected script recorded four production-executor C request shapes per task using a deterministic fake client, alongside the production D aggregation payload builder. It used the pinned local runner tokenizer for captured messages. The completed audit was zero-generation; the report includes per-call measurements and task-level worst-call summaries. Dataset SHA-256 remains:
+The corrected script recorded four production-executor C request shapes per task using a deterministic fake client, alongside the production D aggregation payload builder. It used the pinned local runner tokenizer for captured messages. The completed audit was zero-generation; the report includes per-call measurements and task-level worst-call summaries. A second full-split run against the revised candidate thresholds again found zero C or D tasks exceeding any candidate token or byte limit: C maxima were 6,854 tokens / 30,660 bytes and D maxima were 6,411 tokens / 27,700 bytes. This repeat run checks deterministic reproducibility of the synthetic fixture path, not live-state generalization. Dataset SHA-256 remains:
 
 `15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b`.
 
@@ -134,7 +135,7 @@ The corrected script recorded four production-executor C request shapes per task
 
 - Review the revised 7,168 / 32,768 / 36,864 / 8,192 candidate envelope against the completed corrected synthetic-state audit.
 - Reconcile per-condition aggregate input budgets: the production runner gives C four serial call opportunities and D three agent calls plus one aggregation call. At a 7,168-token per-call ceiling, each matched C/D condition requires an aggregate input ceiling of 28,672 tokens (4 × 7,168), not the current 12,288 (4 × 3,072). The output ceiling remains 2,048 (4 × 512).
-- Re-run the no-generation audit after updating its candidate thresholds so the report explicitly counts threshold exceedances against the revised envelope.
+- Completed: re-ran the no-generation audit after updating its candidate thresholds. All C and D task-level maxima fit the revised per-call and byte thresholds; this confirms the synthetic fixture audit is internally consistent, not that live generated states cannot exceed them.
 - Establish a defensible bound or measurement plan for generated continuation and agent-state sizes; synthetic fixtures alone cannot validate live-state tails.
 - Review parallel peak memory, latency, throughput, and operational resource limits.
 - Update configuration, tests, and manifest only after the protocol amendment is explicitly approved.
