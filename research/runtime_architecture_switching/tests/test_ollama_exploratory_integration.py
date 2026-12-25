@@ -332,3 +332,91 @@ def test_d_aggregator_records_http_and_model_evaluation_latency_separately():
     assert metrics.total_request_latency_ms == (
         metrics.preflight_latency_ms + metrics.generation_http_latency_ms
     )
+
+
+
+def test_bounded_state_payload_preserves_critical_state_and_bounds_collections():
+    state = ExecutionState(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_steps=("Step 1", "Step 2", "Step 3", "Step 4"),
+        provisional_answer="Complete provisional answer",
+        supporting_evidence=("S1", "S2", "S3"),
+        uncertainties=("Uncertainty 1", "Uncertainty 2", "Uncertainty 3"),
+        remaining_tasks=("Task 1", "Task 2", "Task 3"),
+        assumptions=("Assumption 1", "Assumption 2", "Assumption 3"),
+        observable_history=(
+            "Started", "Reviewed source", "Started", "Drafted answer",
+            "Reviewed source", "Verified evidence",
+        ),
+    )
+    original = state.model_dump(mode="json")
+    bounded = ExploratoryOllamaC1StepExecutor._bounded_state_payload(state)
+
+    assert bounded["status"] == original["status"]
+    assert bounded["completed_steps"] == ["Step 3", "Step 4"]
+    assert bounded["provisional_answer"] == "Complete provisional answer"
+    assert bounded["supporting_evidence"] == ["S1", "S2", "S3"]
+    assert bounded["uncertainties"] == ["Uncertainty 1", "Uncertainty 2", "Uncertainty 3"]
+    assert bounded["remaining_tasks"] == ["Task 1", "Task 2", "Task 3"]
+    assert bounded["assumptions"] == ["Assumption 2", "Assumption 3"]
+    assert bounded["observable_history"] == ["Drafted answer", "Verified evidence"]
+    assert state.model_dump(mode="json") == original
+
+
+def test_bounded_stateless_c_uses_bounded_projection_and_keeps_d_cumulative():
+    config = OllamaConfig()
+    budgets = build_exploratory_budgets()
+    checkpoint = _checkpoint()
+    state = ExecutionState(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_steps=("Step 1", "Step 2", "Step 3"),
+        provisional_answer="Full answer",
+        supporting_evidence=("S1", "S2"),
+        uncertainties=("Keep this uncertainty",),
+        remaining_tasks=("Task 1", "Task 2"),
+        assumptions=("Assumption 1", "Assumption 2", "Assumption 3"),
+        observable_history=("A", "B", "C", "A", "D"),
+    )
+    original = state.model_dump(mode="json")
+    client = FakeOllamaClient(config)
+    executor = ExploratoryOllamaC1StepExecutor(
+        exploratory_budgets=budgets, prompt_estimator=FakeEstimate(),
+        config=config, client=client, history_strategy="bounded_stateless_c",
+    )
+    executor.budget_stage = "C"
+    executor(checkpoint.task, state, step_number=4)
+
+    assert [m["role"] for m in client.calls[0]] == ["system", "user"]
+    bounded = json.loads(client.calls[0][1]["content"])["previous_observable_state"]
+    assert bounded["completed_steps"] == ["Step 2", "Step 3"]
+    assert bounded["observable_history"] == ["A", "D"]
+    assert bounded["supporting_evidence"] == ["S1", "S2"]
+    assert bounded["remaining_tasks"] == ["Task 1", "Task 2"]
+    assert bounded["uncertainties"] == ["Keep this uncertainty"]
+    assert bounded["assumptions"] == ["Assumption 2", "Assumption 3"]
+    assert state.model_dump(mode="json") == original
+    assert executor.conversation_length == 0
+
+    d_client = FakeOllamaClient(config)
+    d_executor = ExploratoryOllamaC1StepExecutor(
+        exploratory_budgets=budgets, prompt_estimator=FakeEstimate(),
+        config=config, client=d_client, history_strategy="bounded_stateless_c",
+    )
+    d_executor.budget_stage = "D1"
+    first = d_executor(checkpoint.task, checkpoint.execution_state, step_number=1)
+    d_executor(checkpoint.task, first.state, step_number=2)
+    assert [m["role"] for m in d_client.calls[1]] == [
+        "system", "user", "assistant", "user"
+    ]
+    assert d_executor.conversation_length == 5
+
+
+def test_executor_rejects_unknown_history_strategy():
+    import pytest
+    config = OllamaConfig()
+    with pytest.raises(ValueError, match="history_strategy"):
+        ExploratoryOllamaC1StepExecutor(
+            exploratory_budgets=build_exploratory_budgets(),
+            prompt_estimator=FakeEstimate(), config=config,
+            client=FakeOllamaClient(config), history_strategy="unknown",
+        )
