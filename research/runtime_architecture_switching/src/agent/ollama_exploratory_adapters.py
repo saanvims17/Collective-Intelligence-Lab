@@ -301,9 +301,10 @@ class ExploratoryOllamaC1StepExecutor:
             else generation_http_ms
         )
 
-        self._messages = messages + [
-            {"role": "assistant", "content": content}
-        ]
+        if not stateless_c:
+            self._messages = messages + [
+                {"role": "assistant", "content": content}
+            ]
 
         metrics = RequestMetrics(
             preflight_latency_ms=preflight_ms,
