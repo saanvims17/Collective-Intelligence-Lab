@@ -25,7 +25,7 @@ from agent.ollama_aggregator import (
 )
 from agent.ollama_client import OllamaChatClient, open_local_url
 from agent.ollama_config import OllamaConfig
-from agent.ollama_executor import OLLAMA_C1_INSTRUCTIONS, OLLAMA_C1_JSON_SCHEMA
+from agent.ollama_executor import OLLAMA_C1_JSON_SCHEMA, OllamaC1StepExecutor
 from budget.guard import serialized_request_size_bytes
 from benchmark.musique import parse_musique_record
 from checkpoint.schema import (
@@ -84,49 +84,67 @@ def synthetic_state(*, task, label: str, history_events: int) -> ExecutionState:
     )
 
 
-def build_c_continuation_messages(task, previous_state: ExecutionState) -> list[dict[str, str]]:
-    """Mirror OllamaC1StepExecutor's second-call conversation shape."""
-    first_user = json.dumps(
-        {
-            "step_number": 1,
-            "task": task.model_dump(mode="json"),
-            "previous_observable_state": ExecutionState(
-                status=CheckpointStatus.INCOMPLETE
-            ).model_dump(mode="json"),
-            "instruction": "Perform the next useful task step.",
-        },
-        ensure_ascii=False,
-        separators=(",", ":"),
-    )
-    synthetic_assistant_output = json.dumps(
-        {
-            "status": "incomplete",
-            "completed_step": "Reviewed the supplied evidence and identified a remaining relation.",
-            "provisional_answer": "A provisional answer based on the supplied passages.",
-            "supporting_evidence": list(previous_state.supporting_evidence),
-            "uncertainties": list(previous_state.uncertainties),
-            "remaining_tasks": list(previous_state.remaining_tasks),
-            "assumptions": list(previous_state.assumptions),
-        },
-        ensure_ascii=False,
-        separators=(",", ":"),
-    )
-    continuation_user = json.dumps(
-        {
-            "step_number": 2,
-            "previous_observable_state": previous_state.model_dump(mode="json"),
-            "instruction": "Continue the same task and perform the next useful step.",
-        },
-        ensure_ascii=False,
-        separators=(",", ":"),
-    )
-    return [
-        {"role": "system", "content": OLLAMA_C1_INSTRUCTIONS},
-        {"role": "user", "content": first_user},
-        {"role": "assistant", "content": synthetic_assistant_output},
-        {"role": "user", "content": continuation_user},
-    ]
+class SyntheticC1ResponseClient:
+    """Capture production executor requests and return deterministic offline outputs."""
 
+    def __init__(self, task):
+        self.task = task
+        self.calls: list[dict] = []
+        self.call_index = 0
+
+    def chat(self, *, messages, output_schema):
+        self.calls.append({
+            "messages": json.loads(json.dumps(messages, ensure_ascii=False)),
+            "output_schema": json.loads(json.dumps(output_schema)),
+        })
+        self.call_index += 1
+        evidence_ids = [item.source_id for item in self.task.evidence[:2]]
+        content = json.dumps({
+            "status": "incomplete",
+            "completed_step": f"Synthetic offline C continuation step {self.call_index}.",
+            "provisional_answer": (
+                "Synthetic provisional synthesis based only on supplied evidence. "
+                * (2 + self.call_index)
+            ).strip(),
+            "supporting_evidence": evidence_ids,
+            "uncertainties": ["One relation requires further verification."],
+            "remaining_tasks": [
+                "Verify the remaining relation.",
+                "Cross-check the provisional answer.",
+            ],
+            "assumptions": ["No unsupported external facts are assumed."],
+        }, ensure_ascii=False, separators=(",", ":"))
+        return {
+            "done": True,
+            "done_reason": "stop",
+            "message": {"role": "assistant", "content": content},
+            "prompt_eval_count": 1,
+            "eval_count": 1,
+            "total_duration": 1_000_000,
+            "eval_duration": 1_000_000,
+        }
+
+
+def capture_c_production_requests(task, checkpoint_state: ExecutionState) -> list[dict]:
+    """Exercise the real fresh C executor for all four post-checkpoint calls."""
+    fake_client = SyntheticC1ResponseClient(task)
+    config = OllamaConfig(
+        max_input_tokens_per_call=INPUT_TOKEN_LIMIT,
+        max_preflight_request_bytes_per_call=PREFLIGHT_BYTE_LIMIT,
+        max_request_bytes_per_call=HARD_BYTE_LIMIT,
+        max_output_tokens=512,
+        num_ctx=8192,
+        require_tokenizer_preflight=False,
+    )
+    executor = OllamaC1StepExecutor(config=config, client=fake_client)
+    state = checkpoint_state
+    first_step_number = len(checkpoint_state.completed_steps) + 1
+    for offset in range(4):
+        result = executor(task, state, first_step_number + offset)
+        state = result.state
+    if len(fake_client.calls) != 4 or executor.conversation_length != 11:
+        raise RuntimeError("Production C executor did not produce the expected four-call history.")
+    return fake_client.calls
 
 def build_d_messages(task, task_id: str) -> tuple[list[dict[str, str]], dict]:
     checkpoint_state = synthetic_state(
@@ -206,7 +224,7 @@ def main() -> int:
     parser.add_argument(
         "--output",
         type=Path,
-        default=PROJECT_ROOT / "data/audits/qwen35_full_split_c_continuation_d_aggregation_synthetic_audit.json",
+        default=PROJECT_ROOT / "data/audits/qwen35_full_split_c_production_executor_d_aggregation_synthetic_audit_v2.json",
     )
     args = parser.parse_args()
     dataset = args.dataset.expanduser().resolve()
@@ -260,22 +278,38 @@ def main() -> int:
             eligible += 1
             task = example.agent_task
 
-            c_messages = build_c_continuation_messages(
-                task,
-                synthetic_state(task=task, label="C", history_events=3),
+            checkpoint_state = synthetic_state(
+                task=task, label="CHECKPOINT", history_events=2
             )
-            c_bytes = serialized_request_size_bytes(
-                c_messages, schema=OLLAMA_C1_JSON_SCHEMA, overhead_bytes=512
-            )
-            c_tokens = client.preflight_input_token_count(
-                messages=c_messages, output_schema=OLLAMA_C1_JSON_SCHEMA
+            c_calls = capture_c_production_requests(task, checkpoint_state)
+            c_measurements = []
+            for call_index, captured in enumerate(c_calls, start=1):
+                c_messages = captured["messages"]
+                c_schema = captured["output_schema"]
+                c_measurements.append({
+                    "call_index": call_index,
+                    "input_tokens": client.preflight_input_token_count(
+                        messages=c_messages, output_schema=c_schema
+                    ),
+                    "estimated_request_bytes": serialized_request_size_bytes(
+                        c_messages, schema=c_schema, overhead_bytes=512
+                    ),
+                })
+            c_worst = max(
+                c_measurements,
+                key=lambda item: (item["input_tokens"], item["estimated_request_bytes"]),
             )
             c_rows.append({
                 "task_id": example.task_id,
                 "source_line": line_number,
                 "hop_count": len(decomposition),
-                "input_tokens": c_tokens,
-                "estimated_request_bytes": c_bytes,
+                "input_tokens": max(item["input_tokens"] for item in c_measurements),
+                "estimated_request_bytes": max(
+                    item["estimated_request_bytes"] for item in c_measurements
+                ),
+                "worst_call_index_by_joint_order": c_worst["call_index"],
+                "post_checkpoint_call_count": len(c_measurements),
+                "per_call_measurements": c_measurements,
             })
 
             d_messages, d_schema = build_d_messages(task, example.task_id)
@@ -300,10 +334,10 @@ def main() -> int:
 
     report = {
         "status": "complete",
-        "audit_type": "synthetic_state_envelope_no_generation",
+        "audit_type": "production_c_executor_synthetic_state_envelope_no_generation",
         "generation_calls_made": 0,
-        "debug_render_calls_made": len(c_rows) + len(d_rows),
-        "runner_tokenizer_calls_made": len(c_rows) + len(d_rows),
+        "debug_render_calls_made": sum(row["post_checkpoint_call_count"] for row in c_rows) + len(d_rows),
+        "runner_tokenizer_calls_made": sum(row["post_checkpoint_call_count"] for row in c_rows) + len(d_rows),
         "dataset_filename": dataset.name,
         "dataset_sha256": dataset_digest,
         "eligible_task_count": eligible,
@@ -320,10 +354,11 @@ def main() -> int:
             "output_tokens": config.max_output_tokens,
         },
         "condition_c_continuation": summarize(c_rows),
+        "condition_c_post_checkpoint_calls_per_task": 4,
         "condition_d_aggregation": summarize(d_rows),
         "limitations": [
-            "Synthetic observable states and assistant output were used; no model-generated continuation or agent states were available.",
-            "Results characterize the exact production prompt builders under the stated synthetic state envelope, not the empirical distribution of live experiment prompts.",
+            "Condition C was exercised through the production OllamaC1StepExecutor for all four serial post-checkpoint calls, using a deterministic fake client; no model-generation requests were made.",
+            "The C checkpoint state, synthetic assistant responses, and D agent states are controlled fixtures, not model-generated states; results characterize production message construction under this synthetic envelope, not live-state tails.",
             "The candidate 8192-token context setting is explicitly configured for this audit and must be independently verified on the local runner.",
             "No benchmark inference was performed and no approval flags or protocol configuration were changed.",
         ],
