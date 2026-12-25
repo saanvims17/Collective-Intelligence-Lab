@@ -363,6 +363,28 @@ def test_bounded_state_payload_preserves_critical_state_and_bounds_collections()
     assert state.model_dump(mode="json") == original
 
 
+def test_bounded_stateless_c_restarts_each_c_call_without_carrying_assistant_history():
+    config = OllamaConfig()
+    budgets = build_exploratory_budgets()
+    client = FakeOllamaClient(config)
+    executor = ExploratoryOllamaC1StepExecutor(
+        exploratory_budgets=budgets,
+        prompt_estimator=FakeEstimate(),
+        config=config,
+        client=client,
+        history_strategy="bounded_stateless_c",
+    )
+    executor.budget_stage = "C"
+    checkpoint = _checkpoint()
+
+    first = executor(checkpoint.task, checkpoint.execution_state, step_number=1)
+    executor(checkpoint.task, first.state, step_number=2)
+
+    assert len(client.calls) == 2
+    assert all([message["role"] for message in call] == ["system", "user"] for call in client.calls)
+    assert executor.conversation_length == 0
+
+
 def test_bounded_stateless_c_uses_bounded_projection_and_keeps_d_cumulative():
     config = OllamaConfig()
     budgets = build_exploratory_budgets()
