@@ -41,12 +41,30 @@ def _summarize_failed_request_usage(config: dict[str, Any]) -> dict[str, Any] | 
     if not generation_attempts:
         return None
 
-    input_limit = config.get("max_input_tokens_per_call", 3072)
-    output_limit = config.get("max_output_tokens_per_call", 512)
-    if type(input_limit) is not int or input_limit < 1:
-        input_limit = 3072
-    if type(output_limit) is not int or output_limit < 1:
-        output_limit = 512
+    pilot_config = config.get("pilot")
+    protocol_version = pilot_config.get("protocol_version") if isinstance(pilot_config, dict) else None
+    input_limit = config.get("max_input_tokens_per_call")
+    output_limit = config.get("max_output_tokens_per_call")
+    limits_unverifiable = False
+    if protocol_version in {None, "1.2"}:
+        # Preserve historical reconciliation for unversioned and Protocol 1.2 records.
+        if type(input_limit) is not int or input_limit < 1:
+            input_limit = 3072
+        if type(output_limit) is not int or output_limit < 1:
+            output_limit = 512
+    elif protocol_version == "1.3":
+        # Never silently classify a Protocol 1.3 response using Protocol 1.2 defaults.
+        if (
+            type(input_limit) is not int or input_limit != 3456
+            or type(output_limit) is not int or output_limit != 512
+        ):
+            input_limit = None
+            output_limit = None
+            limits_unverifiable = True
+    else:
+        input_limit = None
+        output_limit = None
+        limits_unverifiable = True
 
     input_tokens = 0
     output_tokens = 0
@@ -56,6 +74,7 @@ def _summarize_failed_request_usage(config: dict[str, Any]) -> dict[str, Any] | 
     over_limit = 0
     over_limit_input_tokens = 0
     over_limit_output_tokens = 0
+    limits_unverifiable_attempts = 0
     per_attempt: list[dict[str, Any]] = []
 
     for stage, attempt in generation_attempts:
@@ -67,16 +86,20 @@ def _summarize_failed_request_usage(config: dict[str, Any]) -> dict[str, Any] | 
             with_usage += 1
             input_tokens += actual_input
             output_tokens += actual_output
-            input_excess = max(0, actual_input - input_limit)
-            output_excess = max(0, actual_output - output_limit)
-            if input_excess or output_excess:
-                over_limit += 1
-                over_limit_input_tokens += input_excess
-                over_limit_output_tokens += output_excess
-                compliance = "over_limit"
+            if limits_unverifiable:
+                limits_unverifiable_attempts += 1
+                compliance = "limits_unverifiable"
             else:
-                compliant += 1
-                compliance = "within_per_call_limits"
+                input_excess = max(0, actual_input - input_limit)
+                output_excess = max(0, actual_output - output_limit)
+                if input_excess or output_excess:
+                    over_limit += 1
+                    over_limit_input_tokens += input_excess
+                    over_limit_output_tokens += output_excess
+                    compliance = "over_limit"
+                else:
+                    compliant += 1
+                    compliance = "within_per_call_limits"
         else:
             without_usage += 1
             compliance = "usage_unavailable"
@@ -103,10 +126,14 @@ def _summarize_failed_request_usage(config: dict[str, Any]) -> dict[str, Any] | 
             "complete_for_recorded_attempts" if without_usage == 0
             else "partial_for_recorded_attempts"
         ),
-        "per_call_limits": {
-            "input_tokens": input_limit,
-            "output_tokens": output_limit,
-        },
+        "per_call_limits": (
+            None if limits_unverifiable else {
+                "input_tokens": input_limit,
+                "output_tokens": output_limit,
+            }
+        ),
+        "limit_accounting_status": "unverifiable" if limits_unverifiable else "known",
+        "limits_unverifiable_generation_attempts": limits_unverifiable_attempts,
         "generation_attempts_by_stage": attempts_by_stage,
         "attempts": per_attempt,
     }
