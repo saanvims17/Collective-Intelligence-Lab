@@ -192,11 +192,6 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     _require_loopback_url(config.get("ollama_base_url"))
 
     limits = protocol_limits_from_config(config)
-    if require_approval and limits.version == "1.2":
-        raise PermissionError(
-            "Protocol 1.2 authorization was consumed by the halted 2026-12-30 attempt; "
-            "no further inference is permitted under that approval."
-        )
     _require_int(config.get("num_ctx"), limits.num_ctx, "num_ctx")
     _require_int(config.get("max_input_tokens_per_call"), limits.max_input_tokens_per_call, "max_input_tokens_per_call")
     _require_int(config.get("max_preflight_request_bytes_per_call"), limits.max_preflight_request_bytes_per_call, "max_preflight_request_bytes_per_call")
@@ -309,6 +304,15 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
         or hardware.get("cpu") != "Apple M3"
     ):
         raise ValueError("Pinned Apple M3 hardware provenance is missing or inconsistent.")
+
+    # Keep the consumed-authorization gate last: malformed or stale approval
+    # metadata should still produce its specific validation error, while a
+    # fully valid Protocol 1.2 config remains blocked before any execution.
+    if require_approval and limits.version == "1.2":
+        raise PermissionError(
+            "Protocol 1.2 authorization was consumed by the halted 2026-12-30 attempt; "
+            "no further inference is permitted under that approval."
+        )
 
 
 def create_run_output_directory(output_root: Path, protocol_version: str = "1.2") -> Path:
