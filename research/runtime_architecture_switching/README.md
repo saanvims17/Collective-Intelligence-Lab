@@ -67,7 +67,8 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `methodology.md`: causal estimands and identification considerations.
 - `architectures/c1_spec.md`: single-agent baseline specification.
 - `benchmark/benchmark_plan.md`: benchmark selection and sampling plan.
-- `benchmark/technical_pilot_protocol.md`: proposed three-task engineering feasibility pilot; not an execution authorization.
+- `benchmark/technical_pilot_protocol.md`: Protocol 1.2 technical-pilot protocol and historical execution record.
+- `benchmark/technical_pilot_protocol_v1.3_proposal.md`: proposed resource-policy amendment for review only; not approved and not an execution authorization.
 - `experiment_design.md`: four-condition design and controls.
 - `decision_log.md`: decisions, unresolved issues, and change history.
 - `references.md`: papers and dataset references to verify and cite.
@@ -92,14 +93,14 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 
 ## Immediate next steps
 
-1. **Completed:** Full mock-only/offline test suite and source/test compilation passed in GitHub Actions CI: 353 tests.
-2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
-3. Run the synthetic oracle round-trip against the official MuSiQue evaluator; this validates format plumbing only, not model quality.
-4. **Completed: Protocol 1.2 technical pilot attempted and halted.** One checkpoint generation completed; Condition A was rejected before dispatch. Do not rerun the 33-call command under the consumed authorization.
-5. C1 and aggregator prompts, model identity, checkpoint step count, and resource limits are frozen for this technical pilot; preserve their recorded hashes and do not modify them during execution.
-6. Before the approved local run, verify the pinned model digest, Ollama 0.40.26 CLI/server versions, hardware/runtime details, 15,000-byte calibrated preflight threshold, hard byte ceiling, token-pool accounting, and local-compute cost treatment.
-7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
-8. **Authorization consumed:** The 2026-12-30 approval covered only the attempted three-task/33-call technical pilot. It does not authorize another inference attempt, the separate 24-task methodological pilot, or confirmatory experiments. Fresh explicit authorization and a documented protocol amendment are required for any future inference.
+1. **Historical CI evidence only:** 353 offline tests passed before the latest 2026-12-30 runtime/configuration amendments. This is not a current CI result.
+2. **Completed:** Full-dev structural audit of 2,417 records found no blank, malformed, schema-invalid, or duplicate-ID records; all records were answerable. Candidate-passage and support-passage counts were reviewed in aggregate only.
+3. **Completed:** Synthetic oracle round-trip through the official MuSiQue evaluator returned answer EM 1.0, answer F1 1.0, and support F1 1.0 across the dev split. This validates evaluator plumbing only; it is not model performance.
+4. **Completed and halted:** The Protocol 1.2 technical pilot completed one checkpoint generation (2,935 input / 135 output tokens) and stopped when Condition A's 15,852-byte request exceeded the 15,000-byte preflight threshold. No Condition A generation was dispatched; B/C/D were not run; no retries occurred.
+5. **Preserve evidence:** Keep the halted run directory, checkpoint, SQLite ledger, provenance, and failure artifact unchanged. Preserve Condition A's full-history invariant; do not truncate, compact, reset, or reconstruct it.
+6. **Proposed only:** Review `benchmark/technical_pilot_protocol_v1.3_proposal.md`. Its candidate limits are not approved, not implemented as an executable protocol, and have not been runtime-validated.
+7. **Offline work only:** Review the failure-diagnostics patch and run the offline test suite locally. No live inference, manifest regeneration, or task substitution is authorized.
+8. **Authorization consumed:** The 2026-12-30 approval covered only the attempted three-task/33-call Protocol 1.2 pilot. Any further inference—including a Protocol 1.3 pilot, the separate 24-task methodological pilot, or confirmatory experiments—requires a documented amendment and fresh explicit authorization.
 
 The OpenAI adapter and its spend guard remain a separate provider-specific implementation. The halted Protocol 1.2 attempt used the isolated local Ollama/Qwen adapter and did not load the OpenAI budget configuration. One checkpoint generation completed before the pilot halted at Condition A preflight. No condition comparison, benchmark result, or empirical efficacy claim is available.
 
