@@ -20,6 +20,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SAMPLING_PROTOCOL_VERSION = "1.3"
 REQUIRED_APPROVALS = (
     "protocol_approved",
+    "sample_size_approved",
     "sampling_seed_approved",
     "manifest_creation_approved",
     "runtime_model_approved",
@@ -102,7 +103,7 @@ def require_manifest_approval(config: object) -> dict[str, Any]:
         or any(approvals.get(key) is not True for key in REQUIRED_APPROVALS)
     ):
         raise PermissionError(
-            "Manifest creation is blocked: Protocol 1.3, sample seed, manifest, "
+            "Manifest creation is blocked: Protocol 1.3, sample size, sampling seed, manifest, "
             "runtime, resource, and cost approvals must all be explicitly approved."
         )
     if type(sampling.get("sample_size")) is not int or sampling["sample_size"] < 3:
