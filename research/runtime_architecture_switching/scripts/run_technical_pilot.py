@@ -192,6 +192,11 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     _require_loopback_url(config.get("ollama_base_url"))
 
     limits = protocol_limits_from_config(config)
+    if require_approval and limits.version == "1.2":
+        raise PermissionError(
+            "Protocol 1.2 authorization was consumed by the halted 2026-12-30 attempt; "
+            "no further inference is permitted under that approval."
+        )
     _require_int(config.get("num_ctx"), limits.num_ctx, "num_ctx")
     _require_int(config.get("max_input_tokens_per_call"), limits.max_input_tokens_per_call, "max_input_tokens_per_call")
     _require_int(config.get("max_preflight_request_bytes_per_call"), limits.max_preflight_request_bytes_per_call, "max_preflight_request_bytes_per_call")
