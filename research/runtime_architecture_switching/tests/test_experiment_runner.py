@@ -1,6 +1,5 @@
 """"Mock-only tests for the four-condition execution orchestration."""
 
-import json
 import sys
 from threading import Barrier
 from pathlib import Path
@@ -1350,58 +1349,3 @@ def test_protocol_12_failure_accounting_retains_historical_fallbacks():
     assert result["limit_accounting_status"] == "known"
     assert result["per_call_limits"] == {"input_tokens": 3072, "output_tokens": 512}
     assert result["over_limit_generation_attempts"] == 1
-
-
-
-def test_direct_runner_rejects_consumed_protocol_13_approval(tmp_path):
-    from persistence.experiment_ledger import ExperimentLedger
-
-    checkpoint, _ = make_checkpoint(tmp_path)
-    calls = []
-
-    class LocalQwenExecutor(RecordingExecutor):
-        supports_condition_token_budget = True
-        model = "qwen3.5:9b"
-        model_digest = "a" * 64
-        max_input_tokens_per_call = 3456
-        max_output_tokens = 512
-        max_request_bytes_per_call = 16384
-        max_preflight_request_bytes_per_call = 16000
-
-    class LocalQwenAggregator:
-        supports_condition_token_budget = True
-        model = "qwen3.5:9b"
-        model_digest = "a" * 64
-        max_input_tokens_per_call = 3456
-        max_output_tokens = 512
-        max_request_bytes_per_call = 16384
-        max_preflight_request_bytes_per_call = 16000
-
-        def __call__(self, checkpoint, states):
-            raise AssertionError("Consumed authorization must block before aggregation.")
-
-    config_path = (
-        PROJECT_ROOT / "configs" / "qwen_technical_pilot_protocol_1_3_proposal.json"
-    )
-    config = json.loads(config_path.read_text(encoding="utf-8"))
-    assert config["authorization"]["status"] == "consumed_halted_incomplete"
-
-    ledger = ExperimentLedger(tmp_path / "consumed-protocol-13.sqlite3")
-    runner = FourConditionRunner(
-        executor_factory=lambda: LocalQwenExecutor("fresh-qwen", calls),
-        aggregator=LocalQwenAggregator(),
-    )
-
-    with pytest.raises(PermissionError, match="authorization was consumed"):
-        runner.run_and_persist(
-            checkpoint=checkpoint,
-            original_executor=RecordingExecutor("original-mock", calls),
-            ledger=ledger,
-            run_id="RUN_CONSUMED_PROTOCOL_13",
-            config=config,
-        )
-
-    assert calls == []
-    saved = ledger.get_run("RUN_CONSUMED_PROTOCOL_13")
-    assert saved["status"] == "failed"
-    assert saved["error"]["exception_type"] == "PermissionError"

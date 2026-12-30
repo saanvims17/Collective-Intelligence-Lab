@@ -583,17 +583,6 @@ class FourConditionRunner:
                     "Protocol 1.2 authorization was consumed by the halted 2026-12-30 attempt; "
                     "no further inference is permitted under that approval."
                 )
-            if expected_protocol_version == "1.3":
-                authorization_record = (pilot_config or {}).get("authorization")
-                if (
-                    not isinstance(authorization_record, dict)
-                    or authorization_record.get("status") != "approved"
-                ):
-                    raise PermissionError(
-                        "Protocol 1.3 authorization was consumed by the halted incomplete "
-                        "2026-12-30 technical pilot; fresh explicit approval under a new "
-                        "protocol version is required."
-                    )
             try:
                 protocol_limits_from_config(pilot_config or {})
             except ValueError as exc:

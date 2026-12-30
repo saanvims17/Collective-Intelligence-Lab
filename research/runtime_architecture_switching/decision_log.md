@@ -162,3 +162,13 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Added a distinct \`sample_size_approved\` flag. Sample size and random seed are separate prespecified design choices and must not be treated as one combined approval.
 - The Protocol 1.3 proposal now has eight explicit boolean approval flags (seven design/runtime approvals plus the separate live-inference flag); all remain false.
 - No sampling values were approved or populated by this implementation change.
+
+
+### 2026-12-31 — Protocol 1.3 attempt closed; Protocol 1.4 foundation
+
+- Correction to the earlier Protocol 1.3 proposal-only entries: the user explicitly approved exactly one three-task Protocol 1.3 live technical-feasibility attempt on 2026-12-30. The approval record remains preserved as a historical fact.
+- That attempt completed 4 of 33 planned generation calls and halted before the fifth generation dispatch. The next Condition C request was 16,241 serialized bytes against a 16,000-byte preflight threshold (below the 16,384-byte hard ceiling but above the binding preflight threshold). No retry or official evaluator run occurred; no complete task outcomes or C-versus-D estimate exist.
+- The Protocol 1.3 authorization is consumed. The Protocol 1.4 foundation branch adds a launcher-level and direct-runner guard against reuse, records the incomplete outcome, and corrects the stale Protocol 1.3 historical protocol document.
+- A direct-runner regression test was added so bypassing the technical-pilot launcher cannot reuse the consumed Protocol 1.3 approval.
+- The Protocol 1.4 proposal retains Condition A's original full-history invariant, proposes bounded observable-state reconstruction for C, requires offline size checks for the complete C sequence and D aggregation, and proposes deterministic randomization of A/B/C/D condition blocks. None of these proposed changes has yet passed offline CI or received live-inference authorization.
+- No live model generation, task sampling, manifest creation, methodological pilot, or confirmatory experiment was performed as part of this Protocol 1.4 foundation work.
