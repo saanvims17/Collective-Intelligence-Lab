@@ -349,9 +349,11 @@ def main() -> int:
                 stateless_compacted_identical
             ),
             "note": (
-                "The current adapter builds the same full-state, two-message C prompt "
-                "for stateless_c and compacted_stateless_c. Verify the adapter implementation "
-                "before interpreting compacted_stateless_c as an actual compaction method."
+                "compacted_stateless_c merges consecutive generated C1 completion events "
+                "in observable_history while preserving completed_steps, provisional_answer, "
+                "supporting_evidence, uncertainties, remaining_tasks, and assumptions. "
+                "It uses a stateless two-message C prompt; this audit measures serialized "
+                "request bytes, not model-token consumption or answer quality."
             ),
         },
         "aggregate_comparison": {
@@ -378,7 +380,7 @@ def main() -> int:
             "All continuation responses and checkpoint states are synthetic fixtures.",
             "This no-generation audit measures serialized request bytes only, not model-token counts or answer quality.",
             "All four C strategies receive the same task and synthetic state progression.",
-            "In the current adapter implementation, compacted_stateless_c uses the same full-state prompt projection as stateless_c; it is included as a separately named strategy for explicit comparison, not assumed to compact state.",
+            "compacted_stateless_c losslessly merges consecutive generated C1 completion events in observable_history; all other ExecutionState fields are preserved.",
             "bounded_stateless_c limits selected state fields while preserving the full provisional answer, evidence, uncertainties, and remaining tasks.",
             "The current Ollama client exposes no runner-tokenizer API; model-token counts are not measured. No generation endpoint is called.",
             "Protocol 1.2 limits are comparison thresholds only; this audit does not authorize live inference.",

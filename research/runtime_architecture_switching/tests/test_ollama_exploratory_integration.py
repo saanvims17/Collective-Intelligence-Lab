@@ -484,3 +484,39 @@ def test_compacted_and_bounded_stateless_c_strategies_remain_opt_in():
         executor(checkpoint.task, checkpoint.execution_state, step_number=1)
         assert [m["role"] for m in client.calls[0]] == ["system", "user"]
         assert executor.conversation_length == 0
+
+
+def test_compacted_stateless_c_compacts_only_consecutive_generated_events():
+    state = ExecutionState(
+        status=CheckpointStatus.INCOMPLETE,
+        completed_steps=("Step 1", "Step 2", "Step 3"),
+        provisional_answer="Full provisional answer",
+        supporting_evidence=("S1", "S2"),
+        uncertainties=("Keep uncertainty",),
+        remaining_tasks=("Keep task",),
+        assumptions=("Keep assumption",),
+        observable_history=(
+            "Synthetic event A",
+            "C1 step 2 completed.",
+            "C1 step 3 completed.",
+            "Synthetic event B",
+            "C1 step 5 completed.",
+        ),
+    )
+    original = state.model_dump(mode="json")
+
+    compacted = ExploratoryOllamaC1StepExecutor._compacted_state_payload(state)
+
+    assert compacted["observable_history"] == [
+        "Synthetic event A",
+        "C1 steps 2-3 completed.",
+        "Synthetic event B",
+        "C1 step 5 completed.",
+    ]
+    assert compacted["completed_steps"] == original["completed_steps"]
+    assert compacted["provisional_answer"] == original["provisional_answer"]
+    assert compacted["supporting_evidence"] == original["supporting_evidence"]
+    assert compacted["uncertainties"] == original["uncertainties"]
+    assert compacted["remaining_tasks"] == original["remaining_tasks"]
+    assert compacted["assumptions"] == original["assumptions"]
+    assert state.model_dump(mode="json") == original

@@ -1,0 +1,65 @@
+{
+  "status": "validated",
+  "audit_type": "synthetic_c_history_strategy_comparison_no_generation",
+  "full_results_file": "c_history_strategies_synthetic_compaction_v2_20261230.json",
+  "full_results_retained_locally": true,
+  "dataset": "musique_ans_v1.0_dev.jsonl",
+  "dataset_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
+  "eligible_task_count": 2417,
+  "calls_per_task_per_strategy": 4,
+  "generation_calls_made": 0,
+  "runner_tokenizer_calls_made": 0,
+  "total_debug_render_calls": 38672,
+  "measurement": "Serialized request bytes only; model-token counts and answer quality were not measured.",
+  "thresholds": {
+    "preflight_request_bytes": 15000,
+    "hard_request_bytes": 16384,
+    "context_tokens": 4096,
+    "output_tokens": 512
+  },
+  "strategies": {
+    "cumulative": {
+      "p95_bytes": 22886,
+      "max_bytes": 30660,
+      "over_16384": 5734
+    },
+    "stateless_c": {
+      "p95_bytes": 19415,
+      "max_bytes": 25560,
+      "over_16384": 2400
+    },
+    "compacted_stateless_c": {
+      "p95_bytes": 19375,
+      "max_bytes": 25513,
+      "over_16384": 2380
+    },
+    "bounded_stateless_c": {
+      "p95_bytes": 19218,
+      "max_bytes": 25290,
+      "over_16384": 2264
+    }
+  },
+  "comparisons": {
+    "cumulative_vs_stateless_p95_reduction_bytes": 3471,
+    "stateless_vs_compacted_p95_reduction_bytes": 40,
+    "stateless_vs_compacted_max_reduction_bytes": 47,
+    "stateless_vs_compacted_hard_threshold_violations_reduced": 20
+  },
+  "implementation": {
+    "compacted_stateless_c": "Merges consecutive generated C1 completion events in observable_history.",
+    "preserved_fields": [
+      "completed_steps",
+      "provisional_answer",
+      "supporting_evidence",
+      "uncertainties",
+      "remaining_tasks",
+      "assumptions"
+    ]
+  },
+  "limitations": [
+    "Continuation responses and checkpoint states are synthetic fixtures.",
+    "The audit measures serialized request bytes, not model-token counts or answer quality.",
+    "No live model generation was performed.",
+    "Results do not establish reasoning accuracy or the primary C-versus-D hypothesis."
+  ]
+}

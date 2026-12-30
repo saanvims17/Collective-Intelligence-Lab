@@ -8,6 +8,7 @@ These adapters do not activate the legacy ConditionTokenBudget interface.
 from __future__ import annotations
 
 import json
+import re
 from time import perf_counter_ns
 from typing import Any
 
@@ -103,6 +104,44 @@ class ExploratoryOllamaC1StepExecutor:
         payload["observable_history"] = list(reversed(latest_unique_reversed[:2]))
         return payload
 
+    @staticmethod
+    def _compacted_state_payload(state: ExecutionState) -> dict:
+        """Compact consecutive generated C1 completion events without dropping state."""
+        payload = state.model_dump(mode="json")
+        events = payload["observable_history"]
+        compacted: list[str] = []
+        index = 0
+
+        while index < len(events):
+            match = re.fullmatch(r"C1 step (\d+) completed\.", events[index])
+            if match is None:
+                compacted.append(events[index])
+                index += 1
+                continue
+
+            start = int(match.group(1))
+            end = start
+            next_index = index + 1
+
+            while next_index < len(events):
+                next_match = re.fullmatch(
+                    r"C1 step (\d+) completed\.", events[next_index]
+                )
+                if next_match is None or int(next_match.group(1)) != end + 1:
+                    break
+                end += 1
+                next_index += 1
+
+            if end > start:
+                compacted.append(f"C1 steps {start}-{end} completed.")
+            else:
+                compacted.append(events[index])
+
+            index = next_index
+
+        payload["observable_history"] = compacted
+        return payload
+
     @property
     def model(self) -> str:
         return self.config.model
@@ -181,11 +220,12 @@ class ExploratoryOllamaC1StepExecutor:
             self.history_strategy == "bounded_stateless_c"
             and self.budget_stage == "C"
         )
-        state_payload = (
-            self._bounded_state_payload(previous_state)
-            if bounded_stateless_c
-            else previous_state.model_dump(mode="json")
-        )
+        if bounded_stateless_c:
+            state_payload = self._bounded_state_payload(previous_state)
+        elif self.history_strategy == "compacted_stateless_c" and self.budget_stage == "C":
+            state_payload = self._compacted_state_payload(previous_state)
+        else:
+            state_payload = previous_state.model_dump(mode="json")
 
         if not self._messages or stateless_c:
             messages = [
