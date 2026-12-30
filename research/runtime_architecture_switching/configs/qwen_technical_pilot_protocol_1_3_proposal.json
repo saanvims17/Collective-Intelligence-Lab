@@ -174,5 +174,24 @@
     "cli_reported_version": "0.40.25",
     "server_api_version": "0.40.25",
     "note": "Historical runtime observation superseded by the 2026-12-30 verification."
+  },
+  "sampling": {
+    "protocol_version": "1.3",
+    "dataset": "MuSiQue-Ans",
+    "split": "dev",
+    "dataset_filename": "musique_ans_v1.0_dev.jsonl",
+    "dataset_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
+    "sampling_method": "proportional_stratified_random_sampling_by_decomposition_length",
+    "eligible_records": 2417,
+    "stratum_population": {
+      "2": 1252,
+      "3": 760,
+      "4": 405
+    },
+    "sample_size": null,
+    "seed": null,
+    "manifest_destination": null,
+    "manifest_sha256": null,
+    "note": "Separate Protocol 1.3 sampling authorization. The legacy pilot.tasks, pilot.sampling_seed, pilot.manifest_destination, and pilot.manifest_sha256 fields describe the preserved historical three-task manifest and are not inputs to this sampler. No new sample size, seed, or destination is approved."
   }
 }
