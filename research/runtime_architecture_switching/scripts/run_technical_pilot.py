@@ -396,7 +396,7 @@ def verify_local_runtime(config: dict[str, Any]) -> dict[str, Any]:
     )
     version_output = (completed.stdout + "\n" + completed.stderr).strip()
     expected_cli_version = runtime["cli_reported_version"]
-    version_match = re.search(r"(?:^|\\n)ollama version is ([0-9]+\\.[0-9]+\\.[0-9]+)\\s*$", version_output)
+    version_match = re.search(r"(?:^|\n)ollama version is ([0-9]+\.[0-9]+\.[0-9]+)\s*$", version_output)
     if completed.returncode != 0 or version_match is None or version_match.group(1) != expected_cli_version:
         raise RuntimeError(
             f"Ollama CLI version check failed; expected {expected_cli_version!r}, "
