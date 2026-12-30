@@ -1164,3 +1164,123 @@ def test_direct_run_cannot_bypass_local_qwen_approval_gate(tmp_path):
         )
 
     assert calls == []
+
+def test_runner_persists_request_diagnostics_on_success(tmp_path):
+    from dataclasses import dataclass
+    from persistence.experiment_ledger import ExperimentLedger
+
+    @dataclass(frozen=True)
+    class Diagnostic:
+        message_count: int
+        messages_sha256: str
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+    original = RecordingExecutor("original", calls)
+    original.request_diagnostics = [Diagnostic(1, "old-run")]
+    aggregator = lambda checkpoint, states: AggregationResult(
+        state=ExecutionState(
+            status=CheckpointStatus.COMPLETE,
+            provisional_answer="Mysuru",
+            supporting_evidence=("S1",),
+        ),
+        input_tokens=13,
+        output_tokens=5,
+    )
+    aggregator.request_diagnostics = [Diagnostic(1, "stale-aggregator")]
+
+    runner = FourConditionRunner(
+        executor_factory=lambda: RecordingExecutor("fresh", calls),
+        aggregator=aggregator,
+        post_checkpoint_steps=1,
+    )
+    ledger = ExperimentLedger(tmp_path / "diagnostics-success.sqlite3")
+
+    run_id, _ = runner.run_and_persist(
+        checkpoint=checkpoint,
+        original_executor=original,
+        ledger=ledger,
+        run_id="RUN_DIAGNOSTICS_SUCCESS",
+    )
+
+    saved = ledger.get_run(run_id)
+    diagnostics = saved["config"]["request_diagnostics"]
+    assert diagnostics["A"] == []
+    assert diagnostics["D_aggregator"] == []
+    assert diagnostics["B"] == []
+    assert diagnostics["C"] == []
+    assert diagnostics["D1"] == []
+    assert diagnostics["D2"] == []
+    assert diagnostics["D3"] == []
+    assert original.request_diagnostics == [Diagnostic(1, "old-run")]
+    assert aggregator.request_diagnostics == []
+
+
+def test_runner_persists_request_diagnostics_on_failure(tmp_path):
+    from dataclasses import dataclass
+    from persistence.experiment_ledger import ExperimentLedger
+
+    @dataclass(frozen=True)
+    class Diagnostic:
+        message_count: int
+        messages_sha256: str
+
+    checkpoint, _ = make_checkpoint(tmp_path)
+    original = RecordingExecutor("original", [])
+    original.request_diagnostics = [Diagnostic(1, "old-run")]
+
+    def failing_aggregator(checkpoint, states):
+        raise RuntimeError("diagnostic persistence failure fixture")
+
+    runner = FourConditionRunner(
+        executor_factory=lambda: RecordingExecutor("fresh", []),
+        aggregator=failing_aggregator,
+        post_checkpoint_steps=1,
+    )
+    ledger = ExperimentLedger(tmp_path / "diagnostics-failure.sqlite3")
+
+    with pytest.raises(RuntimeError, match="diagnostic persistence failure fixture"):
+        runner.run_and_persist(
+            checkpoint=checkpoint,
+            original_executor=original,
+            ledger=ledger,
+            run_id="RUN_DIAGNOSTICS_FAILURE",
+        )
+
+    saved = ledger.get_run("RUN_DIAGNOSTICS_FAILURE")
+    diagnostics = saved["config"]["request_diagnostics_on_failure"]
+    assert diagnostics["A"] == []
+    assert diagnostics["D_aggregator"] == []
+    assert original.request_diagnostics == [Diagnostic(1, "old-run")]
+
+
+def test_runner_diagnostic_collector_applies_original_offset_and_stage_labels():
+    from dataclasses import dataclass
+
+    @dataclass(frozen=True)
+    class Diagnostic:
+        message_count: int
+        messages_sha256: str
+
+    original = RecordingExecutor("original", [])
+    original.request_diagnostics = [
+        Diagnostic(1, "previous-run"),
+        Diagnostic(2, "current-run"),
+    ]
+    branch = RecordingExecutor("branch", [])
+    branch.request_diagnostics = [Diagnostic(3, "branch-run")]
+    aggregator = lambda checkpoint, states: None
+    aggregator.request_diagnostics = [Diagnostic(4, "aggregator-run")]
+
+    runner = FourConditionRunner(
+        executor_factory=lambda: branch,
+        aggregator=aggregator,
+    )
+    runner._original_diagnostic_offset = 1
+    runner._created_executors = [("B", branch)]
+
+    collected = runner._collect_request_diagnostics(original)
+
+    assert collected["A"][0]["messages_sha256"] == "current-run"
+    assert collected["B"][0]["messages_sha256"] == "branch-run"
+    assert collected["D_aggregator"][0]["messages_sha256"] == "aggregator-run"

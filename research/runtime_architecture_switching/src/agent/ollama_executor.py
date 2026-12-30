@@ -15,6 +15,7 @@ from .ollama_client import OllamaChatClient
 from .ollama_budget import chat_with_condition_budget
 from .ollama_config import OllamaConfig
 from .request_metrics import RequestAttempt, ollama_request_metrics
+from .request_diagnostics import RequestDiagnostic
 from .output_schema import C1StepOutput
 
 
@@ -61,6 +62,7 @@ class OllamaC1StepExecutor:
         self.client = client or OllamaChatClient(self.config)
         self._messages: list[dict[str, str]] = []
         self.request_attempts: list[RequestAttempt] = []
+        self.request_diagnostics: list[RequestDiagnostic] = []
         self.condition_budget = None
         self.budget_stage = "unassigned"
 
@@ -145,6 +147,7 @@ class OllamaC1StepExecutor:
             max_request_bytes=self.max_request_bytes_per_call,
             max_preflight_request_bytes=self.max_preflight_request_bytes_per_call,
             request_attempts=self.request_attempts,
+            request_diagnostics=self.request_diagnostics,
         )
         if response.get("done") is not True or response.get("done_reason") != "stop":
             raise RuntimeError("Ollama response did not complete successfully.")

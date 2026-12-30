@@ -3,8 +3,11 @@ from __future__ import annotations
 
 from time import perf_counter_ns
 from typing import Any
+import hashlib
+import json
 
 from .request_metrics import RequestAttempt
+from .request_diagnostics import RequestDiagnostic
 
 from budget.guard import (
     BudgetExceededError,
@@ -25,6 +28,7 @@ def chat_with_condition_budget(
     max_request_bytes: int,
     max_preflight_request_bytes: int | None = None,
     request_attempts: list[RequestAttempt] | None = None,
+    request_diagnostics: list[RequestDiagnostic] | None = None,
 ) -> dict:
     """Guard serialized request size and reconcile actual model token usage.
 
@@ -58,6 +62,52 @@ def chat_with_condition_budget(
             schema=output_schema,
             overhead_bytes=512,
         )
+        if request_diagnostics is not None:
+            try:
+                role_totals: dict[str, int] = {}
+                for message in messages:
+                    role = str(message.get("role", "unknown"))
+                    content_bytes = len(
+                        str(message.get("content", "")).encode("utf-8")
+                    )
+                    role_totals[role] = role_totals.get(role, 0) + content_bytes
+
+                assistant_history_bytes = sum(
+                    len(str(message.get("content", "")).encode("utf-8"))
+                    for message in messages
+                    if message.get("role") == "assistant"
+                )
+                latest_user = next(
+                    (m for m in reversed(messages) if m.get("role") == "user"),
+                    None,
+                )
+                current_user_bytes = (
+                    len(str(latest_user.get("content", "")).encode("utf-8"))
+                    if latest_user is not None else 0
+                )
+                schema_json = json.dumps(
+                    output_schema, ensure_ascii=False,
+                    separators=(",", ":"), default=str,
+                )
+                messages_json = json.dumps(
+                    messages, ensure_ascii=False,
+                    separators=(",", ":"), default=str,
+                )
+                request_diagnostics.append(RequestDiagnostic(
+                    message_count=len(messages),
+                    role_content_bytes=tuple(sorted(role_totals.items())),
+                    assistant_history_bytes=assistant_history_bytes,
+                    current_user_message_bytes=current_user_bytes,
+                    output_schema_bytes=len(schema_json.encode("utf-8")),
+                    fixed_overhead_bytes=512,
+                    total_serialized_request_bytes=request_size_bytes,
+                    messages_sha256=hashlib.sha256(
+                        messages_json.encode("utf-8")
+                    ).hexdigest(),
+                ))
+            except Exception:
+                # Diagnostics are best-effort and must not alter request execution.
+                pass
         if request_size_bytes > max_request_bytes:
             raise BudgetExceededError(
                 "Ollama serialized request exceeds the per-call byte ceiling: "

@@ -240,9 +240,17 @@ class FourConditionRunner:
             self._original_attempt_offset = len(
                 getattr(original_executor, "request_attempts", ())
             )
+            self._original_diagnostic_offset = len(
+                getattr(original_executor, "request_diagnostics", ())
+            )
             aggregator_attempts = getattr(self.aggregator, "request_attempts", None)
             if isinstance(aggregator_attempts, list):
                 aggregator_attempts.clear()
+            aggregator_diagnostics = getattr(
+                self.aggregator, "request_diagnostics", None
+            )
+            if isinstance(aggregator_diagnostics, list):
+                aggregator_diagnostics.clear()
             result = self.run(
                 checkpoint=checkpoint,
                 original_executor=original_executor,
@@ -268,6 +276,9 @@ class FourConditionRunner:
             ]
             run_config["request_attempts"] = self._collect_request_attempts(
                 original_executor, checkpoint
+            )
+            run_config["request_diagnostics"] = (
+                self._collect_request_diagnostics(original_executor)
             )
             run_config["request_metrics"] = {
                 "A": [asdict(metric) for metric in result.condition_a.request_metrics],
@@ -301,6 +312,9 @@ class FourConditionRunner:
             ]
             run_config["request_attempts_on_failure"] = (
                 self._collect_request_attempts(original_executor, checkpoint)
+            )
+            run_config["request_diagnostics_on_failure"] = (
+                self._collect_request_diagnostics(original_executor)
             )
             if self._condition_budgets:
                 run_config["condition_token_budgets_on_failure"] = {
@@ -410,6 +424,27 @@ class FourConditionRunner:
         aggregator_attempts = getattr(self.aggregator, "request_attempts", ())
         collected["D_aggregator"] = [
             asdict(attempt) for attempt in aggregator_attempts
+        ]
+        return collected
+
+    def _collect_request_diagnostics(
+        self, original_executor: StepExecutor
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Collect metadata-only request diagnostics, including failed branches."""
+        collected: dict[str, list[dict[str, Any]]] = {}
+        original = getattr(original_executor, "request_diagnostics", ())
+        offset = getattr(self, "_original_diagnostic_offset", 0)
+        collected["A"] = [
+            asdict(item) for item in original[offset:]
+        ]
+        for stage, executor in self._created_executors:
+            collected[stage] = [
+                asdict(item)
+                for item in getattr(executor, "request_diagnostics", ())
+            ]
+        aggregator = getattr(self.aggregator, "request_diagnostics", ())
+        collected["D_aggregator"] = [
+            asdict(item) for item in aggregator
         ]
         return collected
 
