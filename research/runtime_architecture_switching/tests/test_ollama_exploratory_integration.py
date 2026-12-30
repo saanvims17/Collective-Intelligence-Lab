@@ -382,7 +382,7 @@ def test_bounded_state_payload_preserves_critical_state_and_bounds_collections()
     assert bounded["uncertainties"] == ["Uncertainty 1", "Uncertainty 2", "Uncertainty 3"]
     assert bounded["remaining_tasks"] == ["Task 1", "Task 2", "Task 3"]
     assert bounded["assumptions"] == ["Assumption 2", "Assumption 3"]
-    assert bounded["observable_history"] == ["Drafted answer", "Verified evidence"]
+    assert bounded["observable_history"] == ["Reviewed source", "Verified evidence"]
     assert state.model_dump(mode="json") == original
 
 
