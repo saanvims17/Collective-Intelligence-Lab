@@ -156,7 +156,7 @@ def test_manifest_writer_publishes_valid_json_with_trailing_newline(tmp_path):
     raw = destination.read_bytes()
     assert raw.endswith(b"\n")
     assert json.loads(raw.decode("utf-8")) == manifest
-    assert list(tmp_path.iterdir()) == [source, destination]
+    assert {item.name for item in tmp_path.iterdir()} == {source.name, destination.name}
 
 
 def test_legacy_approval_config_cannot_authorize_manifest_creation(tmp_path):
