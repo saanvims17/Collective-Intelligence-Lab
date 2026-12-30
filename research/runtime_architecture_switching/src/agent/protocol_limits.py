@@ -54,28 +54,22 @@ def protocol_limits_from_config(config: dict[str, Any]) -> ProtocolLimits:
     if not isinstance(pilot, dict):
         raise ValueError("Run configuration is missing pilot protocol metadata.")
     version = pilot.get("protocol_version")
-    expected = _PROTOCOLS.get(version)
-    if expected is None:
+    if not isinstance(version, str) or version not in _PROTOCOLS:
         raise ValueError(f"Unsupported or missing protocol version: {version!r}.")
-    observed = {
-        "num_ctx": config.get("num_ctx"),
-        "max_input_tokens_per_call": config.get("max_input_tokens_per_call"),
-        "max_output_tokens_per_call": config.get("max_output_tokens_per_call"),
-        "max_preflight_request_bytes_per_call": config.get("max_preflight_request_bytes_per_call"),
-        "max_request_bytes_per_call": config.get("max_request_bytes_per_call"),
-    }
-    for field, expected_value in expected.items():
-        if field in observed:
-            value = observed[field]
-        elif field in {"condition_input_token_limit", "condition_output_token_limit", "generation_call_opportunities"}:
-            value = None
-        else:
-            value = None
-        if field in observed:
-            if type(value) is not int or value != expected_value:
-                raise ValueError(
-                    f"Protocol {version} {field} must be exactly {expected_value}; got {value!r}."
-                )
+    expected = _PROTOCOLS[version]
+    for field in (
+        "num_ctx",
+        "max_input_tokens_per_call",
+        "max_output_tokens_per_call",
+        "max_preflight_request_bytes_per_call",
+        "max_request_bytes_per_call",
+    ):
+        value = config.get(field)
+        expected_value = expected[field]
+        if type(value) is not int or value != expected_value:
+            raise ValueError(
+                f"Protocol {version} {field} must be exactly {expected_value}; got {value!r}."
+            )
     for key in ("condition_c_budget", "condition_d_budget"):
         budget = pilot.get(key)
         expected_budget = {
