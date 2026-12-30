@@ -52,11 +52,10 @@ def _metrics(count):
     ]
 
 
-def test_current_config_is_valid_but_cannot_authorize_live_execution():
+def test_current_config_is_valid_and_records_explicit_protocol_12_authorization():
     config = _config()
     pilot.validate_config(config, require_approval=False)
-    with pytest.raises(PermissionError, match="Live inference is blocked"):
-        pilot.validate_config(config, require_approval=True)
+    pilot.validate_config(config, require_approval=True)
 
 
 def test_manifest_stage_approval_cannot_authorize_live_inference():
@@ -394,3 +393,53 @@ def test_protocol_11_approval_cannot_authorize_protocol_12():
     config["approval"]["live_inference_approved"] = False
     with pytest.raises(PermissionError, match="all seven flags"):
         pilot.validate_config(config, require_approval=True)
+
+
+
+def test_approved_execution_rejects_an_unpinned_manifest_digest():
+    config = _config()
+    config["pilot"]["manifest_sha256"] = None
+    with pytest.raises(PermissionError, match="manifest SHA-256 to be pinned"):
+        pilot.validate_config(config, require_approval=True)
+
+
+def test_protocol_12_rejects_runtime_version_other_than_verified_04026():
+    config = _config()
+    config["ollama_client_version"] = "0.40.25"
+    config["ollama_server_version"] = "0.40.25"
+    config["runtime_observation"]["cli_reported_version"] = "0.40.25"
+    config["runtime_observation"]["server_api_version"] = "0.40.25"
+    config["client_server_version_discrepancy"]["recommended_cli_version"] = "0.40.25"
+    config["client_server_version_discrepancy"]["desktop_app_version"] = "0.40.25"
+    config["client_server_version_discrepancy"]["server_api_version"] = "0.40.25"
+    with pytest.raises(ValueError, match="0.40.26"):
+        pilot.validate_config(config)
+
+
+def test_agent_sample_loader_rejects_manifest_task_id_mismatch(tmp_path):
+    rows = []
+    tasks = []
+    for line_number, hops in enumerate((2, 3, 4), start=1):
+        task_id = f"sample_{hops}"
+        tasks.append({"task_id": task_id, "source_line": line_number, "hop_count": hops})
+        rows.append({
+            "id": task_id,
+            "question": f"Question for {hops} hops?",
+            "answer": "GOLD_ANSWER_SECRET",
+            "answer_aliases": ["GOLD_ALIAS_SECRET"],
+            "answerable": True,
+            "question_decomposition": [{"question": "hidden"} for _ in range(hops)],
+            "paragraphs": [{
+                "idx": 0,
+                "title": "Evidence title",
+                "paragraph_text": "Evidence passage.",
+                "is_supporting": True,
+            }],
+        })
+    dataset = tmp_path / "dev.jsonl"
+    dataset.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    manifest = {"tasks": tasks}
+    manifest["tasks"][1]["task_id"] = "wrong_task_id"
+
+    with pytest.raises(ValueError, match="Task ID mismatch"):
+        pilot.load_agent_samples(manifest, dataset)
