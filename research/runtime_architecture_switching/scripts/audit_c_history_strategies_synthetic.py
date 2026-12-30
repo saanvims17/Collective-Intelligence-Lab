@@ -195,8 +195,13 @@ def main() -> int:
         config.base_url.rstrip("/") + "/api/version"
     )
     ollama_version = version_payload.get("version")
-    if ollama_version != baseline.EXPECTED_OLLAMA_VERSION:
-        raise RuntimeError(f"Unexpected Ollama version: {ollama_version}")
+    # This audit run is explicitly pinned to the locally verified Ollama version.
+    # The historical baseline helper remains unchanged at 0.40.25.
+    EXPECTED_AUDIT_OLLAMA_VERSION = "0.40.26"
+    if ollama_version != EXPECTED_AUDIT_OLLAMA_VERSION:
+        raise RuntimeError(
+            f"Expected audit Ollama {EXPECTED_AUDIT_OLLAMA_VERSION}; got {ollama_version!r}."
+        )
 
     strategy_rows = {
         "cumulative": [],
