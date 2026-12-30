@@ -153,7 +153,7 @@ After technical validation, design a separate methodological pilot with repeated
 
 ## 8A. Frozen prompt and output-schema definitions
 
-**Prompt/schema freeze status:** User-approved for the three-task Protocol 1.2 technical feasibility pilot. This approval freezes these definitions only; it is not Stage 1 approval of the complete protocol and does not authorize live inference.
+**Prompt/schema freeze status:** The prompt/schema definitions were separately approved on 2026-12-24 and remain frozen. The complete Protocol 1.2 technical-pilot scope, including live inference, was explicitly approved on 2026-12-30 as recorded in the authorization section below.
 
 The exact UTF-8 prompt strings and static schema objects in the implementation are frozen as follows:
 
@@ -168,29 +168,32 @@ The matching schema hashes mean the two static base schema objects are identical
 
 No prompt or schema wording was changed as part of this freeze. Any subsequent change requires a new hash and explicit protocol amendment before execution.
 
-## 9. Approval gate
+## 9. Approval and execution gate
 
-Use two independent approval stages:
+**Explicit authorization recorded (2026-12-30):** The user approved exactly this Protocol 1.2 technical feasibility pilot: the three tasks in the existing seed-20261223 manifest, exactly 33 local generation calls, the pinned Qwen model digest, Ollama CLI/server 0.40.26, all frozen request/token/call limits, matched C/D pools, no retries, and local provider-token-charge accounting. The existing manifest is approved for reuse only; no regeneration or task substitution is allowed. This approval does not extend to the separate 24-task methodological pilot or any confirmatory experiment.
 
-**Stage 1 — amended protocol and existing sample freeze.** Obtain fresh explicit approval for:
-- the Protocol 1.2 amendment and unchanged three-task design;
-- the existing seed, manifest destination, and exact already-created ID-only manifest SHA-256 (reuse only; no regeneration or task substitution);
-- the exact Qwen model digest and recorded Ollama server/client versions;
-- unchanged local token/call ceilings, the new calibrated preflight threshold, and cost treatment.
-
-The existing manifest was created under the prior v1.1 Stage 1 approval. For v1.2, `manifest_creation_approved` means explicit approval to continue using that exact verified artifact; the sampler must not run again. Stage 1 requires the six design/runtime approval flags and requires `live_inference_approved` to be explicitly present as a boolean set to `false`. Stage 1 approval never authorizes model inference.
-
-**Stage 2 — fresh v1.2 live inference approval.** After the existing manifest is revalidated and its SHA-256 is pinned in the local v1.2 configuration, obtain a separate, fresh explicit approval for live local-inference execution under Protocol 1.2. The execution launcher requires all seven approval flags to be literal `true`, including `live_inference_approved`, as well as `status: approved` and `--confirm-live-run`. The earlier v1.1 Stage 2 approval cannot be reused.
+The colocated `configs/qwen_technical_pilot.json` records `status: "approved"`, `approval_protocol_version: "1.2"`, the exact existing manifest SHA-256, and all seven approval flags as literal `true`. The runner rejects an unpinned manifest hash or a runtime version other than the explicitly frozen Ollama 0.40.26. Historical v1.1 and 2026-12-24 Stage 1 approvals are retained as history; the 2026-12-30 authorization is the current approval for this bounded pilot.
 
 ### Implementation-level execution gates
 
-The reconciliation-branch launcher reads only its colocated `configs/qwen_technical_pilot.json`; it does not accept an alternate config path. The legacy launcher and approved configuration in any other checkout cannot authorize this runner. The tracked configuration template remains `proposed`, has all seven approval flags false, leaves `approval_protocol_version` null, and leaves `manifest_sha256` null; the locally pinned manifest hash must be preserved in the user's working copy and revalidated. The original v1.1 Stage 1 and Stage 2 approvals are historical and do not authorize v1.2. Stage 1 approval for v1.2 must explicitly approve the amended protocol and continued use of the existing ID-only manifest (no resampling); `live_inference_approved` remains false. Stage 2 must separately grant fresh v1.2 live-inference approval, set all seven flags true, and set `approval_protocol_version` to the literal string `1.2`. The launcher rejects approval booleans that are not explicitly bound to the current protocol version. The launcher never creates or modifies a sampling manifest.
+The reconciliation-branch launcher reads only its colocated configuration; it does not accept an alternate config path. The local manifest and raw benchmark dataset remain outside Git. The launcher never creates or modifies a sampling manifest.
 
-Before dispatch, the launcher validates the config/protocol version, exact local-only provider and model digest, 3-task/33-call design, no-retry policy, resource limits, dataset checksum, manifest checksum and ID-only sampling schema, official evaluator availability, and the local Ollama CLI/server/model identity. The Ollama endpoint must be loopback-only. The installed model digest and server/client versions are checked again after the run.
+Before any generation, the launcher validates the protocol/configuration, explicit authorization, local-only provider and model digest, three-task/33-call design, no-retry policy, resource limits, dataset checksum, manifest checksum and ID-only schema, official evaluator availability, and local Ollama CLI/server/model identity. When `--validate-only` is given the official dataset repository, it also resolves all three manifest source lines and verifies task IDs, hop counts, answerability, and canonical adapter parsing before execution is permitted. The Ollama endpoint must be loopback-only. The installed model digest and server/client versions are checked again after the run.
 
-Every completed task must persist exactly one checkpoint call, one A call, one B call, four C calls, three isolated D-agent calls, and one D-aggregator call. The launcher independently audits request-attempt pairs, rejects any failed attempt or extra/retry attempt, checks the calibrated and hard request-byte ceilings plus actual token caps, cross-checks request metrics against attempt records, and reconciles C/D pool totals exactly to summed per-call usage. Failed-run ledger summaries must reconcile actual usage from the attempt log, including over-limit returned responses, without marking those calls compliant. Each checkpoint is reloaded and hash-verified before branching. Every run receives a new unique output directory; previous failed output directories and SQLite evidence are immutable and must not be overwritten. Any post-dispatch exception is ambiguous: no retry, no task substitution, retain unresolved reservation, and halt the affected condition.
+Every completed task must persist exactly one checkpoint call, one A call, one B call, four C calls, three isolated D-agent calls, and one D-aggregator call. The launcher audits request-attempt pairs, rejects failed or extra/retry attempts, checks calibrated and hard request-byte ceilings plus actual token caps, cross-checks request metrics against attempt records, and reconciles C/D pool totals to summed per-call usage. Failed-run ledger summaries reconcile actual usage from the attempt log, including over-limit returned responses, without marking those calls compliant. Each checkpoint is reloaded and hash-verified before branching. Every run receives a new unique output directory; previous failure directories and SQLite evidence are immutable and must not be overwritten. Any post-dispatch exception is ambiguous: no retry, no task substitution, retain unresolved reservation, and halt the affected condition.
 
+Run the local no-generation preflight first:
+
+```bash
+python scripts/run_technical_pilot.py --validate-only --check-runtime --official-repo /path/to/musique-official
+```
+
+Proceed with the authorized 33-call execution only when that command passes all gates and the official evaluator/dataset path is the intended pinned MuSiQue checkout:
+
+```bash
+python scripts/run_technical_pilot.py --confirm-live-run --official-repo /path/to/musique-official
+```
 
 **Historical v1.1 execution record:** The three-task ID-only manifest was generated after the v1.1 Stage 1 approval and its SHA-256 was pinned in the local working configuration. The user then explicitly approved v1.1 Stage 2 live local inference. The first task stopped after two generation requests: the checkpoint returned 2,935 input / 135 output tokens; Condition A returned 3,229 input / 190 output tokens and exceeded the 3,072 input-token per-call ceiling. No B, C, or D calls were dispatched; no retry occurred. This was a failed technical execution, not a benchmark result. Its failure JSON, SQLite ledger, checkpoint, and raw attempt evidence must remain unchanged. Protocol 1.2 changes the admission and accounting behavior only; the v1.1 approvals do not extend to it.
 
-**No v1.2 live local inference is authorized by this document. A fresh, explicit approval is required after review.**
+**Authorization boundary:** The 2026-12-30 approval covers only the three-task/33-call technical pilot described here. A separate approval is required for any additional methodological or confirmatory inference.
