@@ -37,7 +37,7 @@ This file records design decisions and unresolved questions. A proposal is not a
 | D-020 | Live approval flags must be bound to `approval_protocol_version: "1.2"` in addition to all seven true approval flags | Approved and recorded in the Protocol 1.2 configuration | Prevents any v1.1 approval state from being carried forward by changing only the protocol version |
 | D-022 | Execute exactly one three-task Protocol 1.2 technical feasibility pilot with 33 local Qwen generation calls, the existing manifest only, Ollama 0.40.26, and no retries | Approved 2026-12-30 | Explicit user authorization after scope review; does not authorize the methodological pilot or confirmatory experiments |
 | D-023 | Record the Protocol 1.2 halt and consumed authorization; consider a separate Protocol 1.3 resource amendment without changing Condition A's full-history semantics | Halt recorded; Protocol 1.3 proposal only | The 15,852-byte Condition A request was rejected before dispatch; the candidate 3,456-input/16,000-byte settings are not runtime-validated and are not approved |
-| D-024 | Implement an isolated, version-aware Protocol 1.3 proposal path while permanently blocking reuse of the consumed Protocol 1.2 inference authorization | Implemented for offline review; Protocol 1.3 remains unapproved | Immutable resource limits now drive config validation, request auditing, C/D pool reconciliation, and failure accounting; all seven Protocol 1.3 approvals remain false and no inference is authorized |
+| D-024 | Implement an isolated, version-aware Protocol 1.3 path and prevent reuse of its one-time approval after the halted attempt | Protocol 1.3 historical approval consumed; fail-closed guard added on Protocol 1.4 foundation branch | The 2026-12-30 Protocol 1.3 attempt completed 4/33 planned calls and halted at a 16,241-byte Condition C request; its approval remains historically true but cannot authorize another run |
 
 ## Open questions — checkpoint and execution
 
@@ -162,3 +162,13 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Added a distinct \`sample_size_approved\` flag. Sample size and random seed are separate prespecified design choices and must not be treated as one combined approval.
 - The Protocol 1.3 proposal now has eight explicit boolean approval flags (seven design/runtime approvals plus the separate live-inference flag); all remain false.
 - No sampling values were approved or populated by this implementation change.
+
+
+### 2026-12-31 — Protocol 1.3 attempt closed; Protocol 1.4 foundation
+
+- Correction to the earlier Protocol 1.3 proposal-only entries: the user explicitly approved exactly one three-task Protocol 1.3 live technical-feasibility attempt on 2026-12-30. The approval record remains preserved as a historical fact.
+- That attempt completed 4 of 33 planned generation calls and halted before the fifth generation dispatch. The next Condition C request was 16,241 serialized bytes against a 16,000-byte preflight threshold (below the 16,384-byte hard ceiling but above the binding preflight threshold). No retry or official evaluator run occurred; no complete task outcomes or C-versus-D estimate exist.
+- The Protocol 1.3 authorization is consumed. The Protocol 1.4 foundation branch adds a launcher-level and direct-runner guard against reuse, records the incomplete outcome, and corrects the stale Protocol 1.3 historical protocol document.
+- A direct-runner regression test was added so bypassing the technical-pilot launcher cannot reuse the consumed Protocol 1.3 approval.
+- The Protocol 1.4 proposal retains Condition A's original full-history invariant, proposes bounded observable-state reconstruction for C, requires offline size checks for the complete C sequence and D aggregation, and proposes deterministic randomization of A/B/C/D condition blocks. None of these proposed changes has yet passed offline CI or received live-inference authorization.
+- No live model generation, task sampling, manifest creation, methodological pilot, or confirmatory experiment was performed as part of this Protocol 1.4 foundation work.

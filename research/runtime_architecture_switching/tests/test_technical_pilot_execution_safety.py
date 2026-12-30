@@ -81,23 +81,39 @@ def test_failure_artifact_exposes_request_diagnostics():
 
 
 
-def test_protocol_13_proposal_is_valid_but_cannot_authorize_inference():
-    proposal = json.loads(
+def test_protocol_13_historical_approval_is_consumed_after_halted_pilot():
+    config = json.loads(
         (PROJECT_ROOT / "configs" / "qwen_technical_pilot_protocol_1_3_proposal.json")
         .read_text(encoding="utf-8")
     )
-    limits = pilot.protocol_limits_from_config(proposal)
+    limits = pilot.protocol_limits_from_config(config)
     assert limits.version == "1.3"
     assert limits.max_input_tokens_per_call == 3456
     assert limits.max_preflight_request_bytes_per_call == 16000
     assert limits.context_headroom_tokens == 128
     assert limits.condition_input_token_limit == 13824
-    assert proposal["status"] == "proposed"
-    assert proposal["approval_protocol_version"] is None
-    assert all(value is False for value in proposal["approval"].values())
-    pilot.validate_config(proposal, require_approval=False)
-    with pytest.raises(PermissionError, match="Fresh approval"):
-        pilot.validate_config(proposal, require_approval=True)
+    # Preserve the historical fact that the user approved this exact pilot.
+    assert config["status"] == "approved"
+    assert config["approval_protocol_version"] == "1.3"
+    assert all(config["approval"][key] is True for key in pilot.APPROVALS)
+    assert config["authorization"]["status"] == "consumed_halted_incomplete"
+    pilot.validate_config(config, require_approval=False)
+    with pytest.raises(PermissionError, match="authorization was consumed"):
+        pilot.validate_config(config, require_approval=True)
+
+
+def test_protocol_13_unapproved_proposal_cannot_authorize_inference():
+    config = json.loads(
+        (PROJECT_ROOT / "configs" / "qwen_technical_pilot_protocol_1_3_proposal.json")
+        .read_text(encoding="utf-8")
+    )
+    config["status"] = "proposed"
+    config["approval_protocol_version"] = None
+    config["approval"] = {key: False for key in pilot.APPROVALS}
+    config["authorization"]["status"] = "proposed_not_approved"
+    pilot.validate_config(config, require_approval=False)
+    with pytest.raises(PermissionError):
+        pilot.validate_config(config, require_approval=True)
 
 
 def test_protocol_13_attempt_audit_uses_its_own_byte_and_token_limits():

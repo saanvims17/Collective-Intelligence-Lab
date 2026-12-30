@@ -1,87 +1,54 @@
-# Protocol 1.3 — Proposed Amendment (Not Approved)
+# Protocol 1.3 — Historical Approved Technical Pilot (Halted Incomplete)
 
-**Status:** Proposed for engineering review only. This document is not an execution authorization. Protocol 1.2 remains the historical, immutable protocol for the halted 2026-12-30 attempt. Its configuration and run artifacts must not be edited or reused as a new approval.
+**Status:** The one-time Protocol 1.3 technical pilot was explicitly approved on 2026-12-30, started, and halted incomplete. Its authorization is consumed. This file is a historical record, not an execution proposal or permission to retry.
 
-## 1. Reason for considering an amendment
+## 1. Approved scope and outcome
 
-The Protocol 1.2 technical feasibility attempt halted before Condition A generation dispatch. The completed checkpoint request used 2,935 input and 135 output tokens. The Condition A continuation request measured 15,852 serialized UTF-8 bytes and was rejected by the 15,000-byte preflight threshold. No A/B/C/D comparison was produced; exactly one of 33 planned generations completed, and the Protocol 1.2 authorization is consumed.
+The approval covered exactly one three-task technical feasibility pilot using:
 
-A historical 2026-12-23 attempt recorded a request of the same byte length (15,852 bytes) with 3,229 reported input tokens, exceeding the former 3,072-token per-call cap by 157. The available evidence does not independently establish that the two requests had identical message content or prompt hashes. Byte length is not a token estimator.
+- Local Ollama 0.40.26 and the pinned `qwen3.5:9b` model digest.
+- The existing MuSiQue-Ans dev manifest unchanged (SHA-256 `470a6bc7298ecbc63c4e2d8402cbe0735ddbac252c5da1134de2d75b749389b0`).
+- Three tasks and 33 planned generation calls across the four conditions.
+- The frozen Protocol 1.3 limits: 3,456 input tokens and 512 output tokens per call; 16,000-byte preflight threshold; 16,384-byte hard serialized-request ceiling; 4,096 context; 128-token arithmetic headroom.
+- No retries, task substitutions, or manifest regeneration.
 
-## 2. Candidate resource limits
+The run directory is:
 
-The following values are a **candidate for review**, not frozen settings:
+`data/technical_pilot_qwen_1_3_20261230T174717_118385Z_b7572d56/`
 
-| Setting | Protocol 1.2 | Protocol 1.3 candidate |
-|---|---:|---:|
-| Ollama context | 4,096 | 4,096 |
-| Per-call input cap | 3,072 | 3,456 |
-| Per-call output cap | 512 | 512 |
-| Input + output allowance | 3,584 | 3,968 |
-| Remaining context headroom | 512 | 128 |
-| Early-rejection byte threshold | 15,000 | 16,000 |
-| Hard serialized request ceiling | 16,384 | 16,384 |
-| C input pool (4 opportunities) | 12,288 | 13,824 |
-| D input pool (4 opportunities) | 12,288 | 13,824 |
-| C/D output pool | 2,048 | 2,048 |
+The run completed **4 of 33 planned generation calls**. The next Condition C request serialized to **16,241 bytes**, exceeding the 16,000-byte preflight threshold by 241 bytes. It remained 143 bytes below the 16,384-byte hard ceiling, but the preflight threshold was binding. The request was blocked before model dispatch. No retry was attempted.
 
-The 3,456-token input cap would place the historical 3,229-token observation below the proposed cap by 227 tokens. This is only a comparison with a historical observation, not proof that a future request will fit. The 128-token context headroom is materially smaller than Protocol 1.2's and has not been runtime-validated. The 16,000-byte preflight threshold would admit the observed 15,852-byte request, but it is still an empirical byte guard and does not predict token usage.
+The failure artifacts were preserved, including `experiments.sqlite3`, `runtime_provenance.json`, and `pilot_failure.json`. No `pilot_summary.json` or completion artifact was produced. The official benchmark evaluator was not run. No complete task-level outcome or C-versus-D comparison exists.
 
-**Do not simply raise the byte threshold and dispatch.** Actual Ollama-reported usage remains authoritative after a generation. The per-call input/output caps, context accounting, and hard request ceiling must remain independent checks.
+## 2. Interpretation
 
-## 3. Treatment invariant
+This is an **incomplete technical feasibility attempt**, not a completed pilot and not an efficacy experiment. Four successful generation calls provide limited evidence that parts of the local execution path functioned. They do not establish task correctness, architecture-switching benefit, resource feasibility across a complete condition, or confirmatory reliability.
 
-Condition A must continue on the original executor with its complete original conversation history. No reset, truncation, compaction, reconstruction, or rewriting is permitted to fit a request ceiling. If an amended preflight rejects the unmodified request, the attempt must halt before dispatch. A resource amendment must not silently change the meaning of Condition A.
+The observed request-size failure motivates further work on request construction and state handling. It does not establish that retained conversation history is the sole cause of request growth. Serialized byte count is not a tokenizer and cannot substitute for actual model-reported token usage.
 
-## 4. Required implementation work before any new authorization
+The 128-token context headroom was not validated as safe. No resource threshold should be increased solely to make the failed request dispatch.
 
-1. Keep the Protocol 1.2 configuration unchanged and create a separate Protocol 1.3 proposed configuration with `status: "proposed"`, `approval_protocol_version: null`, and all seven approval flags set to `false`.
-2. Make protocol selection explicit in the launcher. The current launcher is pinned to Protocol 1.2; it must not silently fall back to another config or interpret a Protocol 1.3 file as Protocol 1.2.
-3. Centralize version-specific limits so configuration validation, request admission, failed-run accounting, and successful-run validation use the same selected protocol policy.
-4. Add offline tests for both versions: Protocol 1.2 remains byte-for-byte/behaviorally frozen; Protocol 1.3 candidate limits validate as proposed but cannot pass the live-inference approval gate.
-5. Test that a Protocol 1.3 proposal cannot inherit Protocol 1.2 approval flags, manifest approval, or execution authorization.
-6. Verify that Condition A's full-history serialization and byte/token diagnostics are observable without dispatching a model request.
-7. Run the complete offline test suite and review the exact diff before requesting approval.
-8. Separately assess the 128-token context headroom and local runtime memory/latency risk. Do not claim the candidate is runtime-safe without evidence.
+## 3. Treatment invariants
+
+Condition A must continue on its original executor with its complete original conversation history. Resetting, truncating, compacting, reconstructing, or rewriting that history to fit a request ceiling changes the treatment and is not an acceptable repair.
+
+Any future checkpoint-based Conditions C and D must receive identical immutable observable checkpoint content. A stateless reconstruction may be considered for C and D only after equivalence tests establish that it preserves the intended checkpoint information and execution semantics. It must not be applied to A.
+
+## 4. Required work before a new pilot
+
+1. Preserve this configuration, run directory, failure database, provenance, and failure artifact as historical evidence.
+2. Repair the request construction and accounting paths without changing Condition A's continuation semantics.
+3. Make authorization consumption fail closed for Protocol 1.3 as well as the earlier protocol.
+4. Reconcile protocol version, config status, resource limits, runner validation, and SAP references.
+5. Define a new protocol version with explicit per-call and per-condition limits, randomization, request admission, output validation, and halt rules.
+6. Validate all four conditions offline, including full-history Condition A serialization, checkpoint identity across C/D, failure recovery, and complete budget accounting.
+7. Run the complete offline test suite and review the resulting CI evidence.
+8. Obtain fresh explicit approval for the exact new protocol before any live inference.
 
 ## 5. Authorization boundary
 
-- Protocol 1.2's 2026-12-30 authorization was consumed by the halted attempt.
-- This proposal does not authorize a retry, a Protocol 1.3 pilot, the separate 24-task methodological pilot, or confirmatory inference.
-- No model generation, manifest regeneration, or task substitution is authorized by this document.
-- After the implementation and protocol are reviewed, a fresh explicit user authorization must be obtained and bound to Protocol 1.3 before any live inference.
-- Until then, the only permitted work is offline code review, documentation, configuration validation, and mocked tests.
+The 2026-12-30 Protocol 1.3 approval authorized one technical pilot only. That authorization was consumed by the halted incomplete attempt. It does not authorize a retry, another technical pilot, the methodological pilot, sample-size selection, or confirmatory inference. Any future inference requires a separately specified protocol and fresh explicit approval.
 
-## 6. Research-paper progress note
+## 6. Research-paper progress
 
-The halted run contributes an engineering feasibility finding: the original full-history continuation exceeded the Protocol 1.2 preflight threshold before Condition A dispatch. It does **not** support a reliability comparison or a conclusion for/against runtime switching. This amendment proposal documents a candidate resource-policy response while preserving the continuation-history treatment invariant. Its limitations—unverified cross-run prompt identity, empirical byte threshold, and unvalidated 128-token headroom—must be reported rather than hidden.
-
-
-## 7. Offline implementation status (2026-12-30)
-
-The following engineering work has now been committed to the isolated
-`research/protocol-1.3-proposal` branch:
-
-- A separate `configs/qwen_technical_pilot_protocol_1_3_proposal.json` exists with
-  `status: "proposed"`, `approval_protocol_version: null`, and all seven
-  approval flags false. It retains the pinned manifest digest as a reference
-  only; this does not authorize manifest access, regeneration, or execution.
-- `src/agent/protocol_limits.py` centralizes immutable Protocol 1.2 and
-  Protocol 1.3 candidate resource policies.
-- The launcher accepts an explicit `--config`, applies the selected policy
-  to request admission and successful-run budget reconciliation, and labels
-  output directories by protocol version.
-- The runner-level approval gate rejects reuse of the consumed Protocol 1.2
-  authorization and requires a version-matched resource policy for any
-  supported future local-Qwen execution.
-- Failed-run usage accounting preserves historical Protocol 1.2 fallbacks but
-  marks Protocol 1.3 limits as unverifiable when its explicit per-call limits
-  are missing or invalid.
-- Offline regression tests cover proposal status, candidate request limits,
-  failure-accounting behavior, and consumed Protocol 1.2 authorization.
-
-This is implementation progress, not protocol approval or runtime validation.
-The latest successful CI run predates the final consumed-authorization guard
-commits; the current branch head still requires a fresh complete offline test
-run. No model generation or manifest operation was performed. The 128-token
-headroom remains unvalidated.
+The run contributes a documented engineering feasibility failure: a Condition C request exceeded the binding serialized-byte preflight threshold before dispatch. It contributes no completed benchmark outcomes and no evidence for or against the primary architecture-switching estimand. The failure and its limits should be reported transparently; it must not be converted into an empirical performance claim.
