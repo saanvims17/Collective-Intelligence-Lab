@@ -42,6 +42,7 @@ from agent.c1 import C1Agent
 from agent.experiment_runner import FourConditionRunner
 from agent.ollama_aggregator import OllamaCentralAggregator
 from agent.ollama_config import OllamaConfig
+from agent.protocol_limits import ProtocolLimits, protocol_limits_from_config
 from agent.ollama_executor import OllamaC1StepExecutor
 from agent.ollama_client import open_local_url
 from checkpoint.manager import load_checkpoint
@@ -190,11 +191,12 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
         raise ValueError("The configured Qwen model tag/digest differs from the pinned runtime.")
     _require_loopback_url(config.get("ollama_base_url"))
 
-    _require_int(config.get("num_ctx"), 4096, "num_ctx")
-    _require_int(config.get("max_input_tokens_per_call"), 3072, "max_input_tokens_per_call")
-    _require_int(config.get("max_preflight_request_bytes_per_call"), EXPECTED_PREFLIGHT_REQUEST_BYTES, "max_preflight_request_bytes_per_call")
-    _require_int(config.get("max_request_bytes_per_call"), EXPECTED_HARD_REQUEST_BYTES, "max_request_bytes_per_call")
-    _require_int(config.get("max_output_tokens_per_call"), 512, "max_output_tokens_per_call")
+    limits = protocol_limits_from_config(config)
+    _require_int(config.get("num_ctx"), limits.num_ctx, "num_ctx")
+    _require_int(config.get("max_input_tokens_per_call"), limits.max_input_tokens_per_call, "max_input_tokens_per_call")
+    _require_int(config.get("max_preflight_request_bytes_per_call"), limits.max_preflight_request_bytes_per_call, "max_preflight_request_bytes_per_call")
+    _require_int(config.get("max_request_bytes_per_call"), limits.max_request_bytes_per_call, "max_request_bytes_per_call")
+    _require_int(config.get("max_output_tokens_per_call"), limits.max_output_tokens_per_call, "max_output_tokens_per_call")
     _require_int(config.get("temperature"), 0, "temperature")
     if config.get("think") is not False:
         raise ValueError("Qwen thinking must remain disabled.")
@@ -205,8 +207,8 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     pilot = config.get("pilot")
     if not isinstance(pilot, dict):
         raise ValueError("Pilot configuration is missing.")
-    if pilot.get("protocol_version") != "1.2":
-        raise ValueError("Pilot config is not pinned to protocol version 1.2.")
+    if pilot.get("protocol_version") not in {"1.2", "1.3"}:
+        raise ValueError("Pilot config must select a supported explicit protocol version.")
     _require_int(pilot.get("tasks"), 3, "pilot.tasks")
     _require_int(pilot.get("sampling_seed"), 20261223, "pilot.sampling_seed")
     _require_int(pilot.get("planned_generation_calls"), 33, "pilot.planned_generation_calls")
@@ -225,8 +227,13 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     if not isinstance(pilot.get("retry_policy"), str) or not pilot["retry_policy"].startswith("No retries"):
         raise ValueError("This protocol requires the explicit no-retry failure policy.")
     for key in ("condition_c_budget", "condition_d_budget"):
-        if pilot.get(key) != EXPECTED_CONDITION_BUDGET:
-            raise ValueError(f"{key} differs from the matched C/D resource protocol.")
+        expected_budget = {
+            "input_token_limit": limits.condition_input_token_limit,
+            "output_token_limit": limits.condition_output_token_limit,
+            "generation_call_opportunities": limits.generation_call_opportunities,
+        }
+        if pilot.get(key) != expected_budget:
+            raise ValueError(f"{key} differs from the Protocol {limits.version} matched C/D resource policy.")
 
     cost = config.get("cost_accounting")
     if (
@@ -243,13 +250,17 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     if config.get("status") not in {"proposed", "approved"}:
         raise ValueError("Config status must be proposed or approved.")
     approval_protocol_version = config.get("approval_protocol_version")
-    if require_approval and approval_protocol_version != "1.2":
+    if require_approval and approval_protocol_version != limits.version:
         raise PermissionError(
             "Live inference is blocked. Fresh approval must be explicitly bound to "
-            "Protocol 1.2 by setting approval_protocol_version to '1.2'."
+            f"Protocol {limits.version} by setting approval_protocol_version to {limits.version!r}."
         )
-    if approval_protocol_version not in {None, "1.2"}:
-        raise ValueError("approval_protocol_version must be null or the current protocol version 1.2.")
+    if approval_protocol_version not in {None, limits.version}:
+        raise ValueError(
+            f"approval_protocol_version must be null or match Protocol {limits.version}."
+        )
+    if config.get("status") == "proposed" and any(approval.get(key) is not False for key in APPROVALS):
+        raise ValueError("A proposed protocol must keep all seven approval flags false.")
     if require_approval and (
         config.get("status") != "approved"
         or any(approval.get(key) is not True for key in APPROVALS)
@@ -280,7 +291,7 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
         or discrepancy.get("desktop_app_version") != EXPECTED_OLLAMA_VERSION
         or discrepancy.get("server_api_version") != EXPECTED_OLLAMA_VERSION
     ):
-        raise ValueError(f"Protocol 1.2 is pinned to the verified Ollama {EXPECTED_OLLAMA_VERSION} runtime.")
+        raise ValueError(f"Protocol {limits.version} is pinned to the verified Ollama {EXPECTED_OLLAMA_VERSION} runtime.")
     if discrepancy.get("recommended_cli_target") != "/Applications/Ollama.app/Contents/Resources/ollama":
         raise ValueError("Unexpected Ollama CLI target.")
 
@@ -295,12 +306,15 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
         raise ValueError("Pinned Apple M3 hardware provenance is missing or inconsistent.")
 
 
-def create_run_output_directory(output_root: Path) -> Path:
-    """Create a unique run folder without touching prior evidence."""
+def create_run_output_directory(output_root: Path, protocol_version: str = "1.2") -> Path:
+    """Create a version-labelled run folder without touching prior evidence."""
+    if protocol_version not in {"1.2", "1.3"}:
+        raise ValueError(f"Unsupported protocol version for output directory: {protocol_version!r}.")
     output_root.mkdir(parents=True, exist_ok=True)
     run_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+    version_slug = protocol_version.replace(".", "_")
     output_directory = output_root / (
-        f"technical_pilot_qwen_1_2_{run_stamp}_{uuid.uuid4().hex[:8]}"
+        f"technical_pilot_qwen_{version_slug}_{run_stamp}_{uuid.uuid4().hex[:8]}"
     )
     output_directory.mkdir(parents=False, exist_ok=False)
     return output_directory
@@ -608,7 +622,9 @@ def prediction(task_id: str, state: Any, valid_evidence: set[str]) -> MuSiQuePre
     return MuSiQuePrediction(task_id, answer, tuple(indices), True)
 
 
-def _validate_attempt_group(attempts: object, expected_calls: int, label: str) -> list[dict[str, float | int]]:
+def _validate_attempt_group(
+    attempts: object, expected_calls: int, label: str, limits: ProtocolLimits
+) -> list[dict[str, float | int]]:
     """Validate an exact no-retry attempt sequence and return per-call usage."""
     if not isinstance(attempts, list):
         raise ValueError(f"Missing request-attempt records for {label}.")
@@ -628,14 +644,19 @@ def _validate_attempt_group(attempts: object, expected_calls: int, label: str) -
         request_bytes = preflight.get("request_bytes")
         input_tokens = generation.get("counted_input_tokens")
         output_tokens = generation.get("counted_output_tokens")
-        if type(request_bytes) is not int or not 1 <= request_bytes <= EXPECTED_PREFLIGHT_REQUEST_BYTES:
+        if (
+            type(request_bytes) is not int
+            or not 1 <= request_bytes <= limits.max_preflight_request_bytes_per_call
+            or request_bytes > limits.max_request_bytes_per_call
+        ):
             raise ValueError(
-                f"{label} request bytes must be within the calibrated preflight threshold "
-                f"{EXPECTED_PREFLIGHT_REQUEST_BYTES} (hard ceiling {EXPECTED_HARD_REQUEST_BYTES})."
+                f"{label} request bytes must be within Protocol {limits.version} preflight "
+                f"threshold {limits.max_preflight_request_bytes_per_call} "
+                f"(hard ceiling {limits.max_request_bytes_per_call})."
             )
-        if type(input_tokens) is not int or not 0 <= input_tokens <= 3072:
+        if type(input_tokens) is not int or not 0 <= input_tokens <= limits.max_input_tokens_per_call:
             raise ValueError(f"{label} contains a missing or over-limit actual input token count.")
-        if type(output_tokens) is not int or not 0 <= output_tokens <= 512:
+        if type(output_tokens) is not int or not 0 <= output_tokens <= limits.max_output_tokens_per_call:
             raise ValueError(f"{label} contains a missing or over-limit actual output token count.")
         usage.append({
             "request_bytes": request_bytes,
@@ -685,8 +706,9 @@ def validate_successful_run(checkpoint: Any, run_record: dict[str, Any]) -> dict
     if not isinstance(run_config, dict):
         raise ValueError("Experiment ledger run configuration is missing.")
 
+    limits = protocol_limits_from_config(run_config)
     initial_usage = _validate_attempt_group(
-        run_config.get("initial_request_attempts"), 1, "checkpoint"
+        run_config.get("initial_request_attempts"), 1, "checkpoint", limits
     )
     _validate_metric_group(
         run_config.get("initial_request_metrics"), 1, "checkpoint", initial_usage
@@ -704,7 +726,7 @@ def validate_successful_run(checkpoint: Any, run_record: dict[str, Any]) -> dict
     actual = {"checkpoint": 1}
     stage_usage: dict[str, list[dict[str, float | int]]] = {}
     for stage, count in EXPECTED_STAGE_CALLS.items():
-        stage_usage[stage] = _validate_attempt_group(attempts.get(stage), count, stage)
+        stage_usage[stage] = _validate_attempt_group(attempts.get(stage), count, stage, limits)
         actual[stage] = count
         metric_value = metrics.get(stage)
         metric_group = [metric_value] if isinstance(metric_value, dict) else metric_value
@@ -728,9 +750,9 @@ def validate_successful_run(checkpoint: Any, run_record: dict[str, Any]) -> dict
         expected_input = sum(item["input_tokens"] for item in pool_usage[condition])
         expected_output = sum(item["output_tokens"] for item in pool_usage[condition])
         for field, expected in (
-            ("input_token_limit", 12288),
-            ("output_token_limit", 2048),
-            ("completed_calls", 4),
+            ("input_token_limit", limits.condition_input_token_limit),
+            ("output_token_limit", limits.condition_output_token_limit),
+            ("completed_calls", limits.generation_call_opportunities),
             ("pending_calls", 0),
             ("input_tokens_reserved", 0),
             ("output_tokens_reserved", 0),
@@ -776,9 +798,12 @@ def validate_only(raw: dict[str, Any], official_repo: Path | None, check_runtime
     dataset: Path | None = None
     print("Configuration validation: PASSED")
     print("Provider/model: local Ollama / pinned Qwen 3.5 9B")
+    limits = protocol_limits_from_config(raw)
     print(
-        "Protocol: 1.2; calibrated preflight byte threshold: "
-        f"{EXPECTED_PREFLIGHT_REQUEST_BYTES} bytes (not a tokenizer); retry policy: none"
+        f"Protocol: {limits.version}; preflight byte threshold: "
+        f"{limits.max_preflight_request_bytes_per_call} bytes (not a tokenizer); "
+        f"per-call input/output: {limits.max_input_tokens_per_call}/{limits.max_output_tokens_per_call}; "
+        f"context headroom: {limits.context_headroom_tokens}; retry policy: none"
     )
     if official_repo is not None:
         dataset, evaluator = validate_dataset_and_evaluator(official_repo, raw)
@@ -827,14 +852,14 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
     # All static and local-runtime checks complete before the first generation.
     runtime_before = verify_local_runtime(raw)
     ollama = make_ollama_config(raw)
-    output_directory = create_run_output_directory(OUTPUT_ROOT)
+    output_directory = create_run_output_directory(OUTPUT_ROOT, raw["pilot"]["protocol_version"])
 
     ledger: ExperimentLedger | None = None
     active_run_id: str | None = None
     all_predictions: dict[str, list[MuSiQuePrediction]] = {condition: [] for condition in CONDITIONS}
     summary: dict[str, Any] = {
         "pilot": "qwen_technical_pilot_20261223",
-        "protocol_version": "1.2",
+        "protocol_version": raw["pilot"]["protocol_version"],
         "started_at": datetime.now(timezone.utc).isoformat(),
         "model": ollama.model,
         "model_digest": ollama.expected_model_digest,
@@ -1054,13 +1079,14 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--validate-only", action="store_true", help="Validate offline configuration and optional local inputs; no inference.")
     mode.add_argument("--confirm-live-run", action="store_true", help="Acknowledge exactly 33 local generation calls after every approval gate passes.")
+    parser.add_argument("--config", type=Path, default=CONFIG, help="Explicit protocol configuration file; defaults to historical Protocol 1.2.")
     parser.add_argument("--official-repo", type=Path, default=os.environ.get("MUSIQUE_OFFICIAL_REPO"), help="Path to the official MuSiQue repository.")
     parser.add_argument("--check-runtime", action="store_true", help="With --validate-only, check local Ollama CLI/server/model identity without generation.")
     args = parser.parse_args()
     if args.check_runtime and not args.validate_only:
         parser.error("--check-runtime is available only with --validate-only.")
 
-    raw = read_json_object(CONFIG)
+    raw = read_json_object(args.config)
     official_repo = Path(args.official_repo) if args.official_repo is not None else None
     if args.validate_only:
         return validate_only(raw, official_repo, args.check_runtime)
