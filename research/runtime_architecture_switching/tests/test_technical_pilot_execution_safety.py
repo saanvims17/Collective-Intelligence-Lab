@@ -332,6 +332,54 @@ def test_successful_run_requires_exact_generation_attempts_latency_and_budget_re
     assert sum(observed.values()) == 11
 
 
+
+
+def test_successful_run_validator_uses_protocol_13_condition_pool_limits():
+    proposal = json.loads(
+        (PROJECT_ROOT / "configs" / "qwen_technical_pilot_protocol_1_3_proposal.json")
+        .read_text(encoding="utf-8")
+    )
+    stages = pilot.EXPECTED_STAGE_CALLS
+    attempt_map = {stage: _attempts(count) for stage, count in stages.items()}
+    metrics_map = {stage: _metrics(count) for stage, count in stages.items()}
+    budget_snapshot = {
+        "input_token_limit": 13824,
+        "output_token_limit": 2048,
+        "input_tokens_used": 400,
+        "output_tokens_used": 80,
+        "input_tokens_reserved": 0,
+        "output_tokens_reserved": 0,
+        "completed_calls": 4,
+        "pending_calls": 0,
+        "halted": False,
+    }
+    run_record = {
+        "status": "completed",
+        "usage_complete": True,
+        "config": {
+            "pilot": proposal["pilot"],
+            "num_ctx": proposal["num_ctx"],
+            "max_input_tokens_per_call": proposal["max_input_tokens_per_call"],
+            "max_output_tokens_per_call": proposal["max_output_tokens_per_call"],
+            "max_preflight_request_bytes_per_call": proposal["max_preflight_request_bytes_per_call"],
+            "max_request_bytes_per_call": proposal["max_request_bytes_per_call"],
+            "initial_request_attempts": _attempts(1),
+            "initial_request_metrics": _metrics(1),
+            "request_attempts": attempt_map,
+            "request_metrics": metrics_map,
+            "condition_token_budgets": {"C": budget_snapshot, "D": budget_snapshot},
+        },
+    }
+    checkpoint = SimpleNamespace(metadata=SimpleNamespace(
+        model_id=pilot.EXPECTED_MODEL,
+        model_digest=pilot.EXPECTED_DIGEST,
+        input_tokens=100,
+        output_tokens=20,
+    ))
+    observed = pilot.validate_successful_run(checkpoint, run_record)
+    assert sum(observed.values()) == 11
+
+
 def test_successful_run_rejects_extra_generation_attempt_as_retry():
     stages = pilot.EXPECTED_STAGE_CALLS
     attempt_map = {stage: _attempts(count) for stage, count in stages.items()}
