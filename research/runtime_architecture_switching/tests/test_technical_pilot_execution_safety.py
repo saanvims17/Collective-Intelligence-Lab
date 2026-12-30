@@ -122,9 +122,13 @@ def test_current_protocol_12_config_is_valid_but_its_inference_authorization_is_
         pilot.validate_config(config, require_approval=True)
 
 
-def test_manifest_stage_approval_cannot_authorize_live_inference():
-    config = _config()
+def test_manifest_stage_approval_cannot_authorize_protocol_13_live_inference():
+    config = json.loads(
+        (PROJECT_ROOT / "configs" / "qwen_technical_pilot_protocol_1_3_proposal.json")
+        .read_text(encoding="utf-8")
+    )
     config["status"] = "approved"
+    config["approval_protocol_version"] = "1.3"
     config["approval"] = {name: True for name in pilot.APPROVALS}
     config["approval"]["live_inference_approved"] = False
 
