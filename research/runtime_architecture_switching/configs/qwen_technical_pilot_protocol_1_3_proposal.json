@@ -56,7 +56,8 @@
     "runtime_model_approved": false,
     "resource_limits_approved": false,
     "cost_accounting_approved": false,
-    "live_inference_approved": false
+    "live_inference_approved": false,
+    "sample_size_approved": false
   },
   "runtime_observation": {
     "observed_on": "2026-12-30",
