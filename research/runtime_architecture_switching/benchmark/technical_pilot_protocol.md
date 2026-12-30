@@ -1,9 +1,9 @@
 # Technical Feasibility Pilot Protocol
 
-**Status:** Proposed amendment; offline implementation, source/test compilation, and the full offline suite passed CI (353 tests). Final protocol review and fresh explicit approval are still required; Protocol 1.2 is not approved for execution.
+**Status (2026-12-30):** Explicitly approved for one bounded three-task, 33-generation-call local technical feasibility pilot. The existing sample and its SHA-256 are pinned in the approved configuration. The pilot is an engineering feasibility check, not an efficacy study or confirmatory experiment.
 **Version:** 1.2 (failure-usage reconciliation, calibrated request preflight, and execution-history preservation).
 **Purpose:** Verify end-to-end technical feasibility and resource accounting before a larger methodological pilot.
-**Authorization:** This document does not authorize live inference. Fresh, version-specific approval is required after the full amendment review.
+**Authorization:** The user explicitly authorized this exact Protocol 1.2 scope on 2026-12-30. No other pilot or confirmatory inference is authorized by this approval.
 
 ## 1. Scope
 
@@ -22,11 +22,11 @@ Select exactly one task randomly from each observed decomposition-length stratum
 | 4 hops | 405 | 1 |
 | **Total** | **2,417** | **3** |
 
-Continue to use the existing deterministic ID-only manifest selected with seed **20261223** at `data/manifests/qwen_technical_pilot_seed_20261223.json`. Its dataset and manifest SHA-256 values remain pinned in the local working configuration; the tracked template intentionally does not contain local manifest hashes. Protocol 1.2 does not change the sample, seed, or manifest and must not create a replacement manifest. Revalidate the existing file and digest before any new execution.
+Reuse only the existing deterministic ID-only manifest selected with seed **20261223** at `data/manifests/qwen_technical_pilot_seed_20261223.json`. Its dataset SHA-256 and existing manifest SHA-256 are pinned in the approved tracked configuration. The manifest remains local-only and is not committed to Git. Protocol 1.2 does not change the sample, seed, or manifest; do not regenerate, replace, or substitute any task. Revalidate the existing file, checksum, and all three record mappings before execution.
 
 Hop count is used only for outcome-independent sampling. The question decomposition, gold answer, aliases, support labels, and any gold rationale must never be passed to agents or included in checkpoints.
 
-Do not create the manifest until the user explicitly approves the protocol, seed, destination, pinned runtime/model identity, resource limits, and cost treatment. Manifest creation approval is a separate stage and does not authorize any inference.
+The existing manifest predates this approval and is accepted for reuse only. The user has approved its sampling seed, destination, contents, runtime/model identity, resource limits, and cost treatment as part of this exact three-task pilot. No new manifest creation or task substitution is authorized.
 
 ## 3. Checkpoint and execution design
 
@@ -52,13 +52,14 @@ The pilot has one checkpoint per task and one execution per architecture. There 
 
 ## 4. Local Qwen call and resource accounting
 
-The pilot uses the local Ollama runtime, not the OpenAI API. The configuration is stored separately in `configs/qwen_technical_pilot.json`; it does not replace or modify the existing OpenAI budget configuration. That configuration is currently marked proposed/pending approval. Repository implementation work and offline tests do not grant approval to create the manifest or execute live inference.
+The pilot uses the local Ollama runtime, not the OpenAI API. The approved configuration is stored separately in `configs/qwen_technical_pilot.json`; it does not replace or modify the existing OpenAI budget configuration. The Ollama CLI at `/usr/local/bin/ollama`, its Desktop-bundled target, and the loopback server were verified at version `0.40.26` on 2026-12-30. The full model digest remains pinned; no model substitution or pull is permitted.
 
 Pinned application settings:
 
 | Setting | Proposed value |
 |---|---:|
 | Model tag | `qwen3.5:9b` |
+| Ollama CLI/server version | `0.40.26` |
 | Context window | 4,096 tokens |
 | Maximum input tokens per call | 3,072 |
 | Calibrated preflight request threshold | 15,000 serialized UTF-8 bytes (early-rejection guard; not tokens) |
