@@ -2,7 +2,7 @@
 
 **Working title:** Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents
 
-**Status (2026-12-30):** Protocol 1.2 is explicitly approved for one bounded technical feasibility pilot: the existing three manifest-selected MuSiQue-Ans dev tasks and exactly 33 local Ollama generation calls. The approved configuration pins the existing manifest SHA-256 and the verified Ollama 0.40.26 CLI/server runtime. The prior v1.1 failure artifacts remain preserved; no benchmark result is claimed. Execution must still pass local runtime, dataset, manifest-to-record, evaluator, and resource preflight checks before the first pilot generation.
+**Status (2026-12-30):** Protocol 1.2 technical feasibility pilot **HALTED**. The authorized three-task pilot completed one checkpoint generation (2,935 input tokens; 135 output tokens). Condition A was rejected before generation dispatch because its serialized request measured 15,852 bytes, exceeding the calibrated 15,000-byte early-rejection threshold. No Condition A generation was dispatched; B, C, and D were not run; no retries occurred. One of 33 planned generations was completed. No task-level comparison, benchmark result, or empirical efficacy result is available. The original run evidence is preserved under `data/technical_pilot_qwen_1_2_20261230T085210_781688Z_45e55b14/`. Condition A's complete original executor history remains an invariant and must not be truncated, compacted, reset, or reconstructed to fit the request guard. The 2026-12-30 authorization is consumed and does not authorize another inference attempt, a revised protocol execution, the separate 24-task methodological pilot, or confirmatory experiments. Any future live inference requires a documented protocol amendment and fresh explicit authorization.
 
 ## Purpose
 
@@ -95,13 +95,13 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 1. **Completed:** Full mock-only/offline test suite and source/test compilation passed in GitHub Actions CI: 353 tests.
 2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
 3. Run the synthetic oracle round-trip against the official MuSiQue evaluator; this validates format plumbing only, not model quality.
-4. Protocol 1.2 and the existing three-task ID-only manifest are approved for reuse without regeneration. Run the approved 33-call technical pilot only after local validation confirms Ollama 0.40.26, the manifest checksum, all three task-to-dataset mappings, and the official evaluator.
+4. **Completed: Protocol 1.2 technical pilot attempted and halted.** One checkpoint generation completed; Condition A was rejected before dispatch. Do not rerun the 33-call command under the consumed authorization.
 5. C1 and aggregator prompts, model identity, checkpoint step count, and resource limits are frozen for this technical pilot; preserve their recorded hashes and do not modify them during execution.
 6. Before the approved local run, verify the pinned model digest, Ollama 0.40.26 CLI/server versions, hardware/runtime details, 15,000-byte calibrated preflight threshold, hard byte ceiling, token-pool accounting, and local-compute cost treatment.
 7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
-8. The user explicitly approved exactly 33 live generation calls for the Protocol 1.2 technical pilot on 2026-12-30. This does not authorize the separate 24-task methodological pilot or any confirmatory study.
+8. **Authorization consumed:** The 2026-12-30 approval covered only the attempted three-task/33-call technical pilot. It does not authorize another inference attempt, the separate 24-task methodological pilot, or confirmatory experiments. Fresh explicit authorization and a documented protocol amendment are required for any future inference.
 
-The OpenAI adapter and its spend guard remain a separate provider-specific implementation. The proposed technical pilot uses the isolated local Ollama/Qwen adapter and must not load the OpenAI budget configuration. No benchmark inference or empirical result is claimed.
+The OpenAI adapter and its spend guard remain a separate provider-specific implementation. The halted Protocol 1.2 attempt used the isolated local Ollama/Qwen adapter and did not load the OpenAI budget configuration. One checkpoint generation completed before the pilot halted at Condition A preflight. No condition comparison, benchmark result, or empirical efficacy claim is available.
 
 ## One-request local Qwen technical validation
 
