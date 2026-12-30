@@ -52,6 +52,33 @@ def _metrics(count):
     ]
 
 
+def test_failure_artifact_exposes_request_diagnostics():
+    diagnostics = {
+        "request_bytes": 15852,
+        "preflight_limit_bytes": 15000,
+        "hard_limit_bytes": 16384,
+    }
+    ledger_failure_record = {
+        "config": {"request_diagnostics_on_failure": diagnostics},
+        "observed_usage_on_failure": None,
+    }
+
+    artifact = pilot._build_failure_artifact(
+        failed_at="2026-12-30T00:00:00+00:00",
+        task_id="task-1",
+        run_id="run-1",
+        exception_type="ValueError",
+        message="preflight rejected request",
+        active_executor_attempts=[],
+        ledger_failure_record=ledger_failure_record,
+        observed_usage=None,
+        summary={},
+    )
+
+    assert artifact["request_diagnostics_on_failure"] == diagnostics
+    assert artifact["ledger_failure_record"] == ledger_failure_record
+
+
 def test_current_config_is_valid_and_records_explicit_protocol_12_authorization():
     config = _config()
     pilot.validate_config(config, require_approval=False)
