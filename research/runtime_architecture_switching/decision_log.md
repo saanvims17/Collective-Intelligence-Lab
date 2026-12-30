@@ -150,9 +150,15 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Replaced the legacy hardcoded Protocol 1.1 sampler authorization checks with an explicit Protocol 1.3 sampling schema.
 - Preserved the historical pilot manifest metadata in the existing \`pilot\` section; the sampler now reads a separate top-level \`sampling\` section.
 - Recorded the verified dataset digest, 2,417-record population, and hop strata, while leaving new sample size, seed, destination, and manifest digest null.
-- Required fresh version-bound approval plus all six protocol/sampling/runtime/resource/cost approval flags before any task selection.
+- Required fresh version-bound approval plus separate protocol, sample-size, sampling-seed, manifest, runtime, resource, and cost approval flags before any task selection.
 - Added a validation-only path that checks configuration and dataset identity without task selection or manifest creation.
 - Retained deterministic proportional allocation and privacy-preserving ID-only manifest contents; publication is atomic and refuses to overwrite an existing destination.
 - Added regression tests for approval blocking, validation-only non-selection, explicit sample-size/seed requirements, protocol mismatch, deterministic allocation, dataset identity, and no-overwrite behavior.
 - Local execution of the updated tests is pending. This is offline implementation only: no manifest was generated, no task IDs were selected, and no model inference was run or authorized.
 
+
+
+### Protocol 1.3 sampling approval refinement
+- Added a distinct \`sample_size_approved\` flag. Sample size and random seed are separate prespecified design choices and must not be treated as one combined approval.
+- The Protocol 1.3 proposal now has eight explicit boolean approval flags (seven design/runtime approvals plus the separate live-inference flag); all remain false.
+- No sampling values were approved or populated by this implementation change.
