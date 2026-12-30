@@ -1,0 +1,115 @@
+{
+  "status": "proposed",
+  "protocol_version": "1.4",
+  "authorization_status": "not_approved",
+  "purpose": "methodological_pilot_only",
+  "study_title": "Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents",
+  "provider": "local_ollama_candidate",
+  "runtime_candidate": {
+    "model_tag": "qwen3.5:9b",
+    "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d2c99a911",
+    "ollama_version": "0.40.26",
+    "hardware": "Apple M3 arm64, 16 GiB unified memory",
+    "reverify_before_approval": true
+  },
+  "resource_policy_candidate": {
+    "num_ctx": 4096,
+    "max_input_tokens_reserved_per_call": 3456,
+    "max_output_tokens_per_call": 512,
+    "calibrated_preflight_request_bytes": 16000,
+    "hard_request_bytes": 16384,
+    "temperature": 0,
+    "think": false,
+    "timeout_seconds": 120,
+    "keep_alive": "5m",
+    "retries": 0,
+    "context_headroom_tokens": 128,
+    "context_headroom_status": "arithmetic_only_unvalidated",
+    "byte_preflight_is_tokenizer": false
+  },
+  "execution": {
+    "conditions": [
+      "A",
+      "B",
+      "C",
+      "D"
+    ],
+    "checkpoint_execution_mode_C_D": "stateless_observable_state",
+    "condition_A_mode": "original_stateful_executor_history",
+    "condition_B_mode": "fresh_task_restart",
+    "D_agent_count": 3,
+    "D_agents_role_specialized": false,
+    "D_block_atomic": true,
+    "post_checkpoint_steps_per_D_agent": 1,
+    "primary_arm_repetitions_per_task": 2,
+    "diagnostic_A_B_repetitions_per_task": 1,
+    "randomized_condition_order": {
+      "algorithm": "sha256_rank_v1",
+      "seed": null,
+      "independent_of_sampling_seed": true,
+      "blocks": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "no_retries": true,
+    "failure_handling": "fail_closed_record_partial_outputs_no_silent_complete_case_exclusion"
+  },
+  "sampling_candidate": {
+    "dataset": "MuSiQue-Ans",
+    "split": "dev",
+    "dataset_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
+    "eligible_records": 2417,
+    "hop_strata_population": {
+      "2": 1252,
+      "3": 760,
+      "4": 405
+    },
+    "candidate_sample_size": 24,
+    "candidate_stratum_allocation": {
+      "2": 12,
+      "3": 8,
+      "4": 4
+    },
+    "seed": null,
+    "manifest_destination": null,
+    "manifest_sha256": null,
+    "excluded_previously_attempted_task_id": "3hop1__358853_339990_15538",
+    "note": "Candidate allocation only; recalculate from verified dataset at protocol freeze. No manifest/task IDs have been generated or approved."
+  },
+  "estimated_call_count": {
+    "calls_per_task": 19,
+    "candidate_tasks": 24,
+    "total_calls": 456,
+    "assumptions": "1 checkpoint + 1 A + 1 B + 2 C replicates x 4 calls + 2 D replicates x 4 calls. Does not authorize or initiate inference."
+  },
+  "approvals": {
+    "protocol_approved": false,
+    "sampling_seed_approved": false,
+    "manifest_approved": false,
+    "runtime_model_approved": false,
+    "resource_limits_approved": false,
+    "cost_accounting_approved": false,
+    "live_inference_approved": false
+  },
+  "sample_size_approved": false,
+  "minimum_effect_of_interest": null,
+  "confirmatory_sample_size": null,
+  "confirmatory_repetitions": null,
+  "live_inference_authorized": false,
+  "validation_status": {
+    "repeat_aware_runner_implemented": false,
+    "safe_arm_failure_capture_implemented": false,
+    "full_offline_suite_passed_on_protocol_1_4_commit": false,
+    "current_branch_ci_passed": false
+  },
+  "blocking_conditions": [
+    "Implement and test repeat-aware C/D execution and persistence.",
+    "Implement or formally freeze failure handling consistent with intention-to-treat-by-assignment analysis.",
+    "Validate stateless C/D execution, full request accounting, and matched resource pools.",
+    "Re-verify model/runtime/dataset identity before approval.",
+    "Obtain fresh explicit approval for this exact protocol revision before any live inference."
+  ]
+}
