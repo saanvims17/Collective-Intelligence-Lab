@@ -110,43 +110,42 @@ launcher until all gates below have passed.
 
 ### Gate A — Exact request audit and pre-dispatch token guard
 
-**Implementation note:** An opt-in pre-dispatch guard has now been added to the
-runtime. It asks Ollama 0.40.25 for its own debug-rendered prompt, tokenizes
-that exact prompt through the active runner, rejects over-limit requests
-before generation, and reconciles the count against `prompt_eval_count`.
-The opt-in config flag defaults to `false`, so Protocol 1.0 behavior remains
-unchanged. This implementation is not yet locally test-verified and must not
-be enabled until the focused and full test suites pass. See
+**Implementation note:** The opt-in pre-dispatch guard uses Ollama v0.40.25
+`/api/chat` with `_debug_render_only: true`, then tokenizes the returned
+rendered prompt through the active runner. The upstream chat handler returns
+before generation. Source inspection also establishes that the pinned
+`qwen3.5` model renderer is `Qwen35Renderer`, which does not implement
+`SegmentRenderer`; therefore the chat prompt has no segments and Ollama's
+`promptTokenizer` uses the flat `r.Tokenize` path. The current plain-text
+`/v1/tokenize` request matches that path for this pinned renderer. This
+conclusion is specific to the pinned Qwen 3.5 renderer and Ollama 0.40.25; it
+must be re-audited if either changes. See
 `docs/tokenizer_preflight_implementation_note.md`.
 
 1. Re-run the 24 initial C1 tokenizer audit against the candidate 6,144-token
    and 24,576-byte limits.
-2. Confirm every initial C1 request fits both limits.
-3. Preserve the task-level results and audit provenance.
-4. Add deterministic tokenization and byte audits for every statically
+2. Confirm every initial C1 request fits both limits and preserve task-level
+   results and audit provenance.
+3. Add deterministic tokenization and byte audits for every statically
    constructible request type, including C1 continuation and D aggregation.
-5. **Implement exact, renderer-consistent tokenization before every generation
-   dispatch** for checkpoint, C1 continuation, D-agent, and aggregator requests.
-   The guard must reject a request above the configured input-token ceiling
-   before sending `/api/chat`; checking `prompt_eval_count` after generation
-   is accounting, not a pre-dispatch safeguard.
-6. Verify the pre-dispatch token count uses the same message rendering,
-   structured-output schema, BOS behavior, and `think=false` settings as the
-   generation path. Record the tokenizer endpoint/runner identity and count
-   with each preflight attempt.
-7. If exact pre-dispatch tokenization is unavailable, mismatched, or fails,
-   fail closed and do not dispatch the generation request.
-8. For later generated-state prompts, tokenize each exact request immediately
+4. Keep the debug-render request on `/api/chat`; verify that
+   `_debug_render_only` is true and that the pinned Ollama handler returns
+   before the runner's generation method.
+5. Verify the pre-dispatch token count uses the same model, messages, think
+   setting, structured-output schema, BOS behavior, and options as the
+   generation path. The schema remains a generation constraint; do not
+   incorrectly append it to the rendered prompt.
+6. Record tokenizer endpoint, runner PID/port identity, model digest, rendered
+   prompt fingerprint, token count, and request configuration fingerprint
+   with each preflight attempt. Demonstrate that runner identity does not
+   change between tokenization and the immediately following generation call;
+   otherwise fail closed.
+7. For later generated-state prompts, tokenize each exact request immediately
    before dispatch. The initial 24-task audit is not a bound on later prompts.
-
-1. Re-run the 24 initial C1 tokenizer audit against the candidate 6,144-token
-   and 24,576-byte limits.
-2. Confirm every initial C1 request fits both limits.
-3. Preserve the task-level results and audit provenance.
-4. Add a deterministic audit for every statically constructible request type.
-5. For later generated-state prompts, retain runtime byte guards and actual
-   provider-token reconciliation. A passing initial audit is not proof that
-   later prompts fit.
+8. If rendering, tokenization, runner identity, or count reconciliation is
+   unavailable or mismatched, fail closed and do not treat the request as a
+   successful execution. Keep the opt-in flag disabled until focused and full
+   test suites, pinned-runtime diagnostics, and the remaining gates pass.
 
 ### Gate B — Context and model-runtime verification
 
