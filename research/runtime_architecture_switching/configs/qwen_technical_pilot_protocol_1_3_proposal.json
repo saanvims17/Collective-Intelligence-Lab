@@ -41,14 +41,14 @@
       "3": 760,
       "4": 405
     },
-    "protocol_note": "Protocol 1.3 is an unapproved engineering proposal. The 3,456 input-token ceiling and 16,000-byte preflight threshold are candidate values derived from prior observed request sizes; exact prompt identity across dates is unproven. The 128-token context headroom is arithmetic only and has not been runtime-validated. This file authorizes no model generation, manifest regeneration, task substitution, pilot, or confirmatory inference."
+    "protocol_note": "This configuration records the historically approved one-time Protocol 1.3 technical pilot. That run halted incomplete after four of 33 planned generation calls when a Condition C request exceeded the 16,000-byte preflight threshold. Its authorization is consumed; this file cannot authorize another run. The 128-token context headroom remains arithmetic only and was not runtime-validated."
   },
   "cost_accounting": {
     "provider_token_charge_inr": 0,
     "note": "Local inference has no OpenAI API token charge. This does not imply zero electricity, hardware, or operational cost.",
     "do_not_use_openai_budget_json": true
   },
-  "approval_note": "Fresh explicit user approval recorded 2026-12-30 for exactly one three-task Protocol 1.3 live technical pilot using the existing SHA-256-pinned manifest unchanged. This approval does not authorize task selection, manifest creation or regeneration, task substitution, retries, the 24-task methodological pilot, or confirmatory inference.",
+  "approval_note": "Fresh explicit user approval recorded 2026-12-30 for exactly one three-task Protocol 1.3 live technical pilot using the existing SHA-256-pinned manifest unchanged. This approval does not authorize task selection, manifest creation or regeneration, task substitution, retries, the 24-task methodological pilot, or confirmatory inference. The authorized attempt halted incomplete after four of 33 planned generations; the authorization is consumed and cannot be reused.",
   "approval": {
     "protocol_approved": true,
     "sampling_seed_approved": true,
@@ -155,7 +155,7 @@
   },
   "authorization": {
     "protocol_version": "1.3",
-    "status": "approved",
+    "status": "consumed_halted_incomplete",
     "approved_at": "2026-12-30",
     "approved_by": "user (explicit approval in ChatGPT conversation)",
     "approved_scope": "Exactly one three-task live technical pilot; reuse the existing manifest with SHA-256 470a6bc7298ecbc63c4e2d8402cbe0735ddbac252c5da1134de2d75b749389b0 byte-for-byte; existing sampling seed 20261223; local Ollama 0.40.26 and pinned qwen3.5:9b digest; frozen Protocol 1.3 resource limits; exactly 33 planned generation calls; no retries; halt and preserve evidence on any failure.",
@@ -170,7 +170,9 @@
       "confirmatory experiments",
       "any model/provider/runtime change"
     ],
-    "resource_note": "The 128-token context headroom remains an unvalidated arithmetic margin; this approval authorizes the bounded technical feasibility pilot, not a claim that the candidate limits are proven safe."
+    "resource_note": "The 128-token context headroom remains an unvalidated arithmetic margin; this approval authorizes the bounded technical feasibility pilot, not a claim that the candidate limits are proven safe.",
+    "consumed_at": "2026-12-30",
+    "consumption_reason": "The sole approved three-task technical pilot halted before the fifth generation dispatch because a serialized Condition C request was 16,241 bytes against a 16,000-byte preflight threshold. No retries or further inference are authorized under this approval."
   },
   "previous_runtime_observation": {
     "observed_on": "2026-12-23",
@@ -196,5 +198,24 @@
     "manifest_destination": null,
     "manifest_sha256": null,
     "note": "Separate Protocol 1.3 sampling authorization. The legacy pilot.tasks, pilot.sampling_seed, pilot.manifest_destination, and pilot.manifest_sha256 fields describe the preserved historical three-task manifest and are not inputs to this sampler. No new sample size, seed, or destination is approved."
+  },
+  "execution_status": "halted_incomplete",
+  "execution_result": {
+    "observed_on": "2026-12-30",
+    "run_id": "technical_pilot_qwen_1_3_20261230T174717_118385Z_b7572d56",
+    "planned_generation_calls": 33,
+    "successful_generation_calls": 4,
+    "completed_tasks": 0,
+    "status": "halted_before_fifth_generation_dispatch",
+    "failure_type": "preflight_request_byte_limit",
+    "failing_condition": "C",
+    "request_bytes": 16241,
+    "preflight_limit_bytes": 16000,
+    "hard_limit_bytes": 16384,
+    "blocked_before_model_dispatch": true,
+    "retries": 0,
+    "official_evaluator_run": false,
+    "pilot_summary_created": false,
+    "interpretation": "Incomplete technical feasibility attempt only. No complete task-level outcomes, no official benchmark scores, and no estimate of the C-versus-D treatment effect."
   }
 }

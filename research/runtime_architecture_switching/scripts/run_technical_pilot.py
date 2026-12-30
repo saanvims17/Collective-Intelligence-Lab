@@ -305,14 +305,22 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     ):
         raise ValueError("Pinned Apple M3 hardware provenance is missing or inconsistent.")
 
-    # Keep the consumed-authorization gate last: malformed or stale approval
-    # metadata should still produce its specific validation error, while a
-    # fully valid Protocol 1.2 config remains blocked before any execution.
+    # Keep consumed-authorization gates last: malformed or stale approval
+    # metadata should still produce its specific validation error. A historical
+    # approval is not reusable after its one authorized run has halted.
     if require_approval and limits.version == "1.2":
         raise PermissionError(
             "Protocol 1.2 authorization was consumed by the halted 2026-12-30 attempt; "
             "no further inference is permitted under that approval."
         )
+    if require_approval and limits.version == "1.3":
+        authorization = config.get("authorization")
+        if not isinstance(authorization, dict) or authorization.get("status") != "approved":
+            raise PermissionError(
+                "Protocol 1.3 authorization was consumed by the halted incomplete "
+                "2026-12-30 technical pilot; fresh explicit approval under a new "
+                "protocol version is required."
+            )
 
 
 def create_run_output_directory(output_root: Path, protocol_version: str = "1.2") -> Path:
