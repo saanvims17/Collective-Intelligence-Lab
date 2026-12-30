@@ -37,6 +37,7 @@ This file records design decisions and unresolved questions. A proposal is not a
 | D-020 | Live approval flags must be bound to `approval_protocol_version: "1.2"` in addition to all seven true approval flags | Approved and recorded in the Protocol 1.2 configuration | Prevents any v1.1 approval state from being carried forward by changing only the protocol version |
 | D-022 | Execute exactly one three-task Protocol 1.2 technical feasibility pilot with 33 local Qwen generation calls, the existing manifest only, Ollama 0.40.26, and no retries | Approved 2026-12-30 | Explicit user authorization after scope review; does not authorize the methodological pilot or confirmatory experiments |
 | D-023 | Record the Protocol 1.2 halt and consumed authorization; consider a separate Protocol 1.3 resource amendment without changing Condition A's full-history semantics | Halt recorded; Protocol 1.3 proposal only | The 15,852-byte Condition A request was rejected before dispatch; the candidate 3,456-input/16,000-byte settings are not runtime-validated and are not approved |
+| D-024 | Implement an isolated, version-aware Protocol 1.3 proposal path while permanently blocking reuse of the consumed Protocol 1.2 inference authorization | Implemented for offline review; Protocol 1.3 remains unapproved | Immutable resource limits now drive config validation, request auditing, C/D pool reconciliation, and failure accounting; all seven Protocol 1.3 approvals remain false and no inference is authorized |
 
 ## Open questions — checkpoint and execution
 
@@ -131,3 +132,14 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Approval covers the Protocol 1.2 amendment and unchanged three-task design; reuse of the exact existing ID-only manifest without regeneration or task substitution; the pinned local Qwen runtime; resource limits; and local cost-accounting treatment.
 - This is Stage 1 approval only. The local configuration may record the six Stage 1 approval flags as true and bind them to `approval_protocol_version: "1.2"`; `live_inference_approved` must remain false.
 - Stage 1 does not authorize live inference. A separate fresh Stage 2 approval and explicit execution confirmation are required before any benchmark inference.
+
+
+### 2026-12-30 — Protocol 1.3 offline implementation (proposal only)
+- Added immutable versioned resource policies for Protocol 1.2 and the proposed Protocol 1.3 candidate.
+- Added explicit launcher configuration selection; Protocol 1.3 must be selected by its separate proposal config and cannot be silently selected by default.
+- Updated request and successful-run validators to consume the selected policy rather than Protocol 1.2 literals.
+- Updated failed-run accounting so missing/invalid Protocol 1.3 limits are reported as unverifiable rather than silently defaulting to Protocol 1.2 limits.
+- Added a runner-level block against reuse of the consumed Protocol 1.2 approval. This protects direct runner invocation as well as the launcher.
+- Added an unapproved Protocol 1.3 config with all seven approval flags false and null approval version.
+- Added offline regression tests. The latest successful GitHub Actions run predates the final consumed-authorization guard changes; the current branch head still needs a complete test run.
+- No model generation, manifest regeneration, task substitution, or inference was performed. Condition A's full-history invariant remains unchanged.
