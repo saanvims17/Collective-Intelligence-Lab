@@ -62,19 +62,9 @@ def percentile(values: list[int], fraction: float) -> int:
 
 
 def summarize(rows: list[dict]) -> dict:
-    tokens = [row["input_tokens"] for row in rows]
     sizes = [row["request_bytes"] for row in rows]
     return {
         "count": len(rows),
-        "input_tokens": {
-            "min": min(tokens),
-            "p50": percentile(tokens, 0.50),
-            "p90": percentile(tokens, 0.90),
-            "p95": percentile(tokens, 0.95),
-            "max": max(tokens),
-            "over_3072": sum(value > TOKEN_LIMIT for value in tokens),
-            "over_4096": sum(value > CONTEXT_TOKENS for value in tokens),
-        },
         "request_bytes": {
             "min": min(sizes),
             "p50": percentile(sizes, 0.50),
@@ -186,8 +176,8 @@ def main() -> int:
 
     # This client is used only for debug rendering and runner tokenization.
     # No chat()/generation method is called on it.
-    tokenizer_client = OllamaChatClient(config)
-    model_digest = tokenizer_client.verify_model_digest()
+    identity_client = OllamaChatClient(config)
+    model_digest = identity_client.verify_model_digest()
     if model_digest != baseline.EXPECTED_MODEL_DIGEST:
         raise RuntimeError(f"Unexpected model digest: {model_digest}")
 
@@ -217,8 +207,7 @@ def main() -> int:
     eligible = 0
     seen_task_ids = set()
     debug_render_calls = 0
-    tokenizer_calls = 0
-
+ 
     with dataset.open("r", encoding="utf-8") as handle:
         for line_number, line in enumerate(handle, start=1):
             record = json.loads(line)
@@ -260,11 +249,7 @@ def main() -> int:
                     messages = captured["messages"]
                     schema = captured["output_schema"]
 
-                    input_tokens = tokenizer_client.preflight_input_token_count(
-                        messages=messages,
-                        output_schema=schema,
-                    )
-                    request_bytes = serialized_request_size_bytes(
+                     request_bytes = serialized_request_size_bytes(
                         messages,
                         schema=schema,
                         overhead_bytes=512,
@@ -273,8 +258,7 @@ def main() -> int:
                     measurement = {
                         "task_id": example.task_id,
                         "call_index": call_index,
-                        "input_tokens": input_tokens,
-                        "request_bytes": request_bytes,
+                         "request_bytes": request_bytes,
                         "message_count": len(messages),
                     }
                     task_measurements.append(measurement)
@@ -282,17 +266,13 @@ def main() -> int:
                         measurement
                     )
                     debug_render_calls += 1
-                    tokenizer_calls += 1
-
+ 
                 strategy_rows[strategy].append({
                     "task_id": example.task_id,
                     "source_line": line_number,
                     "hop_count": len(decomposition),
                     "calls": task_measurements,
-                    "max_input_tokens": max(
-                        row["input_tokens"] for row in task_measurements
-                    ),
-                    "max_request_bytes": max(
+                     "max_request_bytes": max(
                         row["request_bytes"] for row in task_measurements
                     ),
                 })
@@ -325,13 +305,7 @@ def main() -> int:
                 str(index): summarize(per_call_rows[strategy][index])
                 for index in range(1, CONTINUATION_CALLS + 1)
             },
-            "mean_task_max_input_tokens": round(
-                statistics.mean(
-                    row["max_input_tokens"] for row in task_rows
-                ),
-                2,
-            ),
-            "mean_task_max_request_bytes": round(
+             "mean_task_max_request_bytes": round(
                 statistics.mean(
                     row["max_request_bytes"] for row in task_rows
                 ),
@@ -339,11 +313,7 @@ def main() -> int:
             ),
         }
 
-    cumulative_tokens = summaries["cumulative"]["all_calls"]["input_tokens"]
-    stateless_tokens = summaries["stateless_c"]["all_calls"]["input_tokens"]
-    compacted_tokens = summaries["compacted_stateless_c"]["all_calls"]["input_tokens"]
-    bounded_tokens = summaries["bounded_stateless_c"]["all_calls"]["input_tokens"]
-    cumulative_bytes = summaries["cumulative"]["all_calls"]["request_bytes"]
+     cumulative_bytes = summaries["cumulative"]["all_calls"]["request_bytes"]
     stateless_bytes = summaries["stateless_c"]["all_calls"]["request_bytes"]
     compacted_bytes = summaries["compacted_stateless_c"]["all_calls"]["request_bytes"]
     bounded_bytes = summaries["bounded_stateless_c"]["all_calls"]["request_bytes"]
@@ -358,7 +328,7 @@ def main() -> int:
         "audit_type": "synthetic_c_history_strategy_comparison_no_generation",
         "generation_calls_made": 0,
         "debug_render_calls_made": debug_render_calls,
-        "runner_tokenizer_calls_made": tokenizer_calls,
+        "runner_tokenizer_calls_made": 0,
         "dataset_filename": dataset.name,
         "dataset_sha256": dataset_digest,
         "eligible_task_count": eligible,
@@ -366,7 +336,7 @@ def main() -> int:
         "model_digest": model_digest,
         "ollama_server_version": ollama_version,
         "measurement_limits": {
-            "input_tokens_per_call": TOKEN_LIMIT,
+            "input_tokens_per_call": "not_measured_no_generation_tokenizer_api",
             "preflight_request_bytes": PREFLIGHT_BYTE_LIMIT,
             "hard_request_bytes": HARD_BYTE_LIMIT,
             "context_tokens": CONTEXT_TOKENS,
@@ -385,46 +355,19 @@ def main() -> int:
             ),
         },
         "aggregate_comparison": {
-            "input_token_p50_delta_cumulative_minus_stateless": (
-                cumulative_tokens["p50"] - stateless_tokens["p50"]
-            ),
-            "input_token_p95_delta_cumulative_minus_stateless": (
-                cumulative_tokens["p95"] - stateless_tokens["p95"]
-            ),
-            "input_token_max_delta_cumulative_minus_stateless": (
-                cumulative_tokens["max"] - stateless_tokens["max"]
-            ),
-            "request_byte_p95_delta_cumulative_minus_stateless": (
+             "request_byte_p95_delta_cumulative_minus_stateless": (
                 cumulative_bytes["p95"] - stateless_bytes["p95"]
             ),
             "request_byte_max_delta_cumulative_minus_stateless": (
                 cumulative_bytes["max"] - stateless_bytes["max"]
             ),
-            "input_token_p50_delta_stateless_minus_compacted": (
-                stateless_tokens["p50"] - compacted_tokens["p50"]
-            ),
-            "input_token_p95_delta_stateless_minus_compacted": (
-                stateless_tokens["p95"] - compacted_tokens["p95"]
-            ),
-            "input_token_max_delta_stateless_minus_compacted": (
-                stateless_tokens["max"] - compacted_tokens["max"]
-            ),
-            "request_byte_p95_delta_stateless_minus_compacted": (
+             "request_byte_p95_delta_stateless_minus_compacted": (
                 stateless_bytes["p95"] - compacted_bytes["p95"]
             ),
             "request_byte_max_delta_stateless_minus_compacted": (
                 stateless_bytes["max"] - compacted_bytes["max"]
             ),
-            "input_token_p50_delta_stateless_minus_bounded": (
-                stateless_tokens["p50"] - bounded_tokens["p50"]
-            ),
-            "input_token_p95_delta_stateless_minus_bounded": (
-                stateless_tokens["p95"] - bounded_tokens["p95"]
-            ),
-            "input_token_max_delta_stateless_minus_bounded": (
-                stateless_tokens["max"] - bounded_tokens["max"]
-            ),
-            "request_byte_p95_delta_stateless_minus_bounded": (
+             "request_byte_p95_delta_stateless_minus_bounded": (
                 stateless_bytes["p95"] - bounded_bytes["p95"]
             ),
             "request_byte_max_delta_stateless_minus_bounded": (
@@ -433,11 +376,11 @@ def main() -> int:
         },
         "limitations": [
             "All continuation responses and checkpoint states are synthetic fixtures.",
-            "This audit measures prompt size and token counts, not answer quality.",
+            "This no-generation audit measures serialized request bytes only, not model-token counts or answer quality.",
             "All four C strategies receive the same task and synthetic state progression.",
             "In the current adapter implementation, compacted_stateless_c uses the same full-state prompt projection as stateless_c; it is included as a separately named strategy for explicit comparison, not assumed to compact state.",
             "bounded_stateless_c limits selected state fields while preserving the full provisional answer, evidence, uncertainties, and remaining tasks.",
-            "Ollama debug rendering and runner tokenization are used; no generation endpoint is called.",
+            "The current Ollama client exposes no runner-tokenizer API; model-token counts are not measured. No generation endpoint is called.",
             "Protocol 1.2 limits are comparison thresholds only; this audit does not authorize live inference.",
             "No protocol configuration or approval flags are modified.",
         ],
