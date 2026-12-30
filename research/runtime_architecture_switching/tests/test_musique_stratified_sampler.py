@@ -107,7 +107,7 @@ def _unapproved_config(dataset: Path) -> dict:
 
 
 def test_proportional_sample_is_deterministic_and_contains_only_manifest_fields(tmp_path):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     config = _config(dataset, tmp_path / "pilot.json")
 
@@ -128,7 +128,7 @@ def test_proportional_sample_is_deterministic_and_contains_only_manifest_fields(
 
 
 def test_different_seed_changes_sample_but_preserves_allocation(tmp_path):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     first = sampler.build_manifest(dataset, config=_config(dataset, tmp_path / "one.json", seed=1))
     second = sampler.build_manifest(dataset, config=_config(dataset, tmp_path / "two.json", seed=2))
@@ -186,7 +186,7 @@ def test_validation_only_does_not_select_tasks_or_create_manifest(tmp_path, monk
 
 
 def test_manifest_writer_requires_fresh_protocol_bound_approval(tmp_path):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     config = _config(dataset, tmp_path / "pilot.json")
     manifest = sampler.build_manifest(dataset, config=config)
@@ -198,7 +198,7 @@ def test_manifest_writer_requires_fresh_protocol_bound_approval(tmp_path):
 
 
 def test_manifest_writer_refuses_overwrite(tmp_path):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     destination = tmp_path / "pilot.json"
     config = _config(dataset, destination)
@@ -211,7 +211,7 @@ def test_manifest_writer_refuses_overwrite(tmp_path):
 
 
 def test_manifest_writer_publishes_only_to_approved_destination(tmp_path):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     destination = tmp_path / "pilot.json"
     config = _config(dataset, destination)
@@ -225,7 +225,7 @@ def test_manifest_writer_publishes_only_to_approved_destination(tmp_path):
 
 
 def test_rejects_protocol_version_mismatch(tmp_path):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     config = _config(dataset, tmp_path / "pilot.json")
     config["sampling"]["protocol_version"] = "1.2"
@@ -236,7 +236,7 @@ def test_rejects_protocol_version_mismatch(tmp_path):
 
 @pytest.mark.parametrize("sample_size", [None, 1, 1.5, True, "3", 0, -1])
 def test_approval_requires_valid_explicit_sample_size(tmp_path, sample_size):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     config = _config(dataset, tmp_path / "pilot.json", sample_size=sample_size)
 
@@ -246,7 +246,7 @@ def test_approval_requires_valid_explicit_sample_size(tmp_path, sample_size):
 
 @pytest.mark.parametrize("seed", [None, True, 1.5, "2026"])
 def test_approval_requires_valid_explicit_integer_seed(tmp_path, seed):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     config = _config(dataset, tmp_path / "pilot.json", seed=seed)
 
@@ -255,7 +255,7 @@ def test_approval_requires_valid_explicit_integer_seed(tmp_path, seed):
 
 
 def test_rejects_dataset_digest_mismatch_before_selection(tmp_path, monkeypatch):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     config = _config(dataset, tmp_path / "pilot.json")
     config["sampling"]["dataset_sha256"] = "0" * 64
@@ -276,7 +276,7 @@ def test_rejects_duplicate_task_ids(tmp_path):
         encoding="utf-8",
     )
     config = _config(dataset, tmp_path / "pilot.json")
-    config["sampling"]["eligible_records"] = 2
+    config["sampling"]["eligible_records"] = 4
     config["sampling"]["stratum_population"] = {"2": 2, "3": 1, "4": 1}
 
     with pytest.raises(ValueError, match="Duplicate task IDs"):
@@ -311,10 +311,8 @@ def test_rejects_malformed_json_without_echoing_record_contents(tmp_path):
 def test_rejects_sample_smaller_than_number_of_strata(tmp_path):
     dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
-    config = _config(dataset, tmp_path / "pilot.json", sample_size=2)
-
     with pytest.raises(ValueError, match="every hop stratum"):
-        sampler.build_manifest(dataset, config=config)
+        sampler._allocate_proportionally({2: 12, 3: 8, 4: 4}, sample_size=2)
 
 
 def test_rejects_sample_larger_than_dataset(tmp_path):
@@ -327,7 +325,7 @@ def test_rejects_sample_larger_than_dataset(tmp_path):
 
 
 def test_rejects_non_integer_sample_size_and_seed_in_sampler_config(tmp_path):
-    dataset = tmp_path / "dev.jsonl"
+    dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
     _write_dataset(dataset)
     config = _config(dataset, tmp_path / "pilot.json", sample_size=3.5, seed="nope")
 
