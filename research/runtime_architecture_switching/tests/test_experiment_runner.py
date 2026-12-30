@@ -382,6 +382,8 @@ def test_runner_automatically_persists_completed_experiment_and_initial_usage(tm
 
 
 def test_run_and_persist_executes_and_persists_deterministic_task_order_and_checkpoint_modes(tmp_path):
+    from persistence.experiment_ledger import ExperimentLedger
+
     checkpoint, _ = make_checkpoint(tmp_path)
     calls = []
     created = []
