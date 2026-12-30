@@ -115,10 +115,11 @@ def test_protocol_13_attempt_audit_uses_its_own_byte_and_token_limits():
     assert usage[0]["input_tokens"] == 3229
 
 
-def test_current_config_is_valid_and_records_explicit_protocol_12_authorization():
+def test_current_protocol_12_config_is_valid_but_its_inference_authorization_is_consumed():
     config = _config()
     pilot.validate_config(config, require_approval=False)
-    pilot.validate_config(config, require_approval=True)
+    with pytest.raises(PermissionError, match="authorization was consumed"):
+        pilot.validate_config(config, require_approval=True)
 
 
 def test_manifest_stage_approval_cannot_authorize_live_inference():
