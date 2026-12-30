@@ -64,6 +64,7 @@ APPROVALS = (
 )
 EXPECTED_MODEL = "qwen3.5:9b"
 EXPECTED_DIGEST = "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911"
+EXPECTED_OLLAMA_VERSION = "0.40.26"
 EXPECTED_PREFLIGHT_REQUEST_BYTES = 15000
 EXPECTED_HARD_REQUEST_BYTES = 16384
 EXPECTED_DATASET_DIGEST = "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b"
@@ -185,6 +186,8 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
     manifest_digest = pilot.get("manifest_sha256")
     if manifest_digest is not None and not _is_sha256(manifest_digest):
         raise ValueError("pilot.manifest_sha256 must be null or a lowercase SHA-256 digest.")
+    if require_approval and not _is_sha256(manifest_digest):
+        raise PermissionError("Approved Protocol 1.2 execution requires the existing manifest SHA-256 to be pinned.")
     if not isinstance(pilot.get("retry_policy"), str) or not pilot["retry_policy"].startswith("No retries"):
         raise ValueError("This protocol requires the explicit no-retry failure policy.")
     for key in ("condition_c_budget", "condition_d_budget"):
@@ -235,6 +238,15 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
         raise ValueError("Configured Ollama server version fields disagree.")
     if config.get("ollama_server_version") != config.get("ollama_client_version"):
         raise ValueError("Ollama CLI and server versions must match for this frozen runtime.")
+    if (
+        config.get("ollama_server_version") != EXPECTED_OLLAMA_VERSION
+        or runtime.get("cli_reported_version") != EXPECTED_OLLAMA_VERSION
+        or runtime.get("server_api_version") != EXPECTED_OLLAMA_VERSION
+        or discrepancy.get("recommended_cli_version") != EXPECTED_OLLAMA_VERSION
+        or discrepancy.get("desktop_app_version") != EXPECTED_OLLAMA_VERSION
+        or discrepancy.get("server_api_version") != EXPECTED_OLLAMA_VERSION
+    ):
+        raise ValueError(f"Protocol 1.2 is pinned to the verified Ollama {EXPECTED_OLLAMA_VERSION} runtime.")
     if discrepancy.get("recommended_cli_target") != "/Applications/Ollama.app/Contents/Resources/ollama":
         raise ValueError("Unexpected Ollama CLI target.")
 
@@ -384,7 +396,8 @@ def verify_local_runtime(config: dict[str, Any]) -> dict[str, Any]:
     )
     version_output = (completed.stdout + "\n" + completed.stderr).strip()
     expected_cli_version = runtime["cli_reported_version"]
-    if completed.returncode != 0 or expected_cli_version not in version_output:
+    version_match = re.search(r"(?:^|\\n)ollama version is ([0-9]+\\.[0-9]+\\.[0-9]+)\\s*$", version_output)
+    if completed.returncode != 0 or version_match is None or version_match.group(1) != expected_cli_version:
         raise RuntimeError(
             f"Ollama CLI version check failed; expected {expected_cli_version!r}, "
             f"exit={completed.returncode}, output={version_output!r}."
@@ -726,6 +739,7 @@ def run_official_evaluator(evaluator: Path, official_repo: Path, prediction_path
 
 def validate_only(raw: dict[str, Any], official_repo: Path | None, check_runtime: bool) -> int:
     validate_config(raw, require_approval=False)
+    dataset: Path | None = None
     print("Configuration validation: PASSED")
     print("Provider/model: local Ollama / pinned Qwen 3.5 9B")
     print(
@@ -740,8 +754,15 @@ def validate_only(raw: dict[str, Any], official_repo: Path | None, check_runtime
     manifest_digest = raw["pilot"].get("manifest_sha256")
     if manifest_path.is_file():
         if _is_sha256(manifest_digest):
-            validate_manifest(manifest_path, raw)
+            manifest = validate_manifest(manifest_path, raw)
             print("Sampling manifest checksum/schema: PASSED")
+            if dataset is not None:
+                resolved_samples = load_agent_samples(manifest, dataset)
+                hop_summary = ", ".join(str(sample.hop_count) for sample in resolved_samples)
+                print(
+                    "Manifest task-to-dataset resolution: PASSED "
+                    f"({len(resolved_samples)} tasks; hop counts in manifest order: {hop_summary})"
+                )
         else:
             print("Sampling manifest present but NOT PINNED; live execution remains blocked.")
     else:
