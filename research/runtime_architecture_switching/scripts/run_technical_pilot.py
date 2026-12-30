@@ -121,6 +121,40 @@ def exclusive_json(path: Path, value: Any) -> None:
         os.fsync(handle.fileno())
 
 
+def _build_failure_artifact(
+    *,
+    failed_at: str,
+    task_id: str | None,
+    run_id: str | None,
+    exception_type: str,
+    message: str,
+    active_executor_attempts: list[dict[str, Any]],
+    ledger_failure_record: dict[str, Any] | None,
+    observed_usage: dict[str, Any] | None,
+    summary: dict[str, Any],
+) -> dict[str, Any]:
+    """Build a failure artifact without hiding request diagnostics from the ledger."""
+    artifact: dict[str, Any] = {
+        "failed_at": failed_at,
+        "task_id": task_id,
+        "run_id": run_id,
+        "exception_type": exception_type,
+        "message": message,
+        "retry_performed": False,
+        "active_executor_attempts": active_executor_attempts,
+        "ledger_failure_record": ledger_failure_record,
+        "observed_usage_on_failure": observed_usage,
+        "partial_summary": summary,
+    }
+    if isinstance(ledger_failure_record, dict):
+        ledger_config = ledger_failure_record.get("config")
+        if isinstance(ledger_config, dict):
+            diagnostics = ledger_config.get("request_diagnostics_on_failure")
+            if diagnostics is not None:
+                artifact["request_diagnostics_on_failure"] = diagnostics
+    return artifact
+
+
 def _is_sha256(value: object) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
@@ -998,20 +1032,19 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
         if isinstance(observed_usage, dict):
             summary["observed_generation_calls"] += observed_usage["generation_attempts"]
             summary["observed_generation_usage_on_failed_task"] = observed_usage
-        failure = {
-            "failed_at": datetime.now(timezone.utc).isoformat(),
-            "task_id": active_task_id,
-            "run_id": active_run_id,
-            "exception_type": type(exc).__name__,
-            "message": str(exc),
-            "retry_performed": False,
-            "active_executor_attempts": [
+        failure = _build_failure_artifact(
+            failed_at=datetime.now(timezone.utc).isoformat(),
+            task_id=active_task_id,
+            run_id=active_run_id,
+            exception_type=type(exc).__name__,
+            message=str(exc),
+            active_executor_attempts=[
                 item.__dict__ for item in getattr(active_executor, "request_attempts", [])
             ],
-            "ledger_failure_record": ledger_failure_record,
-            "observed_usage_on_failure": observed_usage,
-            "partial_summary": summary,
-        }
+            ledger_failure_record=ledger_failure_record,
+            observed_usage=observed_usage,
+            summary=summary,
+        )
         exclusive_json(output_directory / "pilot_failure.json", failure)
         raise
 
