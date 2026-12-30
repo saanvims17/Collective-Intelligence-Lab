@@ -2,7 +2,7 @@
 
 **Working title:** Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents
 
-**Status (2026-12-31): No complete live pilot or confirmatory experiment has been completed.** Two bounded technical-feasibility attempts were started and halted incomplete. Protocol 1.2 completed 1 of 33 planned generations (the initial checkpoint); Condition A was blocked before dispatch at 15,852 bytes against a 15,000-byte preflight threshold. Protocol 1.3 was explicitly approved for one three-task attempt and completed 4 of 33 planned generations; a subsequent Condition C request was blocked before dispatch at 16,241 bytes against a 16,000-byte threshold. Both authorizations are consumed. Their original run artifacts must remain immutable. No complete task-level outcomes, official benchmark evaluation, methodological-pilot data, confirmatory inference, or C-versus-D effect estimate exists. Protocol 1.3's historical approval is preserved but cannot be reused; the Protocol 1.4 foundation branch adds a fail-closed guard and corrected historical record.
+**Status (2026-12-30):** Protocol 1.2 technical feasibility pilot **HALTED**. The authorized three-task pilot completed one checkpoint generation (2,935 input tokens; 135 output tokens). Condition A was rejected before generation dispatch because its serialized request measured 15,852 bytes, exceeding the calibrated 15,000-byte early-rejection threshold. No Condition A generation was dispatched; B, C, and D were not run; no retries occurred. One of 33 planned generations was completed. No task-level comparison, benchmark result, or empirical efficacy result is available. The original run evidence is preserved under `data/technical_pilot_qwen_1_2_20261230T085210_781688Z_45e55b14/`. Condition A's complete original executor history remains an invariant and must not be truncated, compacted, reset, or reconstructed to fit the request guard. The 2026-12-30 authorization is consumed and does not authorize another inference attempt, a revised protocol execution, the separate 24-task methodological pilot, or confirmatory experiments. Any future live inference requires a documented protocol amendment and fresh explicit authorization.
 
 ## Purpose
 
@@ -39,7 +39,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - The precise combination and experimental design remain a candidate contribution, not a verified field-wide novelty claim.
 - No empirical result is claimed.
 - The checkpoint schema, runner, and resource controls are implementation scaffolds; they do not mean the full experiment is ready to run.
-- The `research/protocol-1.3-proposal` branch preserves the Protocol 1.3 approval record. The draft [Protocol 1.4 foundation PR](https://github.com/saanvims17/Collective-Intelligence-Lab/pull/1) records the halted Protocol 1.3 attempt and blocks reuse of its consumed authorization in both the technical-pilot launcher and direct four-condition runner. The historical Protocol 1.2 and 1.3 configurations are not new execution permissions.
+- The isolated `research/protocol-1.3-proposal` branch contains the offline implementation proposal. The historical `configs/qwen_technical_pilot.json` remains unchanged and is blocked from further inference because its authorization was consumed. The default launcher config remains Protocol 1.2 for historical validation; select Protocol 1.3 explicitly with `--config configs/qwen_technical_pilot_protocol_1_3_proposal.json`.
 - Do not run confirmatory experiments until benchmark, checkpoint timing, treatment protocol, resource controls, and evaluation plan are frozen.
 - Distinguish observations, hypotheses, design choices, and verified findings.
 - Treat repeated stochastic runs on one task as repeated measurements, not independent tasks.
@@ -68,8 +68,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `architectures/c1_spec.md`: single-agent baseline specification.
 - `benchmark/benchmark_plan.md`: benchmark selection and sampling plan.
 - `benchmark/technical_pilot_protocol.md`: Protocol 1.2 technical-pilot protocol and historical execution record.
-- `benchmark/technical_pilot_protocol_v1.3_proposal.md`: historical record of the explicitly approved but halted-incomplete Protocol 1.3 technical pilot.
-- `benchmark/protocol_1_4_proposal.md`: proposed offline repair and technical-pilot design; not approved and not an execution authorization.
+- `benchmark/technical_pilot_protocol_v1.3_proposal.md`: proposed resource-policy amendment for review only; not approved and not an execution authorization.
 - `experiment_design.md`: four-condition design and controls.
 - `decision_log.md`: decisions, unresolved issues, and change history.
 - `references.md`: papers and dataset references to verify and cite.
@@ -92,17 +91,18 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - `data/`: local benchmark data; ignored by Git.
 - `results/`: experiment outputs and analysis artifacts.
 
-## Current next steps
+## Immediate next steps
 
-1. **Protocol 1.3 closure:** historical approval and failure are documented; a consumed-authorization guard has been added to the launcher and direct runner on the Protocol 1.4 foundation branch. The draft PR still needs offline test execution and review.
-2. **Protocol 1.4 design:** the proposed technical-feasibility protocol is documented in `benchmark/protocol_1_4_proposal.md`. It retains the original model, task manifest, and candidate resource ceilings while proposing stateless observable-state reconstruction for C and deterministic condition-order randomization. These are design proposals, not validated implementation.
-3. **Offline implementation and validation:** integrate the state-capsule request path, full-request preflight checks for all conditions (including D aggregation), condition-order randomization, complete attempt accounting, and one-time authorization consumption. Run the full mock/regression suite and local no-generation preflight checks.
-4. **Fresh technical-pilot authorization:** after the implementation and exact Protocol 1.4 configuration are reviewed, obtain explicit approval for one three-task, 33-generation feasibility attempt. No old approval may be reused.
-5. **Methodological pilot:** only after the technical pilot passes, prepare and separately approve a 24-task development-split calibration pilot. The proposal uses proportional hop strata (12 two-hop, 8 three-hop, 4 four-hop) and two independent C/D executions per task; this is not yet a frozen or authorized sample.
-6. **Confirmatory design:** use methodological-pilot nuisance estimates to choose the minimum effect of interest, independent task count, repetitions, analysis simulation, and compute budget. Keep the held-out test split untouched until the confirmatory protocol is frozen.
-7. **Confirmatory experiment and paper:** run only after fresh explicit authorization. Until then, the paper must report design and engineering limitations, not efficacy findings.
+1. **Historical CI evidence only:** 353 offline tests passed before the latest 2026-12-30 runtime/configuration amendments. This is not a current CI result.
+2. **Completed:** Full-dev structural audit of 2,417 records found no blank, malformed, schema-invalid, or duplicate-ID records; all records were answerable. Candidate-passage and support-passage counts were reviewed in aggregate only.
+3. **Completed:** Synthetic oracle round-trip through the official MuSiQue evaluator returned answer EM 1.0, answer F1 1.0, and support F1 1.0 across the dev split. This validates evaluator plumbing only; it is not model performance.
+4. **Completed and halted:** The Protocol 1.2 technical pilot completed one checkpoint generation (2,935 input / 135 output tokens) and stopped when Condition A's 15,852-byte request exceeded the 15,000-byte preflight threshold. No Condition A generation was dispatched; B/C/D were not run; no retries occurred.
+5. **Preserve evidence:** Keep the halted run directory, checkpoint, SQLite ledger, provenance, and failure artifact unchanged. Preserve Condition A's full-history invariant; do not truncate, compact, reset, or reconstruct it.
+6. **Implemented for offline review only:** A separate Protocol 1.3 proposal config and version-aware limits/validation path now exist on `research/protocol-1.3-proposal`. All seven approval flags are false, `approval_protocol_version` is null, and Protocol 1.2 inference is explicitly blocked because its authorization was consumed.
+7. **Validation pending:** The latest GitHub Actions success was run against an earlier intermediate commit, before the final consumed-authorization guard changes. Do not treat it as validation of the current branch head. Run the complete offline suite after pulling the latest commit and review the exact diff.
+8. **Authorization boundary:** No model generation, manifest regeneration, task substitution, retry, Protocol 1.3 pilot, 24-task methodological pilot, or confirmatory inference is authorized. Any future inference requires a documented amendment and fresh explicit authorization.
 
-The official evaluator's synthetic oracle round-trip and the dataset structural audit are completed offline checks. They validate data/evaluator plumbing only, not model performance. The one-request local Qwen smoke validation is also separate from the three-task four-condition pilot. None of these is a completed research pilot or a C-versus-D experiment.
+The OpenAI adapter and its spend guard remain a separate provider-specific implementation. The halted Protocol 1.2 attempt used the isolated local Ollama/Qwen adapter and did not load the OpenAI budget configuration. One checkpoint generation completed before the pilot halted at Condition A preflight. No condition comparison, benchmark result, or empirical efficacy claim is available.
 
 ## One-request local Qwen technical validation
 
