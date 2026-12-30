@@ -39,7 +39,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - The precise combination and experimental design remain a candidate contribution, not a verified field-wide novelty claim.
 - No empirical result is claimed.
 - The checkpoint schema, runner, and resource controls are implementation scaffolds; they do not mean the full experiment is ready to run.
-- The `research/bounded-stateless-c` branch is the active Protocol 1.2 working branch. Its GitHub Actions run must pass the full offline Python 3.12 suite after each code/configuration amendment; this validates code and mocked/offline behavior only, not local Ollama runtime readiness or benchmark performance.
+- The isolated `research/protocol-1.3-proposal` branch contains the offline implementation proposal. The historical `configs/qwen_technical_pilot.json` remains unchanged and is blocked from further inference because its authorization was consumed. The default launcher config remains Protocol 1.2 for historical validation; select Protocol 1.3 explicitly with `--config configs/qwen_technical_pilot_protocol_1_3_proposal.json`.
 - Do not run confirmatory experiments until benchmark, checkpoint timing, treatment protocol, resource controls, and evaluation plan are frozen.
 - Distinguish observations, hypotheses, design choices, and verified findings.
 - Treat repeated stochastic runs on one task as repeated measurements, not independent tasks.
@@ -98,9 +98,9 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 3. **Completed:** Synthetic oracle round-trip through the official MuSiQue evaluator returned answer EM 1.0, answer F1 1.0, and support F1 1.0 across the dev split. This validates evaluator plumbing only; it is not model performance.
 4. **Completed and halted:** The Protocol 1.2 technical pilot completed one checkpoint generation (2,935 input / 135 output tokens) and stopped when Condition A's 15,852-byte request exceeded the 15,000-byte preflight threshold. No Condition A generation was dispatched; B/C/D were not run; no retries occurred.
 5. **Preserve evidence:** Keep the halted run directory, checkpoint, SQLite ledger, provenance, and failure artifact unchanged. Preserve Condition A's full-history invariant; do not truncate, compact, reset, or reconstruct it.
-6. **Proposed only:** Review `benchmark/technical_pilot_protocol_v1.3_proposal.md`. Its candidate limits are not approved, not implemented as an executable protocol, and have not been runtime-validated.
-7. **Offline work only:** Review the failure-diagnostics patch and run the offline test suite locally. No live inference, manifest regeneration, or task substitution is authorized.
-8. **Authorization consumed:** The 2026-12-30 approval covered only the attempted three-task/33-call Protocol 1.2 pilot. Any further inference—including a Protocol 1.3 pilot, the separate 24-task methodological pilot, or confirmatory experiments—requires a documented amendment and fresh explicit authorization.
+6. **Implemented for offline review only:** A separate Protocol 1.3 proposal config and version-aware limits/validation path now exist on `research/protocol-1.3-proposal`. All seven approval flags are false, `approval_protocol_version` is null, and Protocol 1.2 inference is explicitly blocked because its authorization was consumed.
+7. **Validation pending:** The latest GitHub Actions success was run against an earlier intermediate commit, before the final consumed-authorization guard changes. Do not treat it as validation of the current branch head. Run the complete offline suite after pulling the latest commit and review the exact diff.
+8. **Authorization boundary:** No model generation, manifest regeneration, task substitution, retry, Protocol 1.3 pilot, 24-task methodological pilot, or confirmatory inference is authorized. Any future inference requires a documented amendment and fresh explicit authorization.
 
 The OpenAI adapter and its spend guard remain a separate provider-specific implementation. The halted Protocol 1.2 attempt used the isolated local Ollama/Qwen adapter and did not load the OpenAI budget configuration. One checkpoint generation completed before the pilot halted at Condition A preflight. No condition comparison, benchmark result, or empirical efficacy claim is available.
 
