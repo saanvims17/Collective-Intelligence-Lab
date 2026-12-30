@@ -79,6 +79,42 @@ def test_failure_artifact_exposes_request_diagnostics():
     assert artifact["ledger_failure_record"] == ledger_failure_record
 
 
+
+
+def test_protocol_13_proposal_is_valid_but_cannot_authorize_inference():
+    proposal = json.loads(
+        (PROJECT_ROOT / "configs" / "qwen_technical_pilot_protocol_1_3_proposal.json")
+        .read_text(encoding="utf-8")
+    )
+    limits = pilot.protocol_limits_from_config(proposal)
+    assert limits.version == "1.3"
+    assert limits.max_input_tokens_per_call == 3456
+    assert limits.max_preflight_request_bytes_per_call == 16000
+    assert limits.context_headroom_tokens == 128
+    assert limits.condition_input_token_limit == 13824
+    assert proposal["status"] == "proposed"
+    assert proposal["approval_protocol_version"] is None
+    assert all(value is False for value in proposal["approval"].values())
+    pilot.validate_config(proposal, require_approval=False)
+    with pytest.raises(PermissionError, match="Fresh approval"):
+        pilot.validate_config(proposal, require_approval=True)
+
+
+def test_protocol_13_attempt_audit_uses_its_own_byte_and_token_limits():
+    proposal = json.loads(
+        (PROJECT_ROOT / "configs" / "qwen_technical_pilot_protocol_1_3_proposal.json")
+        .read_text(encoding="utf-8")
+    )
+    limits = pilot.protocol_limits_from_config(proposal)
+    attempts = _attempts(1)
+    attempts[0]["request_bytes"] = 15852
+    attempts[1]["counted_input_tokens"] = 3229
+    attempts[1]["counted_output_tokens"] = 190
+    usage = pilot._validate_attempt_group(attempts, 1, "protocol-1.3-fixture", limits)
+    assert usage[0]["request_bytes"] == 15852
+    assert usage[0]["input_tokens"] == 3229
+
+
 def test_current_config_is_valid_and_records_explicit_protocol_12_authorization():
     config = _config()
     pilot.validate_config(config, require_approval=False)
@@ -266,6 +302,12 @@ def test_successful_run_requires_exact_generation_attempts_latency_and_budget_re
         "status": "completed",
         "usage_complete": True,
         "config": {
+            "pilot": {"protocol_version": "1.2", "condition_c_budget": {"input_token_limit": 12288, "output_token_limit": 2048, "generation_call_opportunities": 4}, "condition_d_budget": {"input_token_limit": 12288, "output_token_limit": 2048, "generation_call_opportunities": 4}},
+            "num_ctx": 4096,
+            "max_input_tokens_per_call": 3072,
+            "max_output_tokens_per_call": 512,
+            "max_preflight_request_bytes_per_call": 15000,
+            "max_request_bytes_per_call": 16384,
             "initial_request_attempts": _attempts(1),
             "initial_request_metrics": _metrics(1),
             "request_attempts": attempt_map,
@@ -299,6 +341,12 @@ def test_successful_run_rejects_extra_generation_attempt_as_retry():
     run_record = {
         "status": "completed", "usage_complete": True,
         "config": {
+            "pilot": {"protocol_version": "1.2", "condition_c_budget": {"input_token_limit": 12288, "output_token_limit": 2048, "generation_call_opportunities": 4}, "condition_d_budget": {"input_token_limit": 12288, "output_token_limit": 2048, "generation_call_opportunities": 4}},
+            "num_ctx": 4096,
+            "max_input_tokens_per_call": 3072,
+            "max_output_tokens_per_call": 512,
+            "max_preflight_request_bytes_per_call": 15000,
+            "max_request_bytes_per_call": 16384,
             "initial_request_attempts": _attempts(1),
             "initial_request_metrics": _metrics(1),
             "request_attempts": attempt_map,
@@ -332,6 +380,12 @@ def test_successful_run_rejects_budget_usage_that_does_not_match_attempts():
         "status": "completed",
         "usage_complete": True,
         "config": {
+            "pilot": {"protocol_version": "1.2", "condition_c_budget": {"input_token_limit": 12288, "output_token_limit": 2048, "generation_call_opportunities": 4}, "condition_d_budget": {"input_token_limit": 12288, "output_token_limit": 2048, "generation_call_opportunities": 4}},
+            "num_ctx": 4096,
+            "max_input_tokens_per_call": 3072,
+            "max_output_tokens_per_call": 512,
+            "max_preflight_request_bytes_per_call": 15000,
+            "max_request_bytes_per_call": 16384,
             "initial_request_attempts": _attempts(1),
             "initial_request_metrics": _metrics(1),
             "request_attempts": attempt_map,
