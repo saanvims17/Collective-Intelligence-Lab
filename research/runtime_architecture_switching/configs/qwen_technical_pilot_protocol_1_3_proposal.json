@@ -1,0 +1,178 @@
+{
+  "status": "proposed",
+  "approval_protocol_version": null,
+  "provider": "local_ollama",
+  "model_tag": "qwen3.5:9b",
+  "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
+  "ollama_base_url": "http://localhost:11434",
+  "ollama_server_version": "0.40.26",
+  "ollama_client_version": "0.40.26",
+  "num_ctx": 4096,
+  "max_input_tokens_per_call": 3456,
+  "max_preflight_request_bytes_per_call": 16000,
+  "max_request_bytes_per_call": 16384,
+  "max_output_tokens_per_call": 512,
+  "temperature": 0,
+  "think": false,
+  "timeout_seconds": 120,
+  "keep_alive": "5m",
+  "pilot": {
+    "protocol_version": "1.3",
+    "dataset_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
+    "manifest_sha256": "470a6bc7298ecbc63c4e2d8402cbe0735ddbac252c5da1134de2d75b749389b0",
+    "tasks": 3,
+    "sampling_seed": 20261223,
+    "manifest_destination": "data/manifests/qwen_technical_pilot_seed_20261223.json",
+    "planned_generation_calls": 33,
+    "retry_policy": "No retries in this technical pilot. Any post-dispatch exception is treated as ambiguous; retain the reservation and halt the condition. A retry requires a tested protocol amendment and explicit approval.",
+    "condition_c_budget": {
+      "input_token_limit": 13824,
+      "output_token_limit": 2048,
+      "generation_call_opportunities": 4
+    },
+    "condition_d_budget": {
+      "input_token_limit": 13824,
+      "output_token_limit": 2048,
+      "generation_call_opportunities": 4
+    },
+    "eligible_records": 2417,
+    "stratum_population": {
+      "2": 1252,
+      "3": 760,
+      "4": 405
+    },
+    "protocol_note": "Protocol 1.3 is an unapproved engineering proposal. The 3,456 input-token ceiling and 16,000-byte preflight threshold are candidate values derived from prior observed request sizes; exact prompt identity across dates is unproven. The 128-token context headroom is arithmetic only and has not been runtime-validated. This file authorizes no model generation, manifest regeneration, task substitution, pilot, or confirmatory inference."
+  },
+  "cost_accounting": {
+    "provider_token_charge_inr": 0,
+    "note": "Local inference has no OpenAI API token charge. This does not imply zero electricity, hardware, or operational cost.",
+    "do_not_use_openai_budget_json": true
+  },
+  "approval_note": "Proposed for offline engineering review only. Protocol 1.2 remains the historical halted attempt. No new inference is authorized by this configuration.",
+  "approval": {
+    "protocol_approved": false,
+    "sampling_seed_approved": false,
+    "manifest_creation_approved": false,
+    "runtime_model_approved": false,
+    "resource_limits_approved": false,
+    "cost_accounting_approved": false,
+    "live_inference_approved": false
+  },
+  "runtime_observation": {
+    "observed_on": "2026-12-30",
+    "cli_path": "/usr/local/bin/ollama",
+    "cli_reported_version": "0.40.26",
+    "server_api_version": "0.40.26",
+    "desktop_app_version": "0.40.26",
+    "model_digest_verified_from_api_tags": true,
+    "model_loaded_at_observation": "not checked; model tag and digest were verified through /api/tags",
+    "mlx_dynamic_library_warning": "observed; not treated as inference failure",
+    "hardware_runtime_details": "Apple M3, arm64, 16 GiB unified memory"
+  },
+  "model_metadata": {
+    "architecture": "qwen3_5",
+    "parameters": "9.7B",
+    "advertised_context_length": 262144,
+    "embedding_length": 4096,
+    "quantization": "nvfp4",
+    "minimum_ollama_version": "0.22.0",
+    "capabilities": [
+      "completion",
+      "vision",
+      "tools",
+      "thinking"
+    ],
+    "license": "Apache License 2.0",
+    "source": "ollama show qwen3.5:9b"
+  },
+  "hardware_runtime": {
+    "platform_architecture": "arm64",
+    "memory_bytes": 17179869184,
+    "memory_gib": 16,
+    "cpu": "Apple M3",
+    "mlx_dynamic_library_warning": "observed; inference impact not established"
+  },
+  "client_server_version_discrepancy": {
+    "status": "verified_resolved",
+    "recommended_cli_path": "/usr/local/bin/ollama",
+    "recommended_cli_version": "0.40.26",
+    "recommended_cli_target": "/Applications/Ollama.app/Contents/Resources/ollama",
+    "desktop_app_version": "0.40.26",
+    "server_api_version": "0.40.26",
+    "alternate_homebrew_cli_path": "/opt/homebrew/bin/ollama",
+    "alternate_homebrew_cli_version": "0.16.3",
+    "explanation": "The active /usr/local/bin/ollama symlink resolves to the Ollama Desktop bundled executable. The explicit /usr/local/bin CLI, Desktop-bundled CLI, and loopback server API were all observed at 0.40.26 on 2026-12-30. The Homebrew CLI at /opt/homebrew/bin/ollama is 0.16.3 and is not used for the pilot.",
+    "reproducibility_instruction": "Invoke /usr/local/bin/ollama explicitly. Verify its resolved target, exact CLI version, server API version, model tag, and full model digest before and after the pilot.",
+    "last_verification": {
+      "observed_on": "2026-12-30",
+      "which_ollama_first_path": "/opt/homebrew/bin/ollama",
+      "pinned_cli_path": "/usr/local/bin/ollama",
+      "cli_version": "0.40.26",
+      "desktop_bundled_cli_version": "0.40.26",
+      "server_api_version": "0.40.26",
+      "resolved_cli_target": "/Applications/Ollama.app/Contents/Resources/ollama",
+      "result": "The explicitly pinned /usr/local/bin CLI, Desktop-bundled CLI, and server API versions match."
+    }
+  },
+  "compatibility_smoke_test": {
+    "status": "passed",
+    "observed_on": "2026-12-23",
+    "test_type": "single local synthetic-evidence C1 executor request; not benchmark data",
+    "model": "qwen3.5:9b",
+    "structured_output_valid": true,
+    "returned_status": "complete",
+    "returned_answer": "Mysuru",
+    "supporting_evidence": [
+      "S1"
+    ],
+    "actual_prompt_eval_count": 269,
+    "actual_eval_count": 52,
+    "generation_latency_ms": 2709.788583,
+    "condition_budget_attached": false,
+    "interpretation": "Validated one real local inference request, structured-output parsing, evidence-ID validation, and Ollama-reported token counts. This did not exercise ConditionTokenBudget reservation/reconciliation or constitute a benchmark result."
+  },
+  "condition_budget_smoke_test": {
+    "status": "passed",
+    "observed_on": "2026-12-23",
+    "test_type": "single real local Qwen C1 request with ConditionTokenBudget attached; synthetic evidence; not benchmark data",
+    "model": "qwen3.5:9b",
+    "condition": "SMOKE_TEST",
+    "configured_input_token_limit": 12288,
+    "configured_output_token_limit": 2048,
+    "per_call_input_reservation": 3072,
+    "per_call_output_reservation": 512,
+    "actual_prompt_eval_count": 262,
+    "actual_eval_count": 52,
+    "completed_calls": 1,
+    "pending_calls": 0,
+    "input_tokens_reserved_after_reconciliation": 0,
+    "output_tokens_reserved_after_reconciliation": 0,
+    "input_tokens_remaining": 12026,
+    "output_tokens_remaining": 1996,
+    "halted": false,
+    "assertions": "Actual token usage matched result metrics; reservation fully reconciled; no pending reservation; condition remained active."
+  },
+  "authorization": {
+    "protocol_version": "1.3",
+    "status": "proposed_not_approved",
+    "approved_at": null,
+    "approved_by": null,
+    "approved_scope": "Offline configuration and implementation review only; no inference authorized.",
+    "manifest_policy": "Do not regenerate or modify the existing manifest. Any later use requires a separately documented amendment and fresh explicit approval.",
+    "exclusions": [
+      "all model generation",
+      "technical pilot execution",
+      "24-task methodological pilot",
+      "confirmatory experiments",
+      "automatic retries",
+      "task substitution"
+    ],
+    "resource_note": "The 128-token context headroom is an unvalidated arithmetic margin, not a runtime-safety finding."
+  },
+  "previous_runtime_observation": {
+    "observed_on": "2026-12-23",
+    "cli_reported_version": "0.40.25",
+    "server_api_version": "0.40.25",
+    "note": "Historical runtime observation superseded by the 2026-12-30 verification."
+  }
+}
