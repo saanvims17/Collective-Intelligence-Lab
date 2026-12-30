@@ -15,6 +15,7 @@ from agent.openai_aggregator import OpenAICentralAggregator  # noqa: E402
 from agent.experiment_runner import (  # noqa: E402
     AggregationResult,
     FourConditionRunner,
+    deterministic_condition_order,
 )
 from checkpoint.schema import (  # noqa: E402
     CheckpointMetadata,

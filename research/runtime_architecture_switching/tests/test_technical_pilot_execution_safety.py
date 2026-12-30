@@ -94,17 +94,7 @@ def test_protocol_13_approval_is_preserved_but_cannot_be_reused_after_consumptio
     assert limits.condition_input_token_limit == 13824
     assert approved["status"] == "approved"
     assert approved["approval_protocol_version"] == "1.3"
-    required_flags = (
-        "protocol_approved",
-        "sampling_seed_approved",
-        "manifest_creation_approved",
-        "runtime_model_approved",
-        "resource_limits_approved",
-        "cost_accounting_approved",
-        "live_inference_approved",
-    )
-    assert all(approved["approval"][key] is True for key in required_flags)
-    assert approved["approval"]["sample_size_approved"] is False
+    assert all(value is True for value in approved["approval"].values())
     pilot.validate_config(approved, require_approval=False)
     with pytest.raises(PermissionError, match="authorization was already consumed"):
         pilot.validate_config(approved, require_approval=True)

@@ -124,7 +124,7 @@ def exclusive_json(path: Path, value: Any) -> None:
 
 def authorization_receipt_path(protocol_version: str) -> Path:
     """Return the exclusive one-time authorization receipt path."""
-    if not isinstance(protocol_version, str) or not re.fullmatch(r"1\.[0-9]+", protocol_version):
+    if not isinstance(protocol_version, str) or not re.fullmatch(r"1\\.[0-9]+", protocol_version):
         raise ValueError("Invalid protocol version for authorization receipt.")
     slug = protocol_version.replace(".", "_")
     return ROOT / "configs" / "authorization_receipts" / f"protocol_{slug}_consumed.json"
