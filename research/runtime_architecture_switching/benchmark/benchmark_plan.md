@@ -211,3 +211,35 @@ follow the SAP.
 ## Current status
 
 MuSiQue-Ans dev is the current pilot candidate. The earlier proposed MuSiQue/FEVER 70:30 mixture is not the current benchmark plan. Structural integrity and the official evaluator round-trip have been verified locally. The exact confirmatory sample size and sampling manifest remain unfrozen pending hop-count inspection and pilot-based power/precision planning.
+
+## Protocol 1.3 sampling infrastructure — offline implementation
+
+The hop-stratified sampler is now version-bound to Protocol 1.3 and reads a
+separate top-level \`sampling\` configuration section. Historical
+\`pilot.tasks\`, \`pilot.sampling_seed\`, and manifest fields remain preserved
+as provenance for the earlier three-task manifest; they are not inputs to the
+new sampler.
+
+The proposed Protocol 1.3 sampling section records the verified MuSiQue-Ans
+dev dataset digest, 2,417-record population, and hop strata (1,252 two-hop,
+760 three-hop, 405 four-hop). Its new sample size, seed, manifest destination,
+and manifest digest are intentionally null. All approval flags remain false.
+
+The sampler now requires:
+- an explicit Protocol 1.3 sampling schema;
+- fresh \`status: approved\` and \`approval_protocol_version: "1.3"\`;
+- all six protocol, seed, manifest, runtime, resource, and cost approval flags;
+- explicit positive sample size and integer seed in the approved sampling block;
+- a dataset digest and population/stratum match;
+- a destination explicitly bound in the approved sampling block.
+
+The CLI \`--validate-only\` mode checks configuration and dataset identity only.
+It does not parse records for task selection, call the sampling routine, or
+create a manifest. Actual selection is behind the approval gate. Manifest
+publication uses atomic no-overwrite semantics.
+
+**Current status:** offline implementation and regression tests added; local
+test execution is pending. Protocol 1.3 remains proposed and unapproved.
+No sample size or seed has been approved, no new manifest has been generated,
+and no model inference is authorized.
+
