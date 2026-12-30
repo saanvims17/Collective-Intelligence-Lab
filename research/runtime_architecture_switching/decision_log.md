@@ -70,6 +70,15 @@ This file records design decisions and unresolved questions. A proposal is not a
 - The local manifest and raw dataset remain outside Git. The manifest must be reused byte-for-byte; no regeneration, task substitution, or retry is permitted. The methodological pilot and confirmatory study remain separate and are not authorized by this approval.
 - The confirmatory sample size, number of repetitions, and stopping rules remain unfrozen pending the SAP process.
 
+### 2026-12-30 — Protocol 1.2 pilot halted after Condition A preflight rejection
+- The authorized run completed exactly one checkpoint generation: 2,935 input tokens and 135 output tokens. Its usage was recorded and reconciled.
+- The first task's Condition A continuation request measured 15,852 serialized UTF-8 bytes and was rejected by the calibrated 15,000-byte early-rejection threshold before generation dispatch.
+- No Condition A generation was dispatched. Conditions B, C, and D were not run. No retries occurred. Exactly one of 33 planned generations was completed.
+- The run is classified as a halted technical-feasibility attempt. No task-level condition comparison, benchmark result, or empirical efficacy evidence exists.
+- Condition A's original executor and complete message history remain unchanged as a treatment invariant. No truncation, compaction, reset, or reconstruction is permitted to evade the guard.
+- Preserve the run directory `data/technical_pilot_qwen_1_2_20261230T085210_781688Z_45e55b14/` and all associated checkpoint, SQLite, provenance, and failure evidence. Do not overwrite or delete it.
+- The 2026-12-30 authorization is consumed by this attempt. It does not authorize retries, another or revised Protocol 1.2 execution, the separate 24-task methodological pilot, or confirmatory inference. Any future live inference requires a documented protocol amendment and fresh explicit authorization.
+
 ### 2026-12-24 — Prompt/schema definitions frozen
 - User explicitly approved the exact C1/D-agent prompt, D aggregator prompt, and their static base schemas for the three-task Protocol 1.2 technical feasibility pilot.
 - Recorded SHA-256 hashes and canonicalization rules in Protocol 1.2 section 8A. The C1/D-agent and aggregator base schemas have the same hash; the aggregator's task-specific evidence-ID constraint is a runtime specialization and is not represented by that base-schema hash.
