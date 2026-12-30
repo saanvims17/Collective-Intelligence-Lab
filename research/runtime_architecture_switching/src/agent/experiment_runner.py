@@ -23,6 +23,7 @@ from checkpoint.schema import (
 )
 
 from .c1 import StepExecution, StepExecutor
+from .protocol_limits import protocol_limits_from_config
 from .request_metrics import RequestMetrics
 
 
@@ -570,13 +571,24 @@ class FourConditionRunner:
                     "explicit approval flags are true."
                 )
             if (
-                expected_protocol_version != "1.2"
+                expected_protocol_version not in {"1.2", "1.3"}
                 or approval_protocol_version != expected_protocol_version
             ):
                 raise PermissionError(
-                    "Local-Qwen pilot approvals must be explicitly bound to Protocol 1.2; "
-                    "missing or mismatched configured protocol versions are rejected."
+                    "Local-Qwen pilot approvals must be explicitly bound to a supported "
+                    "protocol version; missing or mismatched configured protocol versions are rejected."
                 )
+            if expected_protocol_version == "1.2":
+                raise PermissionError(
+                    "Protocol 1.2 authorization was consumed by the halted 2026-12-30 attempt; "
+                    "no further inference is permitted under that approval."
+                )
+            try:
+                protocol_limits_from_config(pilot_config or {})
+            except ValueError as exc:
+                raise PermissionError(
+                    "Local-Qwen execution requires a complete, version-matched resource policy."
+                ) from exc
 
         if local_budget_runtime or local_qwen_provenance:
             expected_model = checkpoint.metadata.model_id
