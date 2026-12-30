@@ -188,6 +188,8 @@ Run the local no-generation preflight first:
 python scripts/run_technical_pilot.py --validate-only --check-runtime --official-repo /path/to/musique-official
 ```
 
+**Historical execution instruction — superseded by the 2026-12-30 halt:** The following command documents the Protocol 1.2 launch procedure that was authorized and attempted. The authorization has been consumed by the halted attempt. Do not execute this command again under the original approval. Any further inference requires a documented protocol amendment and fresh explicit authorization.
+
 Proceed with the authorized 33-call execution only when that command passes all gates and the official evaluator/dataset path is the intended pinned MuSiQue checkout:
 
 ```bash
