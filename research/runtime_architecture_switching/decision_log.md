@@ -143,3 +143,16 @@ This file records design decisions and unresolved questions. A proposal is not a
 - Added an unapproved Protocol 1.3 config with all seven approval flags false and null approval version.
 - Added offline regression tests. The latest successful GitHub Actions run predates the final consumed-authorization guard changes; the current branch head still needs a complete test run.
 - No model generation, manifest regeneration, task substitution, or inference was performed. Condition A's full-history invariant remains unchanged.
+
+| D-025 | Version-bind MuSiQue sampling to Protocol 1.3; require fresh approval before selection/publication; validation-only must not sample; manifests are no-overwrite | Implemented offline; approval pending | Separates the new sampling configuration from historical Protocol 1.2 manifest provenance; the new sample size, seed, and destination remain unset while Protocol 1.3 is unapproved |
+
+### 2026-12-30 — Protocol 1.3 sampling infrastructure (offline proposal)
+- Replaced the legacy hardcoded Protocol 1.1 sampler authorization checks with an explicit Protocol 1.3 sampling schema.
+- Preserved the historical pilot manifest metadata in the existing \`pilot\` section; the sampler now reads a separate top-level \`sampling\` section.
+- Recorded the verified dataset digest, 2,417-record population, and hop strata, while leaving new sample size, seed, destination, and manifest digest null.
+- Required fresh version-bound approval plus all six protocol/sampling/runtime/resource/cost approval flags before any task selection.
+- Added a validation-only path that checks configuration and dataset identity without task selection or manifest creation.
+- Retained deterministic proportional allocation and privacy-preserving ID-only manifest contents; publication is atomic and refuses to overwrite an existing destination.
+- Added regression tests for approval blocking, validation-only non-selection, explicit sample-size/seed requirements, protocol mismatch, deterministic allocation, dataset identity, and no-overwrite behavior.
+- Local execution of the updated tests is pending. This is offline implementation only: no manifest was generated, no task IDs were selected, and no model inference was run or authorized.
+
