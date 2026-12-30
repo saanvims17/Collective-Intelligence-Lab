@@ -207,7 +207,7 @@ def main() -> int:
     eligible = 0
     seen_task_ids = set()
     debug_render_calls = 0
- 
+
     with dataset.open("r", encoding="utf-8") as handle:
         for line_number, line in enumerate(handle, start=1):
             record = json.loads(line)
@@ -249,7 +249,7 @@ def main() -> int:
                     messages = captured["messages"]
                     schema = captured["output_schema"]
 
-                     request_bytes = serialized_request_size_bytes(
+                    request_bytes = serialized_request_size_bytes(
                         messages,
                         schema=schema,
                         overhead_bytes=512,
@@ -258,7 +258,7 @@ def main() -> int:
                     measurement = {
                         "task_id": example.task_id,
                         "call_index": call_index,
-                         "request_bytes": request_bytes,
+                        "request_bytes": request_bytes,
                         "message_count": len(messages),
                     }
                     task_measurements.append(measurement)
@@ -266,7 +266,7 @@ def main() -> int:
                         measurement
                     )
                     debug_render_calls += 1
- 
+
                 strategy_rows[strategy].append({
                     "task_id": example.task_id,
                     "source_line": line_number,
