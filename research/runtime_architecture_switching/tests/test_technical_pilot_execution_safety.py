@@ -81,23 +81,23 @@ def test_failure_artifact_exposes_request_diagnostics():
 
 
 
-def test_protocol_13_proposal_is_valid_but_cannot_authorize_inference():
-    proposal = json.loads(
+def test_protocol_13_approval_is_preserved_but_cannot_be_reused_after_consumption():
+    approved = json.loads(
         (PROJECT_ROOT / "configs" / "qwen_technical_pilot_protocol_1_3_proposal.json")
         .read_text(encoding="utf-8")
     )
-    limits = pilot.protocol_limits_from_config(proposal)
+    limits = pilot.protocol_limits_from_config(approved)
     assert limits.version == "1.3"
     assert limits.max_input_tokens_per_call == 3456
     assert limits.max_preflight_request_bytes_per_call == 16000
     assert limits.context_headroom_tokens == 128
     assert limits.condition_input_token_limit == 13824
-    assert proposal["status"] == "proposed"
-    assert proposal["approval_protocol_version"] is None
-    assert all(value is False for value in proposal["approval"].values())
-    pilot.validate_config(proposal, require_approval=False)
-    with pytest.raises(PermissionError, match="Fresh approval"):
-        pilot.validate_config(proposal, require_approval=True)
+    assert approved["status"] == "approved"
+    assert approved["approval_protocol_version"] == "1.3"
+    assert all(value is True for value in approved["approval"].values())
+    pilot.validate_config(approved, require_approval=False)
+    with pytest.raises(PermissionError, match="authorization was already consumed"):
+        pilot.validate_config(approved, require_approval=True)
 
 
 def test_protocol_13_attempt_audit_uses_its_own_byte_and_token_limits():

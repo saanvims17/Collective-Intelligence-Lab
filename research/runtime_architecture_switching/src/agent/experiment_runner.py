@@ -6,6 +6,7 @@ protocol components to freeze before pilot/confirmatory runs.
 """
 
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from time import perf_counter_ns
@@ -111,6 +112,35 @@ class Aggregator(Protocol):
 ExecutorFactory = Callable[[], StepExecutor]
 
 
+def deterministic_condition_order(seed: int, task_id: str) -> tuple[str, ...]:
+    """Return a task-specific SHA-256-ranked order for the four condition blocks."""
+    if type(seed) is not int:
+        raise ValueError("execution-order seed must be an integer.")
+    if not isinstance(task_id, str) or not task_id.strip():
+        raise ValueError("task_id must be a non-empty string.")
+    conditions = ("A", "B", "C", "D")
+    def rank(condition: str) -> tuple[str, str]:
+        payload = f"race-execution-order-v1|{seed}|{task_id}|{condition}"
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest(), condition
+    return tuple(sorted(conditions, key=rank))
+
+
+def condition_order_from_config(
+    config: dict[str, Any], task_id: str
+) -> tuple[str, ...]:
+    """Resolve the explicit randomized schedule or preserve legacy A/B/C/D order."""
+    spec = config.get("execution_order")
+    if spec is None:
+        return ("A", "B", "C", "D")
+    if not isinstance(spec, dict):
+        raise ValueError("execution_order must be an object.")
+    if spec.get("algorithm") != "sha256_rank_v1":
+        raise ValueError("Unsupported execution-order derivation algorithm.")
+    if spec.get("blocks") != ["A", "B", "C", "D"]:
+        raise ValueError("execution_order.blocks must be exactly A, B, C, D.")
+    return deterministic_condition_order(spec.get("seed"), task_id)
+
+
 def _run_steps(
     *,
     task: TaskData,
@@ -193,7 +223,13 @@ class FourConditionRunner:
         self._original_attempt_offset = 0
         self._partial_conditions: dict[str, BranchResult] = {}
         self._partial_agents: dict[str, AgentResult] = {}
+        self._actual_condition_order: list[str] = []
         self._snapshot_lock = RLock()
+
+    @property
+    def actual_condition_order(self) -> tuple[str, ...]:
+        """The order in which condition blocks were actually entered."""
+        return tuple(self._actual_condition_order)
 
     def run_and_persist(
         self,
@@ -222,6 +258,19 @@ class FourConditionRunner:
         }
         if config:
             run_config.update(config)
+        scheduled_order = condition_order_from_config(config or {}, checkpoint.task_id)
+        execution_spec = (config or {}).get("execution_order")
+        run_config["execution_order_record"] = {
+            "algorithm": (
+                execution_spec["algorithm"]
+                if isinstance(execution_spec, dict)
+                else "fixed_legacy_order_v1"
+            ),
+            "seed": execution_spec.get("seed") if isinstance(execution_spec, dict) else None,
+            "task_id": checkpoint.task_id,
+            "scheduled_order": list(scheduled_order),
+            "actual_order": [],
+        }
 
         try:
             original_guard = getattr(original_executor, "budget_guard", None)
@@ -252,10 +301,14 @@ class FourConditionRunner:
             )
             if isinstance(aggregator_diagnostics, list):
                 aggregator_diagnostics.clear()
+            self._actual_condition_order = []
             result = self.run(
                 checkpoint=checkpoint,
                 original_executor=original_executor,
                 pilot_config=config,
+            )
+            run_config["execution_order_record"]["actual_order"] = list(
+                self._actual_condition_order
             )
             run_config["runtime_ms"] = {
                 "A": result.condition_a.elapsed_ms,
@@ -307,6 +360,9 @@ class FourConditionRunner:
                     self._required_budget_guard.snapshot()
                 )
         except Exception as exc:
+            run_config["execution_order_record"]["actual_order"] = list(
+                self._actual_condition_order
+            )
             run_config["initial_request_attempts"] = [
                 attempt.model_dump(mode="json")
                 for attempt in checkpoint.metadata.request_attempts
@@ -492,6 +548,7 @@ class FourConditionRunner:
         with self._snapshot_lock:
             self._partial_conditions = {}
             self._partial_agents = {}
+        self._actual_condition_order = []
         # Do not carry a previous run's D pool into a later unbudgeted run.
         if hasattr(self.aggregator, "condition_budget"):
             self.aggregator.condition_budget = None
@@ -519,6 +576,26 @@ class FourConditionRunner:
         d_executors = [
             self._create_executor(f"D{index}") for index in range(1, 4)
         ]
+
+        checkpoint_mode = (pilot_config or {}).get(
+            "checkpoint_execution_mode", "stateful_history"
+        )
+        if checkpoint_mode not in {
+            "stateful_history", "stateless_observable_state"
+        }:
+            raise ValueError("Unsupported checkpoint_execution_mode.")
+        if checkpoint_mode != "stateful_history":
+            for stage, executor in [
+                ("C", c_executor),
+                ("D1", d_executors[0]),
+                ("D2", d_executors[1]),
+                ("D3", d_executors[2]),
+            ]:
+                if not hasattr(executor, "conversation_mode"):
+                    raise TypeError(
+                        f"Executor for {stage} does not support checkpoint execution modes."
+                    )
+                executor.conversation_mode = checkpoint_mode
 
         # Detect local-Qwen participation across every condition before
         # choosing the budget-validation path. Authorization must not depend on
@@ -697,100 +774,141 @@ class FourConditionRunner:
             self.aggregator.condition_budget = d_budget
             self._condition_budgets = {"C": c_budget, "D": d_budget}
 
-        # A: continue the exact executor instance used before checkpointing.
-        if hasattr(original_executor, "budget_stage"):
-            original_executor.budget_stage = "A"
-        a = _run_steps(
-            task=task,
-            initial_state=checkpoint_state,
-            executor=original_executor,
-            steps=steps,
-            first_step_number=len(checkpoint_state.completed_steps) + 1,
-            condition="A", progress_callback=self._record_condition_progress,
+        condition_order = condition_order_from_config(
+            pilot_config or {}, checkpoint.task_id
         )
-        a = BranchResult("A", a.state, a.input_tokens, a.output_tokens, a.steps, a.elapsed_ms, a.request_metrics)
+        results: dict[str, Any] = {}
 
-        # B: restart from the original task and fixed evidence, with fresh state.
-        b = _run_steps(
-            task=task,
-            initial_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
-            executor=b_executor,
-            steps=steps,
-            first_step_number=1,
-            condition="B", progress_callback=self._record_condition_progress,
-        )
-        b = BranchResult("B", b.state, b.input_tokens, b.output_tokens, b.steps, b.elapsed_ms, b.request_metrics)
-
-        # C: fresh executor, initialized only with the captured checkpoint.
-        # C receives the same total number of post-checkpoint API-call
-        # opportunities as D: three agents × steps, plus one aggregator call.
-        # It spends that allowance serially through one continuing executor.
-        c_steps = 3 * steps + 1
-        c = _run_steps(
-            task=task,
-            initial_state=checkpoint_state,
-            executor=c_executor,
-            steps=c_steps,
-            first_step_number=len(checkpoint_state.completed_steps) + 1,
-            condition="C", progress_callback=self._record_condition_progress,
-        )
-        c = BranchResult("C", c.state, c.input_tokens, c.output_tokens, c.steps, c.elapsed_ms, c.request_metrics)
-
-        # D: three independent fresh executors run concurrently. Each branch
-        # receives the same immutable task/checkpoint state and cannot observe
-        # another agent's intermediate output.
-        d_started_ns = perf_counter_ns()
-
-        def run_d_agent(index: int, executor: StepExecutor) -> AgentResult:
+        def execute_a() -> None:
+            # A retains the exact executor instance and its complete history.
+            if hasattr(original_executor, "budget_stage"):
+                original_executor.budget_stage = "A"
             result = _run_steps(
                 task=task,
                 initial_state=checkpoint_state,
-                executor=executor,
+                executor=original_executor,
                 steps=steps,
                 first_step_number=len(checkpoint_state.completed_steps) + 1,
-                condition=f"D{index}",
-                progress_callback=lambda branch: self._record_agent_progress(
-                    AgentResult(agent_id=f"D{index}", state=branch.state,
-                                input_tokens=branch.input_tokens, output_tokens=branch.output_tokens,
-                                steps=branch.steps, elapsed_ms=branch.elapsed_ms,
-                                request_metrics=branch.request_metrics)
-                ),
+                condition="A",
+                progress_callback=self._record_condition_progress,
             )
-            agent = AgentResult(
-                agent_id=f"D{index}",
-                state=result.state,
-                input_tokens=result.input_tokens,
-                output_tokens=result.output_tokens,
-                steps=result.steps,
-                elapsed_ms=result.elapsed_ms,
-                request_metrics=result.request_metrics,
+            results["A"] = BranchResult(
+                "A", result.state, result.input_tokens, result.output_tokens,
+                result.steps, result.elapsed_ms, result.request_metrics
             )
-            self._record_agent_progress(agent)
-            return agent
 
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            futures = [
-                pool.submit(run_d_agent, index, executor)
-                for index, executor in enumerate(d_executors, start=1)
-            ]
-            # Preserve D1/D2/D3 identity order in the result, not completion order.
-            agent_results = [future.result() for future in futures]
+        def execute_b() -> None:
+            # B restarts from the original task and fixed evidence.
+            result = _run_steps(
+                task=task,
+                initial_state=ExecutionState(status=CheckpointStatus.INCOMPLETE),
+                executor=b_executor,
+                steps=steps,
+                first_step_number=1,
+                condition="B",
+                progress_callback=self._record_condition_progress,
+            )
+            results["B"] = BranchResult(
+                "B", result.state, result.input_tokens, result.output_tokens,
+                result.steps, result.elapsed_ms, result.request_metrics
+            )
 
-        agent_states = tuple(result.state for result in agent_results)
-        aggregation_started_ns = perf_counter_ns()
-        aggregation = self.aggregator(checkpoint, agent_states)
-        aggregation_elapsed_ms = (perf_counter_ns() - aggregation_started_ns) / 1_000_000
-        if not isinstance(aggregation, AggregationResult):
-            raise TypeError("aggregator must return AggregationResult.")
-        aggregation = replace(aggregation, elapsed_ms=aggregation_elapsed_ms)
-        condition_d_elapsed_ms = (perf_counter_ns() - d_started_ns) / 1_000_000
+        def execute_c() -> None:
+            # C uses a fresh executor and the observable checkpoint. Under
+            # Protocol 1.4 its requests are stateless reconstructions from this
+            # state, not continuations of a retained raw transcript.
+            c_steps = 3 * steps + 1
+            result = _run_steps(
+                task=task,
+                initial_state=checkpoint_state,
+                executor=c_executor,
+                steps=c_steps,
+                first_step_number=len(checkpoint_state.completed_steps) + 1,
+                condition="C",
+                progress_callback=self._record_condition_progress,
+            )
+            results["C"] = BranchResult(
+                "C", result.state, result.input_tokens, result.output_tokens,
+                result.steps, result.elapsed_ms, result.request_metrics
+            )
+
+        def execute_d() -> None:
+            # D is one indivisible block: three isolated replicas run in
+            # parallel, followed immediately by centralized aggregation.
+            d_started_ns = perf_counter_ns()
+
+            def run_d_agent(index: int, executor: StepExecutor) -> AgentResult:
+                result = _run_steps(
+                    task=task,
+                    initial_state=checkpoint_state,
+                    executor=executor,
+                    steps=steps,
+                    first_step_number=len(checkpoint_state.completed_steps) + 1,
+                    condition=f"D{index}",
+                    progress_callback=lambda branch: self._record_agent_progress(
+                        AgentResult(
+                            agent_id=f"D{index}",
+                            state=branch.state,
+                            input_tokens=branch.input_tokens,
+                            output_tokens=branch.output_tokens,
+                            steps=branch.steps,
+                            elapsed_ms=branch.elapsed_ms,
+                            request_metrics=branch.request_metrics,
+                        )
+                    ),
+                )
+                agent = AgentResult(
+                    agent_id=f"D{index}",
+                    state=result.state,
+                    input_tokens=result.input_tokens,
+                    output_tokens=result.output_tokens,
+                    steps=result.steps,
+                    elapsed_ms=result.elapsed_ms,
+                    request_metrics=result.request_metrics,
+                )
+                self._record_agent_progress(agent)
+                return agent
+
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                futures = [
+                    pool.submit(run_d_agent, index, executor)
+                    for index, executor in enumerate(d_executors, start=1)
+                ]
+                # Preserve D1/D2/D3 identity order, not completion order.
+                agent_results = [future.result() for future in futures]
+
+            agent_states = tuple(item.state for item in agent_results)
+            aggregation_started_ns = perf_counter_ns()
+            aggregation = self.aggregator(checkpoint, agent_states)
+            aggregation_elapsed_ms = (
+                perf_counter_ns() - aggregation_started_ns
+            ) / 1_000_000
+            if not isinstance(aggregation, AggregationResult):
+                raise TypeError("aggregator must return AggregationResult.")
+            results["D_agents"] = tuple(agent_results)
+            results["D_aggregation"] = replace(
+                aggregation, elapsed_ms=aggregation_elapsed_ms
+            )
+            results["D_elapsed_ms"] = (
+                perf_counter_ns() - d_started_ns
+            ) / 1_000_000
+
+        dispatch = {
+            "A": execute_a,
+            "B": execute_b,
+            "C": execute_c,
+            "D": execute_d,
+        }
+        for condition in condition_order:
+            self._actual_condition_order.append(condition)
+            dispatch[condition]()
 
         return ExperimentResult(
             checkpoint_id=checkpoint.checkpoint_id,
-            condition_a=a,
-            condition_b=b,
-            condition_c=c,
-            condition_d_agents=tuple(agent_results),
-            condition_d_aggregation=aggregation,
-            condition_d_elapsed_ms=condition_d_elapsed_ms,
+            condition_a=results["A"],
+            condition_b=results["B"],
+            condition_c=results["C"],
+            condition_d_agents=results["D_agents"],
+            condition_d_aggregation=results["D_aggregation"],
+            condition_d_elapsed_ms=results["D_elapsed_ms"],
         )

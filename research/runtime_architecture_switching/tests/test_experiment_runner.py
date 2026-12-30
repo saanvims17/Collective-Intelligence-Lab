@@ -61,6 +61,7 @@ class RecordingExecutor:
     def __init__(self, label, calls):
         self.label = label
         self.calls = calls
+        self.conversation_mode = "stateful_history"
 
     def __call__(self, task, previous_state, step_number):
         self.calls.append((self.label, task, previous_state, step_number))
@@ -378,6 +379,64 @@ def test_runner_automatically_persists_completed_experiment_and_initial_usage(tm
     assert saved["total_output_tokens"] == 5 + 7 + 7 + (4 * 7) + (3 * 7 + 5)
     assert len(saved["conditions"]) == 4
     assert [agent["agent_id"] for agent in saved["agents"]] == ["D1", "D2", "D3"]
+
+
+def test_run_and_persist_executes_and_persists_deterministic_task_order_and_checkpoint_modes(tmp_path):
+    checkpoint, _ = make_checkpoint(tmp_path)
+    calls = []
+    created = []
+
+    def factory():
+        executor = RecordingExecutor(f"fresh-{len(created) + 1}", calls)
+        created.append(executor)
+        return executor
+
+    def aggregator(received_checkpoint, states):
+        return AggregationResult(
+            state=ExecutionState(
+                status=CheckpointStatus.COMPLETE,
+                provisional_answer="Mysuru",
+                supporting_evidence=("S1",),
+            ),
+            input_tokens=13,
+            output_tokens=5,
+        )
+
+    ledger = ExperimentLedger(tmp_path / "ordered.sqlite3")
+    seed = 20261231
+    runner = FourConditionRunner(
+        executor_factory=factory,
+        aggregator=aggregator,
+        post_checkpoint_steps=1,
+    )
+    run_id, result = runner.run_and_persist(
+        checkpoint=checkpoint,
+        original_executor=RecordingExecutor("original", calls),
+        ledger=ledger,
+        run_id="RUN_RANDOMIZED_ORDER",
+        config={
+            "execution_order": {
+                "algorithm": "sha256_rank_v1",
+                "seed": seed,
+                "blocks": ["A", "B", "C", "D"],
+            },
+            "checkpoint_execution_mode": "stateless_observable_state",
+        },
+    )
+
+    expected = deterministic_condition_order(seed, checkpoint.task_id)
+    saved = ledger.get_run(run_id)
+    record = saved["config"]["execution_order_record"]
+    assert tuple(record["scheduled_order"]) == expected
+    assert tuple(record["actual_order"]) == expected
+    assert runner.actual_condition_order == expected
+    assert created[0].conversation_mode == "stateful_history"  # B
+    assert created[1].conversation_mode == "stateless_observable_state"  # C
+    assert all(
+        item.conversation_mode == "stateless_observable_state"
+        for item in created[2:]
+    )  # D replicas
+    assert result.condition_d.state.provisional_answer == "Mysuru"
 
 
 def test_runner_records_failed_execution_and_reraises_original_error(tmp_path):

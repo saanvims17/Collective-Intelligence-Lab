@@ -108,6 +108,39 @@ def test_fresh_executor_starts_with_only_observable_checkpoint():
     assert "private" not in json.dumps(fresh._messages).lower()
 
 
+def test_stateless_executor_rebuilds_from_current_observable_state_without_transcript():
+    task, previous = _task_state()
+    client = FakeClient([_response(), _response()])
+    executor = OllamaC1StepExecutor(
+        client=client,
+        conversation_mode="stateless_observable_state",
+    )
+
+    first = executor(task, previous, 1)
+    second_state = first.state.model_copy(
+        update={
+            "completed_steps": first.state.completed_steps + ("Updated state marker.",),
+            "provisional_answer": "Updated observable answer",
+        }
+    )
+    executor(task, second_state, 2)
+
+    first_messages = client.calls[0]["messages"]
+    second_messages = client.calls[1]["messages"]
+    assert len(first_messages) == len(second_messages) == 2
+    assert all(message["role"] != "assistant" for message in second_messages)
+    second_payload = json.loads(second_messages[1]["content"])
+    assert second_payload["previous_observable_state"]["provisional_answer"] == "Updated observable answer"
+    assert "Updated state marker." in second_payload["previous_observable_state"]["completed_steps"]
+    assert "task" in second_payload
+    assert executor.conversation_length == 0
+
+
+def test_stateless_executor_rejects_invalid_mode():
+    with pytest.raises(ValueError, match="conversation_mode"):
+        OllamaC1StepExecutor(conversation_mode="compact_history")
+
+
 def test_executor_rejects_incomplete_http_response():
     task, previous = _task_state()
     response = _response()

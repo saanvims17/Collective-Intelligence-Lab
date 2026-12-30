@@ -49,6 +49,39 @@ OLLAMA_C1_JSON_SCHEMA = {
 }
 
 
+
+
+def build_stateless_c1_messages(
+    task: TaskData,
+    previous_state: ExecutionState,
+    step_number: int,
+) -> list[dict[str, str]]:
+    """Build a bounded continuation request from task + validated observable state."""
+    if type(step_number) is not int or step_number < 1:
+        raise ValueError("step_number must be a positive integer.")
+    instruction = (
+        "Perform the next useful task step."
+        if step_number == 1
+        else "Continue the same task using the supplied observable state "
+             "and perform the next useful step."
+    )
+    payload = {
+        "step_number": step_number,
+        "task": task.model_dump(mode="json"),
+        "previous_observable_state": previous_state.model_dump(mode="json"),
+        "instruction": instruction,
+    }
+    return [
+        {"role": "system", "content": OLLAMA_C1_INSTRUCTIONS},
+        {
+            "role": "user",
+            "content": json.dumps(
+                payload, ensure_ascii=False, separators=(",", ":")
+            ),
+        },
+    ]
+
+
 class OllamaC1StepExecutor:
     """Callable C1 executor backed by local Ollama /api/chat."""
 
@@ -57,9 +90,16 @@ class OllamaC1StepExecutor:
         *,
         config: OllamaConfig | None = None,
         client: Any | None = None,
+        conversation_mode: str = "stateful_history",
     ) -> None:
+        if conversation_mode not in {"stateful_history", "stateless_observable_state"}:
+            raise ValueError(
+                "conversation_mode must be 'stateful_history' or "
+                "'stateless_observable_state'."
+            )
         self.config = config or OllamaConfig()
         self.client = client or OllamaChatClient(self.config)
+        self.conversation_mode = conversation_mode
         self._messages: list[dict[str, str]] = []
         self.request_attempts: list[RequestAttempt] = []
         self.request_diagnostics: list[RequestDiagnostic] = []
@@ -104,7 +144,12 @@ class OllamaC1StepExecutor:
         if step_number < 1:
             raise ValueError("step_number must be at least 1.")
 
-        if not self._messages:
+        if self.conversation_mode == "stateless_observable_state":
+            # C and D use only the validated, current observable checkpoint.
+            # The original task is repeated on every call; no raw assistant
+            # transcript is accumulated between continuation steps.
+            messages = build_stateless_c1_messages(task, previous_state, step_number)
+        elif not self._messages:
             messages = [
                 {"role": "system", "content": OLLAMA_C1_INSTRUCTIONS},
                 {
@@ -177,8 +222,11 @@ class OllamaC1StepExecutor:
         prompt_tokens = metrics.generation_input_tokens
         output_tokens = metrics.output_tokens
 
-        # Only commit conversation history after a fully validated response.
-        self._messages = messages + [{"role": "assistant", "content": content}]
+        # Stateful conditions commit transcript history only after validation.
+        # Stateless C/D conditions intentionally retain no raw chat transcript;
+        # their continuity is represented by the next validated ExecutionState.
+        if self.conversation_mode == "stateful_history":
+            self._messages = messages + [{"role": "assistant", "content": content}]
         return StepExecution(
             state=parsed.to_execution_state(previous_state),
             input_tokens=prompt_tokens,

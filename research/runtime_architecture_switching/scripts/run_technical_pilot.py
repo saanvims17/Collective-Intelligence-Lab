@@ -122,6 +122,50 @@ def exclusive_json(path: Path, value: Any) -> None:
         os.fsync(handle.fileno())
 
 
+def authorization_receipt_path(protocol_version: str) -> Path:
+    """Return the exclusive one-time authorization receipt path."""
+    if not isinstance(protocol_version, str) or not re.fullmatch(r"1\\.[0-9]+", protocol_version):
+        raise ValueError("Invalid protocol version for authorization receipt.")
+    slug = protocol_version.replace(".", "_")
+    return ROOT / "configs" / "authorization_receipts" / f"protocol_{slug}_consumed.json"
+
+
+def require_unconsumed_authorization(config: dict[str, Any]) -> None:
+    pilot = config.get("pilot")
+    if not isinstance(pilot, dict):
+        raise ValueError("Pilot metadata is missing for authorization receipt check.")
+    receipt = authorization_receipt_path(pilot.get("protocol_version"))
+    if receipt.exists():
+        raise PermissionError(
+            f"Protocol {pilot['protocol_version']} authorization was already consumed "
+            f"(receipt: {receipt.relative_to(ROOT)}); a fresh approved protocol is required."
+        )
+
+
+def consume_authorization(config: dict[str, Any]) -> Path:
+    """Atomically consume a one-time authorization before any model request."""
+    pilot = config.get("pilot")
+    if not isinstance(pilot, dict):
+        raise ValueError("Pilot metadata is missing for authorization consumption.")
+    version = pilot.get("protocol_version")
+    receipt = authorization_receipt_path(version)
+    exclusive_json(
+        receipt,
+        {
+            "protocol_version": version,
+            "authorization_status": "consumed",
+            "consumed_at": datetime.now(timezone.utc).isoformat(),
+            "outcome": "started",
+            "planned_generation_calls": pilot.get("planned_generation_calls"),
+            "manifest_sha256": pilot.get("manifest_sha256"),
+            "model_tag": config.get("model_tag"),
+            "model_digest": config.get("model_digest"),
+            "reason": "One-time live authorization consumed before run directory creation and model dispatch.",
+        },
+    )
+    return receipt
+
+
 def _build_failure_artifact(
     *,
     failed_at: str,
@@ -313,6 +357,8 @@ def validate_config(config: dict[str, Any], *, require_approval: bool = False) -
             "Protocol 1.2 authorization was consumed by the halted 2026-12-30 attempt; "
             "no further inference is permitted under that approval."
         )
+    if require_approval:
+        require_unconsumed_authorization(config)
 
 
 def create_run_output_directory(output_root: Path, protocol_version: str = "1.2") -> Path:
@@ -861,6 +907,9 @@ def execute_live_run(raw: dict[str, Any], official_repo: Path) -> int:
     # All static and local-runtime checks complete before the first generation.
     runtime_before = verify_local_runtime(raw)
     ollama = make_ollama_config(raw)
+    # Exclusive receipt creation closes the concurrent/repeated-run window.
+    # It occurs after all static/runtime checks and before any generation.
+    consume_authorization(raw)
     output_directory = create_run_output_directory(OUTPUT_ROOT, raw["pilot"]["protocol_version"])
 
     ledger: ExperimentLedger | None = None
