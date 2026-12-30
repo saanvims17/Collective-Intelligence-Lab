@@ -142,7 +142,7 @@ def test_manifest_writer_never_overwrites_an_existing_manifest(tmp_path):
         sampler.write_manifest(manifest, destination, config=config)
 
     assert destination.read_bytes() == b'{"preserve": true}\n'
-    assert list(tmp_path.iterdir()) == [source, destination]
+    assert {item.name for item in tmp_path.iterdir()} == {source.name, destination.name}
 
 
 def test_manifest_writer_publishes_valid_json_with_trailing_newline(tmp_path):
