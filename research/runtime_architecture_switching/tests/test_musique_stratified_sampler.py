@@ -283,12 +283,10 @@ def test_rejects_duplicate_task_ids(tmp_path):
 
 def test_rejects_unanswerable_records_for_musique_ans_sampler(tmp_path):
     dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
-    record = _record("task", 2)
-    record["answerable"] = False
-    dataset.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    records = [_record("two", 2), _record("three", 3), _record("four", 4)]
+    records[0]["answerable"] = False
+    dataset.write_text("\n".join(json.dumps(record) for record in records) + "\n", encoding="utf-8")
     config = _config(dataset, tmp_path / "pilot.json")
-    config["sampling"]["eligible_records"] = 1
-    config["sampling"]["stratum_population"] = {"2": 1, "3": 1, "4": 1}
 
     with pytest.raises(ValueError, match="answerable MuSiQue-Ans"):
         sampler.build_manifest(dataset, config=config)
@@ -296,14 +294,12 @@ def test_rejects_unanswerable_records_for_musique_ans_sampler(tmp_path):
 
 def test_rejects_malformed_json_without_echoing_record_contents(tmp_path):
     dataset = tmp_path / "musique_ans_v1.0_dev.jsonl"
-    valid_record = _record("valid_task", 2)
+    valid_records = [_record("two", 2), _record("three", 3), _record("four", 4)]
     dataset.write_text(
-        json.dumps(valid_record) + "\n{PRIVATE_SECRET}\n",
+        json.dumps(valid_records[0]) + "\n{PRIVATE_SECRET}\n",
         encoding="utf-8",
     )
     config = _config(dataset, tmp_path / "pilot.json")
-    config["sampling"]["eligible_records"] = 1
-    config["sampling"]["stratum_population"] = {"2": 1, "3": 1, "4": 1}
 
     with pytest.raises(ValueError, match="Malformed JSON at source line 2") as exc:
         sampler.build_manifest(dataset, config=config)
