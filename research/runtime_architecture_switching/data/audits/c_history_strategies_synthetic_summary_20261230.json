@@ -1,0 +1,328 @@
+{
+  "aggregate_comparison": {
+    "request_byte_max_delta_cumulative_minus_stateless": 5100,
+    "request_byte_max_delta_stateless_minus_bounded": 270,
+    "request_byte_max_delta_stateless_minus_compacted": 0,
+    "request_byte_p95_delta_cumulative_minus_stateless": 3471,
+    "request_byte_p95_delta_stateless_minus_bounded": 197,
+    "request_byte_p95_delta_stateless_minus_compacted": 0
+  },
+  "audit_type": "synthetic_c_history_strategy_comparison_no_generation",
+  "audited_at_utc": "2026-12-30T06:24:11.195042+00:00",
+  "calls_per_task_per_strategy": 4,
+  "dataset_filename": "musique_ans_v1.0_dev.jsonl",
+  "dataset_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
+  "debug_render_calls_made": 38672,
+  "eligible_task_count": 2417,
+  "full_results_file": "c_history_strategies_synthetic_no_generation_20261230.json",
+  "full_results_retained_locally": true,
+  "generation_calls_made": 0,
+  "implementation_observations": {
+    "note": "The current adapter builds the same full-state, two-message C prompt for stateless_c and compacted_stateless_c. Verify the adapter implementation before interpreting compacted_stateless_c as an actual compaction method.",
+    "stateless_c_and_compacted_stateless_c_measurements_identical": true
+  },
+  "limitations": [
+    "All continuation responses and checkpoint states are synthetic fixtures.",
+    "This no-generation audit measures serialized request bytes only, not model-token counts or answer quality.",
+    "All four C strategies receive the same task and synthetic state progression.",
+    "In the current adapter implementation, compacted_stateless_c uses the same full-state prompt projection as stateless_c; it is included as a separately named strategy for explicit comparison, not assumed to compact state.",
+    "bounded_stateless_c limits selected state fields while preserving the full provisional answer, evidence, uncertainties, and remaining tasks.",
+    "The current Ollama client exposes no runner-tokenizer API; model-token counts are not measured. No generation endpoint is called.",
+    "Protocol 1.2 limits are comparison thresholds only; this audit does not authorize live inference.",
+    "No protocol configuration or approval flags are modified."
+  ],
+  "measurement_limits": {
+    "context_tokens": 4096,
+    "hard_request_bytes": 16384,
+    "input_tokens_per_call": "not_measured_no_generation_tokenizer_api",
+    "output_tokens": 512,
+    "preflight_request_bytes": 15000
+  },
+  "model": "qwen3.5:9b",
+  "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
+  "ollama_server_version": "0.40.26",
+  "runner_tokenizer_calls_made": 0,
+  "status": "complete",
+  "strategy_summaries": {
+    "bounded_stateless_c": {
+      "all_calls": {
+        "count": 9668,
+        "request_bytes": {
+          "max": 25290,
+          "min": 7995,
+          "over_15000": 4094,
+          "over_16384": 2264,
+          "p50": 14487,
+          "p90": 18108,
+          "p95": 19218,
+          "p99": 21661
+        }
+      },
+      "by_call_index": {
+        "1": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25233,
+            "min": 8012,
+            "over_15000": 1019,
+            "over_16384": 565,
+            "p50": 14481,
+            "p90": 18090,
+            "p95": 19205,
+            "p99": 21568
+          }
+        },
+        "2": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25216,
+            "min": 7995,
+            "over_15000": 1017,
+            "over_16384": 557,
+            "p50": 14464,
+            "p90": 18073,
+            "p95": 19188,
+            "p99": 21551
+          }
+        },
+        "3": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25225,
+            "min": 8004,
+            "over_15000": 1017,
+            "over_16384": 561,
+            "p50": 14473,
+            "p90": 18082,
+            "p95": 19197,
+            "p99": 21560
+          }
+        },
+        "4": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25290,
+            "min": 8069,
+            "over_15000": 1041,
+            "over_16384": 581,
+            "p50": 14538,
+            "p90": 18147,
+            "p95": 19262,
+            "p99": 21625
+          }
+        }
+      },
+      "mean_task_max_request_bytes": 14764.78
+    },
+    "compacted_stateless_c": {
+      "all_calls": {
+        "count": 9668,
+        "request_bytes": {
+          "max": 25560,
+          "min": 8012,
+          "over_15000": 4262,
+          "over_16384": 2400,
+          "p50": 14625,
+          "p90": 18250,
+          "p95": 19415,
+          "p99": 21882
+        }
+      },
+      "by_call_index": {
+        "1": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25233,
+            "min": 8012,
+            "over_15000": 1019,
+            "over_16384": 565,
+            "p50": 14481,
+            "p90": 18090,
+            "p95": 19205,
+            "p99": 21568
+          }
+        },
+        "2": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25290,
+            "min": 8069,
+            "over_15000": 1041,
+            "over_16384": 581,
+            "p50": 14538,
+            "p90": 18147,
+            "p95": 19262,
+            "p99": 21625
+          }
+        },
+        "3": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25425,
+            "min": 8204,
+            "over_15000": 1072,
+            "over_16384": 611,
+            "p50": 14673,
+            "p90": 18282,
+            "p95": 19397,
+            "p99": 21760
+          }
+        },
+        "4": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25560,
+            "min": 8339,
+            "over_15000": 1130,
+            "over_16384": 643,
+            "p50": 14808,
+            "p90": 18417,
+            "p95": 19532,
+            "p99": 21895
+          }
+        }
+      },
+      "mean_task_max_request_bytes": 15034.78
+    },
+    "cumulative": {
+      "all_calls": {
+        "count": 9668,
+        "request_bytes": {
+          "max": 30660,
+          "min": 8012,
+          "over_15000": 7231,
+          "over_16384": 5734,
+          "p50": 17180,
+          "p90": 21560,
+          "p95": 22886,
+          "p99": 25602
+        }
+      },
+      "by_call_index": {
+        "1": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25233,
+            "min": 8012,
+            "over_15000": 1019,
+            "over_16384": 565,
+            "p50": 14481,
+            "p90": 18090,
+            "p95": 19205,
+            "p99": 21568
+          }
+        },
+        "2": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 26842,
+            "min": 9621,
+            "over_15000": 1647,
+            "over_16384": 1086,
+            "p50": 16090,
+            "p90": 19699,
+            "p95": 20814,
+            "p99": 23177
+          }
+        },
+        "3": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 28651,
+            "min": 11430,
+            "over_15000": 2172,
+            "over_16384": 1799,
+            "p50": 17899,
+            "p90": 21508,
+            "p95": 22623,
+            "p99": 24986
+          }
+        },
+        "4": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 30660,
+            "min": 13439,
+            "over_15000": 2393,
+            "over_16384": 2284,
+            "p50": 19908,
+            "p90": 23517,
+            "p95": 24632,
+            "p99": 26995
+          }
+        }
+      },
+      "mean_task_max_request_bytes": 20134.78
+    },
+    "stateless_c": {
+      "all_calls": {
+        "count": 9668,
+        "request_bytes": {
+          "max": 25560,
+          "min": 8012,
+          "over_15000": 4262,
+          "over_16384": 2400,
+          "p50": 14625,
+          "p90": 18250,
+          "p95": 19415,
+          "p99": 21882
+        }
+      },
+      "by_call_index": {
+        "1": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25233,
+            "min": 8012,
+            "over_15000": 1019,
+            "over_16384": 565,
+            "p50": 14481,
+            "p90": 18090,
+            "p95": 19205,
+            "p99": 21568
+          }
+        },
+        "2": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25290,
+            "min": 8069,
+            "over_15000": 1041,
+            "over_16384": 581,
+            "p50": 14538,
+            "p90": 18147,
+            "p95": 19262,
+            "p99": 21625
+          }
+        },
+        "3": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25425,
+            "min": 8204,
+            "over_15000": 1072,
+            "over_16384": 611,
+            "p50": 14673,
+            "p90": 18282,
+            "p95": 19397,
+            "p99": 21760
+          }
+        },
+        "4": {
+          "count": 2417,
+          "request_bytes": {
+            "max": 25560,
+            "min": 8339,
+            "over_15000": 1130,
+            "over_16384": 643,
+            "p50": 14808,
+            "p90": 18417,
+            "p95": 19532,
+            "p99": 21895
+          }
+        }
+      },
+      "mean_task_max_request_bytes": 15034.78
+    }
+  }
+}
