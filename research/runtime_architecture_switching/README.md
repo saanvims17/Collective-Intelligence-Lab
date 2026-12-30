@@ -2,7 +2,7 @@
 
 **Working title:** Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents
 
-**Status:** Protocol 1.2 implementation and full offline validation passed CI (353 tests). The v1.1 technical execution stopped on the first task after Condition A exceeded its per-call input-token cap. The failure artifacts are preserved; no benchmark result is claimed. Protocol 1.2 adds failure-usage reconciliation, a calibrated preflight guard, and explicit Condition A history-preservation tests. The amendment remains proposed pending final review and fresh v1.2 approval; the launcher requires `approval_protocol_version: "1.2"` so v1.1 approval flags cannot carry forward.
+**Status (2026-12-30):** Protocol 1.2 is explicitly approved for one bounded technical feasibility pilot: the existing three manifest-selected MuSiQue-Ans dev tasks and exactly 33 local Ollama generation calls. The approved configuration pins the existing manifest SHA-256 and the verified Ollama 0.40.26 CLI/server runtime. The prior v1.1 failure artifacts remain preserved; no benchmark result is claimed. Execution must still pass local runtime, dataset, manifest-to-record, evaluator, and resource preflight checks before the first pilot generation.
 
 ## Purpose
 
@@ -95,9 +95,9 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 1. **Completed:** Full mock-only/offline test suite and source/test compilation passed in GitHub Actions CI: 353 tests.
 2. Run the full-dev structural inspector; review answerability, candidate-passage counts, support-count aggregates, malformed records, and duplicate IDs without exposing record contents.
 3. Run the synthetic oracle round-trip against the official MuSiQue evaluator; this validates format plumbing only, not model quality.
-4. Review the amended Protocol 1.2 and revalidate the existing three-task ID-only manifest; do not resample or replace it. Obtain fresh version-specific approval before any new live inference; the methodological pilot and confirmatory N/r remain separate.
-5. Review and freeze the C1 and aggregator prompts, model ID/version, checkpoint step count, and resource limits.
-6. For a future local Ollama run, verify the pinned model digest, CLI/server versions, hardware/runtime details, 15,000-byte calibrated preflight threshold, hard byte ceiling, token-pool accounting, and local-compute cost treatment before any live inference.
+4. Protocol 1.2 and the existing three-task ID-only manifest are approved for reuse without regeneration. Run the approved 33-call technical pilot only after local validation confirms Ollama 0.40.26, the manifest checksum, all three task-to-dataset mappings, and the official evaluator.
+5. C1 and aggregator prompts, model identity, checkpoint step count, and resource limits are frozen for this technical pilot; preserve their recorded hashes and do not modify them during execution.
+6. Before the approved local run, verify the pinned model digest, Ollama 0.40.26 CLI/server versions, hardware/runtime details, 15,000-byte calibrated preflight threshold, hard byte ceiling, token-pool accounting, and local-compute cost treatment.
 7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
 8. Make no further live local inference calls until the user explicitly approves Protocol 1.2 and separately grants fresh v1.2 live-inference approval. The previous v1.1 Stage 2 approval was consumed by the failed attempt and does not carry forward.
 
