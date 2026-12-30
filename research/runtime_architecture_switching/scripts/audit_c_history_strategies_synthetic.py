@@ -272,7 +272,7 @@ def main() -> int:
                     "source_line": line_number,
                     "hop_count": len(decomposition),
                     "calls": task_measurements,
-                     "max_request_bytes": max(
+                    "max_request_bytes": max(
                         row["request_bytes"] for row in task_measurements
                     ),
                 })
@@ -305,7 +305,7 @@ def main() -> int:
                 str(index): summarize(per_call_rows[strategy][index])
                 for index in range(1, CONTINUATION_CALLS + 1)
             },
-             "mean_task_max_request_bytes": round(
+            "mean_task_max_request_bytes": round(
                 statistics.mean(
                     row["max_request_bytes"] for row in task_rows
                 ),
@@ -313,7 +313,7 @@ def main() -> int:
             ),
         }
 
-     cumulative_bytes = summaries["cumulative"]["all_calls"]["request_bytes"]
+    cumulative_bytes = summaries["cumulative"]["all_calls"]["request_bytes"]
     stateless_bytes = summaries["stateless_c"]["all_calls"]["request_bytes"]
     compacted_bytes = summaries["compacted_stateless_c"]["all_calls"]["request_bytes"]
     bounded_bytes = summaries["bounded_stateless_c"]["all_calls"]["request_bytes"]
@@ -355,19 +355,19 @@ def main() -> int:
             ),
         },
         "aggregate_comparison": {
-             "request_byte_p95_delta_cumulative_minus_stateless": (
+            "request_byte_p95_delta_cumulative_minus_stateless": (
                 cumulative_bytes["p95"] - stateless_bytes["p95"]
             ),
             "request_byte_max_delta_cumulative_minus_stateless": (
                 cumulative_bytes["max"] - stateless_bytes["max"]
             ),
-             "request_byte_p95_delta_stateless_minus_compacted": (
+            "request_byte_p95_delta_stateless_minus_compacted": (
                 stateless_bytes["p95"] - compacted_bytes["p95"]
             ),
             "request_byte_max_delta_stateless_minus_compacted": (
                 stateless_bytes["max"] - compacted_bytes["max"]
             ),
-             "request_byte_p95_delta_stateless_minus_bounded": (
+            "request_byte_p95_delta_stateless_minus_bounded": (
                 stateless_bytes["p95"] - bounded_bytes["p95"]
             ),
             "request_byte_max_delta_stateless_minus_bounded": (
