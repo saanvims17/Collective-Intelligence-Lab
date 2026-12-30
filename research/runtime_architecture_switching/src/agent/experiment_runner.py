@@ -575,8 +575,8 @@ class FourConditionRunner:
                 or approval_protocol_version != expected_protocol_version
             ):
                 raise PermissionError(
-                    "Local-Qwen pilot approvals must be explicitly bound to a supported "
-                    "protocol version; missing or mismatched configured protocol versions are rejected."
+                    "Local-Qwen pilot approvals must be explicitly bound to Protocol 1.2 or 1.3; "
+                    "missing or mismatched configured protocol versions are rejected."
                 )
             if expected_protocol_version == "1.2":
                 raise PermissionError(
