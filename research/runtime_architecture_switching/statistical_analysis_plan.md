@@ -32,11 +32,11 @@ The number of repetitions r is selected from technical and methodological pilot 
 For every task/checkpoint:
 1. Create one immutable checkpoint and verify its hash.
 2. Run r independent C executions and r independent D executions. Each execution starts from a fresh isolated branch; no branch shares conversational state with another execution.
-3. Pair C and D executions by a bookkeeping replicate index within the same task/checkpoint. This is **checkpoint pairing**, not common-random-number pairing: stochastic draws are not assumed to be synchronized or equivalent across architectures.
-4. Randomize the order in which C and D replicate runs are launched within each task. Record the randomization seed and realized order. D's three agents remain isolated from one another until aggregation.
-5. Keep task, checkpoint, model version, prompts, decoding settings, and resource ceilings fixed across the paired arms.
+3. Randomize the A, B, C, and D condition-block order independently within each task using a preregistered execution-order seed, separate from the task-sampling seed. D's three agents and subsequent aggregation form one indivisible block.
+4. For repeated C/D executions, record the replicate order and use a fresh isolated branch for every execution. The repeat-aware schedule must be frozen before confirmatory collection; the current single-execution runner does not yet implement this repeated schedule.
+5. Keep task, checkpoint, model version, prompts, decoding settings, and aggregate resource ceilings fixed across the primary arms.
 
-The task sampling seed, task order, replicate count, branch-order randomization procedure, and all exclusions must be recorded before confirmatory execution.
+The task-sampling seed, task order, replicate count, execution-order seed, SHA-256 derivation version, realized condition/replicate order, and all exclusions must be recorded before confirmatory execution. The execution-order seed must be separate from the task-sampling seed.
 
 ## 4. Primary outcome and scoring
 
@@ -78,14 +78,17 @@ A mixed-effects logistic model or GEE may be reported as a sensitivity analysis,
 
 ## 6. Rescue and harm
 
-At the checkpoint-replicate pairing level, define:
+For each task/checkpoint, define rescue and harm probabilities over the cross-product of independent C and D executions.
 
-- Rescue: C is incorrect and D is correct.
-- Harm: C is correct and D is incorrect.
+- Rescue: a C execution is incorrect and an independently executed D run is correct.
+- Harm: a C execution is correct and an independently executed D run is incorrect.
 
-Estimate rescue and harm as the respective proportions across paired execution records, and report their difference. Also calculate task-level rescue and harm rates (mean within-task proportions) and task-clustered 95% confidence intervals. These measures are descriptive decompositions of the paired risk difference; they do not replace the primary analysis.
+For task i, with r_C and r_D executions:
+`R_i = (1/(r_C r_D)) * sum_{j,k} I(Y_Cij=0, Y_Dik=1)`
+and
+`H_i = (1/(r_C r_D)) * sum_{j,k} I(Y_Cij=1, Y_Dik=0)`.
 
-Because replicate indices do not synchronize stochastic draws, rescue/harm refer to outcomes from two independent stochastic executions sharing the same task/checkpoint, not to deterministic counterfactuals under identical random seeds.
+Report task-average rescue and harm and their difference, with task-clustered 95% intervals. This avoids assigning substantive meaning to an arbitrary replicate-index match when C and D stochastic draws are independent. These are probabilities over independent execution draws conditional on a task/checkpoint, not deterministic counterfactual outcomes under synchronized random seeds. They are descriptive decompositions of the marginal risk difference, not a replacement for the primary task-average estimand.
 
 ## 7. Missing outcomes, failures, and retries
 

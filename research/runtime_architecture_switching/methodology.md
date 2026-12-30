@@ -13,7 +13,9 @@ The intervention is a runtime architecture change, not a comparison of independe
 - **A — Continue:** the original C1 executor continues its existing execution.
 - **B — Restart:** a fresh C1 executor starts again from the original task and fixed evidence package.
 - **C — Resume:** a fresh C1 executor receives the captured checkpoint and continues the task.
-- **D — Switch:** three independent agents receive identical copies of the checkpoint; a centralized aggregator produces the final answer.
+- **D — Switch:** three independent, identically configured C1 replicas receive identical checkpoint copies and execute in parallel; a centralized aggregator evaluates their structured outputs against the permitted task/evidence context.
+
+D agents are parallel replicas, not role-specialized agents. They use the same model, prompt, decoding configuration, task, and checkpoint. Disagreement and evidence diversity are measured outcomes, not design guarantees.
 
 The primary comparison is D versus C. A and B are secondary operational baselines.
 
@@ -64,12 +66,16 @@ Do not require or attempt to transfer hidden chain-of-thought. The same serializ
 
 ## Randomization and execution isolation
 
-- Create isolated execution environments for each branch.
-- Randomize branch execution order where execution is sequential.
+- Create and hash-verify the initial checkpoint before assigning execution order.
+- Randomize A, B, C, and D condition blocks independently within each task using a preregistered execution-order seed separate from the task-sampling seed.
+- Treat D's three parallel replicas and centralized aggregation as one indivisible condition block.
+- The preparation branch implements deterministic per-task SHA-256 ranking (sha256_rank_v1): sort A/B/C/D by the digest of the UTF-8 string race-execution-order-v1|{seed}|{task_id}|{condition}, ascending, with condition label as tie-breaker.
+- Record derivation version, seed, scheduled order, and actual order in successful and failed run records.
 - Prevent cross-condition communication and access to ground truth.
 - Keep task instructions, evidence, model version, and sampling configuration fixed.
-- Preserve the original C1 process for A; do not reconstruct A from a fresh checkpoint.
-- B receives the original task, while C and D receive the checkpoint. These are distinct operational baselines and must not be conflated.
+- Preserve the original C1 process and full history for A; do not reconstruct A from a fresh checkpoint.
+- B receives the original task; C and D receive the same immutable observable checkpoint.
+- Under the proposed Protocol 1.4 semantics, C and D rebuild each request from the original task and latest validated observable state, without retaining raw assistant transcript history. This is a protocol change that must be frozen and validated before new inference.
 
 ## Resource matching
 
@@ -82,8 +88,8 @@ Let s be the fixed number of post-checkpoint calls allocated to each D agent:
 - Initial checkpoint generation is pre-treatment and excluded from both post-checkpoint pools, but its spend remains in the experiment-wide spend ledger. A/B diagnostic arms are outside the matched C/D pools and remain subject to the global spend ceiling.
 - The three D agents and aggregator share one atomic condition-level token pool. C has a separate pool with the same ceilings.
 - Every repeated checkpoint input to a D agent is charged. Aggregator input includes all three agent outputs.
-- **Local Ollama/Qwen pilot path:** no OpenAI Responses input-token-count endpoint is used. Before dispatch, the client checks the serialized request byte ceiling (messages, structured-output schema, and fixed overhead) and reserves the configured maximum input and output allowance from the condition pool. The technical-pilot configuration is 3,072 input tokens, 512 output tokens, and 16,384 serialized bytes per call, with a 4,096-token context. After generation, Ollama's `prompt_eval_count` and `eval_count` are authoritative observed usage and reconcile the reservation. If actual input or output exceeds its hard ceiling, the usage is recorded and the condition halts; post-generation reconciliation cannot prevent the overrun that has already occurred.
-- The one-request exploratory validation is a separate path and must not be conflated with the technical-pilot policy. It uses a pinned local tokenizer/template estimate, a 3,072-token warning threshold, a 3,328-token hard per-call input ceiling, 512 output tokens, and 256 tokens of context headroom within the 4,096 context. This 3,328-token exploratory ceiling does not apply to the technical-pilot configuration, whose per-call input ceiling is 3,072.
+- **Local Ollama/Qwen accounting:** no OpenAI Responses input-token-count endpoint is used. Pre-dispatch serialized-request checking counts UTF-8 bytes (including messages, structured-output schema, and fixed overhead); it is not a tokenizer. Configured maximum input/output allowances are reserved before dispatch and reconciled against Ollama's `prompt_eval_count` and `eval_count` after a successful generation. Protocol 1.3 used 3,456 reserved input tokens, 512 output tokens, a 16,000-byte calibrated preflight threshold, a 16,384-byte hard request ceiling, and a 4,096-token context. The arithmetic headroom was 128 tokens and remains unvalidated. Actual per-call and aggregate overruns must be recorded and halt the relevant condition; post-generation reconciliation cannot prevent an overrun that already occurred.
+- The one-request exploratory validation is a separate path and must not be conflated with the technical-pilot byte preflight or with actual Ollama usage.
 - **Latency boundaries:** preflight latency is local request construction, byte checking, digest verification, and reservation work. Generation HTTP latency is the wall-clock duration around the Ollama `chat` request. Ollama `eval_duration` is retained separately as model-evaluation time and must not be reported as total generation wall time. Per-request total latency is preflight plus generation HTTP latency. Branch-level wall-clock timings include local orchestration and, for D, concurrency/aggregation overhead.
 
 Account for generated tokens, reasoning tokens when separately reported, model calls/retries, checkpoint serialization, actual API cost, and wall-clock latency. This control matches the total call opportunities and token ceilings, not parallelism, wall-clock time, or hidden model computation. Report actual usage and latency separately. A cost-matched sensitivity analysis may be reported if feasible.

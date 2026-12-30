@@ -5,7 +5,7 @@
 ## Architecture definitions
 
 - **C1:** one generalist LLM executor operating sequentially.
-- **D / multi-agent architecture:** three independent parallel agents followed by a centralized aggregator.
+- **D / parallel-replica architecture:** three independent, identically configured C1 replicas followed by a centralized aggregator. The replicas are not role-specialized; disagreement and evidence diversity are measured outcomes, not guarantees.
 
 The same pinned model family/version should be used across C1, all D agents, and the aggregator where feasible. Model ID, prompts, decoding parameters, and reasoning settings must be recorded and frozen for confirmatory execution.
 
@@ -16,7 +16,7 @@ The same pinned model family/version should be used across C1, all D agents, and
 | **A — Continue** | Original C1 executor continues its existing execution | Operational continuation baseline |
 | **B — Restart** | Fresh C1 starts from the original task and fixed evidence | Restart baseline |
 | **C — Resume** | Fresh C1 receives the captured checkpoint | Primary control |
-| **D — Switch** | Three parallel agents receive identical checkpoint copies; centralized aggregator combines their outputs | Primary treatment |
+| **D — Switch** | Three identically configured parallel C1 replicas receive identical checkpoint copies; centralized aggregator combines their structured outputs | Primary treatment |
 
 **Primary contrast: D versus C.** A and B are secondary operational baselines.
 
@@ -33,6 +33,15 @@ The D treatment is an architecture package. The primary comparison does not isol
 7. Run A, B, C, and D according to their definitions.
 
 C and all three D agents must receive identical checkpoint information. A continues the original executor; B restarts from the original task. Do not redefine A or B as checkpoint-resumption conditions.
+
+## Randomization and execution isolation
+
+- Create and hash-verify the initial checkpoint before assigning execution order.
+- Randomize A, B, C, and D condition blocks independently within each task using an execution-order seed separate from the task-sampling seed.
+- Use the deterministic sha256_rank_v1 ranking rule specified in methodology.md; record the algorithm version, seed, scheduled order, and actual order on successful and failed runs.
+- Treat D's three parallel replicas followed by aggregation as one indivisible condition block.
+- Preserve A's original executor and complete history. B receives the original task. C and D receive the same immutable checkpoint.
+- In the proposed Protocol 1.4 mode, C/D requests are rebuilt from the task and latest validated observable state; A retains its original stateful history. This distinction is part of the treatment definition and must be validated before execution.
 
 ## Information controls
 
@@ -105,8 +114,9 @@ The pilot is for feasibility and calibration, not strong confirmatory claims. Pi
 ## Statistical considerations
 
 - Define the target population of eligible checkpoints.
-- Specify the randomization and sampling unit.
-- Treat benchmark task as the independent sampling unit; account for checkpoints and repeated executions nested within tasks.
+- Treat the benchmark task as the independent sampling unit; checkpoints and repeated executions are nested within tasks.
+- Randomize condition-block order independently within each task using a preregistered execution-order seed, distinct from the task-sampling seed.
+- Record the schedule derivation version, seed, scheduled order, and actual order, including failures.
 - Use task-clustered uncertainty intervals or task-level bootstrap where appropriate.
 - Estimate sample size using pilot discordance, variance, desired power/precision, and a prespecified minimum effect of interest.
 - Report per-task results and denominators, not only pooled averages.

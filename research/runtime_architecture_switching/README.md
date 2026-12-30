@@ -2,7 +2,9 @@
 
 **Working title:** Beyond Restarting: A Causal Evaluation of Runtime Architecture Switching in LLM Agents
 
-**Status (2026-12-30):** Protocol 1.2 technical feasibility pilot **HALTED**. The authorized three-task pilot completed one checkpoint generation (2,935 input tokens; 135 output tokens). Condition A was rejected before generation dispatch because its serialized request measured 15,852 bytes, exceeding the calibrated 15,000-byte early-rejection threshold. No Condition A generation was dispatched; B, C, and D were not run; no retries occurred. One of 33 planned generations was completed. No task-level comparison, benchmark result, or empirical efficacy result is available. The original run evidence is preserved under `data/technical_pilot_qwen_1_2_20261230T085210_781688Z_45e55b14/`. Condition A's complete original executor history remains an invariant and must not be truncated, compacted, reset, or reconstructed to fit the request guard. The 2026-12-30 authorization is consumed and does not authorize another inference attempt, a revised protocol execution, the separate 24-task methodological pilot, or confirmatory experiments. Any future live inference requires a documented protocol amendment and fresh explicit authorization.
+**Current authoritative status (2026-12-31):** The one-time Protocol 1.3 three-task local-Qwen technical feasibility attempt **HALTED INCOMPLETE** on its first task after four successful generation calls (checkpoint, A, B, and one C call). The next C request measured 16,241 serialized UTF-8 bytes and was rejected before dispatch by the 16,000-byte calibrated preflight threshold; no retry occurred. D did not run, no complete A/B/C/D task was produced, and no official evaluator or efficacy result exists. The authorization is consumed and recorded in configs/authorization_receipts/protocol_1_3_consumed.json. See results/protocol_1_3_closeout.md and RESEARCH_STATUS.md. The 24-task methodological pilot and confirmatory experiment have not been run. No further live inference is authorized.
+
+**Historical Protocol 1.2 attempt:** A separate earlier attempt halted after one successful checkpoint generation when the next A request exceeded the 15,000-byte early-rejection threshold. Its evidence remains preserved in data/technical_pilot_qwen_1_2_20261230T085210_781688Z_45e55b14/. This older attempt is not the Protocol 1.3 run described above.
 
 ## Purpose
 
@@ -39,7 +41,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 - The precise combination and experimental design remain a candidate contribution, not a verified field-wide novelty claim.
 - No empirical result is claimed.
 - The checkpoint schema, runner, and resource controls are implementation scaffolds; they do not mean the full experiment is ready to run.
-- The isolated `research/protocol-1.3-proposal` branch contains the offline implementation proposal. The historical `configs/qwen_technical_pilot.json` remains unchanged and is blocked from further inference because its authorization was consumed. The default launcher config remains Protocol 1.2 for historical validation; select Protocol 1.3 explicitly with `--config configs/qwen_technical_pilot_protocol_1_3_proposal.json`.
+- The isolated `research/protocol-1.4-preparation` branch contains the consumed-authorization guard, stateless C/D execution option, deterministic condition scheduling, Protocol 1.3 closeout, Protocol 1.4 draft, and working manuscript. Protocol 1.3's approved configuration remains historical provenance; its one-time approval is consumed. Protocol 1.4 is not approved and is not a live-execution authorization.
 - Do not run confirmatory experiments until benchmark, checkpoint timing, treatment protocol, resource controls, and evaluation plan are frozen.
 - Distinguish observations, hypotheses, design choices, and verified findings.
 - Treat repeated stochastic runs on one task as repeated measurements, not independent tasks.
@@ -62,6 +64,12 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 
 ## Folder map
 
+- `RESEARCH_STATUS.md`: authoritative evidence ledger, authorization state, and open blockers.
+- `manuscript/main.md`: working paper draft with explicit evidence limitations.
+- `manuscript/references.bib`: working bibliography requiring final verification.
+- `results/protocol_1_3_closeout.md`: factual closeout of the halted technical feasibility attempt.
+- `benchmark/protocol_1_4_methodological_pilot_draft.md`: proposed, unapproved methodological-pilot protocol.
+- `configs/protocol_1_4_methodological_pilot_draft.json`: draft-only configuration with approval fields false.
 - `research_problem.md`: problem statement, research questions, hypotheses.
 - `literature_review.md`: related-work map and novelty cautions.
 - `methodology.md`: causal estimands and identification considerations.
