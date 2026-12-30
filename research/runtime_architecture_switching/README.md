@@ -99,7 +99,7 @@ where Y is final answer correctness. The treatment is the complete parallel-agen
 5. C1 and aggregator prompts, model identity, checkpoint step count, and resource limits are frozen for this technical pilot; preserve their recorded hashes and do not modify them during execution.
 6. Before the approved local run, verify the pinned model digest, Ollama 0.40.26 CLI/server versions, hardware/runtime details, 15,000-byte calibrated preflight threshold, hard byte ceiling, token-pool accounting, and local-compute cost treatment.
 7. Freeze benchmark sampling, evaluation, checkpoint timing, prompts, and statistical analysis before any pilot or confirmatory execution.
-8. Make no further live local inference calls until the user explicitly approves Protocol 1.2 and separately grants fresh v1.2 live-inference approval. The previous v1.1 Stage 2 approval was consumed by the failed attempt and does not carry forward.
+8. The user explicitly approved exactly 33 live generation calls for the Protocol 1.2 technical pilot on 2026-12-30. This does not authorize the separate 24-task methodological pilot or any confirmatory study.
 
 The OpenAI adapter and its spend guard remain a separate provider-specific implementation. The proposed technical pilot uses the isolated local Ollama/Qwen adapter and must not load the OpenAI budget configuration. No benchmark inference or empirical result is claimed.
 
