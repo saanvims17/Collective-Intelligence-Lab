@@ -1,12 +1,12 @@
 {
-  "status": "proposed",
-  "approval_protocol_version": null,
+  "status": "approved",
+  "approval_protocol_version": "1.2",
   "provider": "local_ollama",
   "model_tag": "qwen3.5:9b",
   "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
   "ollama_base_url": "http://localhost:11434",
-  "ollama_server_version": "0.40.25",
-  "ollama_client_version": "0.40.25",
+  "ollama_server_version": "0.40.26",
+  "ollama_client_version": "0.40.26",
   "num_ctx": 4096,
   "max_input_tokens_per_call": 3072,
   "max_preflight_request_bytes_per_call": 15000,
@@ -19,7 +19,7 @@
   "pilot": {
     "protocol_version": "1.2",
     "dataset_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
-    "manifest_sha256": null,
+    "manifest_sha256": "470a6bc7298ecbc63c4e2d8402cbe0735ddbac252c5da1134de2d75b749389b0",
     "tasks": 3,
     "sampling_seed": 20261223,
     "manifest_destination": "data/manifests/qwen_technical_pilot_seed_20261223.json",
@@ -47,24 +47,24 @@
     "note": "Local inference has no OpenAI API token charge. This does not imply zero electricity, hardware, or operational cost.",
     "do_not_use_openai_budget_json": true
   },
-  "approval_note": "Protocol 1.2 is a new amendment. The prior Stage 1 and Stage 2 approvals and the failed Protocol 1.1 execution are historical only; they do not authorize Protocol 1.2 manifest use or live inference. Obtain fresh explicit approval after review; only then set approval_protocol_version to the literal string 1.2 and enable the required approval flags. Offline implementation and tests do not authorize execution.",
+  "approval_note": "On 2026-12-30 the user explicitly approved Protocol 1.2 for exactly three existing manifest-selected MuSiQue-Ans dev tasks and exactly 33 local Ollama generation calls. This authorization covers the pinned Qwen model/runtime, sampling seed and existing manifest (reuse only; no regeneration or task substitution), frozen request/token/resource limits, no-retry failure policy, and local cost treatment. It does not authorize the separate 24-task methodological pilot or any confirmatory experiment. All approvals are bound to approval_protocol_version 1.2.",
   "approval": {
-    "protocol_approved": false,
-    "sampling_seed_approved": false,
-    "manifest_creation_approved": false,
-    "runtime_model_approved": false,
-    "resource_limits_approved": false,
-    "cost_accounting_approved": false,
-    "live_inference_approved": false
+    "protocol_approved": true,
+    "sampling_seed_approved": true,
+    "manifest_creation_approved": true,
+    "runtime_model_approved": true,
+    "resource_limits_approved": true,
+    "cost_accounting_approved": true,
+    "live_inference_approved": true
   },
   "runtime_observation": {
-    "observed_on": "2026-12-23",
+    "observed_on": "2026-12-30",
     "cli_path": "/usr/local/bin/ollama",
-    "cli_reported_version": "0.40.25",
-    "server_api_version": "0.40.25",
-    "desktop_app_version": "0.40.25",
+    "cli_reported_version": "0.40.26",
+    "server_api_version": "0.40.26",
+    "desktop_app_version": "0.40.26",
     "model_digest_verified_from_api_tags": true,
-    "model_loaded_at_observation": "no (ollama ps was empty)",
+    "model_loaded_at_observation": "not checked; model tag and digest were verified through /api/tags",
     "mlx_dynamic_library_warning": "observed; not treated as inference failure",
     "hardware_runtime_details": "Apple M3, arm64, 16 GiB unified memory"
   },
@@ -94,19 +94,23 @@
   "client_server_version_discrepancy": {
     "status": "verified_resolved",
     "recommended_cli_path": "/usr/local/bin/ollama",
-    "recommended_cli_version": "0.40.25",
+    "recommended_cli_version": "0.40.26",
     "recommended_cli_target": "/Applications/Ollama.app/Contents/Resources/ollama",
-    "desktop_app_version": "0.40.25",
-    "server_api_version": "0.40.25",
+    "desktop_app_version": "0.40.26",
+    "server_api_version": "0.40.26",
     "alternate_homebrew_cli_path": "/opt/homebrew/bin/ollama",
     "alternate_homebrew_cli_version": "0.16.3",
-    "explanation": "The 0.16.3 warning comes from the Homebrew CLI selected at /opt/homebrew/bin/ollama. /usr/local/bin/ollama is a symlink to the desktop application's bundled CLI, which matches the 0.40.25 app and server.",
-    "reproducibility_instruction": "Use /usr/local/bin/ollama explicitly for pilot commands, or put /usr/local/bin before /opt/homebrew/bin in PATH. Record the resolved executable path and version in the runtime manifest.",
+    "explanation": "The active /usr/local/bin/ollama symlink resolves to the Ollama Desktop bundled executable. The explicit /usr/local/bin CLI, Desktop-bundled CLI, and loopback server API were all observed at 0.40.26 on 2026-12-30. The Homebrew CLI at /opt/homebrew/bin/ollama is 0.16.3 and is not used for the pilot.",
+    "reproducibility_instruction": "Invoke /usr/local/bin/ollama explicitly. Verify its resolved target, exact CLI version, server API version, model tag, and full model digest before and after the pilot.",
     "last_verification": {
-      "which_ollama": "/usr/local/bin/ollama",
-      "cli_version": "0.40.25",
-      "server_api_version": "0.40.25",
-      "result": "CLI and server versions match using the recommended executable."
+      "observed_on": "2026-12-30",
+      "which_ollama_first_path": "/opt/homebrew/bin/ollama",
+      "pinned_cli_path": "/usr/local/bin/ollama",
+      "cli_version": "0.40.26",
+      "desktop_bundled_cli_version": "0.40.26",
+      "server_api_version": "0.40.26",
+      "resolved_cli_target": "/Applications/Ollama.app/Contents/Resources/ollama",
+      "result": "The explicitly pinned /usr/local/bin CLI, Desktop-bundled CLI, and server API versions match."
     }
   },
   "compatibility_smoke_test": {
@@ -146,5 +150,24 @@
     "output_tokens_remaining": 1996,
     "halted": false,
     "assertions": "Actual token usage matched result metrics; reservation fully reconciled; no pending reservation; condition remained active."
+  },
+  "authorization": {
+    "protocol_version": "1.2",
+    "approved_at": "2026-12-30",
+    "approved_by": "explicit_user_approval_in_chat",
+    "approved_scope": "Exactly three existing manifest-selected MuSiQue-Ans dev tasks; exactly 33 local Ollama generation calls; qwen3.5:9b with the pinned model digest; 0.40.26 CLI/server; 4,096 context; 3,072 input and 512 output token caps per call; 15,000-byte calibrated preflight threshold; 16,384-byte hard request ceiling; matched C/D pools of 12,288 input and 2,048 output tokens with four calls each; no retries; local provider token charge INR 0.",
+    "manifest_policy": "Reuse the already-created manifest whose SHA-256 is pinned above. Do not regenerate, replace, or substitute tasks.",
+    "exclusions": [
+      "24-task methodological pilot",
+      "confirmatory experiments",
+      "automatic retries or task substitution"
+    ],
+    "cost_exclusion": "Electricity, hardware depreciation, and operational costs are not included in the INR 0 provider-token-charge figure."
+  },
+  "previous_runtime_observation": {
+    "observed_on": "2026-12-23",
+    "cli_reported_version": "0.40.25",
+    "server_api_version": "0.40.25",
+    "note": "Historical runtime observation superseded by the 2026-12-30 verification."
   }
 }
