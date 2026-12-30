@@ -55,3 +55,33 @@ Condition A must continue on the original executor with its complete original co
 ## 6. Research-paper progress note
 
 The halted run contributes an engineering feasibility finding: the original full-history continuation exceeded the Protocol 1.2 preflight threshold before Condition A dispatch. It does **not** support a reliability comparison or a conclusion for/against runtime switching. This amendment proposal documents a candidate resource-policy response while preserving the continuation-history treatment invariant. Its limitations—unverified cross-run prompt identity, empirical byte threshold, and unvalidated 128-token headroom—must be reported rather than hidden.
+
+
+## 7. Offline implementation status (2026-12-30)
+
+The following engineering work has now been committed to the isolated
+`research/protocol-1.3-proposal` branch:
+
+- A separate `configs/qwen_technical_pilot_protocol_1_3_proposal.json` exists with
+  `status: "proposed"`, `approval_protocol_version: null`, and all seven
+  approval flags false. It retains the pinned manifest digest as a reference
+  only; this does not authorize manifest access, regeneration, or execution.
+- `src/agent/protocol_limits.py` centralizes immutable Protocol 1.2 and
+  Protocol 1.3 candidate resource policies.
+- The launcher accepts an explicit `--config`, applies the selected policy
+  to request admission and successful-run budget reconciliation, and labels
+  output directories by protocol version.
+- The runner-level approval gate rejects reuse of the consumed Protocol 1.2
+  authorization and requires a version-matched resource policy for any
+  supported future local-Qwen execution.
+- Failed-run usage accounting preserves historical Protocol 1.2 fallbacks but
+  marks Protocol 1.3 limits as unverifiable when its explicit per-call limits
+  are missing or invalid.
+- Offline regression tests cover proposal status, candidate request limits,
+  failure-accounting behavior, and consumed Protocol 1.2 authorization.
+
+This is implementation progress, not protocol approval or runtime validation.
+The latest successful CI run predates the final consumed-authorization guard
+commits; the current branch head still requires a fresh complete offline test
+run. No model generation or manifest operation was performed. The 128-token
+headroom remains unvalidated.
