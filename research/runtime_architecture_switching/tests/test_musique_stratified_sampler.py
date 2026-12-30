@@ -50,6 +50,7 @@ def _config(dataset: Path, destination: Path, *, sample_size=12, seed=20261205) 
         "approval_protocol_version": "1.3",
         "approval": {
             "protocol_approved": True,
+            "sample_size_approved": True,
             "sampling_seed_approved": True,
             "manifest_creation_approved": True,
             "runtime_model_approved": True,
@@ -80,6 +81,7 @@ def _unapproved_config(dataset: Path) -> dict:
         "approval_protocol_version": None,
         "approval": {
             "protocol_approved": False,
+            "sample_size_approved": False,
             "sampling_seed_approved": False,
             "manifest_creation_approved": False,
             "runtime_model_approved": False,
