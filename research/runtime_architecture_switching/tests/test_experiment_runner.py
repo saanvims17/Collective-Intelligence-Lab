@@ -1284,3 +1284,47 @@ def test_runner_diagnostic_collector_applies_original_offset_and_stage_labels():
     assert collected["A"][0]["messages_sha256"] == "current-run"
     assert collected["B"][0]["messages_sha256"] == "branch-run"
     assert collected["D_aggregator"][0]["messages_sha256"] == "aggregator-run"
+
+
+
+def test_protocol_13_failed_usage_requires_explicit_versioned_limits():
+    from persistence.experiment_ledger import _summarize_failed_request_usage
+
+    attempt = {
+        "phase": "generation", "status": "succeeded",
+        "counted_input_tokens": 3229, "counted_output_tokens": 190,
+    }
+    missing = _summarize_failed_request_usage({
+        "pilot": {"protocol_version": "1.3"},
+        "max_output_tokens_per_call": 512,
+        "initial_request_attempts": [attempt],
+    })
+    assert missing["limit_accounting_status"] == "unverifiable"
+    assert missing["per_call_limits"] is None
+    assert missing["limits_unverifiable_generation_attempts"] == 1
+    assert missing["attempts"][0]["compliance"] == "limits_unverifiable"
+
+    explicit = _summarize_failed_request_usage({
+        "pilot": {"protocol_version": "1.3"},
+        "max_input_tokens_per_call": 3456,
+        "max_output_tokens_per_call": 512,
+        "initial_request_attempts": [attempt],
+    })
+    assert explicit["limit_accounting_status"] == "known"
+    assert explicit["per_call_limits"] == {"input_tokens": 3456, "output_tokens": 512}
+    assert explicit["per_call_compliant_generation_attempts"] == 1
+
+
+def test_protocol_12_failure_accounting_retains_historical_fallbacks():
+    from persistence.experiment_ledger import _summarize_failed_request_usage
+
+    result = _summarize_failed_request_usage({
+        "pilot": {"protocol_version": "1.2"},
+        "initial_request_attempts": [{
+            "phase": "generation", "status": "succeeded",
+            "counted_input_tokens": 3229, "counted_output_tokens": 190,
+        }],
+    })
+    assert result["limit_accounting_status"] == "known"
+    assert result["per_call_limits"] == {"input_tokens": 3072, "output_tokens": 512}
+    assert result["over_limit_generation_attempts"] == 1
