@@ -1,6 +1,6 @@
 {
-  "status": "proposed",
-  "approval_protocol_version": null,
+  "status": "approved",
+  "approval_protocol_version": "1.3",
   "provider": "local_ollama",
   "model_tag": "qwen3.5:9b",
   "model_digest": "d63f830f28d515fefea546f213fca7a75e9dd5176ef51a6deabc952d1c99a911",
@@ -48,15 +48,15 @@
     "note": "Local inference has no OpenAI API token charge. This does not imply zero electricity, hardware, or operational cost.",
     "do_not_use_openai_budget_json": true
   },
-  "approval_note": "Proposed for offline engineering review only. Protocol 1.2 remains the historical halted attempt. No new inference is authorized by this configuration.",
+  "approval_note": "Fresh explicit user approval recorded 2026-12-30 for exactly one three-task Protocol 1.3 live technical pilot using the existing SHA-256-pinned manifest unchanged. This approval does not authorize task selection, manifest creation or regeneration, task substitution, retries, the 24-task methodological pilot, or confirmatory inference.",
   "approval": {
-    "protocol_approved": false,
-    "sampling_seed_approved": false,
-    "manifest_creation_approved": false,
-    "runtime_model_approved": false,
-    "resource_limits_approved": false,
-    "cost_accounting_approved": false,
-    "live_inference_approved": false,
+    "protocol_approved": true,
+    "sampling_seed_approved": true,
+    "manifest_creation_approved": true,
+    "runtime_model_approved": true,
+    "resource_limits_approved": true,
+    "cost_accounting_approved": true,
+    "live_inference_approved": true,
     "sample_size_approved": false
   },
   "runtime_observation": {
@@ -155,20 +155,22 @@
   },
   "authorization": {
     "protocol_version": "1.3",
-    "status": "proposed_not_approved",
-    "approved_at": null,
-    "approved_by": null,
-    "approved_scope": "Offline configuration and implementation review only; no inference authorized.",
-    "manifest_policy": "Do not regenerate or modify the existing manifest. Any later use requires a separately documented amendment and fresh explicit approval.",
+    "status": "approved",
+    "approved_at": "2026-12-30",
+    "approved_by": "user (explicit approval in ChatGPT conversation)",
+    "approved_scope": "Exactly one three-task live technical pilot; reuse the existing manifest with SHA-256 470a6bc7298ecbc63c4e2d8402cbe0735ddbac252c5da1134de2d75b749389b0 byte-for-byte; existing sampling seed 20261223; local Ollama 0.40.26 and pinned qwen3.5:9b digest; frozen Protocol 1.3 resource limits; exactly 33 planned generation calls; no retries; halt and preserve evidence on any failure.",
+    "manifest_policy": "Reuse the existing manifest byte-for-byte. Do not run the sampler, select tasks, create or regenerate a manifest, or substitute tasks.",
     "exclusions": [
-      "all model generation",
-      "technical pilot execution",
+      "new sample-size selection or approval",
+      "new sampling or task selection",
+      "manifest creation or regeneration",
+      "task substitution",
+      "automatic or manual retries",
       "24-task methodological pilot",
       "confirmatory experiments",
-      "automatic retries",
-      "task substitution"
+      "any model/provider/runtime change"
     ],
-    "resource_note": "The 128-token context headroom is an unvalidated arithmetic margin, not a runtime-safety finding."
+    "resource_note": "The 128-token context headroom remains an unvalidated arithmetic margin; this approval authorizes the bounded technical feasibility pilot, not a claim that the candidate limits are proven safe."
   },
   "previous_runtime_observation": {
     "observed_on": "2026-12-23",
